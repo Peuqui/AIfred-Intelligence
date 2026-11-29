@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // The user's sessions, the last used first: open, start a new one, delete one, or select several (or all) and delete
-// them. On a wide window a column at the left of the chat, always open (lib/sessionsColumn.ts), else an accordion
-// above it; the switch between both shows only where the column is possible.
+// them. On a wide window a column at the left of the chat, always open (lib/sessionsColumn.ts), else a drop-down above
+// it that lies over the chat when open, so the chat does not move (Peuqui 29.11.2026); the switch between both shows
+// only where the column is possible.
 import { ChevronDown, ChevronRight, ListChecks, MessagesSquare, PanelLeft, PanelTop, RefreshCw, Trash2 } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { t, tCount } from "../i18n";
 import { useSessionsColumn } from "../lib/sessionsColumn";
+import { closeWhenBeside } from "../lib/dismiss";
 import { useChat } from "../stores/chat";
 import { useSessions } from "../stores/sessions";
 
@@ -18,14 +20,22 @@ const unreadOf = (session: { session_id: string; unread: number }): number =>
 const emit = defineEmits<{ open: [sessionId: string]; create: []; remove: [sessionIds: string[]] }>();
 const sessions = useSessions();
 const column = useSessionsColumn();
-const opened = ref(false); // the accordion closed at first, as the Reflex accordion was
+const opened = ref(false); // the drop-down closed at first, as the Reflex accordion was
 const open = computed(() => column.shown.value || opened.value);
+// The drop-down closes like a small window: a tap beside it, or Escape.
+const box = ref<HTMLElement | null>(null);
+closeWhenBeside(opened, box);
 const selecting = ref(false);
 const chosen = ref<string[]>([]);
 
-// A chosen chat closes the accordion (in the column there is nothing to close): the chat shows.
+// A chosen chat or a new one closes the drop-down (in the column there is nothing to close): the chat shows.
 function openSession(sessionId: string): void {
   emit("open", sessionId);
+  opened.value = false;
+}
+
+function createSession(): void {
+  emit("create");
   opened.value = false;
 }
 
@@ -46,10 +56,10 @@ function removeAll(): void {
 </script>
 
 <template>
-  <nav class="sessions" :class="{ column: column.shown.value }">
+  <nav ref="box" class="sessions" :class="{ column: column.shown.value }">
     <header>
       <span v-if="column.shown.value" class="toggle"><MessagesSquare :size="16" /> {{ t("saved_chats") }} <span class="count">{{ sessions.list.length }}</span></span>
-      <button v-else class="toggle" @click="opened = !opened">
+      <button v-else class="toggle" :aria-expanded="opened" @click="opened = !opened">
         <ChevronDown v-if="opened" :size="16" /><ChevronRight v-else :size="16" /> <MessagesSquare :size="16" /> {{ t("saved_chats") }} <span class="count">{{ sessions.list.length }}</span>
       </button>
       <button
@@ -64,11 +74,12 @@ function removeAll(): void {
       <button class="reload" :title="t('sessions_reload')" :aria-label="t('sessions_reload')" @click="sessions.refresh()">
         <RefreshCw :size="16" />
       </button>
-      <button class="new" @click="emit('create')">＋ {{ t("new_chat") }}</button>
+      <button class="new" @click="createSession">＋ {{ t("new_chat") }}</button>
     </header>
+    <div v-if="open" class="panel">
     <!-- The choosing of chats in a row of its own, as soon as the list is open; its buttons (and the boxes at the chats)
          only while choosing: without boxes they would have nothing to act on (Peuqui 09.11.2026). -->
-    <div v-if="open && sessions.list.length" class="bulk">
+    <div v-if="sessions.list.length" class="bulk">
       <button class="select" :class="{ on: selecting }" :title="selecting ? t('sessions_select_done') : t('sessions_select')" @click="toggleSelecting"><ListChecks :size="16" /></button>
       <template v-if="selecting">
         <button @click="chosen = sessions.list.map((session) => session.session_id)">{{ t("select_all") }}</button>
@@ -76,8 +87,8 @@ function removeAll(): void {
         <button class="danger" @click="removeAll">{{ t("delete_all") }}</button>
       </template>
     </div>
-    <p v-if="open && !sessions.list.length" class="empty">{{ t("no_saved_chats") }}</p>
-    <ul v-if="open">
+    <p v-if="!sessions.list.length" class="empty">{{ t("no_saved_chats") }}</p>
+    <ul>
       <li v-for="session in sessions.list" :key="session.session_id" :class="{ active: session.session_id === current }">
         <input v-if="selecting" v-model="chosen" type="checkbox" :value="session.session_id" class="pick" />
         <button class="entry" @click="openSession(session.session_id)">
@@ -87,16 +98,28 @@ function removeAll(): void {
         <button v-if="!selecting" class="remove" :title="t('delete_chat')" @click="emit('remove', [session.session_id])"><Trash2 :size="16" /></button>
       </li>
     </ul>
+    </div>
   </nav>
 </template>
 
 <style scoped>
-.sessions { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 12px; border: 1px solid var(--aifred-border); border-radius: 8px; background: var(--aifred-card-bg); }
+.sessions { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 12px; border: 1px solid var(--aifred-border); border-radius: 8px; background: var(--aifred-card-bg); }
 /* The whole bar up to „New chat“ opens and closes the list, not only its words. */
 .toggle { flex: 1; align-self: stretch; background: none; border: none; color: inherit; cursor: pointer; font: inherit; font-weight: 600; padding: 4px 0; text-align: left; }
-/* In the column the list fills its height (instead of the bound above the chat). */
+/* What opens under the head: the choosing row and the list, which scrolls by itself and keeps the finger, so the page
+   with the chat does not move along (Peuqui 29.11.2026). */
+.panel { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+/* Above the chat (the phone, a narrow window) a drop-down that lies over the chat instead of pushing it down; bounded,
+   since a box that keeps the finger without a bound let neither it nor the page move (as the pages on 25.11.). Above the
+   sticking question (z-index 3) and the button "N new" (4). */
+.sessions:not(.column) .panel {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20; max-height: calc(60 * var(--dvh));
+  padding: 8px 12px; background: var(--aifred-card-bg); border: 1px solid var(--aifred-border-light); border-radius: 8px;
+  box-shadow: 0 8px 24px var(--aifred-page-bg);
+}
+/* In the column the list fills its height. */
 .sessions.column { box-sizing: border-box; overflow: hidden; }
-.sessions.column ul { flex: 1; min-height: 0; max-height: none; }
+.sessions.column .panel { flex: 1; }
 /* The column is narrow: the title on a line of its own, the switch and „New chat“ below it on the right. */
 .sessions.column header { flex-wrap: wrap; }
 .sessions.column .toggle { flex-basis: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -111,10 +134,7 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .bulk button { font-size: var(--text-small); padding: 2px 8px; }
 .bulk .select.on { border-color: var(--aifred-primary); color: var(--aifred-primary); --icon-own: currentColor; }
 .pick { accent-color: var(--aifred-primary); margin-left: 6px; }
-/* The list scrolls by itself and keeps the finger: the page with the chat under it does not move along (Peuqui
-   29.11.2026). Above the chat (the phone) that needs a bound of its own: a box that keeps the finger without one let
-   neither it nor the page move (as the pages on 25.11.). */
-ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: calc(60 * var(--dvh)); overflow-y: auto; overscroll-behavior: contain; }
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 li { display: flex; align-items: center; border-radius: 6px; }
 li.active, li:hover { background: var(--aifred-input-bg); }
 .entry { flex: 1; min-width: 0; text-align: left; padding: 6px 8px; display: flex; flex-direction: column; }

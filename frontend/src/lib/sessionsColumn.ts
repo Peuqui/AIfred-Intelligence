@@ -1,6 +1,6 @@
 // Where the saved chats stand: as a column at the left of the chat when the window is wide enough
 // (config.py UI_SESSIONS_COLUMN_MIN_WINDOW_PX, through the settings) and this device keeps the column on (devicePrefs), else
-// as the accordion above the chat. The page, the chat and the list ask here.
+// as the drop-down above the chat (it lies over the chat when open). The page, the chat and the list ask here.
 import { computed, ref } from "vue";
 import { useSettings } from "../stores/settings";
 import { sessionsColumn } from "./devicePrefs";
