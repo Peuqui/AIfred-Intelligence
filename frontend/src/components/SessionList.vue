@@ -4,7 +4,7 @@
 // it that lies over the chat when open, so the chat does not move (Peuqui 29.11.2026); the switch between both shows
 // only where the column is possible.
 import { ChevronDown, ChevronRight, ListChecks, MessagesSquare, PanelLeft, PanelTop, RefreshCw, Trash2 } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { t, tCount } from "../i18n";
 import { useSessionsColumn } from "../lib/sessionsColumn";
 import { closeWhenBeside } from "../lib/dismiss";
@@ -25,6 +25,35 @@ const open = computed(() => column.shown.value || opened.value);
 // The drop-down closes like a small window: a tap beside it, or Escape.
 const box = ref<HTMLElement | null>(null);
 closeWhenBeside(opened, box);
+// The drop-down reaches down to the window's lower edge (Peuqui 29.11.2026, not a fixed share of the screen): the room
+// from where it begins, in its own pixels (the interface's zoom out: what the screen shows of its height against its
+// height). Measured when it opens, and anew when the window changes or something scrolls under it.
+const panel = ref<HTMLElement | null>(null);
+const panelRoom = ref<number | null>(null);
+function fitPanel(): void {
+  const element = panel.value;
+  if (!element) return;
+  const shown = element.getBoundingClientRect();
+  panelRoom.value = (window.innerHeight - shown.top) / (shown.height / element.offsetHeight);
+}
+function followWindow(on: boolean): void {
+  if (on) {
+    window.addEventListener("resize", fitPanel);
+    document.addEventListener("scroll", fitPanel, { capture: true, passive: true });
+  } else {
+    window.removeEventListener("resize", fitPanel);
+    document.removeEventListener("scroll", fitPanel, { capture: true });
+  }
+}
+const dropDown = computed(() => opened.value && !column.shown.value);
+watch(dropDown, async (on) => {
+  followWindow(on);
+  if (on) {
+    await nextTick();
+    fitPanel();
+  }
+});
+onBeforeUnmount(() => followWindow(false));
 const selecting = ref(false);
 const chosen = ref<string[]>([]);
 
@@ -76,7 +105,7 @@ function removeAll(): void {
       </button>
       <button class="new" @click="createSession">＋ {{ t("new_chat") }}</button>
     </header>
-    <div v-if="open" class="panel">
+    <div v-if="open" ref="panel" class="panel" :style="dropDown && panelRoom !== null ? { '--panel-room': `${panelRoom}px` } : undefined">
     <!-- The choosing of chats in a row of its own, as soon as the list is open; its buttons (and the boxes at the chats)
          only while choosing: without boxes they would have nothing to act on (Peuqui 09.11.2026). -->
     <div v-if="sessions.list.length" class="bulk">
@@ -109,11 +138,13 @@ function removeAll(): void {
 /* What opens under the head: the choosing row and the list, which scrolls by itself and keeps the finger, so the page
    with the chat does not move along (Peuqui 29.11.2026). */
 .panel { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-/* Above the chat (the phone, a narrow window) a drop-down that lies over the chat instead of pushing it down; bounded,
-   since a box that keeps the finger without a bound let neither it nor the page move (as the pages on 25.11.). Above the
-   sticking question (z-index 3) and the button "N new" (4). */
+/* Above the chat (the phone, or a window where it was put above) a drop-down that lies over the chat instead of pushing
+   it down; bounded by the room down to the window's lower edge (--panel-room, measured), less the margin the column
+   keeps too, since a box that keeps the finger without a bound let neither it nor the page move (as the pages on
+   25.11.). Above the sticking question (z-index 3) and the button "N new" (4). */
 .sessions:not(.column) .panel {
-  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20; max-height: calc(60 * var(--dvh));
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20;
+  box-sizing: border-box; max-height: calc(var(--panel-room) - 12px);
   padding: 8px 12px; background: var(--aifred-card-bg); border: 1px solid var(--aifred-border-light); border-radius: 8px;
   box-shadow: 0 8px 24px var(--aifred-page-bg);
 }

@@ -53,3 +53,23 @@ test("Escape, a chosen chat and a new chat close it", async () => {
     wrapper.unmount();
   }
 });
+
+test("the drop-down reaches down to the window's lower edge, measured in its own pixels (the interface's zoom out)", async () => {
+  const getRect = HTMLElement.prototype.getBoundingClientRect;
+  const offset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
+  // A zoom of 1.2: on screen it begins at 150 and shows 300 high; its own height is 250.
+  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    return (this.classList.contains("panel") ? { top: 150, height: 300 } : { top: 0, height: 0 }) as DOMRect;
+  };
+  Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => 250 });
+  try {
+    const wrapper = await opened();
+    await wrapper.vm.$nextTick();
+    const room = (window.innerHeight - 150) / 1.2;
+    expect(wrapper.find(".panel").attributes("style")).toBe(`--panel-room: ${room}px;`);
+    wrapper.unmount();
+  } finally {
+    HTMLElement.prototype.getBoundingClientRect = getRect;
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", offset);
+  }
+});
