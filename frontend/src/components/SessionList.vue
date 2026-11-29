@@ -94,11 +94,9 @@ function removeAll(): void {
 .sessions { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 12px; border: 1px solid var(--aifred-border); border-radius: 8px; background: var(--aifred-card-bg); }
 /* The whole bar up to „New chat“ opens and closes the list, not only its words. */
 .toggle { flex: 1; align-self: stretch; background: none; border: none; color: inherit; cursor: pointer; font: inherit; font-weight: 600; padding: 4px 0; text-align: left; }
-/* In the column the list fills its height and scrolls by itself. Only there: above the chat (the phone) it has no height
-   of its own and scrolls with the page; a scrolling box without a bounded height that keeps the finger (contain) let
-   neither it nor the page move (Peuqui 29.11.2026, as the pages on 25.11.). */
+/* In the column the list fills its height (instead of the bound above the chat). */
 .sessions.column { box-sizing: border-box; overflow: hidden; }
-.sessions.column ul { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sessions.column ul { flex: 1; min-height: 0; max-height: none; }
 /* The column is narrow: the title on a line of its own, the switch and „New chat“ below it on the right. */
 .sessions.column header { flex-wrap: wrap; }
 .sessions.column .toggle { flex-basis: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -113,7 +111,10 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .bulk button { font-size: var(--text-small); padding: 2px 8px; }
 .bulk .select.on { border-color: var(--aifred-primary); color: var(--aifred-primary); --icon-own: currentColor; }
 .pick { accent-color: var(--aifred-primary); margin-left: 6px; }
-ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+/* The list scrolls by itself and keeps the finger: the page with the chat under it does not move along (Peuqui
+   29.11.2026). Above the chat (the phone) that needs a bound of its own: a box that keeps the finger without one let
+   neither it nor the page move (as the pages on 25.11.). */
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: calc(60 * var(--dvh)); overflow-y: auto; overscroll-behavior: contain; }
 li { display: flex; align-items: center; border-radius: 6px; }
 li.active, li:hover { background: var(--aifred-input-bg); }
 .entry { flex: 1; min-width: 0; text-align: left; padding: 6px 8px; display: flex; flex-direction: column; }
