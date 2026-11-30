@@ -49,3 +49,12 @@ test("on: the sources are read and shown; the switch off takes the box away, on 
   expect(wrapper.find(".sources").exists()).toBe(true);
   expect(api).toHaveBeenCalledWith("audio/sources");
 });
+
+test("the sources' root hint is visible text, and a long target is not cut with a tooltip as the only way to read it", async () => {
+  usePlugins().overview = overview(true);
+  const wrapper = mount(AudioSources);
+  await flushPromises();
+  expect(wrapper.find("p.hint:last-of-type").text()).toBe("audio_settings_root_help");
+  expect(wrapper.find("[title='audio_settings_root_help']").exists()).toBe(false);
+  expect(wrapper.find(".target").attributes("title")).toBeUndefined();
+});

@@ -143,17 +143,19 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
         <span class="name">{{ t("tts_autoplay_label") }}</span>
         <input type="checkbox" :checked="settings.current.tts_autoplay" :disabled="!settings.current.enable_tts" @change="settings.change({ tts_autoplay: !settings.current.tts_autoplay })" />
       </label>
-      <label class="line" :title="t('audio_settings_list_max_help')">
+      <label class="line">
         <span class="name">{{ t("audio_settings_list_max") }}</span>
         <input type="number" min="1" class="number" :value="settings.current.tts_list_max" @change="changeListMax" />
       </label>
+      <p class="hint">{{ t("audio_settings_list_max_help") }}</p>
     </section>
 
     <section v-if="list" class="engines">
       <div class="head">
-        <strong :title="t('tts_list_tooltip')">{{ t("tts_list_heading") }}</strong>
+        <strong>{{ t("tts_list_heading") }}</strong>
         <button :disabled="checking" @click="refresh"><RefreshCw :size="16" /> {{ t("tts_check_status") }}</button>
       </div>
+      <p class="hint">{{ t("tts_list_tooltip") }}</p>
       <p v-if="list.service_error" class="error">{{ list.service_error }}</p>
       <div v-for="row in list.rows" :key="`${row.index}-${row.engine}`" class="entry" :class="{ off: !row.enabled, gone: row.unavailable }">
         <span class="order">
@@ -162,12 +164,13 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
         </span>
         <input type="checkbox" :checked="row.enabled" :disabled="row.unavailable" @change="changeList('speech/list/switch', 'POST', { index: row.index, enabled: !row.enabled })" />
         <span class="label">{{ row.label }}</span>
-        <span v-if="row.reserved" class="badge" :title="t('tts_entry_reserved_tooltip')">{{ t("tts_entry_reserved") }}</span>
-        <span v-if="row.warn" class="warn" :title="t('tts_entry_unreachable_warning')"><TriangleAlert :size="16" /></span>
+        <span v-if="row.reserved" class="badge">{{ t("tts_entry_reserved") }}</span>
         <span class="status">{{ row.status }}</span>
         <select v-if="choices && row.unit" :value="row.unit" @change="changeList(`speech/units/${encodeURIComponent(row.engine)}`, 'PUT', { unit: picked($event) })">
           <option v-for="unit in choices.units" :key="unit.id" :value="unit.id">{{ unit.label }}</option>
         </select>
+        <span v-if="row.reserved" class="note">{{ t("tts_entry_reserved_tooltip") }}</span>
+        <span v-if="row.warn" class="note warn"><TriangleAlert :size="14" /> {{ t("tts_entry_unreachable_warning") }}</span>
         <span v-if="row.note" class="note">{{ row.note }}</span>
       </div>
     </section>
@@ -176,11 +179,12 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
     <section v-if="choices" class="voices">
       <div class="head">
         <strong>{{ t("speech_voices_title") }}</strong>
-        <button :title="t('speech_voices_folder_tooltip')" @click="voicesOpen = true"><FolderOpen :size="16" /> {{ t("speech_voices_folder") }}</button>
+        <button @click="voicesOpen = true"><FolderOpen :size="16" /> {{ t("speech_voices_folder") }}</button>
         <select v-if="choices.engines.length" v-model="engine">
           <option v-for="offered in choices.engines" :key="offered.id" :value="offered.id">{{ offered.label }}</option>
         </select>
       </div>
+      <p class="hint">{{ t("speech_voices_folder_tooltip") }}</p>
       <p v-if="choices.service_error" class="error">{{ choices.service_error }}</p>
       <div v-if="agents.length" class="table-scroll">
       <table>
@@ -221,7 +225,7 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
             </td>
           </tr>
           <tr v-if="narratorOn && narrator" class="narrator">
-            <td class="who" :title="t('narrator_settings_subtitle')"><BookOpen :size="16" /> {{ t("speech_narrator") }}</td>
+            <td class="who"><BookOpen :size="16" /> {{ t("speech_narrator") }}</td>
             <td></td>
             <td></td>
             <td>
@@ -256,6 +260,7 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
         </tbody>
       </table>
       </div>
+      <p v-if="agents.length && narratorOn && narrator" class="hint">{{ t("speech_narrator") }}: {{ t("narrator_settings_subtitle") }}</p>
       <p v-if="agents.length && announceOn && announce" class="hint">{{ t("speech_announce_hint") }}</p>
     </section>
 
@@ -306,6 +311,7 @@ td { padding: 4px 6px; border-top: 1px solid var(--aifred-border); }
 td.who { white-space: nowrap; }
 tr.narrator td, tr.announce td { border-top: 2px solid var(--aifred-border); }
 .error { margin: 0; color: var(--aifred-danger); font-size: 0.85rem; }
+.note.warn { color: var(--aifred-accent-amber); --icon-own: currentColor; }
 .ok { color: var(--aifred-text-secondary); }
 .hint { margin: 0; font-size: 0.8rem; color: var(--aifred-text-muted); }
 .notice { margin: 0; color: var(--aifred-accent-amber); --icon-own: currentColor; }

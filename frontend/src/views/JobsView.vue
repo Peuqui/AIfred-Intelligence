@@ -107,8 +107,6 @@ async function runNow(job: JobRow): Promise<void> {
 
 <style scoped>
 .jobs { padding: 4px 0 12px; display: flex; flex-direction: column; gap: 12px; }
-.bar { display: flex; flex-direction: row; align-items: center; gap: 14px; }
-.bar button { margin-left: auto; }
 button { padding: 4px 8px; }
 .notice { margin: 0; color: var(--aifred-accent-amber); --icon-own: currentColor; }
 .empty { margin: 0; color: var(--aifred-text-muted); }

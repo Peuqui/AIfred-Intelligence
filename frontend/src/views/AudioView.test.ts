@@ -137,3 +137,33 @@ test("announcements: no explanation of a row that is not shown (no agent rows, s
   expect(wrapper.find("tr.announce").exists()).toBe(false);
   expect(wrapper.text()).not.toContain("speech_announce_hint");
 });
+
+// The page's explanations are text on the page, never only a tooltip (a phone has no mouse-over); a state's explanation
+// stands at its entry and only while the state is there.
+const entry = (index: number, extra: object) => ({ index, engine: `e${index}`, label: `E${index}`, enabled: true, unavailable: false, reserved: false, warn: false, status: "", unit: "", note: "", ...extra });
+const withRows = (rows: object[]) => api.mockImplementation((path: string) => Promise.resolve(path === "speech/list" ? { rows, service_error: "" } : answers[path]));
+const HINTS = ["audio_settings_list_max_help", "tts_list_tooltip", "speech_voices_folder_tooltip", "narrator_settings_subtitle"];
+
+test("the explanations of the page's settings are visible text, not tooltips", async () => {
+  withRows([entry(0, {})]);
+  usePlugins().overview = overview(true);
+  const wrapper = mountPage();
+  await flushPromises();
+  for (const key of HINTS) {
+    expect(wrapper.text()).toContain(key);
+    expect(wrapper.find(`[title*='${key}']`).exists()).toBe(false);
+  }
+});
+
+test("a reserved engine and an unreachable engine explain themselves at their entry, the others do not", async () => {
+  withRows([entry(0, { reserved: true }), entry(1, { warn: true }), entry(2, {})]);
+  const wrapper = mountPage();
+  await flushPromises();
+  const [reserved, unreachable, plain] = wrapper.findAll(".entry");
+  expect(reserved!.text()).toContain("tts_entry_reserved_tooltip");
+  expect(reserved!.text()).not.toContain("tts_entry_unreachable_warning");
+  expect(unreachable!.text()).toContain("tts_entry_unreachable_warning");
+  expect(plain!.text()).not.toContain("tts_entry_reserved_tooltip");
+  expect(plain!.text()).not.toContain("tts_entry_unreachable_warning");
+  expect(wrapper.find("[title='tts_entry_reserved_tooltip'], [title='tts_entry_unreachable_warning']").exists()).toBe(false);
+});

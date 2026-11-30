@@ -165,6 +165,8 @@ html, body { -webkit-tap-highlight-color: transparent; }
 /* The head of a page with a long list (Casus: tabs, filters, pages; jobs; agents …) stays at the top while the list
    under it scrolls with the page (Peuqui 25.11.2026). Its page must not be overflow: auto, or it would stick to that. */
 .page-head { position: sticky; top: 0; z-index: 5; display: flex; flex-direction: column; gap: 8px; padding: 8px 0; background: var(--aifred-page-bg); border-bottom: 1px solid var(--aifred-border); }
+/* A page head that holds only buttons (agents, jobs): they stand at the right, on every page alike. */
+.page-head.bar { flex-direction: row; align-items: center; justify-content: flex-end; gap: 14px; }
 /* Scroll chaining: each box with a bounded height that scrolls by itself (chat history, dialog, debug console, lists …)
    sets overscroll-behavior: contain in its own style, so the page does not move on at the box's end (Peuqui 25.11.2026).
    Never globally: the pages (Casus, jobs, settings …) are overflow-y: auto without a height; with contain a finger

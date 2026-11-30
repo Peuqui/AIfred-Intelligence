@@ -140,8 +140,6 @@ async function confirmDelete(): Promise<void> {
 .agents { padding: 4px 0 12px; display: flex; flex-direction: column; gap: 12px; }
 h3 { margin: 8px 0 0; font-size: 0.95rem; }
 .system-hint { margin: 0; font-size: 0.85rem; color: var(--aifred-text-secondary); }
-.bar { display: flex; flex-direction: row; align-items: center; gap: 14px; }
-.bar button:first-of-type { margin-left: auto; }
 .creating { display: flex; gap: 8px; flex-wrap: wrap; }
 .creating input { background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 4px 8px; font: inherit; }
 .creating .emoji { width: 4em; }

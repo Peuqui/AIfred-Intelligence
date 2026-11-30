@@ -107,3 +107,15 @@ describe("the list", () => {
     expect(counts[0]?.text()).toBe("jobs_plan_parts, jobs_plan_positions");   // texts not loaded: the keys (count 1 = singular)
   });
 });
+
+// The buttons of a page's head (agents, jobs) stand at the right by one rule of the shell, not by a rule of each page.
+import appSource from "../App.vue?raw";
+import agentsSource from "./AgentsView.vue?raw";
+import jobsSource from "./JobsView.vue?raw";
+
+describe("page head with buttons", () => {
+  it("is aligned right by the shell's rule alone", () => {
+    expect(appSource).toMatch(/^\.page-head\.bar \{[^}]*justify-content: flex-end/m);
+    for (const source of [agentsSource, jobsSource]) expect(source).not.toMatch(/^\.bar\b/m);
+  });
+});

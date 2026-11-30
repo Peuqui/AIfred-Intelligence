@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
 
     <div v-for="entry in library.sources" :key="entry.label" class="entry">
       <span class="label"><Radio v-if="entry.type === 'http_stream'" :size="16" /><Link v-else-if="entry.is_symlink" :size="16" /><Folder v-else :size="16" /> <strong>{{ entry.label }}</strong></span>
-      <span class="target" :title="entry.target">{{ entry.target }}</span>
+      <span class="target">{{ entry.target }}</span>
       <span class="count">{{ entry.type === "http_stream" ? t("audio_source_stream") : tCount("audio_source_indexed", entry.indexed) }}</span>
       <span v-if="entry.type !== 'http_stream'" class="actions">
         <button :disabled="library.indexing !== ''" @click="read(entry.label, false)"><Hourglass v-if="library.indexing === entry.label" :size="16" /><RefreshCw v-else :size="16" /> {{ t("audio_source_index") }}</button>
@@ -131,10 +131,11 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="line setting">
-      <label class="name" :title="t('audio_settings_root_help')">{{ t("audio_settings_root") }}</label>
+      <label class="name">{{ t("audio_settings_root") }}</label>
       <input v-model="root" class="wide" />
       <button :disabled="root === library.picker_root" @click="save({ picker_root: root })">{{ t("audio_settings_save") }}</button>
     </div>
+    <p class="hint">{{ t("audio_settings_root_help") }}</p>
   </section>
 </template>
 
@@ -145,7 +146,7 @@ onBeforeUnmount(() => {
 .grow { flex: 1; }
 .entry { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--aifred-border); }
 .label { min-width: 160px; }
-.target { flex: 1; min-width: 160px; font-size: 0.78rem; color: var(--aifred-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.target { flex: 1; min-width: 160px; font-size: 0.78rem; color: var(--aifred-text-muted); overflow-wrap: anywhere; }
 .count { font-size: 0.8rem; color: var(--aifred-text-secondary); }
 .actions { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .setting .name { min-width: 260px; font-weight: 600; font-size: 0.88rem; }
