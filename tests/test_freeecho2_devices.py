@@ -60,14 +60,6 @@ class _FakeWS:
     async def prepare(self, request: Any) -> None:
         return None
 
-    def __aiter__(self) -> _FakeWS:
-        return self
-
-    async def __anext__(self) -> MagicMock:
-        if self._messages:
-            return self._messages.pop(0)
-        raise StopAsyncIteration
-
     async def receive(self, timeout: float | None = None) -> MagicMock:
         if self._messages:
             return self._messages.pop(0)
@@ -159,9 +151,6 @@ class _SilentWS(_FakeWS):
         super().__init__(messages)
         self.pong = AsyncMock()
         self.ping = AsyncMock()
-
-    async def __anext__(self) -> MagicMock:
-        return await self.receive(QUIET)
 
     async def receive(self, timeout: float | None = None) -> MagicMock:
         if self._messages:

@@ -25,7 +25,7 @@ def run(coro):
 
 
 class FakeWS:
-    """Minimaler async-iterierbarer WebSocketResponse-Ersatz."""
+    """Minimaler WebSocketResponse-Ersatz: liefert seine Nachrichten, danach CLOSED (die Verbindung endet)."""
 
     def __init__(self, messages):
         self._messages = list(messages)
@@ -35,13 +35,12 @@ class FakeWS:
     async def prepare(self, request):
         return None
 
-    def __aiter__(self):
-        return self
-
-    async def __anext__(self):
+    async def receive(self, timeout=None):
         if self._messages:
             return self._messages.pop(0)
-        raise StopAsyncIteration
+        closed = MagicMock()
+        closed.type = WSMsgType.CLOSED
+        return closed
 
 
 def _register_msg(room: str, token: str | None = None) -> MagicMock:
