@@ -82,9 +82,9 @@ def test_transcribe_success_sends_all_parameters(client, calls, tmp_path):
     audio = tmp_path / "clip.wav"
     audio.write_bytes(b"RIFF")
     calls.answer = _response(200, {"text": "hallo", "time": 1.5})
-    assert client.transcribe(str(audio), "de", "cuda", True)["text"] == "hallo"
+    assert client.transcribe(str(audio), "de", "cuda", True, True)["text"] == "hallo"
     kwargs = calls.sent[0][2]
-    assert kwargs["data"] == {"device": "cuda", "language": "de", "diarize": "1"}
+    assert kwargs["data"] == {"device": "cuda", "language": "de", "diarize": "1", "speech_span": "1"}
     assert kwargs["timeout"] == stt_client.WHISPER_TRANSCRIBE_TIMEOUT_S
     assert kwargs["files"]["file"][0] == "clip.wav"
 
@@ -94,7 +94,7 @@ def test_transcribe_other_service_error_names_the_device(client, calls, tmp_path
     audio.write_bytes(b"RIFF")
     calls.answer = _response(500, b"boom")
     with pytest.raises(STTError, match=r"Whisper \(cpu\): boom"):
-        client.transcribe(str(audio), "de", "cpu", False)
+        client.transcribe(str(audio), "de", "cpu", False, False)
 
 
 def test_timeout_is_both_stt_error_and_timeout_error(client, calls):
@@ -194,9 +194,12 @@ class _Recorder:
         self.calls: list[str] = []
         self.device_used = device_used
 
-    def transcribe(self, audio_path, language, device, diarize):
+    def transcribe(self, audio_path, language, device, diarize, speech_span):
         self.calls.append(device)
-        return {"text": "hallo", "time": 0.1, "device": self.device_used, "host": "Aragon"}
+        data = {"text": "hallo", "time": 0.1, "device": self.device_used, "host": "Aragon"}
+        if speech_span:
+            data |= {"speech_start": 1.5, "speech_end": 5.5}
+        return data
 
 
 @pytest.mark.parametrize("small_file, asked", [(True, "auto"), (False, "cpu")])
@@ -208,8 +211,8 @@ def test_the_service_picks_the_device_only_a_long_file_goes_to_the_cpu(monkeypat
     wav.write_bytes(b"0" * (1024 if small_file else 11 * 1024 * 1024))
     recorder = _Recorder()
     monkeypatch.setattr(stt_client, "get_default_client", lambda: recorder)
-    text, _seconds, device_used = audio_processing.transcribe_audio_auto(str(wav))
-    assert (text, recorder.calls, device_used) == ("hallo", [asked], "cpu")
+    result = audio_processing.transcribe_audio_auto(str(wav))
+    assert (result.text, recorder.calls, result.device) == ("hallo", [asked], "cpu")
 
 
 def test_the_debug_console_names_the_machine_that_transcribed(monkeypatch, tmp_path):
@@ -223,6 +226,43 @@ def test_the_debug_console_names_the_machine_that_transcribed(monkeypatch, tmp_p
     monkeypatch.setattr(audio_processing, "debug", lines.append)
     audio_processing.transcribe_audio_auto(str(wav))
     assert "🎙️ Transcribed on Aragon (cpu)" in lines
+
+
+def test_the_speech_span_is_asked_for_and_returned_only_on_request(monkeypatch, tmp_path):
+    from aifred.lib import audio_processing
+
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"0" * 1024)
+    monkeypatch.setattr(stt_client, "get_default_client", _Recorder)
+    assert audio_processing.transcribe_audio_auto(str(wav), speech_span=True).speech == (1.5, 5.5)
+    assert audio_processing.transcribe_audio_auto(str(wav)).speech is None
+
+
+def test_a_recording_without_a_word_has_no_speech_span(monkeypatch, tmp_path):
+    from aifred.lib import audio_processing
+
+    class Silent:
+        def transcribe(self, *args):
+            return {"text": "", "time": 0.1, "device": "cpu", "host": "Mini", "speech_start": None, "speech_end": None}
+
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"0" * 1024)
+    monkeypatch.setattr(stt_client, "get_default_client", Silent)
+    assert audio_processing.transcribe_audio_auto(str(wav), speech_span=True).speech is None
+
+
+def test_an_answer_without_the_asked_span_is_an_error(monkeypatch, tmp_path):
+    from aifred.lib import audio_processing
+
+    class Old:
+        def transcribe(self, *args):
+            return {"text": "hallo", "time": 0.1, "device": "cpu", "host": "Mini"}
+
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"0" * 1024)
+    monkeypatch.setattr(stt_client, "get_default_client", Old)
+    with pytest.raises(KeyError):
+        audio_processing.transcribe_audio_auto(str(wav), speech_span=True)
 
 
 # ---- GPU release (the suites' common release API) --------------------------------

@@ -10,6 +10,7 @@ eines Raums, seine Einträge stehen in keinem Modellverlauf.
 from __future__ import annotations
 
 import asyncio
+import wave
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -102,6 +103,29 @@ def remember_callers(caller: str, rooms: list[str], now: float) -> None:
     """Jeder Zielraum merkt sich den Absender, damit „Antwort“ dorthin zurückgeht."""
     for room in rooms:
         _last_intercom_caller[room] = (caller, now)
+
+
+def trim_to_speech(wav_path: str, speech: tuple[float, float], label: str) -> None:
+    """Die WAV-Datei in place auf die Sprache zuschneiden: von ``Beginn - Vorlauf`` bis ``Ende + Nachlauf``
+    (config.py), begrenzt auf die Dateigrenzen. Davor liegen das „Ping“ des Pucks und Stille, dahinter Stille."""
+    from ....lib.config import (
+        FREEECHO2_INTERCOM_SPEECH_LEAD_S,
+        FREEECHO2_INTERCOM_SPEECH_TRAIL_S,
+    )
+    from ....lib.logging_utils import log_message
+
+    start, end = speech
+    with wave.open(wav_path, "rb") as source:
+        params = source.getparams()
+        rate = source.getframerate()
+        first = max(0, round((start - FREEECHO2_INTERCOM_SPEECH_LEAD_S) * rate))
+        last = min(source.getnframes(), round((end + FREEECHO2_INTERCOM_SPEECH_TRAIL_S) * rate))
+        source.setpos(first)
+        frames = source.readframes(last - first)
+    with wave.open(wav_path, "wb") as target:
+        target.setparams(params)  # the frame count in the header is fixed up on close
+        target.writeframes(frames)
+    log_message(f"[{label}] intercom recording trimmed {params.nframes / rate:.1f}s → {(last - first) / rate:.1f}s")
 
 
 async def play_in_rooms(rooms: list[str], wav_path: str, label: str) -> None:

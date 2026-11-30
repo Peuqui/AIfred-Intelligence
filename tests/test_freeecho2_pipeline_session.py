@@ -19,6 +19,7 @@ import pytest
 
 import aifred.lib.message_processor as mp
 from aifred.lib import debug_bus, routing_table, session_events
+from aifred.lib.audio_processing import Transcription
 from aifred.lib.config import MESSAGE_HUB_OWNER
 from aifred.lib.routing_table import RoutingTable
 from aifred.lib.session_storage import create_empty_session, load_session
@@ -81,7 +82,7 @@ def make_channel(stt_text: str | Exception) -> tuple[FreeEchoChannel, AsyncMock]
     channel.send_done = send_done  # type: ignore[method-assign]
     channel._run_stt = AsyncMock(  # type: ignore[method-assign]
         side_effect=stt_text if isinstance(stt_text, Exception) else None,
-        return_value=None if isinstance(stt_text, Exception) else stt_text,
+        return_value=None if isinstance(stt_text, Exception) else Transcription(stt_text, 0.1, "cpu"),
     )
     return channel, send_done
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+import wave
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -18,16 +19,23 @@ import pytest
 import aifred.lib.message_processor as mp
 from aifred.lib import routing_table, session_events, speech_synthesis
 from aifred.lib.api.sessions import _summary_of
-from aifred.lib.config import MESSAGE_HUB_OWNER
+from aifred.lib.audio_processing import Transcription
+from aifred.lib.config import (
+    FREEECHO2_INTERCOM_SPEECH_LEAD_S as LEAD,
+    FREEECHO2_INTERCOM_SPEECH_TRAIL_S as TRAIL,
+    MESSAGE_HUB_OWNER,
+)
 from aifred.lib.name_matching import cologne, name_similarity
 from aifred.lib.routing_table import RoutingTable
 from aifred.lib.session_storage import list_sessions, load_session
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, _shared, intercom, pipeline
 from aifred.plugins.channels.freeecho2_channel._shared import PendingWake
-from aifred.plugins.channels.freeecho2_channel.intercom import Target, parse_address
+from aifred.plugins.channels.freeecho2_channel.intercom import Target, parse_address, trim_to_speech
 
 CALLER = "Büro"
-PCM = b"\x00\x01" * 1600
+RATE = 16000
+PCM = b"\x00\x01" * (2 * RATE)   # the puck's recording: 2 s of 16 kHz mono 16 bit
+SPEECH = (0.5, 1.0)             # where the service finds the speech in it
 CONVERTED = b"\x07\x00" * 4800   # was convert_to_pcm made of the recording (48 kHz)
 THRESHOLD = 0.75
 
@@ -73,6 +81,7 @@ class World:
     def __init__(self, table: RoutingTable) -> None:
         self.table = table
         self.played: list[tuple[str, str, bytes, bool, bool]] = []
+        self.converted_seconds: list[float] = []   # length of the recording when it is converted for playing
         self.spoken = AsyncMock(return_value=True)
         self.process_inbound = AsyncMock(return_value=None)
         self.forwarded = AsyncMock()
@@ -97,6 +106,8 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[World]:
 
     async def fake_convert(path: str, label: str) -> bytes:
         assert Path(path).read_bytes().startswith(b"RIFF"), "the puck's recording as a WAV"
+        with wave.open(path, "rb") as recording:
+            w.converted_seconds.append(recording.getnframes() / recording.getframerate())
         return CONVERTED
 
     monkeypatch.setattr(intercom, "enqueue_alert", fake_enqueue)
@@ -109,13 +120,15 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[World]:
     session_events._home_loop = None
 
 
-def speak(text: str, *, agent: str = "intercom", room: str = CALLER) -> AsyncMock:
+def speak(
+    text: str, *, agent: str = "intercom", room: str = CALLER, speech: tuple[float, float] | None = SPEECH,
+) -> AsyncMock:
     """The recording of ``room`` (wake agent ``agent``) with the recognized ``text``; returns ``send_done``, what the
     puck is told to close the round."""
     channel = FreeEchoChannel()
     send_done = AsyncMock(return_value=True)
     channel.send_done = send_done  # type: ignore[method-assign]
-    channel._run_stt = AsyncMock(return_value=text)  # type: ignore[method-assign]
+    channel._run_stt = AsyncMock(return_value=Transcription(text, 0.1, "cpu", speech))  # type: ignore[method-assign]
     _shared._pending_wake[room] = PendingWake(agent, "hallo durchsage")
     ws = MagicMock()
     ws.send_str = AsyncMock()
@@ -248,3 +261,64 @@ def test_the_intercom_chat_shows_its_own_symbol_and_name_in_the_session_list(wor
     assert summary.channel_emoji == "📣"
     assert summary.channel_label == "Durchsagen"
     assert summary.title == "Durchsagen"
+
+
+# ── Zuschnitt auf die Sprache ────────────────────────────────────────
+
+def write_wav(path: Path, seconds: float) -> None:
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(RATE)
+        out.writeframes(b"\x00\x01" * round(seconds * RATE))
+
+
+def wav_seconds(path: Path) -> float:
+    with wave.open(str(path), "rb") as recording:
+        return recording.getnframes() / recording.getframerate()
+
+
+def test_trim_keeps_the_speech_with_lead_and_trail(tmp_path: Path) -> None:
+    wav = tmp_path / "a.wav"
+    write_wav(wav, 10.0)
+    trim_to_speech(str(wav), (2.0, 5.0), "test")
+    assert wav_seconds(wav) == pytest.approx(5.0 - 2.0 + LEAD + TRAIL)
+
+
+def test_trim_is_limited_to_the_file(tmp_path: Path) -> None:
+    wav = tmp_path / "a.wav"
+    write_wav(wav, 3.0)
+    trim_to_speech(str(wav), (0.05, 2.9), "test")
+    assert wav_seconds(wav) == pytest.approx(3.0)   # neither before the start nor behind the end
+
+
+def test_trim_keeps_the_audio_format_and_starts_at_the_right_sample(tmp_path: Path) -> None:
+    wav = tmp_path / "a.wav"
+    with wave.open(str(wav), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(RATE)
+        out.writeframes(b"".join(n.to_bytes(2, "little") for n in range(RATE)))   # 1 s, sample n has the value n
+    trim_to_speech(str(wav), (0.5, 0.5), "test")
+    with wave.open(str(wav), "rb") as trimmed:
+        assert (trimmed.getnchannels(), trimmed.getsampwidth(), trimmed.getframerate()) == (1, 2, RATE)
+        assert int.from_bytes(trimmed.readframes(1), "little") == round((0.5 - LEAD) * RATE)
+
+
+def test_the_recording_is_trimmed_to_the_speech_before_it_is_played(world: World) -> None:
+    speak("Küche das Essen ist fertig")
+    assert world.converted_seconds == [pytest.approx(SPEECH[1] - SPEECH[0] + LEAD + TRAIL)]
+
+
+def test_a_message_not_sent_leaves_the_recording_alone(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    trimmed: list[str] = []
+    monkeypatch.setattr(pipeline, "trim_to_speech", lambda path, speech, label: trimmed.append(path))
+    speak("Keller das Essen ist fertig")   # unknown room
+    assert trimmed == []
+
+
+def test_text_without_a_speech_span_is_an_error(world: World) -> None:
+    send_done = speak("Küche das Essen ist fertig", speech=None)
+    assert world.played == []
+    send_done.assert_awaited_once()
+    assert send_done.await_args is not None and send_done.await_args.kwargs["reason"] == "error"

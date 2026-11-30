@@ -281,7 +281,11 @@ Agentenansprache in Agent-Orc, nicht importiert); die ersten ein bis drei Wörte
 ab der Einstellung „Mindest-Ähnlichkeit des Raumnamens“ (Standard 0,75) ist es ein Treffer. Ein unbekannter Raum
 wird mit dem gehörten Wort gemeldet („Raum Keller nicht gefunden“), gespielt wird dann nichts.
 
-Gespielt wird die Aufnahme des Nutzers selbst (seine Stimme, ungeschnitten, der Raumname am Anfang bleibt drin):
+Gespielt wird die Aufnahme des Nutzers selbst (seine Stimme, der Raumname am Anfang bleibt drin). Vorher schneidet
+`intercom.trim_to_speech` sie in place auf die Sprache zu: Die STT-Suite meldet auf Wunsch (`speech_span`, nur für
+Durchsagen) Beginn des ersten und Ende des letzten Wortes (`Transcription.speech`), die Aufnahme behält davon
+`FREEECHO2_INTERCOM_SPEECH_LEAD_S` davor und `FREEECHO2_INTERCOM_SPEECH_TRAIL_S` danach (config.py); das „Ping“ des Pucks
+und die Stille an den Rändern fallen weg, auch im Chat „Durchsagen“.
 `intercom.play_in_rooms` bringt die 16-kHz-WAV des Pucks mit `speech_synthesis.convert_to_pcm` auf das PCM der Pucks
 und legt sie in die Alarm-Queue des Zielraums (`enqueue_alert`, Art „notification“, Beginn- und Ende-Ton laut
 Plugin-Einstellung): dieselbe Warteschlange wie jede Ansage, sie wartet auf eine laufende Antwort oder Musik. Der

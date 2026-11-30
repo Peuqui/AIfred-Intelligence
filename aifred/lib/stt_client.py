@@ -132,9 +132,10 @@ class STTClient:
         self._call("POST", "/config", WHISPER_CONTROL_TIMEOUT_S, json=payload)
 
     def transcribe(
-        self, audio_path: str, language: str, device: str, diarize: bool,
+        self, audio_path: str, language: str, device: str, diarize: bool, speech_span: bool,
     ) -> dict[str, Any]:
-        """Datei transkribieren und die Antwort des Dienstes unverändert liefern.
+        """Datei transkribieren und die Antwort des Dienstes unverändert liefern. Mit ``speech_span``
+        nennt sie ``speech_start``/``speech_end`` (Sekunden ab Aufnahmebeginn; null ohne erkanntes Wort).
 
         Raises:
             STTTimeoutError: länger als WHISPER_TRANSCRIBE_TIMEOUT_S.
@@ -147,7 +148,8 @@ class STTClient:
                 error_label=f"Whisper ({device})",
                 files={"file": (Path(audio_path).name, f)},
                 data={"device": device, "language": language,
-                      "diarize": "1" if diarize else "0"},
+                      "diarize": "1" if diarize else "0",
+                      "speech_span": "1" if speech_span else "0"},
             )
         notify_changed("stt")  # the transcription reset the idle clock of the GPU worker
         return result

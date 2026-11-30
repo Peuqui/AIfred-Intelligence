@@ -223,10 +223,11 @@ async def _transcribe(job: DictationJob) -> str | None:
     from .formatting import format_number
 
     language = "auto" if job.source == "file" else job.lang
-    text, seconds, device = await asyncio.to_thread(
+    transcription = await asyncio.to_thread(
         transcribe_audio_auto, str(job.path), language=language, diarize=job.source == "file",
     )
-    if device == "cpu":
+    text, seconds = transcription.text, transcription.time
+    if transcription.device == "cpu":
         debug("⚠️ Transcribed on the CPU engine (slower)")
     if not text:
         debug("⚠️ Transcription returned empty text")

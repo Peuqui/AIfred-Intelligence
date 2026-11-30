@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
@@ -801,10 +802,22 @@ def transcription_device(audio_path: str) -> str:
     return "cpu" if os.path.getsize(audio_path) / (1024 * 1024) > WHISPER_GPU_MIN_FILE_MB else "auto"
 
 
+@dataclass(frozen=True)
+class Transcription:
+    """Ergebnis einer Transkription. ``device``: ``cpu`` oder ``cuda``, wie der Dienst es meldet.
+    ``speech``: (Beginn, Ende) der Sprache in Sekunden ab Aufnahmebeginn; nur gesetzt, wenn die Spanne
+    angefragt wurde und der Dienst Wörter erkannt hat."""
+
+    text: str
+    time: float
+    device: str
+    speech: tuple[float, float] | None = None
+
+
 def transcribe_audio_auto(
     audio_path: str, language: str = "de", log_result: bool = True,
-    diarize: bool = False,
-) -> tuple[str, float, str]:
+    diarize: bool = False, speech_span: bool = False,
+) -> Transcription:
     """Transcription as AIfred asks the service for it — SSOT for every caller (browser, Echo, files).
 
     The device is ``auto``: the service walks its own list and takes the first entry that fits, a card
@@ -816,14 +829,17 @@ def transcribe_audio_auto(
     on a card.
 
     Returns:
-        tuple: (transcribed_text, time_in_seconds, device_used) — device_used is ``cpu`` or
-        ``cuda`` as the service reports it.
+        Transcription: text, time in seconds, device used (``cpu`` or ``cuda`` as the service reports
+        it) and, with ``speech_span``, the span of the speech in the recording.
     """
-    return transcribe_audio(audio_path, language=language, device=transcription_device(audio_path), log_result=log_result, diarize=diarize)
+    return transcribe_audio(
+        audio_path, language=language, device=transcription_device(audio_path), log_result=log_result,
+        diarize=diarize, speech_span=speech_span,
+    )
 
 
 def transcribe_audio(audio_path: str, language: str = "de", device: str = "cpu",
-                     log_result: bool = True, diarize: bool = False) -> tuple[str, float, str]:
+                     log_result: bool = True, diarize: bool = False, speech_span: bool = False) -> Transcription:
     """Transcribe audio to text via Whisper Docker service.
 
     Args:
@@ -833,13 +849,15 @@ def transcribe_audio(audio_path: str, language: str = "de", device: str = "cpu",
         diarize: Label speakers ([SPEAKER_00] …). Only worth it for
                  recordings with several voices — a dictation has one
                  speaker and would just pay the extra model load.
+        speech_span: Ask the service where the speech lies in the recording
+                 (``Transcription.speech``, None when no word was recognized).
 
     Returns:
-        tuple: (transcribed_text, time_in_seconds, device_used) — with diarize the text
-        carries speaker markers, so callers need no separate handling.
+        Transcription — with diarize the text carries speaker markers, so callers need no
+        separate handling.
     """
     if not audio_path:
-        return "", 0.0, device
+        return Transcription("", 0.0, device)
 
     from .config import WHISPER_TRANSCRIBE_TIMEOUT_S
     from .stt_client import (
@@ -849,7 +867,7 @@ def transcribe_audio(audio_path: str, language: str = "de", device: str = "cpu",
     )
 
     try:
-        data = get_default_client().transcribe(audio_path, language, device, diarize)
+        data = get_default_client().transcribe(audio_path, language, device, diarize, speech_span)
     except STTTimeoutError:
         minutes = WHISPER_TRANSCRIBE_TIMEOUT_S // 60
         log_message(
@@ -893,7 +911,10 @@ def transcribe_audio(audio_path: str, language: str = "de", device: str = "cpu",
             f"{'...' if len(user_text) > 100 else ''} "
             f"(Time: {stt_time:.1f}s)"
         )
-    return user_text, stt_time, device_used
+    speech = None
+    if speech_span and data["speech_start"] is not None:
+        speech = (data["speech_start"], data["speech_end"])
+    return Transcription(user_text, stt_time, device_used, speech)
 
 
 # ============================================================

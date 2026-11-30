@@ -1871,6 +1871,11 @@ FREEECHO2_PAUSE_ACK_TIMEOUT_SEC = float(os.environ.get("FREEECHO2_PAUSE_ACK_TIME
 # Plugin-Einstellungen des FreeEcho.2-Kanals; leer = diese Werte.
 FREEECHO2_INTERCOM_REPLY_MINUTES = 10.0
 FREEECHO2_INTERCOM_ROOM_SIMILARITY = 0.75
+# Zuschnitt der Aufnahme einer Durchsage auf die Sprache (Sekunden vor dem ersten und nach dem letzten erkannten
+# Wort): Das Ende der Spracherkennung ist bei Parakeet der Beginn des letzten Wortstücks, also zu früh, deshalb
+# der größere Nachlauf; der Vorlauf ist klein, damit das eigene „Ping“ des Pucks davor wegfällt.
+FREEECHO2_INTERCOM_SPEECH_LEAD_S = 0.1
+FREEECHO2_INTERCOM_SPEECH_TRAIL_S = 0.4
 # POST /api/audio/announce mit mehreren Absätzen (texts): Standardpause dazwischen in ms.
 ANNOUNCE_PAUSE_MS = int(os.environ.get("ANNOUNCE_PAUSE_MS", "1000"))
 

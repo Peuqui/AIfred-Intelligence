@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
+from aifred.lib.audio_processing import Transcription
 from aifred.lib import (
     audio_processing,
     config,
@@ -47,9 +48,9 @@ def stt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, A
         def is_ready(self) -> bool:
             return True
 
-    def transcribe(path: str, language: str, diarize: bool) -> tuple[str, float, str]:
+    def transcribe(path: str, language: str, diarize: bool) -> Transcription:
         world["transcribed"].append((language, diarize, Path(path).exists()))
-        return world["text"], 1.2, "cuda"
+        return Transcription(world["text"], 1.2, "cuda")
 
     def write_file(name: str, text: str) -> Any:
         world["written"][name] = text

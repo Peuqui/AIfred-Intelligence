@@ -9,6 +9,7 @@ aussteigt. Den TTS-Container hält der TTS-Dienst, solange er liest.
 from __future__ import annotations
 
 import asyncio
+import functools
 import io
 import json
 import tempfile
@@ -40,6 +41,7 @@ from .intercom import (
     recipients_for,
     record_intercom_message,
     remember_callers,
+    trim_to_speech,
 )
 from .tts_reply import TtsReplyMixin
 from .voice_routes import forward_voice, load_voice_routes
@@ -47,6 +49,8 @@ from .ws_bridge import WsBridgeMixin
 
 if TYPE_CHECKING:
     from aiohttp.web import WebSocketResponse
+
+    from ....lib.audio_processing import Transcription
 
 
 class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
@@ -175,7 +179,8 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                     heartbeat_task = asyncio.create_task(_heartbeat())
 
                     # Run STT
-                    text = await self._run_stt(wav_path)
+                    transcription = await self._run_stt(wav_path, speech_span=is_intercom)
+                    text = transcription.text
                     if not text:
                         self.channel_log(f"[FreeEcho.2 {room}] STT returned empty text", "warning")
                         debug("❌ STT: no text recognized")
@@ -197,7 +202,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                         session_opened = True
 
                     if is_intercom:
-                        await self._route_intercom(room, session_id, text, wav_path)
+                        await self._route_intercom(room, session_id, transcription, wav_path)
                         return
 
                     if route_name is not None:
@@ -281,11 +286,16 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             if wav_path:
                 Path(wav_path).unlink(missing_ok=True)
 
-    async def _route_intercom(self, room: str, session_id: str, text: str, wav_path: str) -> None:
+    async def _route_intercom(
+        self, room: str, session_id: str, transcription: Transcription, wav_path: str,
+    ) -> None:
         """Eine Durchsage: ihr Ziel steht am Anfang des erkannten Textes, die Aufnahme läuft dort als Ansage. Der
         Absender hört eine kurze Rückmeldung (auch wenn nichts gesendet wurde) und die Runde am Puck schließt mit
         ``done``; KEIN Sprachmodell, die Durchsage steht in keinem Modellverlauf. Ein Fehler (Umwandlung der
-        Aufnahme) endet wie jeder andere der Pipeline: laut im Log, ``done`` mit ``error``."""
+        Aufnahme) endet wie jeder andere der Pipeline: laut im Log, ``done`` mit ``error``. Gesendet wird die auf
+        die Sprache zugeschnittene Aufnahme (ohne das „Ping“ des Pucks und die Stille an den Rändern), auch im Chat
+        „Durchsagen“."""
+        text = transcription.text
         language = channel_language()
         now = time.monotonic()
         address = parse_address(
@@ -298,6 +308,9 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             self.channel_log(f"[FreeEcho.2 {room}] intercom not sent ({reason}): {text!r}", "warning")
         else:
             label = f"FreeEcho.2 {room}"
+            if transcription.speech is None:
+                raise RuntimeError(f"[{label}] the service named no speech span for the recognized text {text!r}")
+            trim_to_speech(wav_path, transcription.speech, label)
             await play_in_rooms(recipients, wav_path, label)
             remember_callers(room, recipients, now)
             target_label = (
@@ -374,8 +387,9 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         )
         return f"{action} ({outcome.get('agent')})"
 
-    async def _run_stt(self, wav_path: str) -> str:
-        """Run Speech-to-Text via Whisper Docker service.
+    async def _run_stt(self, wav_path: str, speech_span: bool) -> Transcription:
+        """Run Speech-to-Text via Whisper Docker service. ``speech_span``: also where the speech
+        lies in the recording (``Transcription.speech``), needed to trim an intercom recording.
 
         Device routing (GPU-first, CPU fallback) is the shared SSOT in
         transcribe_audio_auto — wake-word clips are tiny, so the big-file
@@ -383,7 +397,6 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         from ....lib.audio_processing import transcribe_audio_auto
 
         loop = asyncio.get_running_loop()
-        text, _stt_time, _device = await loop.run_in_executor(
-            None, transcribe_audio_auto, wav_path, channel_language(), False,
-        )
-        return text or ""
+        return await loop.run_in_executor(None, functools.partial(
+            transcribe_audio_auto, wav_path, channel_language(), log_result=False, speech_span=speech_span,
+        ))
