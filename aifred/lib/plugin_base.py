@@ -331,10 +331,9 @@ class ToolPlugin(Protocol):
     while the plugin is still loaded) and ``on_switched_on()``: what the plugin has to do at the switch itself,
     e.g. stop what runs for the moment or let missed appointments lapse.
 
-    **Optional** ``api_router: fastapi.APIRouter``: the HTTP endpoints only this plugin serves (paths under ``/api``).
-    The core mounts it whether the plugin is on or off, behind the check of its switch: while off, every endpoint
-    answers 409 (``api/app.mount_plugin_routers``). Import the module that defines the routes inside the property,
-    not at the plugin's import: that module imports the API package, whose import mounts the routers.
+    **Optional** ``api: PluginApi``: the HTTP endpoints only this plugin serves. Behind the caller's check they answer
+    409 while the plugin is off (``api/app.mount_plugin_routers``). Import the module that defines the routes inside
+    the property, not at the plugin's import: that module imports the API package, whose import mounts the routers.
 
     **Optional class attribute** ``oauth_provider: str = "<provider_name>"``
     (e.g. ``"google"``) — when set on the plugin instance, the plugin manager
@@ -464,6 +463,21 @@ class StatusTable:
     label_key: str
     columns: list[StatusColumn]
     rows: Callable[[], list[StatusRow]]
+
+
+@dataclass(frozen=True)
+class PluginApi:
+    """The HTTP endpoints only one plugin serves (paths under ``/api``), as the plugin reports them (its ``api``). The
+    core mounts ``router`` whether the plugin is on or off (``api/app.mount_plugin_routers``): first the caller is
+    checked, then the plugin's switch (409 while it is off), then the endpoint runs. So no one who may not call an
+    endpoint learns whether its plugin is on.
+
+    ``service_token``: the credential service (``<SERVICE>_API_TOKEN``) whose ``Authorization: Bearer`` token every
+    endpoint of the router takes instead of the login cookie, for a caller outside the browser (e.g. Agent-Orc); the
+    core then lets its paths past the cookie gate. None: the login cookie, like every page of AIfred."""
+
+    router: APIRouter
+    service_token: str | None = None
 
 
 @dataclass(frozen=True)
@@ -603,17 +617,17 @@ class BaseChannel(ABC):
         return True
 
     @property
-    def api_router(self) -> APIRouter | None:
-        """The HTTP endpoints only this channel serves (paths under ``/api``), None for none. The core mounts them
-        behind the channel's main switch: while it is off, every endpoint answers 409 (``api/app.mount_plugin_routers``).
-        Import the module that defines the routes inside the property, not at the plugin's import: that module imports
-        the API package, whose import mounts the routers."""
+    def api(self) -> PluginApi | None:
+        """The HTTP endpoints only this channel serves (``PluginApi``), None for none. Behind the caller's check they
+        answer 409 while the channel's main switch is off. Import the module that defines the routes inside the
+        property, not at the plugin's import: that module imports the API package, whose import mounts the routers."""
         return None
 
     def announce_rooms(self, target: str) -> list[str]:
-        """For a channel that ``speaks_in_rooms``: the rooms an announcement to ``target`` is spoken in right now (the
-        channel knows its rooms, its groups and its word for all of them); empty when it reaches none. A channel
-        that speaks in rooms must name them; any other is never asked."""
+        """For a channel that ``speaks_in_rooms``: the rooms an announcement to ``target`` is spoken in right now, only
+        those it reaches; empty when it reaches none. ``target`` as every caller writes it: empty or ``"*"`` for all
+        rooms, ``"@<group>"`` for a group, otherwise one room. A channel that speaks in rooms must name them; any
+        other is never asked."""
         raise NotImplementedError(f"channel {self.name} speaks in rooms but names none")
 
     @property

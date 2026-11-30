@@ -1,13 +1,19 @@
 """FastAPI app core: app instance, login-cookie middleware, global state access."""
 
 
+import re
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 
 from ..user_error import UserError
+
+if TYPE_CHECKING:
+    from ..plugin_base import PluginApi
 
 API_VERSION = "3.1.0"
 
@@ -57,14 +63,18 @@ async def _unreadable_request(_request: Request, error: RequestValidationError) 
 # Endpoints that belong to one plugin
 # ============================================================
 # Off means off: what only a plugin uses answers with its refusal (409, in the UI language) while it is switched off.
-# A plugin reports its endpoints itself (``api_router``: a property of every channel, an optional attribute of a tool
-# plugin); ``mount_plugin_routers`` (called by api/__init__.py once every core module has its routes) mounts each
-# behind the check of its plugin's switch. The routers below are the endpoints of tool plugins whose code still lives
-# in the core; their plugins report them as their ``api_router``.
+# A plugin reports its endpoints itself (``api``: a ``PluginApi``, a property of every channel, an optional attribute
+# of a tool plugin); ``mount_plugin_routers`` (called by api/__init__.py once every core module has its routes) mounts
+# each behind the caller's check and the check of its plugin's switch. The routers below are the endpoints of tool
+# plugins whose code still lives in the core; their plugins report them as their ``api``.
 
 vision_api = APIRouter()
 audio_player_api = APIRouter()
 narrator_api = APIRouter()
+
+# The paths of plugin endpoints that take their plugin's service token instead of the login cookie, as the plugins
+# report them (``PluginApi.service_token``): the cookie gate below lets them through, their token check is theirs.
+_plugin_token_paths: list[re.Pattern[str]] = []
 
 
 def _switch_check(require_on: Callable[[str], None], name: str) -> Callable[[], None]:
@@ -74,10 +84,40 @@ def _switch_check(require_on: Callable[[str], None], name: str) -> Callable[[], 
     return check
 
 
+def _token_check(service: str) -> Callable[[str | None], None]:
+    def check(authorization: str | None = Header(None)) -> None:
+        from ..auth import require_bearer_token
+
+        require_bearer_token(service, authorization)
+
+    return check
+
+
+def _mount(app: FastAPI, name: str, plugin: object, switch: Callable[[], None]) -> None:
+    """Mount the endpoints ``plugin`` reports, if any (``api``: a channel's property, a tool plugin's optional
+    attribute). Its token check (if it has one) runs before the switch, so a caller without the token learns nothing,
+    not even whether the plugin is on. A report that fails is logged and the plugin's endpoints are left out: one
+    broken plugin must not keep the API from starting (plugin atomicity)."""
+    from ..logging_utils import log_exception
+
+    try:
+        api: PluginApi | None = getattr(plugin, "api", None)
+    except Exception as exc:  # noqa: BLE001 — see the docstring: the others and the core start, logged
+        log_exception(f"API: the endpoints of plugin '{name}' are not mounted", exc)
+        return
+    if api is None:
+        return
+    checks = [Depends(switch)]
+    if api.service_token is not None:
+        checks.insert(0, Depends(_token_check(api.service_token)))
+        _plugin_token_paths.extend(route.path_regex for route in api.router.routes if isinstance(route, APIRoute))
+    app.include_router(api.router, dependencies=checks)
+
+
 def mount_plugin_routers(app: FastAPI) -> None:
-    """Mount on ``app`` the router every plugin reports (on or off: switched on later, it serves at once), each
-    behind the check that its plugin is on: a channel's main switch (``require_channel_on``), a tool plugin's marker
-    (``require_plugin_enabled``). The check runs before anything of the endpoint, its own token check included."""
+    """Mount on ``app`` the endpoints every plugin reports (on or off: switched on later, they serve at once), each
+    behind the caller's check (``PluginApi``) and then the check that its plugin is on: a channel's main switch
+    (``require_channel_on``), a tool plugin's marker (``require_plugin_enabled``)."""
     from ..plugin_registry import (
         all_channels,
         require_channel_on,
@@ -86,13 +126,9 @@ def mount_plugin_routers(app: FastAPI) -> None:
     )
 
     for name, channel in all_channels().items():
-        router = channel.api_router
-        if router is not None:
-            app.include_router(router, dependencies=[Depends(_switch_check(require_channel_on, name))])
+        _mount(app, name, channel, _switch_check(require_channel_on, name))
     for plugin in tool_plugins_on_or_off():
-        router = getattr(plugin, "api_router", None)
-        if router is not None:
-            app.include_router(router, dependencies=[Depends(_switch_check(require_plugin_enabled, plugin.name))])
+        _mount(app, plugin.name, plugin, _switch_check(require_plugin_enabled, plugin.name))
 
 
 # NOTE: CORS middleware is NOT added here (the page and the API share one origin).
@@ -108,14 +144,14 @@ def mount_plugin_routers(app: FastAPI) -> None:
 # cookie the web login sets (see AuthenticatedStaticFiles for the static
 # twin) — browser calls are same-origin and carry it automatically.
 #
-# Exempt: inject + webhook + announce (a plugin's) + tts + gpu (enforce their own service token
-# via require_service_token), the OAuth callback (arrives as a redirect
+# Exempt: inject + webhook + tts + gpu (enforce their own service token via require_service_token), the plugin
+# endpoints that take their plugin's service token (_plugin_token_paths), the OAuth callback (arrives as a redirect
 # from the provider, cookie not guaranteed), the Vue login and registration (they set the cookie; /auth/me
 # answers null without one) and the
 # Vue app shell under /app/ (code, colours, UI texts; no user data, the login form is part of it).
 
 _COOKIE_EXEMPT_PATHS = (
-    "/chat/inject", "/agent/trigger", "/audio/announce", "/audio/announce/rooms",
+    "/chat/inject", "/agent/trigger",
     "/tts/entries", "/gpu/holders", "/gpu/release", "/auth/login", "/auth/register", "/auth/me",
 )
 
@@ -132,6 +168,7 @@ async def _require_login_cookie(request: Request, call_next):
 
     exempt = (
         path in _COOKIE_EXEMPT_PATHS
+        or any(pattern.match(path) for pattern in _plugin_token_paths)
         or (path.startswith("/oauth/") and path.endswith("/callback"))
         or path.startswith("/app/")  # Vue app shell, loads before the login (app_shell.py)
     )

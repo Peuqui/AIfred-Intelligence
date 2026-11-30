@@ -204,7 +204,7 @@ async def plugins_form(name: str) -> PluginForm:
 
 @api_app.get("/plugins/{name}/status", response_model=list[FormStatus], tags=["Plugins"])
 async def plugins_status(name: str) -> list[FormStatus]:
-    """The plugin's read-only status lists as they are now (the pucks connected right now …), for the form's refresh
+    """The plugin's read-only status lists as they are now (the devices connected right now …), for the form's refresh
     button; 404 for a plugin without a settings form."""
     return await asyncio.to_thread(_status, name)
 

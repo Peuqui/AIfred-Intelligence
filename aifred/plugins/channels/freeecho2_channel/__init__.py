@@ -28,10 +28,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ....lib.envelope import AUDIO_TYPES
 from ....lib.plugin_base import (
     PORT_NUMBER,
     CredentialField,
     NumberRange,
+    PluginApi,
     SideChannel,
     StatusColumn,
     StatusTable,
@@ -56,12 +58,11 @@ from .alert_queue import (
     signal_playback_done,
 )
 from .connection import ConnectionMixin
+from .config import ANNOUNCE_SERVICE
 from .intercom import INTERCOM_CHANNEL, INTERCOM_EMOJI, INTERCOM_LABEL_KEY
 from .voice_routes import save_voice_route_rows, voice_route_rows
 
 if TYPE_CHECKING:
-    from fastapi import APIRouter
-
     from ....lib.envelope import InboundMessage
     from ....lib.function_calling import Tool
     from ....lib.plugin_base import PluginContext
@@ -106,11 +107,12 @@ class FreeEchoChannel(ConnectionMixin):
         return announce_rooms(target)
 
     @property
-    def api_router(self) -> APIRouter:
-        # The announce endpoints (Agent-Orc reads out through them); imported here, see BaseChannel.api_router.
+    def api(self) -> PluginApi:
+        # The announce endpoints: Agent-Orc reads out through them with the announce token, no login cookie.
+        # Imported here, not at the plugin's import (see BaseChannel.api).
         from .announce_api import router
 
-        return router
+        return PluginApi(router, service_token=ANNOUNCE_SERVICE)
 
     @property
     def always_reply(self) -> bool:
@@ -290,7 +292,7 @@ class FreeEchoChannel(ConnectionMixin):
             from ....lib.message_processor import announce_into_rooms, resolve_announce_targets
             from ....lib.tts_voices import Sender
 
-            if audio_type not in ("alarm", "notification"):
+            if audio_type not in AUDIO_TYPES:
                 # Geloggt statt still koerziert (Projekt-Regel) — tts_reply
                 # prüft dieselbe Whitelist beim Abspielen erneut.
                 self.channel_log(
@@ -323,7 +325,7 @@ class FreeEchoChannel(ConnectionMixin):
                 description=(
                     load_tool_description(__file__, "freeecho2_announce")
                 ),
-                parameters=load_tool_parameters(__file__, "freeecho2_announce"),
+                parameters=load_tool_parameters(__file__, "freeecho2_announce", enums={"audio_type": list(AUDIO_TYPES)}),
                 executor=_execute_announce,
             ),
         ]

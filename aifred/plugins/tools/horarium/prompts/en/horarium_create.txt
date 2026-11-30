@@ -9,7 +9,7 @@ CREATING A JOB (horarium_create), when the user plans something ("remind me", "e
    - "every 4 hours" → cron "0 */4 * * *"
    - "until Nov 30" / "only this week" → additionally end_date="YYYY-MM-DD" (that day still runs; calculate the actual date!); with a time end_date="YYYY-MM-DDTHH:MM". Without end_date the job runs without limit.
 2. Choose the delivery:
-   - The user wants the result via Telegram, Discord, email or read aloud on the Echo → delivery="announce" with channel="telegram", "discord", "email" or "freeecho2".
+   - The user wants the result through a channel (as a message, by email or read aloud in a room) → delivery="announce" with the channel from the list of the field channel.
    - Otherwise → delivery="review" (shows in the interface, default).
 3. For delivery="announce": recipient with the user's NAME (e.g. "Lord Helmchen"), not an ID — Horarium resolves the name itself. If the user names nobody, leave recipient out; then it goes to the user.
 4. The message is a PLAIN TEXT instruction (no code, no variables) to the model at execution time, and it describes ONLY the task, not the delivery. WRONG: "Write a prayer and send it via Telegram". RIGHT: "Write a short prayer."

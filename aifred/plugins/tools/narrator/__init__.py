@@ -16,15 +16,13 @@ import json
 import shutil
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from ....lib.function_calling import Tool
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, in_owner_context
-from ....lib.plugin_base import PluginContext, load_tool_description, load_tool_parameters
+from ....lib.plugin_base import PluginApi, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.tts_client import EngineRef, TTSSuiteError, new_run_id
 
-if TYPE_CHECKING:
-    from fastapi import APIRouter
 
 
 async def _choose_engine_and_voice(engine: str = "", voice: str = "") -> tuple[EngineRef, str, list[str]]:
@@ -42,7 +40,7 @@ async def _choose_engine_and_voice(engine: str = "", voice: str = "") -> tuple[E
         ValueError: no usable engine.
         TTSSuiteError: the service is not reachable or refuses.
     """
-    from ....lib.config import NARRATE_DEFAULT_VOICE, NARRATE_SPEECH_UNIT
+    from .config import NARRATE_DEFAULT_VOICE, NARRATE_SPEECH_UNIT
     from ....lib.settings import load_settings
     from ....lib.tts_client import get_tts_client
     from ....lib.tts_service import single_engine_ref
@@ -80,12 +78,12 @@ class NarratorPlugin:
     settings_event_name: str = "open_narrator_settings"
 
     @property
-    def api_router(self) -> APIRouter:
+    def api(self) -> PluginApi:
         # Its endpoints still live in the core (lib/api) until its code moves here; the core mounts them through this
-        # report like any plugin's, behind its switch (see ToolPlugin.api_router: imported here, not at load).
+        # report like any plugin's, behind the login cookie and its switch (see ToolPlugin: imported here, not at load).
         from ....lib.api.app import narrator_api
 
-        return narrator_api
+        return PluginApi(narrator_api)
 
     def is_available(self) -> bool:
         # The TTS service is part of the deployment; it starts the concrete
@@ -108,8 +106,7 @@ class NarratorPlugin:
                 TTS_AUDIO_DIR,
                 concatenate_wav_files,
             )
-            from ....lib.config import NARRATE_PARAGRAPH_PAUSE_MS, NARRATE_SPEECH_UNIT
-            from .config import NARRATE_CHUNK_LIMIT_CHARS
+            from .config import NARRATE_CHUNK_LIMIT_CHARS, NARRATE_PARAGRAPH_PAUSE_MS, NARRATE_SPEECH_UNIT
             from ....lib.debug_bus import debug
             from ....lib.speech_synthesis import store_reading_audio
             from ....lib.text_chunking import (

@@ -818,7 +818,7 @@ def transcribe_audio_auto(
     audio_path: str, language: str = "de", log_result: bool = True,
     diarize: bool = False, speech_span: bool = False,
 ) -> Transcription:
-    """Transcription as AIfred asks the service for it — SSOT for every caller (browser, Echo, files).
+    """Transcription as AIfred asks the service for it — SSOT for every caller (browser, channels, files).
 
     The device is ``auto``: the service walks its own list and takes the first entry that fits, a card
     only when there is room on it, else the CPU (Peuqui 07.11.2026: unloading the LLM for a dictation

@@ -231,6 +231,7 @@ async def process_inbound(message: InboundMessage) -> OutboundMessage | None:
     # GPU-Kollision auslösen, die das Gate verhindert.
     from .calibration_gate import is_calibration_active
     from .debug_bus import debug, session_scope
+    from .i18n import t
     from .plugin_registry import get_channel
     from .session_storage import get_session_title
     if is_calibration_active():
@@ -241,10 +242,8 @@ async def process_inbound(message: InboundMessage) -> OutboundMessage | None:
             channel=message.channel,
             channel_id=message.channel_id,
             recipient=message.sender,
-            text=(
-                "AIfred is currently calibrating GPU profiles and cannot "
-                "process requests. Please try again in a few minutes."
-            ),
+            # In the UI language, like the channel's name in its messages (channel_display_label).
+            text=t("calibration_channel_refusal"),
             # Marker für Kanäle mit eigenem Absage-Signal (ein lokaler Ton statt des Textes, siehe oben).
             # No session: the gate answers before any session is resolved.
             metadata={"calibration_gate": True, "session_id": None},
@@ -423,6 +422,7 @@ def _side_channel(channel: str) -> tuple[BaseChannel, SideChannel] | None:
 def channel_display_label(channel: str) -> str:
     """User-facing channel name in the UI language — push title, LLM context
     and the persisted "[Channel] Sender" chat header all use this."""
+    from .config import NON_PLUGIN_CHANNEL_EMOJIS
     from .i18n import t
     from .plugin_base import plugin_dir_of, plugin_display_name, plugin_i18n_text
     from .plugin_registry import get_channel as _get_ch
@@ -435,20 +435,26 @@ def channel_display_label(channel: str) -> str:
     if side is not None:
         owner, side_channel = side
         return plugin_i18n_text(plugin_dir_of(owner), side_channel.label_key, lang)
-    # A channel without a plugin (NON_PLUGIN_CHANNEL_EMOJIS) has its name in the UI texts: the scheduler's is
-    # "Horarium" (until 25.11.2026 the channel's code name showed, "Scheduler").
-    return t(f"channel_label_{channel}", lang=lang)
+    if channel in NON_PLUGIN_CHANNEL_EMOJIS:
+        # A channel without a plugin has its name in the UI texts: the scheduler's is "Horarium" (until 25.11.2026 the
+        # channel's code name showed, "Scheduler").
+        return t(f"channel_label_{channel}", lang=lang)
+    # A channel nobody names any more (its plugin is missing or does not import): its sessions stay, under its id.
+    return channel
 
 
 def channel_emoji(channel: str) -> str:
-    """Bubble emoji of a channel: the plugin's own, a plugin's side channel's, else NON_PLUGIN_CHANNEL_EMOJIS."""
+    """Bubble emoji of a channel: the plugin's own, a plugin's side channel's, else NON_PLUGIN_CHANNEL_EMOJIS; none
+    for a channel nobody names any more (its plugin is missing or does not import: its sessions stay listed)."""
     from .config import NON_PLUGIN_CHANNEL_EMOJIS
     from .plugin_registry import get_channel as _get_ch
     plugin = _get_ch(channel)
     if plugin is not None:
         return plugin.emoji
     side = _side_channel(channel)
-    return side[1].emoji if side is not None else NON_PLUGIN_CHANNEL_EMOJIS[channel]
+    if side is not None:
+        return side[1].emoji
+    return NON_PLUGIN_CHANNEL_EMOJIS.get(channel, "")
 
 
 def build_user_chat_content(message: InboundMessage) -> str:

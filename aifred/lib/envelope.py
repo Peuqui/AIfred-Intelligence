@@ -9,6 +9,11 @@ OutboundMessage — the channel plugin converts back to the native format.
 from dataclasses import dataclass, field
 from datetime import datetime
 
+# How urgent an announcement sounds (``OutboundMessage.metadata["audio_type"]``): the tone a channel that speaks in
+# rooms plays before it. The core's words: the alerts map their severity onto them (alert_bus), a job keeps one
+# (scheduler); every other channel ignores them.
+AUDIO_TYPES = ("notification", "alarm")
+
 
 @dataclass
 class InboundMessage:
@@ -28,8 +33,8 @@ class InboundMessage:
 
 @dataclass(frozen=True)
 class ReplyPart:
-    """One speaker's part of what goes out, for a channel that speaks (FreeEcho.2): each part in its
-    speaker's voice, what was spoken onto its bubble."""
+    """One speaker's part of what goes out, for a channel that speaks: each part in its speaker's voice, what was
+    spoken onto its bubble."""
 
     agent: str                 # whose voice
     text: str

@@ -18,8 +18,8 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from .tts_client import EngineRef
 
-# The voice owner of everything no agent sends (the announce API, intercom messages and their feedback, camera and
-# system alerts, what a voice route reports back), the row "Announcements" of the audio page, saved in
+# The voice owner of everything no agent sends (announcements from outside, a channel's messages between rooms and
+# their feedback, camera and system alerts, what a voice route reports back), the row "Announcements" of the audio page, saved in
 # ``tts_agent_voices_per_engine`` like an agent's voice. A hyphen is no part of an agent id
 # (``AGENT_ID_PATTERN``), so no agent can ever be this owner. Without an entry of its own on an engine
 # it speaks in AIfred's voice there: the documented default of the setting (``configured_voice``).
@@ -29,8 +29,8 @@ ANNOUNCE_VOICE = "announce-voice"
 @dataclass(frozen=True)
 class Sender:
     """Who an announcement or a channel's bubble comes from: ``name`` is the sender's name, ``agent`` the agent that
-    is the sender (None: no agent, e.g. the announce API, an intercom feedback or a camera alert).
-    The voice belongs to the sender: this is the one place that turns a sender into a voice, for what a puck speaks
+    is the sender (None: no agent, e.g. an announcement from outside, a channel's feedback or a camera alert).
+    The voice belongs to the sender: this is the one place that turns a sender into a voice, for what a device speaks
     and for what the browser reads again (the bubble keeps ``voice``)."""
 
     name: str

@@ -355,10 +355,6 @@ BACKEND_LABELS = {
 # TTS-Suite service's business (``aifred/lib/tts_service.py``); AIfred only
 # keeps its own list of engines to use and the per-engine toggles.
 
-# narrate_file: fallback voice when the caller does not pass one.
-# Must match a reference voice of the TTS service (its shared voices folder).
-NARRATE_DEFAULT_VOICE = "AIfred"
-
 # Per-agent TTS language override — the user can pin an agent to a
 # specific synthesis language (so e.g. "Sokrates always speaks English
 # with a German accent" works as a stylistic choice). "auto" = detected
@@ -1371,11 +1367,6 @@ VISION_REMOTE_HOSTS = os.environ.get("VISION_REMOTE_HOSTS", "[]")
 VISION_REMOTE_HEALTH_TIMEOUT_S = 0.5
 # The reason a hold set from the status bar carries on that machine's GPU-Orc (its log, the TTS-Suite).
 VISION_REMOTE_HOLD_REASON = "held from AIfred's status bar"
-# The narrator chunks its text itself (its NARRATE_CHUNK_LIMIT_CHARS), so the service gets each
-# chunk whole: one audio per chunk, as the engine takes it.
-NARRATE_SPEECH_UNIT = "whole"
-# No pause markers for the narrator: it concatenates the audio of the chunks itself.
-NARRATE_PARAGRAPH_PAUSE_MS = 0
 
 # The entry of AIfred's TTS list that stands for the browser's own voice (Web Speech API on the
 # user's device; the service cannot speak with it) and the unit it reads in when the user chose none.

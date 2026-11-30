@@ -9,7 +9,7 @@ JOB ANLEGEN (horarium_create), wenn der Benutzer etwas plant ("erinnere mich", "
    - "alle 4 Stunden" → cron "0 */4 * * *"
    - "bis zum 30.11." / "nur diese Woche" → zusätzlich end_date="YYYY-MM-DD" (der Tag zählt noch mit, konkretes Datum berechnen!); mit Uhrzeit end_date="YYYY-MM-DDTHH:MM". Ohne end_date läuft der Job unbegrenzt.
 2. Zustellung wählen:
-   - Benutzer will das Ergebnis per Telegram, Discord, E-Mail oder vorgelesen auf dem Echo → delivery="announce" mit channel="telegram", "discord", "email" bzw. "freeecho2".
+   - Benutzer will das Ergebnis über einen Kanal (als Nachricht, per E-Mail oder in einem Raum vorgelesen) → delivery="announce" mit dem Kanal aus der Liste beim Feld channel.
    - Sonst → delivery="review" (erscheint in der Oberfläche, Standard).
 3. Bei delivery="announce": recipient mit dem NAMEN des Benutzers (z. B. "Lord Helmchen"), keine ID — das Horarium löst den Namen selbst auf. Nennt der Benutzer niemanden, lass recipient weg; dann geht es an den Benutzer.
 4. Die message ist eine Anweisung in KLARTEXT (kein Code, keine Variablen) an das Modell zur Ausführungszeit, und sie beschreibt NUR die Aufgabe, nicht die Zustellung. FALSCH: "Schreibe ein Gebet und sende es per Telegram". RICHTIG: "Schreibe ein kurzes Gebet."

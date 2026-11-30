@@ -13,8 +13,15 @@ from typing import Any
 
 from ....lib.function_calling import Tool
 from ....lib.security import JOB_DEFAULT_TIER, TIER_ADMIN, TIER_READONLY, TIER_WRITE_DATA
-from ....lib.plugin_base import BackgroundPart, PluginContext, load_tool_description, load_tool_parameters
-from ....lib.scheduler import DELIVERY_MODES, SCHEDULE_TYPES
+from ....lib.envelope import AUDIO_TYPES
+from ....lib.plugin_base import (
+    BackgroundPart,
+    PluginContext,
+    load_tool_description,
+    load_tool_parameters,
+    plugin_display_name,
+)
+from ....lib.scheduler import DELIVERY_MODES, SCHEDULE_TYPES, delivery_channels
 from ....lib.task_plan import (
     TaskPlan,
     parts_with_added,
@@ -23,6 +30,10 @@ from ....lib.task_plan import (
     plan_parameters_schema,
 )
 from ....lib.user_error import Invalid
+
+# The tool schemas are English, read by the model like every tool description (load_tool_parameters): the names of the
+# channels in them too.
+CHANNEL_LIST_LANGUAGE = "en"
 
 
 async def _not_chosen_by_owner(recipient: str, webhook_url: str, ctx: PluginContext) -> str:
@@ -81,12 +92,27 @@ class HorariumPlugin:
         return json.dumps({"error": str(problem)}) if problem else None
 
     @staticmethod
+    def _channel_choice() -> str:
+        """The channels a job can deliver on right now, for the model: ``name (label)``, and whether it speaks in rooms
+        (the core names no channel; the list comes from the channels switched on). Escaped for the JSON text of the
+        params file it is put into."""
+        from ....lib.message_processor import announces_in_rooms
+
+        choices = [
+            f"{name} ({plugin_display_name(channel, CHANNEL_LIST_LANGUAGE)}{', spoken in rooms' if announces_in_rooms(name) else ''})"
+            for name, channel in delivery_channels()
+        ]
+        return json.dumps(", ".join(choices) or "none is switched on")[1:-1]
+
+    @staticmethod
     def _parameters(tool_name: str) -> dict[str, Any]:
         """The tool's schema from its params file, plus the plan fields from the one description every tool with a plan
         shares (lib/task_plan.py). In update they replace what the job has; the part operations take one part as
         the plan describes it."""
         schema = load_tool_parameters(
-            __file__, tool_name, enums={"schedule_type": list(SCHEDULE_TYPES), "delivery": list(DELIVERY_MODES)},
+            __file__, tool_name,
+            enums={"schedule_type": list(SCHEDULE_TYPES), "delivery": list(DELIVERY_MODES), "audio_type": list(AUDIO_TYPES)},
+            values={"channels": HorariumPlugin._channel_choice()},
         )
         plan = plan_parameters_schema()
         properties = schema["properties"]

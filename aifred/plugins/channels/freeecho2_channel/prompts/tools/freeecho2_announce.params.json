@@ -11,10 +11,7 @@
     },
     "audio_type": {
       "type": "string",
-      "enum": [
-        "notification",
-        "alarm"
-      ],
+      "enum": [],
       "description": "'notification' = gentle chime (info, default); 'alarm' = urgent chime + LED (stranger, intrusion, time-critical)."
     }
   },

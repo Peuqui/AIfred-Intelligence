@@ -178,7 +178,7 @@ service's own web interface.
 ## Announcement Without an LLM: `POST /api/audio/announce`
 
 [`announce_api.py`](../../../aifred/plugins/channels/freeecho2_channel/announce_api.py) of the FreeEcho.2 channel
-(its `api_router`, 409 while the channel is off) reads a finished text aloud in a FreeEcho.2 room (caller e.g. Agent-Orc). Same delivery path as the proactive alerts:
+(its `api`: a `PluginApi` with the token `announce`; first the token, then 409 while the channel is off) reads a finished text aloud in a FreeEcho.2 room (caller e.g. Agent-Orc). Same delivery path as the proactive alerts:
 `announce_to_channel` → TTS of the Echo plugin → alert queue; announcements of one room play one
 after the other and a running announcement is not interrupted.
 

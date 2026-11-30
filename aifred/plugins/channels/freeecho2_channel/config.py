@@ -7,6 +7,8 @@ import os
 FREEECHO2_PAUSE_ACK_TIMEOUT_SEC = float(os.environ.get("FREEECHO2_PAUSE_ACK_TIMEOUT_SEC", "3"))
 # POST /api/audio/announce mit mehreren Absätzen (texts): Standardpause dazwischen in ms.
 ANNOUNCE_PAUSE_MS = int(os.environ.get("ANNOUNCE_PAUSE_MS", "1000"))
+# Der Dienst im Credential-Broker, dessen Token die Ansage-Endpunkte schützt (ANNOUNCE_API_TOKEN in .env).
+ANNOUNCE_SERVICE = "announce"
 # Durchsage zwischen Pucks (Wake-Agent "intercom"): so lange nach einer Durchsage gilt „Antwort“ als Antwort an den
 # Absender (Minuten), und so ähnlich muss ein gesprochener Raumname dem Raum mindestens klingen (0 bis 1).
 # Plugin-Einstellungen des FreeEcho.2-Kanals; leer = diese Werte.

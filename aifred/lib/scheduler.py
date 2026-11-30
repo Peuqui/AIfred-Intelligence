@@ -31,6 +31,7 @@ from .config import (
     SCHEDULER_WEBHOOK_TIMEOUT_SECONDS,
 )
 from .cron import next_cron_run
+from .envelope import AUDIO_TYPES
 from .i18n import t
 from .logging_utils import log_exception, log_message
 from .security import JOB_DEFAULT_TIER
@@ -40,14 +41,12 @@ from .user_error import Invalid
 
 if TYPE_CHECKING:
     from .plan_engine import PartDone
+    from .plugin_base import BaseChannel
 
 # What a job can be: one truth for the agents' scheduler tool (its JSON-schema enums), the jobs page
 # (the SQLite CHECK in _ensure_schema stays as the database's own limit).
 SCHEDULE_TYPES = ("cron", "interval", "once")
 DELIVERY_MODES = ("review", "announce", "webhook")
-# How urgent an announcement in rooms sounds (the tone before it): the core's words, as the alerts map their severity
-# onto them (alert_bus); a channel that speaks in rooms plays its tone for each, every other channel ignores them.
-AUDIO_TYPES = ("notification", "alarm")
 # Cron templates: (i18n key, minute, hour, day of month, month, day of week).
 CRON_PRESETS: tuple[tuple[str, str, str, str, str, str], ...] = (
     ("sched_preset_hourly", "0", "*", "*", "*", "*"),
@@ -1026,7 +1025,7 @@ async def _deliver_result(job: Job, response_text: str, session_id: str) -> None
 
     Modes (logging always happens regardless of mode):
     - "review":   Write to session + notification (user reviews in UI, default)
-    - "announce": Send to a channel (discord, telegram, email)
+    - "announce": Send to a channel (to a recipient, or spoken in rooms)
     - "webhook":  HTTP POST to an external URL
     """
     delivery = job.payload.get("delivery", "review")
@@ -1040,6 +1039,14 @@ async def _deliver_result(job: Job, response_text: str, session_id: str) -> None
         await _deliver_announce(job, response_text, session_id)
     elif delivery == "webhook":
         await _deliver_webhook(job, response_text)
+
+
+def delivery_channels() -> list[tuple[str, BaseChannel]]:
+    """The channels a job can deliver on, by name: those switched on (``plugin_registry.on_channels``). One list for
+    the jobs page and the agents' tool."""
+    from .plugin_registry import on_channels
+
+    return sorted(on_channels().items())
 
 
 def _delivery_channel(job: Job) -> str:

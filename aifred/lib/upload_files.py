@@ -36,7 +36,7 @@ UPLOAD_FOLDERS = (
     UploadFolder("/_upload/html_preview", "html_preview", "html_preview", False),
     # Results of interactive code execution.
     UploadFolder("/_upload/sandbox_output", "sandbox_output", "sandbox_output", True),
-    # Segments of a reading (24 h cleanup). The Echo reads them from disk, not through this path.
+    # Segments of a reading (24 h cleanup). A speaking channel reads them from disk, not through this path.
     UploadFolder("/_upload/tts_audio", "tts_audio", "tts_audio", True),
     # The audio a bubble keeps (replay); deleted with its session.
     UploadFolder("/_upload/audio", "audio", "session_audio", True),

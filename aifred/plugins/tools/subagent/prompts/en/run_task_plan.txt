@@ -12,4 +12,4 @@ HOW TO BUILD THE PLAN:
 - "columns" only for values that are compared (prices, amounts), otherwise leave them out.
 - In your answer, summarise the result; the user sees the parts' transcripts in the chat bubble.
 - If the same plan is to run regularly afterwards, store it unchanged (frame, parts, columns) as a job with horarium_create, if that tool is available.
-- A long job over voice (FreeEcho): say briefly that it will take a while and have the result delivered to a channel with horarium_create (once, now).
+- A long job over voice (a channel that speaks): say briefly that it will take a while and have the result delivered to a channel with horarium_create (once, now).

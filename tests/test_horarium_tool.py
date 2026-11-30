@@ -212,11 +212,17 @@ class TestFixedText:
         job_id = self._create(plugin, ctx)["job_id"]
         assert json.loads(_run(update.executor(job_id=job_id, fixed_text=True)))["error"] == NEEDS_A_CHANNEL
 
-    def test_the_tool_names_the_pucks_and_all_rooms(self, plugin, ctx):
+    def test_the_tool_names_the_channels_switched_on_and_all_rooms(self, plugin, ctx, channels_on):
+        """The channel list comes from the channels switched on (the Horarium names none itself); one that speaks in
+        rooms is marked, and the recipient says how to reach all rooms."""
+        channels_on("freeecho2")
         tool = next(t for t in plugin.get_tools(ctx) if t.name == "horarium_create")
         parameters = tool.parameters["properties"]
-        assert "freeecho2" in parameters["channel"]["description"]
+        assert parameters["channel"]["description"].endswith(": freeecho2 (FreeEcho.2, spoken in rooms)")
         assert "'*'" in parameters["recipient"]["description"]
+        channels_on()
+        tool = next(t for t in plugin.get_tools(ctx) if t.name == "horarium_create")
+        assert "freeecho2" not in tool.parameters["properties"]["channel"]["description"]
 
 
 class TestSchedulerList:

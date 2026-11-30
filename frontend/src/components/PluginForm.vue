@@ -4,7 +4,7 @@
 // sign-in page opens in a new tab, the form then asks every few seconds whether the connection has come.
 // A plugin's table setting (several rows kept in a file of the plugin's own) is a table below the fields: rows can be
 // added, edited and deleted, and Save sends them with the values; the plugin refuses a wrong row with the reason,
-// which stays on the form. A plugin's read-only status list (the pucks connected now) shows above the buttons and is read
+// which stays on the form. A plugin's read-only status list (the devices connected now) shows above the buttons and is read
 // again by its refresh button. A field that is no credential tells the browser not to fill it (autocomplete off; a
 // secret: new-password), or its password manager writes the login's user name into the first text field before it.
 import { CircleCheck, Lightbulb, RefreshCw, TriangleAlert } from "lucide-vue-next";

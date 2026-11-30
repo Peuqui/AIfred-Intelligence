@@ -182,7 +182,7 @@ Dienst bei Bedarf und per Hand in seiner eigenen Weboberfläche.
 ## Ansage ohne LLM: `POST /api/audio/announce`
 
 [`announce_api.py`](../../../aifred/plugins/channels/freeecho2_channel/announce_api.py) des FreeEcho.2-Kanals
-(sein `api_router`, bei abgeschaltetem Kanal 409) liest einen fertigen Text in einem FreeEcho.2-Raum vor (Aufrufer z. B. Agent-Orc). Derselbe Zustellweg wie die proaktiven
+(sein `api`: `PluginApi` mit dem Token `announce`; erst das Token, dann bei abgeschaltetem Kanal 409) liest einen fertigen Text in einem FreeEcho.2-Raum vor (Aufrufer z. B. Agent-Orc). Derselbe Zustellweg wie die proaktiven
 Alarme: `announce_to_channel` → TTS des Echo-Plugins → Alarm-Warteschlange; Ansagen eines Raums
 laufen nacheinander, eine laufende Ansage wird nicht unterbrochen.
 

@@ -1,7 +1,7 @@
 """The one place that moves a session's read mark and tells the open tabs.
 
 Two ways lead here: the browser says it has read a bubble (``POST /api/sessions/{id}/read``), and a
-speaking device has played an announcement to its end (FreeEcho.2 alert queue): what was heard is read.
+speaking device has played an announcement to its end (the playback of a channel that speaks): what was heard is read.
 """
 
 from __future__ import annotations

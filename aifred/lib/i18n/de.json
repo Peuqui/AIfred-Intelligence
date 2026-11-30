@@ -681,6 +681,7 @@
   "calibration_hybrid_label": "Hybrid",
   "calibration_hybrid_tooltip": "Hybrid-Modus erlauben (Layer auf CPU auslagern, wenn das Modell nicht in den GPU-VRAM passt). Standardmäßig aus — Hybrid-Inferenz ist deutlich langsamer und die Calibration selbst dauert sehr lang. Anschalten nur für Modelle, die größer als der gesamte GPU-VRAM sind.",
   "calibration_already_done": "bereits kalibriert",
+  "calibration_channel_refusal": "AIfred kalibriert gerade die Grafikkarten und kann keine Anfragen bearbeiten. Bitte in ein paar Minuten noch einmal versuchen.",
   "calibration_matrix_no_vlm": "Kein VLM",
   "calibration_matrix_no_tts": "Kein TTS",
   "calibration_dot_done": "Betriebspunkt für das Haupt-LLM vorhanden (diese Hardware)",

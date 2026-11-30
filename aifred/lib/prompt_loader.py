@@ -476,7 +476,7 @@ def load_multi_agent_roles(seats: dict[str, str], lang: str | None = None, roles
 
 def _renders_markdown(answer_channel: str) -> bool:
     """The answer, arriving on ``answer_channel``, is shown as Markdown (browser, text channels, a job's review) — not
-    spoken or shown as plain text (a channel with ``markdown_output = False``: the Echo puck, Telegram)."""
+    spoken or shown as plain text (a channel with ``markdown_output = False``)."""
     from .plugin_registry import get_channel
 
     channel = get_channel(answer_channel)

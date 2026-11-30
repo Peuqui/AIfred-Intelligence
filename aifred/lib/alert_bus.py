@@ -448,12 +448,10 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
         except OSError as e:  # the session file
             logger.warning("alert: session title failed: %s", e)
 
-    # Severity → Audio-Type-Tupel fuer Sinks die einen lokalen Sound vor
-    # der Nachricht abspielen koennen (FreeEcho.2: alarm_wav vs.
-    # notification_wav). ``critical``/``warning`` (z.B. unbekannte Person)
-    # triggern den auffaelligen alarm-Sound, ``info`` (z.B. bekannte Person)
-    # den sanften notification-Sound. Andere Sinks (Telegram, Email, …)
-    # ignorieren das Feld stillschweigend.
+    # Severity → Audio-Type (envelope.AUDIO_TYPES) für Sinks, die vor der Nachricht einen eigenen Ton spielen
+    # (ein Kanal, der in Räumen spricht). ``critical``/``warning`` (z. B. unbekannte Person) bekommen den
+    # auffälligen Alarm-Ton, ``info`` (z. B. bekannte Person) den sanften Hinweiston. Andere Sinks ignorieren
+    # das Feld.
     audio_type = "alarm" if ev.severity in ("critical", "warning") else "notification"
     sink_metadata: dict[str, Any] = {
         "audio_type": audio_type,
@@ -470,10 +468,10 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
     if ev.media_album:
         sink_metadata["media_album"] = ev.media_album
 
-    # Sink-Format: "channel" oder "channel:ziel". ziel ist kanalspezifisch —
-    # fuer freeecho2 ein room, "@gruppe" oder "*" (Broadcast). Die Expansion
-    # auf konkrete Empfaenger macht resolve_announce_targets serverseitig;
-    # pro Empfaenger genau ein announce_to_channel (SSoT, kein Parallelpfad).
+    # Sink-Format: "channel" oder "channel:ziel". ziel ist kanalspezifisch — für einen Kanal, der in Räumen
+    # spricht, ein Raum, "@gruppe" oder "*" (alle; BaseChannel.announce_rooms). Die Expansion auf konkrete
+    # Empfänger macht resolve_announce_targets serverseitig; pro Empfänger genau ein announce_to_channel (SSoT,
+    # kein Parallelpfad).
     # The alert's session (recorded above): threading channels register it, so
     # an answer to the alert mail returns to that session.
     from .routing_table import routing_table

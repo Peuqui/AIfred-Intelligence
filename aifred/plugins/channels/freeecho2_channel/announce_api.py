@@ -4,19 +4,19 @@ For callers that already have the text (e.g. Agent-Orc reading out an agent's
 answer). The text goes through the same delivery path as the proactive alerts
 (announce_to_channel → TTS of this plugin → alert queue), so a running
 announcement is not interrupted: items of one room play one after the other.
-Token-guarded like inject/webhook, with ``Authorization: Bearer``.
+Token-guarded like inject/webhook, with ``Authorization: Bearer`` (the announce token, ``ANNOUNCE_SERVICE``).
 
-Mounted by the core through ``FreeEchoChannel.api_router`` behind the channel's main switch (409 while it is off).
-Imported only from there: this module imports the API package, whose import mounts the plugin routers.
+Mounted by the core through ``FreeEchoChannel.api``: the core checks the token, then the channel's main switch (409
+while it is off), then the endpoint runs. Imported only from there: this module imports the API package, whose import
+mounts the plugin routers.
 """
 
 from typing import Annotated
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
 
 from ....lib.api.schemas import CallerName
-from ....lib.auth import require_bearer_token
 from ....lib.logging_utils import log_message
 from ....lib.message_processor import announce_into_rooms
 from ....lib.tts_voices import Sender
@@ -77,17 +77,15 @@ class AnnounceResponse(BaseModel):
 
 
 @router.get("/audio/announce/rooms", response_model=AnnounceRoomsResponse, tags=["Audio"])
-async def announce_rooms_endpoint(authorization: str | None = Header(None)) -> dict[str, list[str]]:
+async def announce_rooms_endpoint() -> dict[str, list[str]]:
     """The FreeEcho.2 rooms connected right now — the valid values of ``room``; 409 while the channel is off."""
-    require_bearer_token("announce", authorization)
     return {"rooms": announce_rooms("*")}
 
 
 @router.post("/audio/announce", response_model=AnnounceResponse, tags=["Audio"])
-async def announce(request: AnnounceRequest, authorization: str | None = Header(None)) -> dict[str, object]:
+async def announce(request: AnnounceRequest) -> dict[str, object]:
     """Read the text (or the paragraphs of ``texts`` as ONE announcement) aloud in ``room``
     (404 for an unknown or not connected room or an unknown ``route``, 409 while the channel is off)."""
-    require_bearer_token("announce", authorization)
     paragraphs = request.paragraphs
     rooms = announce_rooms(request.room)
     if not rooms:

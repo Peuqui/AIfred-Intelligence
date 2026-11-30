@@ -1,7 +1,7 @@
 """Prozessweites Kalibrier-Gate — SSoT für „GPUs gehören gerade der Kalibrierung".
 
 Die Inferenz-Einstiege laufen teils in eigenen Event-Loops (Message Hub:
-E-Mail/Telegram/Discord/Puck/Scheduler) und sehen keinen Zustand einer
+jeder Kanal, Horarium) und sehen keinen Zustand einer
 Browser-Sitzung; die Kalibrierung ist ein Hintergrundlauf, der auch im
 Browser keinen Lock hält, der Requests zufällig blockiert hätte. Ohne dieses Gate startet ein Chat-Request
 mitten in der Kalibrierung llama-swap neu und lädt ein Modell auf die

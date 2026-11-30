@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ....lib.envelope import AUDIO_TYPES
 from ....lib.plugin_base import BaseChannel
 from ....lib.read_mark import BubbleRef, mark_heard
 from ....lib.speech_synthesis import start_speech_stream
@@ -130,7 +131,7 @@ class TtsReplyMixin(BaseChannel):
                 audio_type = str(
                     outbound.metadata.get("audio_type") or "notification"
                 )
-                if audio_type not in ("alarm", "notification"):
+                if audio_type not in AUDIO_TYPES:
                     self.channel_log(
                         f"[FreeEcho.2 {room}] unknown audio_type "
                         f"{audio_type!r} — falling back to notification",

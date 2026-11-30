@@ -274,7 +274,7 @@ class TurnContext:
 
 
 def answer_channel(source: str, origin: TurnOrigin | None) -> str:
-    """Where the turn's answer arrives: a job's delivery channel (read aloud on the pucks, say), else the
+    """Where the turn's answer arrives: a job's delivery channel (read aloud in rooms, say), else the
     message's."""
     from .security import DELIVERY_CHANNEL_KEY
 

@@ -1,8 +1,8 @@
 """Pipeline registry — single source of truth for active inference pipelines.
 
 Tracks the currently running ``asyncio.Task`` per session so that an external
-stop command (FreeEcho.2 wake-word ``_stop``, browser stop button, future Discord
-``/stop``-slash, …) can cancel the pipeline cleanly.
+stop command (a speaking channel's stop word, the browser's stop button, a chat
+command, …) can cancel the pipeline cleanly.
 
 Design notes
 ------------
@@ -15,9 +15,9 @@ Design notes
 
 Limitations
 -----------
-* Audio buffers already streamed to the FreeEcho.2/Browser cannot be revoked from
-  here — that's the device's job. The FreeEcho.2 plugin instance handles its local
-  buffer drain on its side; this server-side function only stops generating
+* Audio buffers already streamed to a device or the browser cannot be revoked from
+  here — that's the device's job. A speaking channel handles its local buffer drain
+  on its side; this server-side function only stops generating
   *new* output.
 """
 

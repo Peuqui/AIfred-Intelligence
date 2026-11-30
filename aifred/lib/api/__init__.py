@@ -29,7 +29,7 @@ Endpoints (all prefixed with /api):
 Package layout: app.py holds the FastAPI app + middleware; the router
 modules below register their endpoints on import (same registration
 order as the former single-file api.py). The endpoints of a plugin are the
-plugin's (``api_router``), mounted after them by ``mount_plugin_routers``.
+plugin's (``api``), mounted after them by ``mount_plugin_routers``.
 """
 
 from .app import API_VERSION, api_app, mount_plugin_routers
