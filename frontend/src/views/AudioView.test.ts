@@ -83,14 +83,12 @@ test("speech input: the recognition choice and edit-first are here and change th
   expect(settings.change).toHaveBeenLastCalledWith({ show_transcription: true });
 });
 
-test("a visible pointer sends to the plugin settings for the puck's wake words and voice routes", async () => {
+test("the core page points to no plugin: no text and no link about the puck's settings (core → plugin is forbidden)", async () => {
   usePlugins().overview = overview(false);
   const wrapper = mountPage();
   await flushPromises();
-  const pointer = wrapper.find("p.puck");
-  expect(pointer.text()).toContain("speech_input_puck_pointer");
-  expect(pointer.text()).toContain("speech_input_puck_where");
-  expect(pointer.find("a").attributes("href")).toBe("/settings");   // the plugin list is on the settings page; there is no deeper target
+  expect(wrapper.text()).not.toContain("speech_input_puck");
+  expect(wrapper.find('a[href="/settings"]').exists()).toBe(false);
 });
 
 test("announcements: no row and no request while the Echo channel is off; on: the row with AIfred's voice as the default", async () => {

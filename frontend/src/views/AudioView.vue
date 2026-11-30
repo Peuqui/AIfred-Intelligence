@@ -8,7 +8,6 @@
 // list shows from the settings and says why.
 import { BookOpen, ChevronDown, ChevronUp, CircleCheck, FolderOpen, Megaphone, Mic, RefreshCw, TriangleAlert } from "lucide-vue-next";
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
-import { RouterLink } from "vue-router";
 import { ApiError, api } from "../api/client";
 import type { AgentSpeech, AnnounceVoice, NarratorVoice, SpeechChoices, SpeechList, SpeechRecognition } from "../api/types";
 import { t } from "../i18n";
@@ -273,11 +272,6 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
         <span v-else class="error">{{ t("stt_unavailable") }}</span>
       </div>
       <p class="hint">{{ t("stt_suite_hint") }}</p>
-      <p class="hint puck">
-        {{ t("speech_input_puck_pointer") }}
-        <RouterLink to="/settings">{{ t("speech_input_puck_link") }}</RouterLink>
-        {{ t("speech_input_puck_where") }}
-      </p>
     </section>
 
     <AudioSources />
