@@ -138,10 +138,10 @@ expose AIfred to the internet (see [Deployment → Access the web UI](deployment
 
 | Endpoint | Method | Description |
 |---|---|---|
-| `/api/audio/announce` | POST | Read a ready-made text aloud in a room. Body: `room` (room name, `@group` or `*`), `text` OR `texts` (several paragraphs as ONE announcement, optional `pause_ms`), `speaker` (required: the speaker's name). 404 for an unknown room, 502 if it cannot be delivered. No length limit |
+| `/api/audio/announce` | POST | Read a ready-made text aloud in a room. Body: `room` (room name, `@group` or `*`), `text` OR `texts` (several paragraphs as ONE announcement, optional `pause_ms`), `speaker` (required: the speaker's name), `route` (optional: name of a voice route, the announcement is then kept in that route's session of the room). 404 for an unknown room or voice route, 502 if it cannot be delivered. No length limit |
 | `/api/audio/announce/rooms` | GET | The rooms connected right now (valid values of `room`) |
 
-The announcement appears in the room's session as `🎤 FreeEcho.2 · <speaker>`; the model sees it as
+The announcement appears in the room's session (with `route`: in the route's session of that room) as `🎤 FreeEcho.2 · <speaker>`; the model sees it as
 "message from <speaker>".
 
 ### Calls made by AIfred

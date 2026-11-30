@@ -8,6 +8,7 @@ from starlette.testclient import TestClient
 from aifred.lib.api import announce
 from aifred.lib.api.app import api_app
 from aifred.lib.read_mark import BubbleRef
+from aifred.plugins.channels.freeecho2_channel import voice_routes
 
 TOKEN = "test-announce-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -28,8 +29,8 @@ def client(monkeypatch: pytest.MonkeyPatch, channels_on: Callable[..., None]) ->
         order.append("announce")
         return True
 
-    def fake_record(channel, room, title, text, *, speaker):
-        recorded.append((channel, room, title, text, speaker))
+    def fake_record(channel, room, title, text, *, speaker, voice_route):
+        recorded.append((channel, room, title, text, speaker, voice_route))
         order.append("record")
         return BubbleRef(f"session-{room}", f"t-{room}")
 
@@ -37,6 +38,7 @@ def client(monkeypatch: pytest.MonkeyPatch, channels_on: Callable[..., None]) ->
     from aifred.lib import message_processor
     monkeypatch.setattr(message_processor, "announce_to_channel", fake_announce)
     monkeypatch.setattr(message_processor, "record_autonomous_turn", fake_record)
+    monkeypatch.setattr(voice_routes, "load_voice_routes", lambda: {"orc": {"url": "http://x"}})
     test_client = TestClient(api_app)
     test_client.delivered = delivered  # type: ignore[attr-defined]
     test_client.recorded = recorded  # type: ignore[attr-defined]
@@ -86,10 +88,28 @@ def test_the_announcement_is_documented_in_the_rooms_session(client: TestClient)
     _post(client, texts=["Erster Absatz.", "Zweiter."], speaker="Whisper")
     assert client.recorded == [  # type: ignore[attr-defined]
         # Bubble: Sprecher nur in der Kopfzeile; das Modell sieht „Nachricht von <Sprecher>“
-        ("freeecho2", "wohnzimmer", "Whisper", "Erster Absatz.\n\nZweiter.", "Whisper"),
+        ("freeecho2", "wohnzimmer", "Whisper", "Erster Absatz.\n\nZweiter.", "Whisper", None),  # None: the room's own
     ]
     # the bubble first, so a short announcement cannot be spoken before it exists
     assert client.order == ["record", "announce"]  # type: ignore[attr-defined]
+
+
+def test_an_announcement_with_a_route_is_documented_in_that_routes_session(client: TestClient) -> None:
+    response = _post(client, text="Hallo", route="orc", speaker="Hal")
+    assert response.status_code == 200
+    assert client.recorded == [("freeecho2", "wohnzimmer", "Hal", "Hallo", "Hal", "orc")]  # type: ignore[attr-defined]
+    assert len(client.delivered) == 1  # type: ignore[attr-defined]
+
+
+def test_an_unknown_route_is_404_with_its_name_and_nothing_is_recorded_or_spoken(client: TestClient) -> None:
+    response = _post(client, text="Hallo", route="gibtsnicht")
+    assert response.status_code == 404
+    assert "gibtsnicht" in response.json()["detail"]
+    assert client.recorded == [] and client.delivered == []  # type: ignore[attr-defined]
+
+
+def test_an_empty_route_name_is_refused(client: TestClient) -> None:
+    assert _post(client, text="Hallo", route="").status_code == 422
 
 
 def test_an_announcement_without_speaker_is_refused(client: TestClient) -> None:

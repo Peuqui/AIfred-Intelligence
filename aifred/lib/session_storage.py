@@ -391,7 +391,7 @@ def mark_read_until(session_id: str, timestamp: str) -> bool:
         return True
 
 
-def create_empty_session(session_id: str, owner: str, channel: str = "") -> bool:
+def create_empty_session(session_id: str, owner: str, channel: str = "", title: str = "") -> bool:
     """
     Create an empty session file for a new device.
 
@@ -408,6 +408,7 @@ def create_empty_session(session_id: str, owner: str, channel: str = "") -> bool
                  a background channel like "scheduler"/"email"). Purely
                  descriptive: it records where a session came from and is
                  reported by list_sessions().
+        title: Fixed title for a session that gets no LLM-generated one ("" = untitled until it has one)
 
     Returns:
         True on success, False on error
@@ -415,7 +416,7 @@ def create_empty_session(session_id: str, owner: str, channel: str = "") -> bool
     return save_session(
         session_id,
         {
-            "data": {"config": dict(DEFAULT_SESSION_CONFIG)},
+            "data": {"config": dict(DEFAULT_SESSION_CONFIG), **({"title": title} if title else {})},
             "owner": owner.lower(),
             "channel": channel,
         },

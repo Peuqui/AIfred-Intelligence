@@ -1264,6 +1264,7 @@
   "error_wrong_login": "Falscher Benutzername oder falsches Passwort.",
   "error_no_ui_texts": "Für die Sprache {language} gibt es keine Oberflächentexte.",
   "error_no_echo_room": "Einen verbundenen FreeEcho.2-Raum „{room}“ gibt es nicht.",
+  "error_unknown_voice_route": "Eine Sprach-Weiche „{route}“ gibt es nicht.",
   "error_announcement_not_delivered": "Die Ansage ließ sich nicht zustellen.",
   "error_service_token_not_set": "Die Schnittstelle {service} ist nicht eingerichtet ({variable} fehlt).",
   "error_invalid_token": "Ungültiges Token.",

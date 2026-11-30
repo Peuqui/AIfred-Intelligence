@@ -20,7 +20,7 @@ from .formatting import build_channel_chat_entry, build_user_chat_entry
 from .logging_utils import log_exception, log_message
 from .plugin_base import BaseChannel
 from .read_mark import BubbleRef
-from .routing_table import routing_table
+from .routing_table import channel_route_key, routing_table
 from .session_storage import create_empty_session, update_chat_data
 from .turn_service import TurnOrigin, TurnReply, TurnRequest, run_turn
 
@@ -289,11 +289,7 @@ async def process_inbound(message: InboundMessage) -> OutboundMessage | None:
         log_message(f"Message Processor: existing session {session_id[:8]}")
     else:
         session_id = secrets.token_hex(16)
-        # Tag with the origin channel so the session's provenance stays
-        # visible — the browser's auto-load deliberately picks it up too when
-        # it is the most recent one (see _load_latest_session()).
-        create_empty_session(session_id, owner=MESSAGE_HUB_OWNER, channel=message.channel)
-        routing_table.set_route(message.channel, message.channel_id, session_id)
+        open_routed_session(message.channel, message.channel_id, session_id)
         log_message(f"Message Processor: new session {session_id[:8]} for {message.sender}")
 
     plugin = get_channel(message.channel)
@@ -699,19 +695,32 @@ async def announce_to_channel(
         return False
 
 
-def session_for_channel(channel: str, channel_id: str, owner: str = MESSAGE_HUB_OWNER) -> str:
-    """The session of a channel conversation: the routed one, or a fresh one that gets a
-    route. SSoT for every autonomous or routed write into a channel's session."""
-    route = routing_table.get_route(channel, channel_id)
-    if route:
-        return route.session_id
-    session_id = secrets.token_hex(16)
+def open_routed_session(
+    channel: str, channel_id: str, session_id: str, owner: str = MESSAGE_HUB_OWNER, voice_route: str | None = None,
+) -> None:
+    """SSoT that creates a channel conversation's session and routes it. ``voice_route``: the session of that voice
+    route in the room ``channel_id`` (a wake word routed to an external service) instead of the room's own; it
+    is titled after its origin, as it gets no LLM-generated title (no LLM turn happens in it)."""
+    title = f"{channel_display_label(channel)} {channel_id} · {voice_route}" if voice_route is not None else ""
     # Tag with the origin channel so the session's provenance stays
     # visible. Same contract as process_inbound: the browser's auto-load
     # picks up a fresh alert when it is the most recent session — that is
     # wanted, the user restarts to see what came in.
-    create_empty_session(session_id, owner=owner, channel=channel)
-    routing_table.set_route(channel, channel_id, session_id)
+    create_empty_session(session_id, owner=owner, channel=channel, title=title)
+    routing_table.set_route(channel, channel_route_key(channel_id, voice_route), session_id)
+
+
+def session_for_channel(
+    channel: str, channel_id: str, owner: str = MESSAGE_HUB_OWNER, voice_route: str | None = None,
+) -> str:
+    """The session of a channel conversation: the routed one, or a fresh one that gets a
+    route (``voice_route``: see ``open_routed_session``). SSoT for every autonomous or routed write
+    into a channel's session."""
+    route = routing_table.get_route(channel, channel_route_key(channel_id, voice_route))
+    if route:
+        return route.session_id
+    session_id = secrets.token_hex(16)
+    open_routed_session(channel, channel_id, session_id, owner, voice_route)
     return session_id
 
 
@@ -720,7 +729,8 @@ def record_routed_voice_turn(
     metadata: dict[str, Any],
 ) -> str:
     """Documents a spoken exchange that AIfred only routed on (no LLM answer): the user's
-    words and the outcome go into the channel's session — chat history AND llm_history, the
+    words and the outcome go into the route's session in that room (``route_name``, see ``open_routed_session``), not
+    into the room's own: chat history AND llm_history, the
     same shapes as every other channel (user message wrapped in the external-message fence,
     the outcome as an autonomous event). ``metadata``: the channel's about the sender (a puck's device sign-in),
     for the trust of the fence. Returns the session_id.
@@ -732,7 +742,7 @@ def record_routed_voice_turn(
     from .security import resolve_trust_label, wrap_external_message
     from .session_storage import load_session, session_rmw_lock
 
-    session_id = session_for_channel(channel, channel_id)
+    session_id = session_for_channel(channel, channel_id, voice_route=route_name)
     # "[channel] sender — → route": the subject carries where the words went
     message = InboundMessage(
         channel=channel, channel_id=channel_id, sender=sender, text=text,
@@ -759,7 +769,7 @@ def record_routed_voice_turn(
             session_id, list(data.get("chat_history", [])),
             llm_history=llm_history, owner=MESSAGE_HUB_OWNER,
         )
-    record_autonomous_turn(channel, channel_id, route_name, outcome)
+    record_autonomous_turn(channel, channel_id, route_name, outcome, voice_route=route_name)
     return session_id
 
 
@@ -768,6 +778,7 @@ def record_autonomous_turn(
     media_gallery: list[str] | None = None,
     owner: str = MESSAGE_HUB_OWNER,
     speaker: str | None = None,
+    voice_route: str | None = None,
 ) -> BubbleRef:
     """SSoT for surfacing an autonomous event as a normal browser session.
     Routes to a (stable) session, appends an assistant chat turn, and writes a
@@ -780,8 +791,10 @@ def record_autonomous_turn(
 
     ``speaker``: ein anderer Agent spricht (Name) — das Modell sieht dann eine
     „Nachricht von <speaker>“ statt einer automatischen Meldung. Die Bubble
-    zeigt den Absender (``title``) in der Kopfzeile, der Text bleibt ohne Namen."""
-    session_id = session_for_channel(channel, channel_id, owner)
+    zeigt den Absender (``title``) in der Kopfzeile, der Text bleibt ohne Namen.
+
+    ``voice_route``: die Bubble kommt in die Sitzung dieser Sprach-Weiche im Raum ``channel_id`` statt in die des Raums."""
+    session_id = session_for_channel(channel, channel_id, owner, voice_route)
 
     content = text
     image_urls: list[str] = []
@@ -857,11 +870,12 @@ def record_chat_only_bubble(
 
 
 async def announce_into_rooms(
-    channel: str, rooms: list[str], text: str, speaker: str, metadata: dict,
+    channel: str, rooms: list[str], text: str, speaker: str, metadata: dict, voice_route: str | None = None,
 ) -> list[str]:
     """SSoT for an announcement someone makes out loud in rooms (an agent's
     ``freeecho2_announce``, the announce API): per room the bubble first —
-    ``record_autonomous_turn`` in the room's session, ``speaker`` as sender —
+    ``record_autonomous_turn`` in the room's session (``voice_route``: in that voice route's session of the
+    room), ``speaker`` as sender —
     then the announcement into that session, so what the puck speaks is kept
     on that bubble (speech_synthesis.keep_spoken_audio) and, once the puck has played it to the end,
     marks it read (the alert queue). Recorded after, a
@@ -874,7 +888,7 @@ async def announce_into_rooms(
     require_channel_on(channel)
     reached: list[str] = []
     for room in rooms:
-        bubble = record_autonomous_turn(channel, room, speaker, text, speaker=speaker)
+        bubble = record_autonomous_turn(channel, room, speaker, text, speaker=speaker, voice_route=voice_route)
         if await announce_to_channel(
             channel, room, text, session_id=bubble.session_id, bubble=bubble.timestamp, metadata=metadata,
         ):

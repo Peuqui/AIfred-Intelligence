@@ -98,10 +98,11 @@ def recording(tmp_path: Path) -> str:
 
 def test_the_utterance_goes_to_the_route_with_the_bearer_token(orc_endpoint, recording):
     route, seen, _ = orc_endpoint
-    outcome = run_with_loop(forward_voice(route, "Buero-Puck-2", "Whisper committe bitte äöü", recording))
+    outcome = run_with_loop(forward_voice("orc", route, "Buero-Puck-2", "Whisper committe bitte äöü", recording))
     assert outcome == {"action": "asked", "agent": "Whisper"}
     assert seen["auth"] == "Bearer geheim"
-    assert seen["fields"] == {"room": "Buero-Puck-2", "text": "Whisper committe bitte äöü"}
+    # "route": the name the target reports back with its announcements
+    assert seen["fields"] == {"room": "Buero-Puck-2", "text": "Whisper committe bitte äöü", "route": "orc"}
     assert seen["audio_type"] == "audio/wav"
     assert seen["body"] == b"RIFF....WAVEdata"       # the recording, unchanged
 
@@ -110,21 +111,21 @@ def test_a_wrong_token_is_an_error(orc_endpoint, recording):
     route, _, token = orc_endpoint
     token.write_text("falsch")
     with pytest.raises(httpx.HTTPStatusError):
-        run_with_loop(forward_voice(route, "buero", "x", recording))
+        run_with_loop(forward_voice("orc", route, "buero", "x", recording))
 
 
 def test_an_empty_token_file_is_an_error(orc_endpoint, recording):
     route, _, token = orc_endpoint
     token.write_text("  \n")
     with pytest.raises(ValueError, match="empty"):
-        run_with_loop(forward_voice(route, "buero", "x", recording))
+        run_with_loop(forward_voice("orc", route, "buero", "x", recording))
 
 
 def test_an_unreachable_route_is_an_error(orc_endpoint, recording):
     route, _, _ = orc_endpoint
     route = {**route, "url": "http://127.0.0.1:1/api/voice"}
     with pytest.raises(httpx.HTTPError):
-        run_with_loop(forward_voice(route, "buero", "x", recording))
+        run_with_loop(forward_voice("orc", route, "buero", "x", recording))
 
 
 # ── Die Weiche im Kanal ──────────────────────────────────────────────
@@ -143,9 +144,11 @@ def routed(monkeypatch):
 
 def test_success_closes_the_round_and_documents_it(routed, monkeypatch):
     channel, recorded = routed
-    monkeypatch.setattr(pipeline, "forward_voice", AsyncMock(return_value={"action": "asked", "agent": "Whisper"}))
+    forward = AsyncMock(return_value={"action": "asked", "agent": "Whisper"})
+    monkeypatch.setattr(pipeline, "forward_voice", forward)
     monkeypatch.setattr(pipeline, "device_metadata", lambda: {AUTHENTICATED_DEVICE_KEY: True})
     run(channel._route_voice("buero", "orc", ROUTE, "Whisper, committe bitte", "/tmp/a.wav"))
+    forward.assert_awaited_once_with("orc", ROUTE, "buero", "Whisper, committe bitte", "/tmp/a.wav")  # the route names itself
     channel.send_done.assert_awaited_once_with("buero", reason="routed_to_orc")
     assert recorded == [{
         "sender": "buero", "text": "Whisper, committe bitte", "route_name": "orc",
@@ -240,3 +243,33 @@ def test_the_routed_utterance_reaches_an_open_page_like_its_outcome(session_stor
     assert spoken["role"] == "user" and "Hallo Orc" in spoken["content"]
     assert outcome["role"] == "assistant" and outcome["content"] == "asked (Hal)"
     assert all(data["ends_turn"] is False for _, data in published)
+
+
+# ── Die Sitzung der Weiche: eine je Raum und Weiche, nicht die des Raums ──
+
+def test_the_route_session_is_keyed_and_titled_by_room_and_route_and_the_rooms_stays_out(tmp_path, monkeypatch):
+    from aifred.lib import routing_table as routing_module
+    from aifred.lib.routing_table import RoutingTable
+    from aifred.lib.session_storage import load_session
+
+    table = RoutingTable(tmp_path / "routing.db")
+    monkeypatch.setattr(routing_module, "routing_table", table)
+    monkeypatch.setattr(mp, "routing_table", table)
+    monkeypatch.setattr(mp, "push_hub_notification", lambda *a, **k: None)
+
+    session_id = mp.record_routed_voice_turn(
+        "freeecho2", "Buero-Puck-2", sender="Buero-Puck-2", text="Hallo Orc", route_name="orc",
+        outcome="asked (Hal)", metadata={AUTHENTICATED_DEVICE_KEY: True},
+    )
+    mp.record_routed_voice_turn(
+        "freeecho2", "Buero-Puck-2", sender="Buero-Puck-2", text="noch was", route_name="orc",
+        outcome="sent (Hal)", metadata={AUTHENTICATED_DEVICE_KEY: True},
+    )
+
+    route = table.get_route("freeecho2", "voice:orc:Buero-Puck-2")
+    assert route is not None and route.session_id == session_id  # the second exchange found the first one's session
+    assert table.get_route("freeecho2", "Buero-Puck-2") is None  # the room's own session was not created
+    session = load_session(session_id)
+    assert session is not None and session["channel"] == "freeecho2"
+    assert session["data"]["title"] == "FreeEcho.2 Buero-Puck-2 · orc"
+    assert len(session["data"]["chat_history"]) == 4

@@ -30,9 +30,12 @@ def load_voice_routes(path: Path = ROUTES_FILE) -> dict[str, dict[str, Any]]:
     return routes
 
 
-async def forward_voice(route: dict[str, Any], room: str, text: str, wav_path: str) -> dict[str, Any]:
+async def forward_voice(
+    route_name: str, route: dict[str, Any], room: str, text: str, wav_path: str,
+) -> dict[str, Any]:
     """Die erkannte Äußerung samt Aufnahme an das Ziel schicken und dessen JSON-Antwort
-    liefern: multipart/form-data mit den Feldern ``room``, ``text`` und der Datei ``audio`` (die
+    liefern: multipart/form-data mit den Feldern ``room``, ``text``, ``route`` (der Name der Route, damit das
+    Ziel ihn bei seinen Ansagen zurückmelden kann) und der Datei ``audio`` (die
     WAV des Pucks unverändert, 16 kHz, mono, 16 Bit), Bearer-Token aus der Token-Datei der
     Route. Raises bei Netzwerkfehler, fehlendem Token und jedem Status außer 2xx."""
     token = Path(route["token_file"]).expanduser().read_text(encoding="utf-8").strip()
@@ -42,7 +45,7 @@ async def forward_voice(route: dict[str, Any], room: str, text: str, wav_path: s
         response = await client.post(
             route["url"],
             headers={"Authorization": f"Bearer {token}"},
-            data={"room": room, "text": text},
+            data={"room": room, "text": text, "route": route_name},
             files={"audio": ("aufnahme.wav", Path(wav_path).read_bytes(), "audio/wav")},
         )
     response.raise_for_status()

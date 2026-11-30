@@ -1,4 +1,6 @@
-"""FreeEcho.2: a recording becomes a chat only when it becomes a question for AIfred (pipeline._handle_audio).
+"""FreeEcho.2: a recording becomes a chat only when it becomes a question for AIfred (pipeline._handle_audio)
+or an exchange a voice route documents, and it belongs to the session of the room or, when the wake word is routed,
+to the session of that route in the room.
 
 Until 30.11.2026 the session was created before the speech recognition: a recording with no text left an empty
 "Unbenannter Chat" behind. Real session storage, real routing
@@ -48,6 +50,7 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[World]:
     table = RoutingTable(tmp_path / "routing.db")
     monkeypatch.setattr(routing_table, "routing_table", table)
     monkeypatch.setattr(mp, "routing_table", table)  # session_for_channel of the routed exchange
+    monkeypatch.setattr(pipeline, "load_voice_routes", dict)  # not the machine's own voice_routes.json
     w = World(table)
     monkeypatch.setattr(
         mp, "push_hub_notification",
@@ -150,26 +153,104 @@ def test_text_without_route_creates_chat_and_route_before_the_engine_with_the_st
 
 # ── Wake word routed to an external service ──────────────────────────
 
-def test_voice_route_without_route_creates_the_chat_first_and_the_exchange_lands_in_it(
-    world: World, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The routed exchange is documented in the room's chat: it exists, routed, before ``_route_voice`` runs, so
-    ``record_routed_voice_turn`` (``session_for_channel``) finds it and does not open a second one."""
+ROUTE_KEY = f"voice:Whisper:{ROOM}"  # routing_table.channel_route_key: the route's own session in the room
+
+
+def route_wake_word(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
+    """The wake word ``Whisper`` is routed to an external service that answers ``asked``."""
     monkeypatch.setattr(pipeline, "load_voice_routes", lambda: {"Whisper": {"url": "http://x"}})
     monkeypatch.setattr(pipeline, "_pending_wake_agent", {ROOM: "Whisper"})
-    monkeypatch.setattr(pipeline, "forward_voice", AsyncMock(return_value={"action": "asked", "agent": "Whisper"}))
+    forward = AsyncMock(return_value={"action": "asked", "agent": "Whisper"})
+    monkeypatch.setattr(pipeline, "forward_voice", forward)
+    return forward
+
+
+def test_a_routed_recording_lands_in_the_routes_session_and_the_room_gets_none(
+    world: World, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The routed exchange and the STT lines are documented in the route's session of the room: it exists, routed,
+    before ``_route_voice`` runs, so ``record_routed_voice_turn`` (``session_for_channel``) finds it and does not
+    open a second one. The room's own session (AIfred's conversation) is not created."""
+    forward = route_wake_word(monkeypatch)
     channel, send_done = make_channel("Whisper, committe bitte")
 
     record(channel)
 
     session_id = world.toast_session
-    assert world.table.get_route("freeecho2", ROOM).session_id == session_id  # type: ignore[union-attr]
+    route = world.table.get_route("freeecho2", ROUTE_KEY)
+    assert route is not None and route.session_id == session_id
+    assert world.table.get_route("freeecho2", ROOM) is None  # the room's session was not created
     session = load_session(session_id)
     assert session is not None and session["channel"] == "freeecho2"
+    assert session["data"]["title"] == f"FreeEcho.2 {ROOM} · Whisper"
     chat = session["data"]["chat_history"]
     assert [entry["role"] for entry in chat] == ["user", "assistant"]  # the words and the outcome, in THIS chat
     assert any("STT running" in line for line in session["data"]["debug_messages"])
     assert world.inbound_seen == []  # AIfred's engine never ran
+    assert forward.await_args is not None and forward.await_args.args[0] == "Whisper"  # the route names itself to its target
     send_done.assert_awaited_once_with(ROOM, reason="routed_to_Whisper")
     # "done" twice: record_autonomous_turn (the outcome's bubble) writes its own, then the scope closes
     assert world.toast_statuses == ["received", "done", "done"]
+
+
+def test_a_routed_recording_leaves_an_existing_room_session_untouched(
+    world: World, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    create_empty_session("a" * 32, owner=MESSAGE_HUB_OWNER, channel="freeecho2")
+    world.table.set_route("freeecho2", ROOM, "a" * 32)
+    route_wake_word(monkeypatch)
+    channel, _ = make_channel("Whisper, committe bitte")
+
+    record(channel)
+
+    assert world.toast_session != "a" * 32
+    assert world.table.get_route("freeecho2", ROOM).session_id == "a" * 32  # type: ignore[union-attr]
+    room_session = load_session("a" * 32)
+    assert room_session is not None
+    assert room_session["data"].get("chat_history", []) == []
+    assert room_session["data"].get("debug_messages", []) == []
+    assert world.table.get_route("freeecho2", ROUTE_KEY).session_id == world.toast_session  # type: ignore[union-attr]
+
+
+def test_a_second_routed_recording_goes_to_the_same_route_session(
+    world: World, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    route_wake_word(monkeypatch)
+    record(make_channel("erstens")[0])
+    first = world.toast_session
+    monkeypatch.setattr(pipeline, "_pending_wake_agent", {ROOM: "Whisper"})
+    record(make_channel("zweitens")[0])
+
+    assert world.table.get_route("freeecho2", ROUTE_KEY).session_id == first  # type: ignore[union-attr]
+    session = load_session(first)
+    assert session is not None and len(session["data"]["chat_history"]) == 4
+
+
+def test_an_empty_routed_recording_makes_no_route_session_and_leaves_the_room_alone(
+    world: World, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    route_wake_word(monkeypatch)
+    channel, _ = make_channel("")
+
+    record(channel)
+
+    session_id = world.toast_session
+    assert load_session(session_id) is None  # no chat
+    assert world.table.get_route("freeecho2", ROUTE_KEY) is None
+    assert world.table.get_route("freeecho2", ROOM) is None
+    assert debug_bus.pending_lines(session_id) == []
+    assert world.toast_statuses == ["received", "empty"]
+
+
+def test_a_wake_word_without_a_voice_route_goes_to_the_rooms_session(
+    world: World, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(pipeline, "load_voice_routes", lambda: {"Whisper": {"url": "http://x"}})
+    monkeypatch.setattr(pipeline, "_pending_wake_agent", {ROOM: "aifred"})  # a wake word that is not routed
+    channel, _ = make_channel("Wie wird das Wetter?")
+
+    record(channel)
+
+    (seen,) = world.inbound_seen
+    assert seen["route"] == world.toast_session
+    assert world.table.get_route("freeecho2", ROUTE_KEY) is None

@@ -66,21 +66,14 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             wf.writeframes(audio_data)
         wav_bytes = wav_buffer.getvalue()
 
-        # The session id is fixed IMMEDIATELY so all debug messages (STT, TTS loading, model
-        # switching) reach the browser UI via session_scope. The chat itself exists only when the
-        # recording has text (see ``session_opened`` below): a recording without text must
-        # not leave an empty chat behind.
         import secrets as _secrets
 
-        from ....lib.config import MESSAGE_HUB_OWNER
         from ....lib.debug_bus import debug, drop_pending, session_scope
-        from ....lib.message_processor import hub_notification_scope
-        from ....lib.routing_table import routing_table
-        from ....lib.session_storage import create_empty_session
-
-        route = routing_table.get_route("freeecho2", room)
-        session_id = route.session_id if route else _secrets.token_hex(16)
-        session_opened = route is not None
+        from ....lib.message_processor import (
+            hub_notification_scope,
+            open_routed_session,
+        )
+        from ....lib.routing_table import channel_route_key, routing_table
 
         # Heartbeat task — sends heartbeat every 5s while processing. The device
         # counts every silent ws_recv_timeout (200 ms) as a miss and gives up
@@ -107,12 +100,27 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
 
         try:
             # Write the temp WAV INSIDE the try so the finally always unlinks it.
-            # (Resolving the session above can raise; creating the file earlier would
+            # (Resolving the session below can raise; creating the file earlier would
             # leak it on that path.)
             with tempfile.NamedTemporaryFile(suffix=".wav", delete=False, dir="/tmp") as f:
                 f.write(wav_bytes)
                 wav_path = f.name
             self.channel_log(f"[FreeEcho.2 {room}] WAV prepared ({_fe2_time.monotonic()-_fe2_t0:.2f}s)")
+
+            # Sprach-Weiche: dieses Wake-Wort gehört einem externen Dienst (z. B. Agent-Orc), nicht AIfreds
+            # LLM-Pipeline. Die Aufnahme gehört dann in die Sitzung der Weiche in diesem Raum, nicht in die
+            # des Raums: AIfreds eigenes Gespräch bleibt ohne den Dialog mit dem Dienst.
+            voice_routes = load_voice_routes()
+            route_name = wake_agent if wake_agent in voice_routes else None
+
+            # The session id is fixed IMMEDIATELY so all debug messages (STT, TTS loading, model
+            # switching) reach the browser UI via session_scope. The chat itself exists only when the
+            # recording has text (see ``session_opened`` below): a recording without text must
+            # not leave an empty chat behind.
+            route = routing_table.get_route("freeecho2", channel_route_key(room, route_name))
+            session_id = route.session_id if route else _secrets.token_hex(16)
+            session_opened = route is not None
+
             # session_scope routes debug() messages to this session's UI.
             # hub_notification_scope owns the toast lifecycle: writes "received"
             # on entry, "error" on any exception leaving the block, "empty" when
@@ -154,20 +162,11 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                     # its route). Created and routed here, still inside the session_scope, so the scope's
                     # end flushes the STT lines into it.
                     if not session_opened:
-                        # channel-Tag hält die Herkunft der Session fest (Puck-Raum), damit in der
-                        # Session-Liste erkennbar bleibt, dass hier ein Gerät und nicht der Browser
-                        # geschrieben hat.
-                        create_empty_session(
-                            session_id, owner=MESSAGE_HUB_OWNER, channel="freeecho2",
-                        )
-                        routing_table.set_route("freeecho2", room, session_id)
+                        open_routed_session("freeecho2", room, session_id, voice_route=route_name)
                         session_opened = True
 
-                    # Sprach-Weiche: dieses Wake-Wort gehört einem externen Dienst (z. B. Agent-Orc),
-                    # nicht AIfreds LLM-Pipeline. Die Runde am Puck schließt die Weiche selbst.
-                    voice_route = load_voice_routes().get(wake_agent) if wake_agent else None
-                    if voice_route is not None:
-                        await self._route_voice(room, str(wake_agent), voice_route, text, wav_path)
+                    if route_name is not None:
+                        await self._route_voice(room, route_name, voice_routes[route_name], text, wav_path)
                         return
 
                     hub.update("processing")
@@ -255,7 +254,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         from ....lib.message_processor import record_routed_voice_turn
 
         try:
-            outcome = await forward_voice(route, room, text, wav_path)
+            outcome = await forward_voice(route_name, route, room, text, wav_path)
         except Exception as exc:  # noqa: BLE001 — jeder Fehler endet im Log + route_failed
             self.channel_log(
                 f"[FreeEcho.2 {room}] voice route '{route_name}' failed: {exc!r}", "error",

@@ -138,10 +138,10 @@ AIfred ins Internet stellst (siehe [Einrichtungsanleitung → Auf die Web-UI zug
 
 | Endpoint | Methode | Beschreibung |
 |---|---|---|
-| `/api/audio/announce` | POST | Fertigen Text im Raum vorlesen. Body: `room` (Raumname, `@gruppe` oder `*`), `text` ODER `texts` (mehrere Absätze als EINE Ansage, optional `pause_ms`), `speaker` (Pflicht: Name des Sprechers). 404 bei unbekanntem Raum, 502 wenn nicht zustellbar. Keine Längengrenze |
+| `/api/audio/announce` | POST | Fertigen Text im Raum vorlesen. Body: `room` (Raumname, `@gruppe` oder `*`), `text` ODER `texts` (mehrere Absätze als EINE Ansage, optional `pause_ms`), `speaker` (Pflicht: Name des Sprechers), `route` (optional: Name einer Sprach-Weiche, dann steht die Ansage in deren Sitzung des Raums). 404 bei unbekanntem Raum oder unbekannter Weiche, 502 wenn nicht zustellbar. Keine Längengrenze |
 | `/api/audio/announce/rooms` | GET | Die gerade verbundenen Räume (gültige Werte von `room`) |
 
-Die Ansage steht in der Sitzung des Raums als `🎤 FreeEcho.2 · <speaker>`; das Modell sieht sie als
+Die Ansage steht in der Sitzung des Raums (mit `route`: in der Sitzung der Weiche in diesem Raum) als `🎤 FreeEcho.2 · <speaker>`; das Modell sieht sie als
 „Nachricht von <speaker>“.
 
 ### Von AIfred ausgehende Aufrufe

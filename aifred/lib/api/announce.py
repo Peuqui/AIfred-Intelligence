@@ -44,6 +44,11 @@ class AnnounceRequest(BaseModel):
         description="Silence between the paragraphs of texts in ms (default ANNOUNCE_PAUSE_MS)",
     )
     speaker: CallerName
+    route: str | None = Field(
+        None, min_length=1,
+        description="Name of the voice route (from voice_routes.json) this announcement belongs to: it is kept in "
+        "that route's session of the room, not in the room's own. Unknown name: 404",
+    )
 
     @model_validator(mode="after")
     def _exactly_one_of_text_and_texts(self) -> "AnnounceRequest":
@@ -78,13 +83,18 @@ async def announce_rooms(authorization: str | None = Header(None)) -> dict[str, 
 @api_app.post("/audio/announce", response_model=AnnounceResponse, tags=["Audio"])
 async def announce(request: AnnounceRequest, authorization: str | None = Header(None)) -> dict[str, object]:
     """Read the text (or the paragraphs of ``texts`` as ONE announcement) aloud in ``room``
-    (404 for an unknown or not connected room, 409 while the channel is off)."""
+    (404 for an unknown or not connected room or an unknown ``route``, 409 while the channel is off)."""
     require_bearer_token("announce", authorization)
     require_channel_on("freeecho2")
     paragraphs = request.paragraphs
     rooms = resolve_announce_targets("freeecho2", request.room)
     if not rooms:
         raise Missing("no_echo_room", room=request.room)
+    # Lazy: importing the plugin package pulls in the whole channel, the API module must not at load time
+    from ...plugins.channels.freeecho2_channel.voice_routes import load_voice_routes
+
+    if request.route is not None and request.route not in load_voice_routes():
+        raise Missing("unknown_voice_route", route=request.route)
 
     pause_ms = ANNOUNCE_PAUSE_MS if request.pause_ms is None else request.pause_ms
     # One stream: whether a start tone before the first and an end tone after the last paragraph
@@ -94,7 +104,7 @@ async def announce(request: AnnounceRequest, authorization: str | None = Header(
     # ONE text, the paragraphs divided by blank lines: the TTS service cuts it there and puts the pause between
     # them; the bubble shows them as paragraphs.
     spoken = "\n\n".join(paragraphs)
-    reached = await announce_into_rooms("freeecho2", rooms, spoken, request.speaker, metadata)
+    reached = await announce_into_rooms("freeecho2", rooms, spoken, request.speaker, metadata, request.route)
     if not reached:
         raise UpstreamFailed("announcement_not_delivered")
     log_message(f"Announce API: {len(paragraphs)} paragraph(s), {sum(map(len, paragraphs))} characters to {reached}")

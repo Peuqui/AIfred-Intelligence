@@ -244,3 +244,18 @@ def test_mark_read_tells_the_open_tabs_only_when_the_mark_moved(storage: _Record
     events = [event for event in session_events._channels[session_id].replay if event.kind == "read_until"]
     assert [event.data for event in events] == [{"timestamp": timestamp}]
     session_events._channels.pop(session_id, None)
+
+
+def test_an_announcement_for_a_voice_route_is_kept_in_the_routes_session_not_the_rooms(storage: _RecordingChannel) -> None:
+    room = "flur-route-test"
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Eigene Ansage", "Codine", {}))
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Frage von Hal", "Hal", {}, "orc"))
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Antwort von Hal", "Hal", {}, "orc"))
+    room_session, route_session, route_session_again = (outbound.metadata["session_id"] for outbound in storage.sent)
+
+    assert route_session == route_session_again != room_session  # one session per route, kept across announcements
+    assert [outbound.parts[0].bubble for outbound in storage.sent[1:]] == _bubbles(route_session)  # the spoken bubbles
+    assert len(_bubbles(room_session)) == 1  # AIfred's own conversation holds only its own announcement
+    stored = session_storage.load_session(route_session)
+    assert stored is not None and stored["channel"] == "freeecho2"
+    assert stored["data"]["title"] == f"Echo {room} · orc"  # channel label is faked as "Echo" by the fixture

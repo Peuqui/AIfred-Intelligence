@@ -39,6 +39,13 @@ def message_route_key(chat_id: str | int, message_id: str | int) -> str:
     return f"msg:{chat_id}:{message_id}"
 
 
+def channel_route_key(channel_id: str, voice_route: str | None) -> str:
+    """Route key of a channel conversation: the room itself, or, for the session of one voice route in that
+    room (a FreeEcho.2 wake word routed to an external service), the route's name in front of the room: the
+    room is free text, so it goes last and the key stays unambiguous."""
+    return channel_id if voice_route is None else f"voice:{voice_route}:{channel_id}"
+
+
 class RoutingTable:
     """SQLite-backed routing table for the Message Hub."""
 
