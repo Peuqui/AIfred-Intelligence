@@ -263,6 +263,21 @@ pro Room (`_pending_wake_agent`) und setzt ihn beim zugehörigen Audio-Turn als
 `InboundMessage.target_agent`. Action-Button ohne Wake-Word fällt wie geplant
 auf die LLM-Detection zurück.
 
+### Türkamera (Reolink) als Sprechstelle (vorgemerkt 30.11.2026, nach dem Kern/Plugin-Umbau)
+
+Die Reolink-Türkamera hat Lautsprecher und Mikrofon (Gegensprechen in der Reolink-App). Erst wenn Vigilantia ein
+eigenes Plugin ist (Paket 5 des Umbaus), in Stufen:
+1. **Ansagen und Durchsagen an die Kamera** (erster, kleiner Schritt): die Kamera als Ziel wie ein Raum
+   („Achtung Durchsage, an Türkamera: ich komme gleich“), Text per TTS oder die zugeschnittene Aufnahme,
+   umkodiert ins Format der Kamera. Passt auf die Hooks `speaks_in_rooms` / `announce_rooms`.
+2. AIfred begrüßt erkannte Besucher (Klingel/Person), spricht mit ihnen (Rechte-Stufe „extern“: keine Werkzeuge
+   mit Rechten, keine Auskünfte über Bewohner) und meldet das Wesentliche über die Pucks nach innen; für die
+   Begrüßung ggf. ein kleines, schnell geladenes Modell.
+3. Direkte Sprechverbindung Kamera ↔ Puck wie ein Türtelefon; gemeinsamer Weg mit der geplanten Duplex-Stufe der
+   Gegensprechanlage zwischen den Pucks prüfen (Echo der Kamera, Halbduplex?).
+Recherche zu den technischen Wegen (Baichuan-Talk, ONVIF-Backchannel, go2rtc) läuft am 30.11. nachts; der Bericht
+kommt in den Nachtbericht.
+
 ---
 
 ## SSOT: Unified Inference Pipeline (Browser + Hub)
