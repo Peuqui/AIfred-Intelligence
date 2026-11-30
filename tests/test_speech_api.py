@@ -128,17 +128,17 @@ def test_without_the_service_the_list_shows_from_the_settings_and_does_not_chang
     assert client.get("/speech/choices").json()["engines"] == []
 
 
-def test_the_recognition_names_the_machine_of_the_stt_service(client_without_tts, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Old SpeechRecognition had no "machine" field at all.
+def test_the_recognition_says_the_stt_service_answers(client_without_tts, monkeypatch: pytest.MonkeyPatch) -> None:
+    # No machine: the STT-Suite hands a recording on to other machines itself, so one name would be wrong.
     from types import SimpleNamespace
 
     from aifred.lib import stt_client
 
     monkeypatch.setattr(stt_client, "get_default_client", lambda: SimpleNamespace(health=lambda: {"status": "ok", "machine": "Aragon-Box"}))
-    assert client_without_tts.get("/speech/recognition").json() == {"available": True, "machine": "Aragon-Box"}
+    assert client_without_tts.get("/speech/recognition").json() == {"available": True}
 
 
-def test_the_recognition_has_no_machine_while_the_stt_service_does_not_answer(client_without_tts, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_recognition_is_unavailable_while_the_stt_service_does_not_answer(client_without_tts, monkeypatch: pytest.MonkeyPatch) -> None:
     from types import SimpleNamespace
 
     from aifred.lib import stt_client
@@ -147,7 +147,7 @@ def test_the_recognition_has_no_machine_while_the_stt_service_does_not_answer(cl
         raise stt_client.STTError("not reachable")
 
     monkeypatch.setattr(stt_client, "get_default_client", lambda: SimpleNamespace(health=down))
-    assert client_without_tts.get("/speech/recognition").json() == {"available": False, "machine": None}
+    assert client_without_tts.get("/speech/recognition").json() == {"available": False}
 
 
 def test_each_chat_agent_has_its_voice_per_engine_its_switch_and_language(world: tuple[TestClient, _Service, Path]) -> None:
