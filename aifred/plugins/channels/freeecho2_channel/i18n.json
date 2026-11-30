@@ -36,8 +36,12 @@
     "en": "Voice routes"
   },
   "freeecho2_voice_routes_hint": {
-    "de": "Eine Sprach-Weiche leitet ein Wake-Wort an einen anderen Dienst um: Steht der Agentenname, den der Puck beim Wake-Wort meldet, in der Spalte Name, geht die Äußerung an die Adresse der Zeile statt an AIfred, und der Austausch landet je Raum in einem eigenen Chat. Das Wake-Wort selbst stellst du am Puck ein. Die Token-Datei enthält das Zugangs-Token des Dienstes, das Zeitlimit gilt in Sekunden. Gespeichert wird in der Datei voice_routes.json dieses Rechners; die Änderung gilt ab der nächsten Äußerung.",
-    "en": "A voice route sends a wake word to another service: when the agent name the puck reports with the wake word is in the Name column, the utterance goes to that row's address instead of to AIfred, and the exchange lands in its own chat per room. You set the wake word itself on the puck. The token file holds the service's access token, the timeout is in seconds. It is stored in this machine's voice_routes.json; a change applies from the next utterance."
+    "de": "Eine Sprach-Weiche leitet ein Wake-Wort an einen anderen Dienst um: Steht der Agentenname, den der Puck beim Wake-Wort meldet, in der Spalte Name (Agent am Puck), geht die Äußerung an die Adresse der Zeile statt an AIfred, und der Austausch landet je Raum in einem eigenen Chat, der nach dem Dienst heißt (Spalte Dienst: der lesbare Name des Ziels, z. B. Agent-Orc). Das Wake-Wort selbst stellst du am Puck ein. Die Token-Datei enthält das Zugangs-Token des Dienstes, das Zeitlimit gilt in Sekunden. Gespeichert wird in der Datei voice_routes.json dieses Rechners; die Änderung gilt ab der nächsten Äußerung.",
+    "en": "A voice route sends a wake word to another service: when the agent name the puck reports with the wake word is in the Name (agent on the puck) column, the utterance goes to that row's address instead of to AIfred, and the exchange lands in its own chat per room, titled after the service (Service column: the readable name of the target, e.g. Agent-Orc). You set the wake word itself on the puck. The token file holds the service's access token, the timeout is in seconds. It is stored in this machine's voice_routes.json; a change applies from the next utterance."
+  },
+  "freeecho2_voice_route_label": {
+    "de": "Dienst",
+    "en": "Service"
   },
   "freeecho2_voice_route_name": {
     "de": "Name (Agent am Puck)",

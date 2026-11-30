@@ -1275,6 +1275,7 @@
   "error_voice_route_name_invalid": "A voice route's name must not be empty or start or end with a space.",
   "error_voice_route_name_duplicate": "The name “{route}” appears more than once among the voice routes.",
   "error_voice_route_missing_keys": "Voice route “{route}”: {keys} missing.",
+  "error_voice_route_label": "Voice route “{route}”: the service needs a name, without a space at its start or end.",
   "error_voice_route_url": "Voice route “{route}”: the address must start with http:// or https:// and name a host.",
   "error_voice_route_token_file": "Voice route “{route}”: the token file is missing.",
   "error_voice_route_timeout": "Voice route “{route}”: the timeout must be a number greater than 0.",
@@ -1517,5 +1518,11 @@
   "unread_below": "{count} new ↓",
   "unread_below_plural": "{count} new ↓",
   "session_unread": "{count} new",
-  "session_unread_plural": "{count} new"
+  "session_unread_plural": "{count} new",
+  "voice_route_outcome_asked": "asking back: to {agent}?",
+  "voice_route_outcome_sent": "sent to {agent}",
+  "voice_route_outcome_discarded": "discarded",
+  "voice_route_outcome_which_agent": "asking which agent",
+  "voice_route_outcome_no_agent": "no agent recognized",
+  "voice_route_outcome_failed": "forwarding failed: {reason}"
 }

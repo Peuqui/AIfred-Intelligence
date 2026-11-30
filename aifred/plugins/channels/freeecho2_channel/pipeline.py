@@ -15,11 +15,12 @@ import tempfile
 import wave
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ....lib.formatting import format_number
+from ....lib.i18n import t
 from ....lib.logging_utils import log_exception
-from ._shared import _pending_wake, device_metadata
+from ._shared import _pending_wake, channel_language, device_metadata
 from .tts_reply import TtsReplyMixin
 from .voice_routes import forward_voice, load_voice_routes
 from .ws_bridge import WsBridgeMixin
@@ -267,18 +268,35 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             self.channel_log(
                 f"[FreeEcho.2 {room}] voice route '{route_name}' failed: {exc!r}", "error",
             )
+            # Ein Fehler ohne Text (ReadTimeout) soll nicht als „Typ: “ enden.
+            reason = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
             record_routed_voice_turn(
                 "freeecho2", room, sender=room, text=text, route_name=route_name,
-                outcome=f"failed ({type(exc).__name__}: {exc})", metadata=device_metadata(),
+                outcome=t("voice_route_outcome_failed", lang=channel_language(), reason=reason),
+                metadata=device_metadata(),
             )
             await self.send_done(room, reason="route_failed")
             return
         self.channel_log(f"[FreeEcho.2 {room}] voice routed to '{route_name}': {outcome}")
         record_routed_voice_turn(
             "freeecho2", room, sender=room, text=text, route_name=route_name,
-            outcome=f"{outcome.get('action')} ({outcome.get('agent')})", metadata=device_metadata(),
+            outcome=self._routed_outcome_text(room, outcome), metadata=device_metadata(),
         )
         await self.send_done(room, reason=f"routed_to_{route_name}")
+
+    def _routed_outcome_text(self, room: str, outcome: dict[str, Any]) -> str:
+        """Die Antwort des Ziels (``action``, ``agent``) als Satz in der Sprache des Kanals. Eine Aktion
+        ohne Text (das Ziel kennt eine neue) wird laut gemeldet und im Rohzustand gezeigt, damit die
+        Dokumentation nichts verschluckt: kein stiller Standardtext, der das Ziel falsch wiedergäbe."""
+        action = outcome.get("action")
+        key = f"voice_route_outcome_{action}"
+        text = t(key, lang=channel_language(), agent=outcome.get("agent"))
+        if text != key:  # ``t`` liefert für einen fehlenden Schlüssel den Schlüssel selbst
+            return text
+        self.channel_log(
+            f"[FreeEcho.2 {room}] voice route answered with an unknown action {action!r}: {outcome}", "warning",
+        )
+        return f"{action} ({outcome.get('agent')})"
 
     async def _run_stt(self, wav_path: str) -> str:
         """Run Speech-to-Text via Whisper Docker service.
@@ -287,7 +305,6 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         transcribe_audio_auto — wake-word clips are tiny, so the big-file
         re-raise cannot practically trigger here."""
         from ....lib.audio_processing import transcribe_audio_auto
-        from ._shared import channel_language
 
         loop = asyncio.get_running_loop()
         text, _stt_time, _device = await loop.run_in_executor(

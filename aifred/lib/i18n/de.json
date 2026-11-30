@@ -1275,6 +1275,7 @@
   "error_voice_route_name_invalid": "Der Name einer Sprach-Weiche darf nicht leer sein und keine Leerzeichen am Anfang oder Ende haben.",
   "error_voice_route_name_duplicate": "Der Name „{route}“ kommt bei den Sprach-Weichen mehrfach vor.",
   "error_voice_route_missing_keys": "Sprach-Weiche „{route}“: Es fehlen {keys}.",
+  "error_voice_route_label": "Sprach-Weiche „{route}“: Der Dienst muss einen Namen haben, ohne Leerzeichen am Anfang oder Ende.",
   "error_voice_route_url": "Sprach-Weiche „{route}“: Die Adresse muss mit http:// oder https:// beginnen und einen Rechner nennen.",
   "error_voice_route_token_file": "Sprach-Weiche „{route}“: Die Token-Datei fehlt.",
   "error_voice_route_timeout": "Sprach-Weiche „{route}“: Das Zeitlimit muss eine Zahl größer als 0 sein.",
@@ -1517,5 +1518,11 @@
   "unread_below": "{count} neue ↓",
   "unread_below_plural": "{count} neue ↓",
   "session_unread": "{count} neu",
-  "session_unread_plural": "{count} neu"
+  "session_unread_plural": "{count} neu",
+  "voice_route_outcome_asked": "Rückfrage: an {agent}?",
+  "voice_route_outcome_sent": "gesendet an {agent}",
+  "voice_route_outcome_discarded": "verworfen",
+  "voice_route_outcome_which_agent": "fragt, an welchen Agenten",
+  "voice_route_outcome_no_agent": "kein Agent erkannt",
+  "voice_route_outcome_failed": "Weiterleitung fehlgeschlagen: {reason}"
 }

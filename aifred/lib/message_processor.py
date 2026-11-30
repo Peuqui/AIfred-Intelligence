@@ -704,8 +704,12 @@ def open_routed_session(
 ) -> None:
     """SSoT that creates a channel conversation's session and routes it. ``voice_route``: the session of that voice
     route in the room ``channel_id`` (a wake word routed to an external service) instead of the room's own; it
-    is titled after its origin, as it gets no LLM-generated title (no LLM turn happens in it)."""
-    title = f"{channel_display_label(channel)} {channel_id} · {voice_route}" if voice_route is not None else ""
+    is titled after its origin (the route's ``label``, the readable name of its service), as it gets no LLM-generated
+    title (no LLM turn happens in it); the title is written here once, a later change of the label does not touch it."""
+    title = ""
+    if voice_route is not None:
+        from ..plugins.channels.freeecho2_channel.voice_routes import load_voice_routes
+        title = f"{channel_display_label(channel)} {channel_id} · {load_voice_routes()[voice_route]['label']}"
     # Tag with the origin channel so the session's provenance stays
     # visible. Same contract as process_inbound: the browser's auto-load
     # picks up a fresh alert when it is the most recent session — that is

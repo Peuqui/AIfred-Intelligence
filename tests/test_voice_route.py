@@ -16,7 +16,7 @@ from aiohttp import web
 import aifred.lib.message_processor as mp
 from aifred.lib.security import AUTHENTICATED_DEVICE_KEY
 from aifred.plugins.channels.freeecho2_channel import _shared as shared
-from aifred.plugins.channels.freeecho2_channel import commands, pipeline
+from aifred.plugins.channels.freeecho2_channel import commands, pipeline, voice_routes
 from aifred.plugins.channels.freeecho2_channel._shared import PendingWake
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel
 from aifred.plugins.channels.freeecho2_channel.voice_routes import forward_voice, load_voice_routes
@@ -33,7 +33,7 @@ def test_missing_file_means_no_routes(tmp_path: Path):
 
 
 def test_valid_table_is_loaded(tmp_path: Path):
-    table = {"orc": {"url": "http://x/api/voice", "token_file": "/t", "timeout_seconds": 5}}
+    table = {"orc": {"label": "Agent-Orc", "url": "http://x/api/voice", "token_file": "/t", "timeout_seconds": 5}}
     path = tmp_path / "routes.json"
     path.write_text(json.dumps(table))
     assert load_voice_routes(path) == table
@@ -41,7 +41,7 @@ def test_valid_table_is_loaded(tmp_path: Path):
 
 def test_incomplete_route_is_refused_loudly(tmp_path: Path):
     path = tmp_path / "routes.json"
-    path.write_text(json.dumps({"orc": {"url": "http://x"}}))
+    path.write_text(json.dumps({"orc": {"label": "Agent-Orc", "url": "http://x"}}))
     with pytest.raises(ValueError, match="token_file"):
         load_voice_routes(path)
 
@@ -139,6 +139,7 @@ ROUTE = {"url": "http://x/api/voice", "token_file": "/t", "timeout_seconds": 5}
 
 @pytest.fixture
 def routed(monkeypatch):
+    monkeypatch.setattr(pipeline, "channel_language", lambda: "de")
     recorded: list[dict] = []
     monkeypatch.setattr(mp, "record_routed_voice_turn", lambda *a, **k: recorded.append(k))
     channel = FreeEchoChannel()
@@ -158,7 +159,7 @@ def test_success_closes_the_round_and_documents_it(routed, monkeypatch):
     channel.send_done.assert_awaited_once_with("buero", reason="routed_to_orc")
     assert recorded == [{
         "sender": "buero", "text": "Whisper, committe bitte", "route_name": "orc",
-        "outcome": "asked (Whisper)", "metadata": {AUTHENTICATED_DEVICE_KEY: True},   # the puck's sign-in, for the trust
+        "outcome": "Rückfrage: an Whisper?", "metadata": {AUTHENTICATED_DEVICE_KEY: True},   # the puck's sign-in, for the trust
     }]
 
 
@@ -172,7 +173,56 @@ def test_failure_is_loud_closes_with_route_failed_and_does_not_fall_back(routed,
     monkeypatch.setattr(pipeline, "forward_voice", AsyncMock(side_effect=error))
     run(channel._route_voice("buero", "orc", ROUTE, "hallo", "/tmp/a.wav", "hallo agent ork"))
     channel.send_done.assert_awaited_once_with("buero", reason="route_failed")
-    assert recorded[0]["outcome"].startswith("failed (")
+    assert recorded[0]["outcome"].startswith("Weiterleitung fehlgeschlagen: ")
+
+
+# ── Der Ausgang in der Sprache des Kanals ────────────────────────────
+
+OUTCOME_TEXTS = {
+    ("asked", "de"): "Rückfrage: an Whisper?", ("asked", "en"): "asking back: to Whisper?",
+    ("sent", "de"): "gesendet an Whisper", ("sent", "en"): "sent to Whisper",
+    ("discarded", "de"): "verworfen", ("discarded", "en"): "discarded",
+    ("which_agent", "de"): "fragt, an welchen Agenten", ("which_agent", "en"): "asking which agent",
+    ("no_agent", "de"): "kein Agent erkannt", ("no_agent", "en"): "no agent recognized",
+}
+
+
+@pytest.mark.parametrize(("action", "language"), list(OUTCOME_TEXTS))
+def test_each_known_action_is_documented_in_the_channel_language(routed, monkeypatch, action, language):
+    channel, recorded = routed
+    monkeypatch.setattr(pipeline, "channel_language", lambda: language)
+    monkeypatch.setattr(pipeline, "forward_voice", AsyncMock(return_value={"action": action, "agent": "Whisper"}))
+    run(channel._route_voice("buero", "orc", ROUTE, "hallo", "/tmp/a.wav", "hallo agent ork"))
+    assert recorded[0]["outcome"] == OUTCOME_TEXTS[(action, language)]
+
+
+@pytest.mark.parametrize(("language", "expected"), [
+    ("de", "Weiterleitung fehlgeschlagen: ConnectError: refused"),
+    ("en", "forwarding failed: ConnectError: refused"),
+])
+def test_a_failed_forward_names_its_reason_in_the_channel_language(routed, monkeypatch, language, expected):
+    channel, recorded = routed
+    monkeypatch.setattr(pipeline, "channel_language", lambda: language)
+    monkeypatch.setattr(pipeline, "forward_voice", AsyncMock(side_effect=httpx.ConnectError("refused")))
+    run(channel._route_voice("buero", "orc", ROUTE, "hallo", "/tmp/a.wav", "hallo agent ork"))
+    assert recorded[0]["outcome"] == expected
+
+
+def test_a_failure_without_a_message_names_only_its_type(routed, monkeypatch):
+    channel, recorded = routed
+    monkeypatch.setattr(pipeline, "forward_voice", AsyncMock(side_effect=httpx.ReadTimeout("")))
+    run(channel._route_voice("buero", "orc", ROUTE, "hallo", "/tmp/a.wav", "hallo agent ork"))
+    assert recorded[0]["outcome"] == "Weiterleitung fehlgeschlagen: ReadTimeout"
+
+
+def test_an_unknown_action_is_shown_verbatim_and_logged_as_a_warning(routed, monkeypatch):
+    channel, recorded = routed
+    channel.channel_log = MagicMock()
+    monkeypatch.setattr(pipeline, "forward_voice", AsyncMock(return_value={"action": "snoozed", "agent": "Whisper"}))
+    run(channel._route_voice("buero", "orc", ROUTE, "hallo", "/tmp/a.wav", "hallo agent ork"))
+    assert recorded[0]["outcome"] == "snoozed (Whisper)"
+    warnings = [c for c in channel.channel_log.call_args_list if c.args[1:] == ("warning",)]
+    assert len(warnings) == 1 and "'snoozed'" in warnings[0].args[0]
 
 
 @pytest.mark.parametrize("missing_phrase", [None, ""])
@@ -186,7 +236,7 @@ def test_a_wake_frame_without_a_phrase_is_loud_closes_with_route_failed_and_send
     run(channel._route_voice("buero", "orc", ROUTE, "hallo", "/tmp/a.wav", missing_phrase))
     forward.assert_not_awaited()
     channel.send_done.assert_awaited_once_with("buero", reason="route_failed")
-    assert recorded[0]["outcome"].startswith("failed (ValueError: the wake frame carried no phrase")
+    assert recorded[0]["outcome"].startswith("Weiterleitung fehlgeschlagen: ValueError: the wake frame carried no phrase")
 
 
 # ── Der Wake-Frame des Pucks ─────────────────────────────────────────
@@ -251,6 +301,7 @@ def session_store(monkeypatch):
             store["llm_history"] = llm_history
 
     monkeypatch.setattr(mp, "routing_table", _FakeRoutingTable())
+    monkeypatch.setattr(voice_routes, "load_voice_routes", lambda: {"orc": {"label": "Agent-Orc"}})
     monkeypatch.setattr(mp, "create_empty_session", lambda *a, **k: None)
     monkeypatch.setattr(mp, "push_hub_notification", lambda *a, **k: None)
     monkeypatch.setattr(mp, "update_chat_data", fake_update)
@@ -278,6 +329,15 @@ def test_the_routed_exchange_lands_in_chat_and_llm_history(session_store):
     assert "<external_message" in llm[0]["content"] and "Whisper, committe bitte" in llm[0]["content"]
     assert 'trust="owner"' in llm[0]["content"]   # a puck signed in with the token is the owner's
     assert llm[1]["role"] == "assistant" and "asked (Whisper)" in llm[1]["content"]
+
+
+def test_the_routes_session_is_titled_after_the_label_of_its_service_not_the_route_name(session_store, monkeypatch):
+    titles: list[str] = []
+    monkeypatch.setattr(mp, "create_empty_session", lambda *a, title, **k: titles.append(title))
+    monkeypatch.setattr(mp, "channel_display_label", lambda channel: "FreeEcho.2")
+    mp.open_routed_session("freeecho2", "buero", "sid", voice_route="orc")
+    mp.open_routed_session("freeecho2", "buero", "sid")
+    assert titles == ["FreeEcho.2 buero · Agent-Orc", ""]
 
 
 def test_a_second_exchange_is_appended_not_replaced(session_store):
@@ -318,6 +378,7 @@ def test_the_route_session_is_keyed_and_titled_by_room_and_route_and_the_rooms_s
     monkeypatch.setattr(routing_module, "routing_table", table)
     monkeypatch.setattr(mp, "routing_table", table)
     monkeypatch.setattr(mp, "push_hub_notification", lambda *a, **k: None)
+    monkeypatch.setattr(voice_routes, "load_voice_routes", lambda: {"orc": {"label": "Agent-Orc"}})
 
     session_id = mp.record_routed_voice_turn(
         "freeecho2", "Buero-Puck-2", sender="Buero-Puck-2", text="Hallo Orc", route_name="orc",
@@ -333,5 +394,5 @@ def test_the_route_session_is_keyed_and_titled_by_room_and_route_and_the_rooms_s
     assert table.get_route("freeecho2", "Buero-Puck-2") is None  # the room's own session was not created
     session = load_session(session_id)
     assert session is not None and session["channel"] == "freeecho2"
-    assert session["data"]["title"] == "FreeEcho.2 Buero-Puck-2 · orc"
+    assert session["data"]["title"] == "FreeEcho.2 Buero-Puck-2 · Agent-Orc"  # keyed by the route name, titled by its service
     assert len(session["data"]["chat_history"]) == 4

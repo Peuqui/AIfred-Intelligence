@@ -158,6 +158,7 @@ class FreeEchoChannel(ConnectionMixin):
                 key="voice_routes",
                 label_key="freeecho2_voice_routes",
                 columns=[
+                    TableColumn("label", "freeecho2_voice_route_label", placeholder="Agent-Orc"),
                     TableColumn("name", "freeecho2_voice_route_name", placeholder="orc"),
                     TableColumn("url", "freeecho2_voice_route_url", placeholder="http://127.0.0.1:8770/api/voice"),
                     TableColumn("token_file", "freeecho2_voice_route_token_file", placeholder="~/.config/agent-orc/voice-token"),

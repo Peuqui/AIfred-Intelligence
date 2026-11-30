@@ -22,7 +22,7 @@ from aifred.lib import debug_bus, routing_table, session_events
 from aifred.lib.config import MESSAGE_HUB_OWNER
 from aifred.lib.routing_table import RoutingTable
 from aifred.lib.session_storage import create_empty_session, load_session
-from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, pipeline
+from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, pipeline, voice_routes
 from aifred.plugins.channels.freeecho2_channel._shared import PendingWake
 
 ROOM = "buero"
@@ -160,7 +160,9 @@ ROUTE_KEY = f"voice:Whisper:{ROOM}"  # routing_table.channel_route_key: the rout
 
 def route_wake_word(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
     """The wake word ``Whisper`` is routed to an external service that answers ``asked``."""
-    monkeypatch.setattr(pipeline, "load_voice_routes", lambda: {"Whisper": {"url": "http://x"}})
+    routes = {"Whisper": {"label": "Whisper-Dienst", "url": "http://x"}}
+    monkeypatch.setattr(pipeline, "load_voice_routes", lambda: routes)
+    monkeypatch.setattr(voice_routes, "load_voice_routes", lambda: routes)  # the session's title names the service
     monkeypatch.setattr(pipeline, "_pending_wake", {ROOM: PendingWake("Whisper", WAKE_PHRASE)})
     forward = AsyncMock(return_value={"action": "asked", "agent": "Whisper"})
     monkeypatch.setattr(pipeline, "forward_voice", forward)
@@ -184,7 +186,7 @@ def test_a_routed_recording_lands_in_the_routes_session_and_the_room_gets_none(
     assert world.table.get_route("freeecho2", ROOM) is None  # the room's session was not created
     session = load_session(session_id)
     assert session is not None and session["channel"] == "freeecho2"
-    assert session["data"]["title"] == f"FreeEcho.2 {ROOM} · Whisper"
+    assert session["data"]["title"] == f"FreeEcho.2 {ROOM} · Whisper-Dienst"  # the route's label, not its key "Whisper"
     chat = session["data"]["chat_history"]
     assert [entry["role"] for entry in chat] == ["user", "assistant"]  # the words and the outcome, in THIS chat
     assert any("STT running" in line for line in session["data"]["debug_messages"])

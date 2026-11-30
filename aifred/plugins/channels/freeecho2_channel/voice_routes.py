@@ -18,19 +18,23 @@ from ....lib.atomic_write import write_text_atomic
 from ....lib.user_error import Invalid
 
 ROUTES_FILE = Path(__file__).parent / "voice_routes.json"
-REQUIRED_ROUTE_KEYS = ("url", "token_file", "timeout_seconds")
+REQUIRED_ROUTE_KEYS = ("label", "url", "token_file", "timeout_seconds")
 URL_SCHEMES = ("http", "https")
 
 
 def validate_voice_route(name: object, route: dict[str, Any]) -> str:
     """Die eine Prüfung einer Weiche, fürs Lesen der Datei wie fürs Speichern aus der Oberfläche; ``Invalid``
     nennt Weiche und Feld. Der Name muss genau dem Agentennamen des Pucks entsprechen: Leerzeichen am Rand
-    ergäben eine Weiche, die nie trifft. Liefert den geprüften Namen."""
+    ergäben eine Weiche, die nie trifft. ``label``: der lesbare Name des Dienstes, Titel des Chats der Weiche
+    (der Name bleibt deren Schlüssel). Liefert den geprüften Namen."""
     if not isinstance(name, str) or not name or name != name.strip():
         raise Invalid("voice_route_name_invalid")
     missing = [key for key in REQUIRED_ROUTE_KEYS if key not in route]
     if missing:
         raise Invalid("voice_route_missing_keys", route=name, keys=", ".join(missing))
+    label = route["label"]
+    if not isinstance(label, str) or not label or label != label.strip():
+        raise Invalid("voice_route_label", route=name)
     url = route["url"]
     if not isinstance(url, str) or urlparse(url).scheme not in URL_SCHEMES or not urlparse(url).netloc:
         raise Invalid("voice_route_url", route=name)

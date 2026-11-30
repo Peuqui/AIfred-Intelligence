@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from aifred.lib import audio_channels
-from aifred.plugins.channels.freeecho2_channel import alert_queue
+from aifred.plugins.channels.freeecho2_channel import alert_queue, voice_routes
 from aifred.lib import message_processor, plugin_registry, session_events, session_storage, session_trash
 from aifred.lib.envelope import OutboundMessage, ReplyPart
 from aifred.lib.read_mark import BubbleRef, mark_read
@@ -246,7 +246,10 @@ def test_mark_read_tells_the_open_tabs_only_when_the_mark_moved(storage: _Record
     session_events._channels.pop(session_id, None)
 
 
-def test_an_announcement_for_a_voice_route_is_kept_in_the_routes_session_not_the_rooms(storage: _RecordingChannel) -> None:
+def test_an_announcement_for_a_voice_route_is_kept_in_the_routes_session_not_the_rooms(
+    storage: _RecordingChannel, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(voice_routes, "load_voice_routes", lambda: {"orc": {"label": "Agent-Orc"}})
     room = "flur-route-test"
     asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Eigene Ansage", "Codine", {}))
     asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Frage von Hal", "Hal", {}, "orc"))
@@ -258,4 +261,4 @@ def test_an_announcement_for_a_voice_route_is_kept_in_the_routes_session_not_the
     assert len(_bubbles(room_session)) == 1  # AIfred's own conversation holds only its own announcement
     stored = session_storage.load_session(route_session)
     assert stored is not None and stored["channel"] == "freeecho2"
-    assert stored["data"]["title"] == f"Echo {room} · orc"  # channel label is faked as "Echo" by the fixture
+    assert stored["data"]["title"] == f"Echo {room} · Agent-Orc"  # channel label is faked as "Echo" by the fixture; the route is named after its service
