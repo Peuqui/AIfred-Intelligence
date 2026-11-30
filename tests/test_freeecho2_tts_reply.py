@@ -36,7 +36,7 @@ def echo(monkeypatch, tmp_path):
     """A connected puck with a mocked orchestrator, and the fake TTS service behind the channel."""
     fake = FakeTTSService([catalog_row("xtts")])
     settings = install_fake_service(monkeypatch, tmp_path, fake)
-    monkeypatch.setattr(speech_synthesis, "_convert_to_pcm", fake_convert)
+    monkeypatch.setattr(speech_synthesis, "convert_to_pcm", fake_convert)
     monkeypatch.setattr(tts_reply, "channel_language", lambda: "en")
     _devices.clear()
     ws = MagicMock()

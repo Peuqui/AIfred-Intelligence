@@ -51,7 +51,7 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, channels_on: Callable
     async def raw_pcm(path: str, label: str) -> bytes:
         return Path(path).read_bytes()
 
-    monkeypatch.setattr(speech_synthesis, "_convert_to_pcm", raw_pcm)
+    monkeypatch.setattr(speech_synthesis, "convert_to_pcm", raw_pcm)
     fake = FakeTTSService([catalog_row("edge", cloud=True, needs_gpu=False)])
     fake.script = [audio_frame(b"\x01", engine="edge") + summary_frame()]
     saved = install_fake_service(

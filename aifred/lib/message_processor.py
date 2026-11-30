@@ -467,10 +467,11 @@ def build_inbound_chat_entry(message: InboundMessage, from_user: bool) -> dict:
     return build_channel_chat_entry(content, message.channel, message.sender, "user")
 
 
-def save_inbound_to_session(session_id: str, message: InboundMessage, from_user: bool) -> None:
+def save_inbound_to_session(session_id: str, message: InboundMessage, from_user: bool) -> str:
     """Save an inbound message to the session's CHAT history only (UI): a spoken exchange AIfred
     only routed on (record_routed_voice_turn), which writes its llm_history entry itself, wrapped in
-    the external-message fence. A message an agent answers is saved by its turn (turn_service).
+    the external-message fence, or an intercom message that no model ever sees. A message an agent
+    answers is saved by its turn (turn_service). Returns the timestamp of the bubble it made.
     """
     from .session_storage import load_session, session_rmw_lock
 
@@ -492,6 +493,7 @@ def save_inbound_to_session(session_id: str, message: InboundMessage, from_user:
             owner=MESSAGE_HUB_OWNER,
         )
     _publish_outside_bubble(session_id, entry)
+    return str(entry["timestamp"])
 
 
 def _is_auto_reply_enabled(channel: str) -> bool:

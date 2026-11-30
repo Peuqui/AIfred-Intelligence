@@ -1,0 +1,250 @@
+"""FreeEcho.2 Durchsage: der Wake-Agent ``intercom`` schickt die Aufnahme des Nutzers in andere Räume, ohne Sprachmodell.
+
+Echte Sitzungsablage, echte Routing-Tabelle (eine eigene Datei), echter Debug-Bus; gefälscht sind nur Spracherkennung,
+Umwandlung ins Puck-PCM, Alarm-Queue (``enqueue_alert``), die Ansage der Rückmeldung und der Websocket.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+import aifred.lib.message_processor as mp
+from aifred.lib import routing_table, session_events, speech_synthesis
+from aifred.lib.api.sessions import _summary_of
+from aifred.lib.config import MESSAGE_HUB_OWNER
+from aifred.lib.name_matching import cologne, name_similarity
+from aifred.lib.routing_table import RoutingTable
+from aifred.lib.session_storage import list_sessions, load_session
+from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, _shared, intercom, pipeline
+from aifred.plugins.channels.freeecho2_channel._shared import PendingWake
+from aifred.plugins.channels.freeecho2_channel.intercom import Target, parse_address
+
+CALLER = "Büro"
+PCM = b"\x00\x01" * 1600
+CONVERTED = b"\x07\x00" * 4800   # was convert_to_pcm made of the recording (48 kHz)
+THRESHOLD = 0.75
+
+
+# ── Ziel erkennen ────────────────────────────────────────────────────
+
+def test_cologne_gives_a_spelling_and_its_misspelling_the_same_code() -> None:
+    assert cologne("Küche") == cologne("Kuche") == "44"
+    assert name_similarity("Kuche", 1, "Küche") == 1.0
+    assert name_similarity("Essen", 1, "Küche") < THRESHOLD
+
+
+@pytest.mark.parametrize(("text", "target", "room", "message"), [
+    ("Küche das Essen ist fertig", Target.ROOM, "Küche", "das Essen ist fertig"),
+    ("an Küche, das Essen ist fertig", Target.ROOM, "Küche", "das Essen ist fertig"),
+    ("An Küche das Essen ist fertig", Target.ROOM, "Küche", "das Essen ist fertig"),
+    ("Kuche das Essen ist fertig", Target.ROOM, "Küche", "das Essen ist fertig"),   # misheard
+    ("alle Essen ist fertig", Target.ALL, None, "Essen ist fertig"),
+    ("an alle, Essen ist fertig", Target.ALL, None, "Essen ist fertig"),
+    ("Antwort ich komme gleich", Target.REPLY, None, "ich komme gleich"),
+    ("Buero Puck 2 komm mal her", Target.ROOM, "Buero-Puck-2", "komm mal her"),   # a room of three words
+])
+def test_the_target_is_found_at_the_start_of_the_text(text, target, room, message) -> None:
+    address = parse_address(text, ["Küche", "Buero-Puck-2", "Bad"], "de", THRESHOLD)
+    assert (address.target, address.room, address.message) == (target, room, message)
+
+
+def test_an_unknown_room_names_what_was_heard() -> None:
+    address = parse_address("Keller das Essen ist fertig", ["Küche", "Bad"], "de", THRESHOLD)
+    assert address.target is None and address.heard == "Keller"
+
+
+def test_the_leading_words_come_from_the_language() -> None:
+    skipped = parse_address("to kitchen dinner", ["kitchen"], "en", THRESHOLD)
+    assert (skipped.room, skipped.heard, skipped.message) == ("kitchen", "kitchen", "dinner")
+    # the German "an" is no leading word of English: it stays part of what was heard
+    assert parse_address("an kitchen dinner", ["kitchen"], "en", THRESHOLD).heard == "an kitchen"
+
+
+# ── Die Durchsage im Kanal ───────────────────────────────────────────
+
+class World:
+    def __init__(self, table: RoutingTable) -> None:
+        self.table = table
+        self.played: list[tuple[str, str, bytes, bool, bool]] = []
+        self.spoken = AsyncMock(return_value=True)
+        self.process_inbound = AsyncMock(return_value=None)
+        self.forwarded = AsyncMock()
+
+
+@pytest.fixture
+def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[World]:
+    table = RoutingTable(tmp_path / "routing.db")
+    monkeypatch.setattr(routing_table, "routing_table", table)
+    monkeypatch.setattr(mp, "routing_table", table)
+    monkeypatch.setattr(mp, "push_hub_notification", lambda *a, **k: None)
+    monkeypatch.setattr(pipeline, "channel_language", lambda: "de")
+    # a voice route of the same machine must not matter: the intercom is no voice route
+    monkeypatch.setattr(pipeline, "load_voice_routes", dict)
+    w = World(table)
+    monkeypatch.setattr(mp, "process_inbound", w.process_inbound)
+    monkeypatch.setattr(pipeline, "forward_voice", w.forwarded)
+    monkeypatch.setattr(mp, "announce_to_channel", w.spoken)
+
+    async def fake_enqueue(room: str, audio_type: str, pcm: bytes, *, start_tone: bool, end_tone: bool) -> None:
+        w.played.append((room, audio_type, pcm, start_tone, end_tone))
+
+    async def fake_convert(path: str, label: str) -> bytes:
+        assert Path(path).read_bytes().startswith(b"RIFF"), "the puck's recording as a WAV"
+        return CONVERTED
+
+    monkeypatch.setattr(intercom, "enqueue_alert", fake_enqueue)
+    monkeypatch.setattr(speech_synthesis, "convert_to_pcm", fake_convert)
+    for room in (CALLER, "Küche"):
+        monkeypatch.setitem(_shared._devices, room, MagicMock())
+    monkeypatch.setattr(_shared, "_last_intercom_caller", {})
+    monkeypatch.setattr(intercom, "_last_intercom_caller", _shared._last_intercom_caller)
+    yield w
+    session_events._home_loop = None
+
+
+def speak(text: str, *, agent: str = "intercom", room: str = CALLER) -> AsyncMock:
+    """The recording of ``room`` (wake agent ``agent``) with the recognized ``text``; returns ``send_done``, what the
+    puck is told to close the round."""
+    channel = FreeEchoChannel()
+    send_done = AsyncMock(return_value=True)
+    channel.send_done = send_done  # type: ignore[method-assign]
+    channel._run_stt = AsyncMock(return_value=text)  # type: ignore[method-assign]
+    _shared._pending_wake[room] = PendingWake(agent, "hallo durchsage")
+    ws = MagicMock()
+    ws.send_str = AsyncMock()
+    asyncio.run(channel._handle_audio(ws, PCM, room))
+    return send_done
+
+
+def spoken_feedback(w: World) -> tuple[str, str]:
+    w.spoken.assert_awaited_once()
+    call = w.spoken.await_args
+    assert call is not None
+    assert call.args[0] == "freeecho2" and call.kwargs["session_id"] is None   # spoken only, no bubble in a room's chat
+    return call.args[1], call.args[2]
+
+
+def intercom_session() -> dict[str, Any] | None:
+    route = routing_table.routing_table.get_route("intercom", "rooms")
+    return load_session(route.session_id) if route else None
+
+
+@pytest.mark.parametrize("text", ["Küche das Essen ist fertig", "an Küche, das Essen ist fertig", "Kuche das Essen ist fertig"])
+def test_a_message_to_a_room_plays_the_recording_there_only_and_confirms_in_the_callers_room(world: World, text: str) -> None:
+    send_done = speak(text)
+
+    assert [(room, kind, pcm) for room, kind, pcm, _, _ in world.played] == [("Küche", "notification", CONVERTED)]
+    assert spoken_feedback(world) == (CALLER, "an Küche gesendet")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")
+    world.process_inbound.assert_not_awaited()   # no model
+    world.forwarded.assert_not_awaited()          # no voice route
+
+
+def test_the_message_is_played_with_the_start_and_end_tone_of_an_announcement(world: World) -> None:
+    speak("Küche Essen")
+    (_, _, _, start_tone, end_tone), = world.played
+    assert start_tone is True and end_tone is True
+
+
+def test_alle_reaches_every_other_room(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(_shared._devices, "Bad", MagicMock())
+    send_done = speak("an alle, Essen ist fertig")
+    assert sorted(room for room, *_ in world.played) == ["Bad", "Küche"]   # not the caller itself
+    assert spoken_feedback(world) == (CALLER, "an alle gesendet")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")
+
+
+def test_alle_without_another_room_says_so(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delitem(_shared._devices, "Küche")
+    send_done = speak("alle Essen")
+    assert world.played == []
+    assert spoken_feedback(world) == (CALLER, "Kein anderer Raum verbunden")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_no_other_room")
+
+
+def test_antwort_goes_back_to_the_last_caller_within_the_window(world: World) -> None:
+    speak("Küche Essen ist fertig")                  # Büro → Küche
+    world.played.clear()
+    world.spoken.reset_mock()
+    send_done = speak("Antwort ich komme gleich", room="Küche")
+    assert [room for room, *_ in world.played] == [CALLER]
+    assert spoken_feedback(world) == ("Küche", "an Büro gesendet")
+    send_done.assert_awaited_once_with("Küche", reason="intercom_sent")
+
+
+def test_antwort_after_the_window_says_there_is_nothing_to_answer(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(_shared._last_intercom_caller, "Küche", (CALLER, time.monotonic() - 11 * 60))   # window: 10 minutes
+    send_done = speak("Antwort ich komme gleich", room="Küche")
+    assert world.played == []
+    assert spoken_feedback(world) == ("Küche", "Es gibt nichts zu beantworten")
+    send_done.assert_awaited_once_with("Küche", reason="intercom_nothing_to_answer")
+
+
+def test_the_reply_window_is_a_setting(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_REPLY_MINUTES", "30")
+    monkeypatch.setitem(_shared._last_intercom_caller, "Küche", (CALLER, time.monotonic() - 11 * 60))
+    speak("Antwort ich komme gleich", room="Küche")
+    assert [room for room, *_ in world.played] == [CALLER]
+
+
+def test_antwort_without_any_message_before_says_there_is_nothing_to_answer(world: World) -> None:
+    send_done = speak("Antwort hallo")
+    assert world.played == []
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_nothing_to_answer")
+
+
+def test_an_unknown_room_is_said_with_what_was_heard_and_nothing_is_played(world: World) -> None:
+    send_done = speak("Keller das Essen ist fertig")
+    assert world.played == []
+    assert spoken_feedback(world) == (CALLER, "Raum Keller nicht gefunden")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_room_not_found")
+    world.process_inbound.assert_not_awaited()
+    session = intercom_session()
+    assert session is None or session["data"]["chat_history"] == []   # nothing documented
+
+
+def test_the_caller_cannot_address_its_own_room(world: World) -> None:
+    speak("Büro das Essen")
+    assert world.played == []
+
+
+def test_other_wake_agents_still_go_through_the_model(world: World) -> None:
+    speak("Küche das Essen ist fertig", agent="aifred")
+    assert world.played == []
+    world.process_inbound.assert_awaited_once()
+
+
+def test_the_message_is_one_entry_in_the_one_intercom_chat_with_the_recording_and_not_in_any_model_history(world: World) -> None:
+    speak("an Küche, das Essen ist fertig")
+    speak("alle Kaffee ist da", room="Küche")
+
+    session = intercom_session()
+    assert session is not None and session["channel"] == "intercom"
+    data = session["data"]
+    first, second = data["chat_history"]
+    assert first["role"] == "user" and first["content"] == "das Essen ist fertig"
+    assert "Büro → Küche" in first["agent_display_name"]
+    assert "Küche → alle" in second["agent_display_name"] and second["content"] == "Kaffee ist da"
+    assert first["has_audio"] and len(first["metadata"]["audio_urls"]) == 1   # the user's voice, to listen to again
+    assert data.get("llm_history", []) == []   # no model sees it
+    # one chat for all rooms, none of the rooms has a chat of its own
+    assert world.table.get_route("freeecho2", CALLER) is None
+    assert world.table.get_route("freeecho2", "Küche") is None
+
+
+def test_the_intercom_chat_shows_its_own_symbol_and_name_in_the_session_list(world: World) -> None:
+    speak("Küche Essen")
+    route = world.table.get_route("intercom", "rooms")
+    assert route is not None
+    entry = next(e for e in list_sessions(owner=MESSAGE_HUB_OWNER) if e["session_id"] == route.session_id)
+    summary = _summary_of(entry)
+    assert summary.channel_emoji == "📣"
+    assert summary.channel_label == "Durchsagen"
+    assert summary.title == "Durchsagen"

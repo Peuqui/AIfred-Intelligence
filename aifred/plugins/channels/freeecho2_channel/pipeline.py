@@ -12,6 +12,7 @@ import asyncio
 import io
 import json
 import tempfile
+import time
 import wave
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,7 +21,26 @@ from typing import TYPE_CHECKING, Any
 from ....lib.formatting import format_number
 from ....lib.i18n import t
 from ....lib.logging_utils import log_exception
-from ._shared import _pending_wake, channel_language, device_metadata
+from ._shared import (
+    _devices,
+    _pending_wake,
+    channel_language,
+    device_metadata,
+    intercom_room_similarity,
+)
+from .intercom import (
+    INTERCOM_AGENT,
+    INTERCOM_CHANNEL,
+    INTERCOM_ROUTE_KEY,
+    Address,
+    Target,
+    open_intercom_session,
+    parse_address,
+    play_in_rooms,
+    recipients_for,
+    record_intercom_message,
+    remember_callers,
+)
 from .tts_reply import TtsReplyMixin
 from .voice_routes import forward_voice, load_voice_routes
 from .ws_bridge import WsBridgeMixin
@@ -120,7 +140,12 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             # switching) reach the browser UI via session_scope. The chat itself exists only when the
             # recording has text (see ``session_opened`` below): a recording without text must
             # not leave an empty chat behind.
-            route = routing_table.get_route("freeecho2", channel_route_key(room, route_name))
+            # Die Durchsagen aller Räume sind ein einziger Chat, nicht der des Raums.
+            is_intercom = wake_agent == INTERCOM_AGENT
+            route = (
+                routing_table.get_route(INTERCOM_CHANNEL, INTERCOM_ROUTE_KEY) if is_intercom
+                else routing_table.get_route("freeecho2", channel_route_key(room, route_name))
+            )
             session_id = route.session_id if route else _secrets.token_hex(16)
             session_opened = route is not None
 
@@ -165,8 +190,15 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                     # its route). Created and routed here, still inside the session_scope, so the scope's
                     # end flushes the STT lines into it.
                     if not session_opened:
-                        open_routed_session("freeecho2", room, session_id, voice_route=route_name)
+                        if is_intercom:
+                            open_intercom_session(session_id)
+                        else:
+                            open_routed_session("freeecho2", room, session_id, voice_route=route_name)
                         session_opened = True
+
+                    if is_intercom:
+                        await self._route_intercom(room, session_id, text, wav_path)
+                        return
 
                     if route_name is not None:
                         await self._route_voice(
@@ -248,6 +280,50 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                 heartbeat_task.cancel()
             if wav_path:
                 Path(wav_path).unlink(missing_ok=True)
+
+    async def _route_intercom(self, room: str, session_id: str, text: str, wav_path: str) -> None:
+        """Eine Durchsage: ihr Ziel steht am Anfang des erkannten Textes, die Aufnahme läuft dort als Ansage. Der
+        Absender hört eine kurze Rückmeldung (auch wenn nichts gesendet wurde) und die Runde am Puck schließt mit
+        ``done``; KEIN Sprachmodell, die Durchsage steht in keinem Modellverlauf. Ein Fehler (Umwandlung der
+        Aufnahme) endet wie jeder andere der Pipeline: laut im Log, ``done`` mit ``error``."""
+        language = channel_language()
+        now = time.monotonic()
+        address = parse_address(
+            text, [other for other in _devices if other != room], language, intercom_room_similarity(),
+        )
+        recipients = recipients_for(address, room, now) if address.target is not None else []
+        if not recipients:
+            feedback_key, reason = self._intercom_refusal(address)
+            feedback = t(feedback_key, lang=language, heard=address.heard)
+            self.channel_log(f"[FreeEcho.2 {room}] intercom not sent ({reason}): {text!r}", "warning")
+        else:
+            label = f"FreeEcho.2 {room}"
+            await play_in_rooms(recipients, wav_path, label)
+            remember_callers(room, recipients, now)
+            target_label = (
+                t("intercom_word_all", lang=language) if address.target is Target.ALL else ", ".join(recipients)
+            )
+            await record_intercom_message(session_id, room, target_label, address.message, wav_path, label)
+            feedback = (
+                t("intercom_sent_to_all", lang=language) if address.target is Target.ALL
+                else t("intercom_sent_to", lang=language, room=target_label)
+            )
+            reason = "intercom_sent"
+            self.channel_log(f"[FreeEcho.2 {room}] intercom → {', '.join(recipients)}")
+        from ....lib.message_processor import announce_to_channel
+
+        if not await announce_to_channel("freeecho2", room, feedback, session_id=None):
+            self.channel_log(f"[FreeEcho.2 {room}] intercom feedback not spoken: {feedback!r}", "warning")
+        await self.send_done(room, reason=reason)
+
+    @staticmethod
+    def _intercom_refusal(address: Address) -> tuple[str, str]:
+        """Warum nichts gesendet wurde: der i18n-Schlüssel der gesprochenen Rückmeldung und der Grund für ``done``."""
+        if address.target is None or address.target is Target.ROOM:
+            return "intercom_room_not_found", "intercom_room_not_found"
+        if address.target is Target.REPLY:
+            return "intercom_nothing_to_answer", "intercom_nothing_to_answer"
+        return "intercom_no_other_room", "intercom_no_other_room"
 
     async def _route_voice(
         self, room: str, route_name: str, route: dict, text: str, wav_path: str, wake_phrase: str | None,

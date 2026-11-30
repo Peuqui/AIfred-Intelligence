@@ -79,6 +79,10 @@ class PendingWake:
 # directly after wake detection, and a new wake overwrites or clears this.
 _pending_wake: dict[str, PendingWake] = {}
 
+# Durchsagen: Zielraum → (Raum, der ihm zuletzt eine Durchsage geschickt hat, Zeitpunkt auf der monotonen Uhr).
+# „Antwort“ geht an diesen Raum, solange die Durchsage nicht länger her ist als das Antwortfenster.
+_last_intercom_caller: dict[str, tuple[str, float]] = {}
+
 # Offene server-initiierte Pausen pro Room: der Puck bestätigt ein {"wake","_pause"} mit
 # demselben Frame; commands.py löst das Future auf, sobald die Pause serverseitig
 # verarbeitet ist (Stream gestoppt, Position gespeichert).
@@ -110,3 +114,23 @@ def notification_tone_enabled(which: str) -> bool:
     der Puck fest (notification_wav / notification_end_wav). Nur das Literal "false" schaltet ab."""
     from ....lib.credential_broker import broker
     return broker.get("freeecho2", f"notification_{which}_tone") != "false"
+
+
+def intercom_reply_window_seconds() -> float:
+    """Wie lange nach einer Durchsage „Antwort“ noch an den Absender geht (Plugin-Einstellung
+    FREEECHO2_INTERCOM_REPLY_MINUTES, leer = Standard aus der Konfiguration)."""
+    from ....lib.config import FREEECHO2_INTERCOM_REPLY_MINUTES
+    from ....lib.credential_broker import broker
+
+    minutes = broker.get("freeecho2", "intercom_reply_minutes")
+    return (float(minutes) if minutes else FREEECHO2_INTERCOM_REPLY_MINUTES) * 60
+
+
+def intercom_room_similarity() -> float:
+    """Wie ähnlich ein gesprochener Raumname dem Raum mindestens klingen muss (Plugin-Einstellung
+    FREEECHO2_INTERCOM_ROOM_SIMILARITY, leer = Standard aus der Konfiguration)."""
+    from ....lib.config import FREEECHO2_INTERCOM_ROOM_SIMILARITY
+    from ....lib.credential_broker import broker
+
+    similarity = broker.get("freeecho2", "intercom_room_similarity")
+    return float(similarity) if similarity else FREEECHO2_INTERCOM_ROOM_SIMILARITY

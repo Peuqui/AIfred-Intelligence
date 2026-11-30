@@ -56,7 +56,7 @@ async def _report_escalation(summary: SpeakSummary, label: str) -> None:
         debug(line)
 
 
-async def _convert_to_pcm(audio_path: str, label: str) -> bytes | None:
+async def convert_to_pcm(audio_path: str, label: str) -> bytes | None:
     """Audio file -> raw PCM (mono, int16, ``PCM_SAMPLE_RATE``)."""
     cmd = [
         "ffmpeg", "-y", "-i", audio_path,
@@ -123,7 +123,7 @@ async def _speech_pcm(
             yield silence_pcm(segment.pause_ms)
             continue
         url = await asyncio.to_thread(store_tts_audio, segment.audio, segment.media_type, agent, segment.engine)
-        pcm = await _convert_to_pcm(str(TTS_AUDIO_DIR / url.rsplit("/", 1)[-1]), label)
+        pcm = await convert_to_pcm(str(TTS_AUDIO_DIR / url.rsplit("/", 1)[-1]), label)
         if not pcm:
             raise RuntimeError(f"[{label}] conversion of the spoken audio failed")
         reading.audio_urls.append(url)

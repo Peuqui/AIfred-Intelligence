@@ -19,6 +19,7 @@ Modulaufteilung (Paket-Schnittstelle bleibt dieses ``__init__``):
   connection.py  — WebSocket-Server, Register/Auth, Connection-Lifecycle
   commands.py    — Text-Frames + Command-Wake-Words (_stop/_resume/…)
   pipeline.py    — reaktive Audio-Pipeline (STT → LLM → TTS)
+  intercom.py    — Durchsagen zwischen Pucks (Wake-Agent intercom, ohne LLM)
   tts_reply.py   — send_reply + TTS-Engine-Handling
   ws_bridge.py   — Audio-Bus-Frame-API (send_audio_*/heartbeat/done)
 """
@@ -148,6 +149,18 @@ class FreeEchoChannel(ConnectionMixin):
                 # Ob Ansagen den Ende-Ton (Dong) anfordern; den Ton selbst legt der Puck fest.
                 options=[("true", "On"), ("false", "Off")],
             ),
+            CredentialField(
+                env_key="FREEECHO2_INTERCOM_REPLY_MINUTES",
+                label_key="freeecho2_cred_intercom_reply_minutes",
+                placeholder="10",
+                # Wie lange „Antwort“ nach einer Durchsage noch an deren Absender geht (Wake-Agent intercom).
+            ),
+            CredentialField(
+                env_key="FREEECHO2_INTERCOM_ROOM_SIMILARITY",
+                label_key="freeecho2_cred_intercom_room_similarity",
+                placeholder="0.75",
+                # Wie ähnlich ein gesprochener Raumname dem Raum mindestens klingen muss (0 bis 1).
+            ),
         ]
 
     @property
@@ -198,6 +211,8 @@ class FreeEchoChannel(ConnectionMixin):
         for field_key, broker_key in (
             ("FREEECHO2_NOTIFICATION_START_TONE", "notification_start_tone"),
             ("FREEECHO2_NOTIFICATION_END_TONE", "notification_end_tone"),
+            ("FREEECHO2_INTERCOM_REPLY_MINUTES", "intercom_reply_minutes"),
+            ("FREEECHO2_INTERCOM_ROOM_SIMILARITY", "intercom_room_similarity"),
         ):
             broker.set_runtime("freeecho2", broker_key, values.get(field_key, ""))
 

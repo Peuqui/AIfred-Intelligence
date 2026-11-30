@@ -31,6 +31,14 @@
     "de": "Dong nach Ansagen anfordern (Ton legt der Puck fest)",
     "en": "Request the end tone (dong) after announcements (the puck decides which sound)"
   },
+  "freeecho2_cred_intercom_reply_minutes": {
+    "de": "Durchsage: „Antwort“ gilt so lange (Minuten)",
+    "en": "Intercom: \"reply\" works for this long (minutes)"
+  },
+  "freeecho2_cred_intercom_room_similarity": {
+    "de": "Durchsage: Mindest-Ähnlichkeit des Raumnamens (0 bis 1)",
+    "en": "Intercom: minimum similarity of the spoken room name (0 to 1)"
+  },
   "freeecho2_voice_routes": {
     "de": "Sprach-Weichen",
     "en": "Voice routes"

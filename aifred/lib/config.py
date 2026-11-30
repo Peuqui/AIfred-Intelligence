@@ -1616,7 +1616,7 @@ SANDBOX_WORK_DIR = "/tmp/aifred_sandbox"
 # interactions (click/fill/drag) and capture console messages + screenshots
 # so agents can verify their HTML/JS output actually works.
 # Chat-Bubble-Emoji der Kanäle ohne Plugin (Plugins liefern es selbst: BaseChannel.emoji)
-NON_PLUGIN_CHANNEL_EMOJIS = {"scheduler": "⏰", "webhook": "🪝", "vision": "📷", "inject": "📥"}
+NON_PLUGIN_CHANNEL_EMOJIS = {"scheduler": "⏰", "webhook": "🪝", "vision": "📷", "inject": "📥", "intercom": "📣"}
 
 BROWSER_RENDER_CHANNEL = "chrome"            # Playwright browser channel (system Chrome)
 BROWSER_RENDER_TIMEOUT_SECONDS = 60          # hard cap for the whole render session
@@ -1866,6 +1866,11 @@ OUTBOUND_ATTACHMENT_MAX_BYTES = int(os.environ.get("OUTBOUND_ATTACHMENT_MAX_BYTE
 # Vor einer Ansage/einem Alarm hält der Server einen laufenden Strom per _pause am Puck an
 # und wartet so lange auf dessen Bestätigung; danach wird die Ansage verworfen (laut geloggt).
 FREEECHO2_PAUSE_ACK_TIMEOUT_SEC = float(os.environ.get("FREEECHO2_PAUSE_ACK_TIMEOUT_SEC", "3"))
+# Durchsage zwischen Pucks (Wake-Agent "intercom"): so lange nach einer Durchsage gilt „Antwort“ als Antwort an den
+# Absender (Minuten), und so ähnlich muss ein gesprochener Raumname dem Raum mindestens klingen (0 bis 1).
+# Plugin-Einstellungen des FreeEcho.2-Kanals; leer = diese Werte.
+FREEECHO2_INTERCOM_REPLY_MINUTES = 10.0
+FREEECHO2_INTERCOM_ROOM_SIMILARITY = 0.75
 # POST /api/audio/announce mit mehreren Absätzen (texts): Standardpause dazwischen in ms.
 ANNOUNCE_PAUSE_MS = int(os.environ.get("ANNOUNCE_PAUSE_MS", "1000"))
 

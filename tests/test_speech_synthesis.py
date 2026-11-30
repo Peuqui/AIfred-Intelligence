@@ -36,7 +36,7 @@ async def fake_convert(path: str, label: str) -> bytes:
 def service(monkeypatch, tmp_path):
     fake = FakeTTSService([catalog_row("xtts"), catalog_row("edge", cloud=True, needs_gpu=False)])
     fake.settings = install_fake_service(monkeypatch, tmp_path, fake, listed=["xtts", "edge"])  # type: ignore[attr-defined]
-    monkeypatch.setattr(speech_synthesis, "_convert_to_pcm", fake_convert)
+    monkeypatch.setattr(speech_synthesis, "convert_to_pcm", fake_convert)
     return fake
 
 
@@ -197,7 +197,7 @@ class TestFailures:
         async def broken(path, label):
             return None
 
-        monkeypatch.setattr(speech_synthesis, "_convert_to_pcm", broken)
+        monkeypatch.setattr(speech_synthesis, "convert_to_pcm", broken)
         service.script = [audio_frame(b"\x01") + summary_frame()]
         with patch.object(speech_synthesis, "log_message") as log:
             assert start(["Text hier."]) is None
@@ -279,7 +279,7 @@ class TestSeveralSpeakers:
         install_fake_service(monkeypatch, tmp_path, fake, listed=["xtts"], agent_voices={
             "xtts": {"aifred": {"voice": "Alice", **voice}, "sokrates": {"voice": "Bob", **voice}},
         })
-        monkeypatch.setattr(speech_synthesis, "_convert_to_pcm", fake_convert)
+        monkeypatch.setattr(speech_synthesis, "convert_to_pcm", fake_convert)
         kept: list[tuple[str, str, int]] = []
 
         async def put_on_bubble(session_id: str, bubble: str, urls: list[str], _browser: list, _note: str) -> bool:

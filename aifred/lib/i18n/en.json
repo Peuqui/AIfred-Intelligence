@@ -1489,6 +1489,7 @@
   "channel_label_webhook": "Webhook",
   "channel_label_vision": "Vision",
   "channel_label_inject": "Inject",
+  "channel_label_intercom": "Intercom",
   "tool_narrator_narrate": "🔊 Narrating {filename}...",
   "tool_narrator_voices": "🎤 Listing available voices...",
   "compression_thinking_label": "💭 Thinking Process ({model})",
@@ -1525,5 +1526,13 @@
   "voice_route_outcome_discarded": "discarded",
   "voice_route_outcome_which_agent": "asking which agent",
   "voice_route_outcome_no_agent": "no agent recognized",
-  "voice_route_outcome_failed": "forwarding failed: {reason}"
+  "voice_route_outcome_failed": "forwarding failed: {reason}",
+  "intercom_word_all": "all",
+  "intercom_word_reply": "reply",
+  "intercom_filler_words": "to",
+  "intercom_sent_to": "sent to {room}",
+  "intercom_sent_to_all": "sent to all",
+  "intercom_room_not_found": "Room {heard} not found",
+  "intercom_nothing_to_answer": "There is nothing to answer",
+  "intercom_no_other_room": "No other room connected"
 }

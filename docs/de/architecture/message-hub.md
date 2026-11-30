@@ -261,6 +261,46 @@ Weichen-Sitzung, ohne `route` in der Sitzung des Raums.
 
 ---
 
+## Durchsagen zwischen den Pucks (FreeEcho.2, `intercom.py`)
+
+Eine Gegensprechanlage ohne Sprachmodell: Der Nutzer spricht in einen Puck, die Aufnahme läuft als Ansage in einem
+anderen Raum. Einrichtung am Puck: ein eigenes Wake-Wort („Hallo Durchsage“) mit dem Agentennamen `intercom`
+(`INTERCOM_AGENT`); AIfred erkennt die Durchsage allein an diesem Namen im Wake-Frame, vor den Sprach-Weichen.
+
+Nach der Spracherkennung nennen die ersten Wörter das Ziel, ein führendes „an“ wird übergangen („an Küche, das Essen
+ist fertig“; die Füllwörter je Sprache stehen in `intercom_filler_words` der i18n):
+
+- ein Raumname eines verbundenen Pucks (Räume kommen aus dem Register-Frame, `_devices`), nie der eigene Raum;
+- „alle“: jeder andere verbundene Raum;
+- „Antwort“: der Raum, der diesem Raum zuletzt eine Durchsage geschickt hat, wenn das nicht länger her ist als das
+  Antwortfenster (Einstellung „Durchsage: Antwort gilt so lange“, Standard 10 min) und er noch verbunden ist;
+  sonst spricht der Absender-Puck „Es gibt nichts zu beantworten“.
+
+Der Name wird nach Buchstaben und Klang verglichen (`lib/name_matching.py`: Kölner Phonetik, dieselbe Methode wie die
+Agentenansprache in Agent-Orc, nicht importiert); die ersten ein bis drei Wörter zählen als Name („Buero Puck 2“),
+ab der Einstellung „Mindest-Ähnlichkeit des Raumnamens“ (Standard 0,75) ist es ein Treffer. Ein unbekannter Raum
+wird mit dem gehörten Wort gemeldet („Raum Keller nicht gefunden“), gespielt wird dann nichts.
+
+Gespielt wird die Aufnahme des Nutzers selbst (seine Stimme, ungeschnitten, der Raumname am Anfang bleibt drin):
+`intercom.play_in_rooms` bringt die 16-kHz-WAV des Pucks mit `speech_synthesis.convert_to_pcm` auf das PCM der Pucks
+und legt sie in die Alarm-Queue des Zielraums (`enqueue_alert`, Art „notification“, Beginn- und Ende-Ton laut
+Plugin-Einstellung): dieselbe Warteschlange wie jede Ansage, sie wartet auf eine laufende Antwort oder Musik. Der
+Absender hört eine kurze Rückmeldung über `announce_to_channel` (gesendet an <Raum> / an alle, Raum nicht gefunden,
+nichts zu beantworten; Texte `intercom_*` in der Sprache des Kanals) und die Runde am Puck schließt mit `done`
+(`reason=intercom_sent`, `intercom_room_not_found`, `intercom_nothing_to_answer`, `intercom_no_other_room`).
+
+Dokumentiert wird jede gesendete Durchsage in EINEM Chat „Durchsagen“ für alle Räume (Kanal `intercom`, Emoji 📣 in
+`NON_PLUGIN_CHANNEL_EMOJIS`, Routing-Schlüssel `intercom/rooms`): ein Eintrag „<von> → <nach>“ mit dem erkannten Text
+und der Aufnahme zum Nachhören. Nur Chat-Verlauf: weder `llm_history` dieses Chats noch die eines Raums bekommt etwas,
+es gibt keinen Zug des Sprachmodells. Die Kanal-Kennung der Sitzung entscheidet nichts über die Zustellung; sie
+bestimmt nur Emoji und Namen in der Liste.
+
+Stufe 2 (nicht gebaut): ein Gespräch in beide Richtungen zugleich (Duplex), der Puck sendet Audio laufend, der Server
+reicht es live an den Zielraum durch. Dafür fehlt ein Live-Strom von Puck zu Puck (heute nur Aufnahme nach dem
+Wake-Wort und Wiedergabe über die Alarm-Queue).
+
+---
+
 ## Design-Prinzipien
 
 - Envelope-Normalisierung (InboundMessage/OutboundMessage)

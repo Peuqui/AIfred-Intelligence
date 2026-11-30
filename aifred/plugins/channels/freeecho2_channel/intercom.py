@@ -1,0 +1,159 @@
+"""Durchsagen zwischen den Pucks (Wake-Agent ``intercom``), ohne Sprachmodell.
+
+Der Nutzer spricht „Hallo Durchsage, an Küche, das Essen ist fertig“: die ersten Wörter nennen das Ziel (ein
+Raum, „alle“ oder „Antwort“), die Aufnahme selbst, seine eigene Stimme, wird im Zielraum wie eine Ansage
+abgespielt (Alarm-Queue: sie wartet auf eine laufende Antwort oder Musik). Der Text der Spracherkennung dient nur
+dazu, das Ziel zu finden und die Durchsage im Chat „Durchsagen“ zu dokumentieren; dieser Chat ist KEINE Sitzung
+eines Raums, seine Einträge stehen in keinem Modellverlauf.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+from datetime import datetime
+from enum import Enum
+from pathlib import Path
+
+from ....lib.i18n import t
+from ....lib.name_matching import name_similarity, squash
+from ._shared import (
+    _devices,
+    _last_intercom_caller,
+    intercom_reply_window_seconds,
+    notification_tone_enabled,
+)
+from .alert_queue import enqueue_alert
+
+# Der Agentenname, den der Puck beim Wake-Wort meldet (am Puck eingestellt, z. B. „Hallo Durchsage“ = intercom).
+INTERCOM_AGENT = "intercom"
+# Kanal-Kennung des Chats „Durchsagen“ (eigene Liste-Zeile mit Emoji und Namen, config.NON_PLUGIN_CHANNEL_EMOJIS)
+# und sein Routing-Schlüssel: ein einziger Chat für alle Räume.
+INTERCOM_CHANNEL = "intercom"
+INTERCOM_ROUTE_KEY = "rooms"
+# Wie viele Wörter der Name eines Raums höchstens hat („Buero Puck 2“).
+MAX_NAME_WORDS = 3
+
+
+class Target(Enum):
+    ROOM = "room"
+    ALL = "all"
+    REPLY = "reply"
+
+
+@dataclass(frozen=True)
+class Address:
+    """Wohin eine Durchsage gesprochen wurde. ``target`` ist None, wenn kein Ziel erkannt wurde; ``heard`` sind
+    dann das erste Wort, sonst die Wörter, die als Ziel galten. ``room``: der Raum bei ``Target.ROOM``.
+    ``message``: der Text nach dem Ziel (ohne Ziel: der ganze Text)."""
+
+    target: Target | None
+    room: str | None
+    heard: str
+    message: str
+
+
+def parse_address(text: str, rooms: list[str], language: str, threshold: float) -> Address:
+    """Das Ziel am Anfang des erkannten Textes finden: ein führendes Füllwort („an“) wird übergangen, dann zählen
+    die ersten ein bis drei Wörter als Name. Räume, „alle“ und „Antwort“ konkurrieren nach Buchstaben und Klang
+    (``name_similarity``); den besten Treffer ab ``threshold`` nimmt es, bei Gleichstand das kürzere Ziel."""
+    words = text.split()
+    fillers = {squash(word) for word in t("intercom_filler_words", lang=language).split(",")}
+    if words and squash(words[0]) in fillers:
+        words = words[1:]
+    candidates: list[tuple[str, Target, str | None]] = [
+        (t("intercom_word_all", lang=language), Target.ALL, None),
+        (t("intercom_word_reply", lang=language), Target.REPLY, None),
+        *((room, Target.ROOM, room) for room in rooms),
+    ]
+    best_score, best, best_count = 0.0, None, 0
+    for count in range(1, min(MAX_NAME_WORDS, len(words)) + 1):
+        spoken = " ".join(words[:count])
+        for name, target, room in candidates:
+            score = name_similarity(spoken, count, name)
+            if score > best_score:
+                best_score, best, best_count = score, (target, room), count
+    if best is None or best_score < threshold:
+        return Address(None, None, words[0] if words else "", " ".join(words))
+    target, room = best
+    return Address(
+        target, room, " ".join(words[:best_count]), " ".join(words[best_count:]).strip(" ,:;-"),
+    )
+
+
+def recipients_for(address: Address, caller: str, now: float) -> list[str]:
+    """Die verbundenen Räume, in denen die Durchsage läuft; leer, wenn es keinen gibt. Nie der Absender selbst.
+    „Antwort“ geht an den Raum, der dem Absender zuletzt eine Durchsage geschickt hat, wenn das nicht länger her
+    ist als das Antwortfenster und er noch verbunden ist."""
+    if address.target is Target.ALL:
+        return [room for room in _devices if room != caller]
+    if address.target is Target.ROOM:
+        return [address.room] if address.room else []
+    last = _last_intercom_caller.get(caller)
+    if last is None:
+        return []
+    last_caller, sent_at = last
+    if now - sent_at > intercom_reply_window_seconds() or last_caller not in _devices:
+        return []
+    return [last_caller]
+
+
+def remember_callers(caller: str, rooms: list[str], now: float) -> None:
+    """Jeder Zielraum merkt sich den Absender, damit „Antwort“ dorthin zurückgeht."""
+    for room in rooms:
+        _last_intercom_caller[room] = (caller, now)
+
+
+async def play_in_rooms(rooms: list[str], wav_path: str, label: str) -> None:
+    """Die Aufnahme in den Räumen abspielen: als Ansage mit Beginn- und Ende-Ton laut Plugin-Einstellung, über
+    die Alarm-Queue des Raums (sie wartet auf eine laufende Antwort oder Musik). Die Aufnahme des Pucks
+    (16 kHz) wird dafür wie jede Sprachausgabe auf das PCM der Pucks (48 kHz) gebracht. Raises, wenn das
+    scheitert: eine Durchsage, die nicht läuft, darf nicht als gesendet gelten."""
+    from ....lib.speech_synthesis import convert_to_pcm
+
+    pcm = await convert_to_pcm(wav_path, label)
+    if not pcm:
+        raise RuntimeError(f"[{label}] conversion of the recording failed")
+    for room in rooms:
+        await enqueue_alert(
+            room, "notification", pcm,
+            start_tone=notification_tone_enabled("start"), end_tone=notification_tone_enabled("end"),
+        )
+
+
+def open_intercom_session(session_id: str) -> None:
+    """Den Chat „Durchsagen“ anlegen und routen (einer für alle Räume); er heißt wie sein Kanal, damit die Liste
+    ihn mit 📣 und diesem Namen zeigt."""
+    from ....lib.config import MESSAGE_HUB_OWNER
+    from ....lib.message_processor import channel_display_label
+    from ....lib.routing_table import routing_table
+    from ....lib.session_storage import create_empty_session
+
+    create_empty_session(
+        session_id, owner=MESSAGE_HUB_OWNER, channel=INTERCOM_CHANNEL, title=channel_display_label(INTERCOM_CHANNEL),
+    )
+    routing_table.set_route(INTERCOM_CHANNEL, INTERCOM_ROUTE_KEY, session_id)
+
+
+async def record_intercom_message(
+    session_id: str, caller: str, target_label: str, message: str, wav_path: str, label: str,
+) -> None:
+    """Die Durchsage als Eintrag im Chat „Durchsagen“: „<Absender> → <Ziel>“ und der Text, die Aufnahme am Eintrag
+    zum Nachhören. Nur Chat-Verlauf: das Modell sieht sie nie, in keiner Sitzung."""
+    from ....lib.audio_processing import store_tts_audio
+    from ....lib.envelope import InboundMessage
+    from ....lib.logging_utils import log_message
+    from ....lib.message_processor import save_inbound_to_session
+    from ....lib.reply_speech import put_on_bubble
+
+    inbound = InboundMessage(
+        channel=INTERCOM_CHANNEL, channel_id=caller, sender=f"{caller} → {target_label}", text=message,
+        timestamp=datetime.now(),
+    )
+    # Von jemand anderem als dem Nutzer gezeigt (links): nur dort steht der Knopf zum Nachhören.
+    timestamp = save_inbound_to_session(session_id, inbound, from_user=False)
+    url = await asyncio.to_thread(
+        store_tts_audio, Path(wav_path).read_bytes(), "audio/wav", INTERCOM_CHANNEL, INTERCOM_CHANNEL,
+    )
+    if not await put_on_bubble(session_id, timestamp, [url], [], ""):
+        log_message(f"[{label}] intercom recording not kept on bubble {timestamp}", "warning")
