@@ -90,14 +90,13 @@ auch server-initiierte Push-Sequenzen. Wenn der Dispatcher
 das durch denselben SSoT-Pfad wie alle anderen Sinks (`send_reply` mit dummy
 `InboundMessage(sender="system")`):
 
-- **Ziel-Expansion** (`resolve_announce_targets`): Sink `"freeecho2"` oder
+- **Ziel-Expansion** (`resolve_announce_targets` fragt den Kanal, `announce_rooms` des Plugins): Sink `"freeecho2"` oder
   `"freeecho2:*"` → alle gerade verbundenen Pucks, `"freeecho2:@gruppe"` → die
   verbundenen Rooms dieser Gruppe aus `data/freeecho2_groups.json`,
   `"freeecho2:<room>"` → dieser Room, aber nur wenn er verbunden ist (sonst kein
   Empfänger, kein Versand). FreeEcho.2 hat keine Allowlist — die Hardware ist
-  im LAN, kein Sender-Filter. (`_resolve_channel_recipient` löst einen leeren
-  Empfänger auf den ersten verbundenen Room auf — der Weg für direkte Aufrufe
-  ohne Ziel-Expansion, etwa den Scheduler.)
+  im LAN, kein Sender-Filter. Jeder Weg (Alarm, Horarium, Werkzeug, Ansage-API)
+  expandiert vorher; `_resolve_channel_recipient` kennt keinen Kanal beim Namen.
 - **`send_reply`** erkennt den autonomen Aufruf an `sender == "system"`
   (oder `outbound.metadata.proactive=True`) und legt Chime + TTS in die
   **Alert-Queue** des Rooms (`enqueue_alert`, `alert_queue.py`): ein Worker pro

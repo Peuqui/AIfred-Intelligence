@@ -316,8 +316,8 @@ texts `intercom_*` in the channel's language), spoken in the voice "Announcement
 voice belongs to the sender), and the round at the puck closes with `done` (`reason=intercom_sent`,
 `intercom_unreachable`, `intercom_room_not_found`, `intercom_nothing_to_answer`, `intercom_no_other_room`).
 
-Every message sent is documented in ONE chat "Intercom" for all rooms (channel `intercom`, emoji 📣 in
-`NON_PLUGIN_CHANNEL_EMOJIS`, routing key `intercom/rooms`): an entry "<from> → <to>" with the recognised text and, to
+Every message sent is documented in ONE chat "Intercom" for all rooms (channel `intercom`, a side channel of the plugin:
+`FreeEchoChannel.side_channels` with emoji 📣 and name, routing key `intercom/rooms`): an entry "<from> → <to>" with the recognised text and, to
 listen to, what played in the target room. In mode `recording` that is the trimmed recording, put on the entry after it
 went into the alert queue (`intercom.keep_recording`). In mode `voice` it is the spoken version: the entry is made first
 (field `voice` = the announcement voice), and `speak_in_rooms` gives it to the first delivery that does not fail

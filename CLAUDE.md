@@ -33,7 +33,8 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Umschalten in `plugin_admin`). Ein Kanal ist an, wenn sein Hauptschalter `monitor` in `channel_toggles` an ist
   (`plugin_registry.channel_is_on` / `on_channels` / `require_channel_on`): aus heißt kein Listener, keine
   Werkzeuge, kein Senden, nicht als Ziel angeboten. Endpunkte, die nur einem Plugin gehören, hängen an dessen
-  Router (`api/app.py`: `vision_api`, `audio_player_api`) und antworten bei aus mit 409. Was mehrere nutzen, ist
+  Router, den das Plugin als `api_router` meldet (`api/app.mount_plugin_routers`; `vision_api`, `audio_player_api`,
+  `narrator_api` liegen noch im Kern), und antworten bei aus mit 409. Was mehrere nutzen, ist
   Kern und bleibt (Bildbeschreiber im Chat, Dokumentablage, Löschen nach Aufbewahrungsfrist). Ein Kanal hat keine
   `.disabled`-Markierung.
 - **Plugins pflegen sich selbst** (Peuqui 22.11.2026: „sonst kommt man in ein Rabbit Hole“): Was nur ein Plugin
@@ -268,7 +269,7 @@ mit Login-Cookie.
 
 ## AIfred API - Ansagen auf den Echo Dot (ohne LLM)
 
-`POST /api/audio/announce` (`aifred/lib/api/announce.py`) liest einen fertigen Text auf
+`POST /api/audio/announce` (`freeecho2_channel/announce_api.py`, der `api_router` des Kanals) liest einen fertigen Text auf
 einem FreeEcho.2-Raum vor — derselbe Zustellweg wie die proaktiven Alarme
 (`announce_to_channel` → TTS des Echo-Plugins → Alarm-Warteschlange, Ansagen eines
 Raums laufen nacheinander). Aufrufer ist z. B. Agent-Orc.

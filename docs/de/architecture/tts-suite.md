@@ -16,7 +16,7 @@ Code: [`tts_client.py`](../../../aifred/lib/tts_client.py) (HTTP + WebSocket),
 [`speech_synthesis.py`](../../../aifred/lib/speech_synthesis.py),
 [`tts_llm_coordination.py`](../../../aifred/lib/tts_llm_coordination.py),
 [`tts_stress_burnin.py`](../../../aifred/lib/tts_stress_burnin.py),
-[`api/tts.py`](../../../aifred/lib/api/tts.py), [`api/announce.py`](../../../aifred/lib/api/announce.py).
+[`api/tts.py`](../../../aifred/lib/api/tts.py), [`announce_api.py` des FreeEcho.2-Kanals](../../../aifred/plugins/channels/freeecho2_channel/announce_api.py).
 
 Dazu: die Cloud-Engine in [dashscope-voice-cloning.md](dashscope-voice-cloning.md), die
 VRAM-Planung in den [Kalibrierungs-Dokumenten](calibration-strategy.md).
@@ -181,8 +181,8 @@ Dienst bei Bedarf und per Hand in seiner eigenen Weboberfläche.
 
 ## Ansage ohne LLM: `POST /api/audio/announce`
 
-[`aifred/lib/api/announce.py`](../../../aifred/lib/api/announce.py) liest einen fertigen Text in
-einem FreeEcho.2-Raum vor (Aufrufer z. B. Agent-Orc). Derselbe Zustellweg wie die proaktiven
+[`announce_api.py`](../../../aifred/plugins/channels/freeecho2_channel/announce_api.py) des FreeEcho.2-Kanals
+(sein `api_router`, bei abgeschaltetem Kanal 409) liest einen fertigen Text in einem FreeEcho.2-Raum vor (Aufrufer z. B. Agent-Orc). Derselbe Zustellweg wie die proaktiven
 Alarme: `announce_to_channel` → TTS des Echo-Plugins → Alarm-Warteschlange; Ansagen eines Raums
 laufen nacheinander, eine laufende Ansage wird nicht unterbrochen.
 
@@ -205,7 +205,7 @@ laufen nacheinander, eine laufende Ansage wird nicht unterbrochen.
   Auftrag des Horariums, auch mit festem Text), spricht dessen Stimme aus der Stimmentabelle der Seite *Audio*.
   Steht dort kein Agent (die Ansage-API, Durchsagen und ihre Rückmeldungen, Meldungen von Kamera und System),
   spricht die Zeile *Ansagen* (`tts_voices.ANNOUNCE_VOICE`, je Engine in `tts_agent_voices_per_engine`,
-  `GET/PUT /api/speech/announce/{engine}`); ohne eigene Wahl (der Standard) spricht AIfreds Stimme auf dieser
+  `GET/PUT /api/speech/announce/{engine}`, Kern: immer da, an keinen Kanal gebunden); ohne eigene Wahl (der Standard) spricht AIfreds Stimme auf dieser
   Engine. `announce_into_rooms` / `announce_to_channel` nehmen den Absender als Parameter `sender` (ohne
   Vorgabe, jeder Aufrufer nennt ihn): `Sender(name, agent)`, `Sender.of_agent(id)`, `Sender.voice`. Ein von einem
   Agenten formulierter Alarm (`compose` `llm`) ist dessen Antwort und spricht mit dessen Stimme.

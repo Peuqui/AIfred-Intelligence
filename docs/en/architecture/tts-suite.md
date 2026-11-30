@@ -15,7 +15,7 @@ Code: [`tts_client.py`](../../../aifred/lib/tts_client.py) (HTTP + WebSocket),
 [`speech_synthesis.py`](../../../aifred/lib/speech_synthesis.py),
 [`tts_llm_coordination.py`](../../../aifred/lib/tts_llm_coordination.py),
 [`tts_stress_burnin.py`](../../../aifred/lib/tts_stress_burnin.py),
-[`api/tts.py`](../../../aifred/lib/api/tts.py), [`api/announce.py`](../../../aifred/lib/api/announce.py).
+[`api/tts.py`](../../../aifred/lib/api/tts.py), [the FreeEcho.2 channel's `announce_api.py`](../../../aifred/plugins/channels/freeecho2_channel/announce_api.py).
 
 Related: the cloud engine in [dashscope-voice-cloning.md](dashscope-voice-cloning.md), VRAM
 planning in the [calibration documents](calibration-strategy.md).
@@ -177,8 +177,8 @@ service's own web interface.
 
 ## Announcement Without an LLM: `POST /api/audio/announce`
 
-[`aifred/lib/api/announce.py`](../../../aifred/lib/api/announce.py) reads a finished text aloud in
-a FreeEcho.2 room (caller e.g. Agent-Orc). Same delivery path as the proactive alerts:
+[`announce_api.py`](../../../aifred/plugins/channels/freeecho2_channel/announce_api.py) of the FreeEcho.2 channel
+(its `api_router`, 409 while the channel is off) reads a finished text aloud in a FreeEcho.2 room (caller e.g. Agent-Orc). Same delivery path as the proactive alerts:
 `announce_to_channel` → TTS of the Echo plugin → alert queue; announcements of one room play one
 after the other and a running announcement is not interrupted.
 
@@ -201,7 +201,7 @@ after the other and a running announcement is not interrupted.
   fixed text), that agent's voice from the voices table of the *Audio* page speaks. When it shows no agent (the
   announce API, intercom messages and their feedback, alerts from cameras and the system), the row
   *Announcements* speaks (`tts_voices.ANNOUNCE_VOICE`, per engine in `tts_agent_voices_per_engine`,
-  `GET/PUT /api/speech/announce/{engine}`); without a choice of its own (the default) AIfred's voice speaks on that
+  `GET/PUT /api/speech/announce/{engine}`, core: always there, bound to no channel); without a choice of its own (the default) AIfred's voice speaks on that
   engine. `announce_into_rooms` / `announce_to_channel` take the sender as parameter `sender` (no default, every
   caller names it): `Sender(name, agent)`, `Sender.of_agent(id)`, `Sender.voice`. An alert worded by an agent
   (`compose` `llm`) is that agent's reply and speaks in its voice.

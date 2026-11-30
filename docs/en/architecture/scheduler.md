@@ -228,8 +228,8 @@ Requires `channel` and optionally `recipient` in payload:
 ```
 
 On `freeecho2` the answer is read out loud in the rooms, on the same path as the
-`freeecho2_announce` tool and the announce API (`resolve_announce_targets`,
-`announce_into_rooms`). `recipient` is a room, `@group` or `*`; without one all
+`freeecho2_announce` tool and the announce API (`resolve_announce_targets`, which
+asks the channel for its rooms: `speaks_in_rooms`, `announce_rooms`; `announce_into_rooms`). `recipient` is a room, `@group` or `*`; without one all
 connected pucks are reached. `audio_type` picks the sound before it
 (`notification`, `alarm`); it speaks as the job's agent, in that agent's voice (the voice belongs to the sender). The job prompt tells the
 agent to write for listening.

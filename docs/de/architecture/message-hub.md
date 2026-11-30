@@ -313,8 +313,8 @@ nichts zu beantworten; Texte `intercom_*` in der Sprache des Kanals), gesprochen
 ohne Agent: die Stimme gehört dem Absender) und die Runde am Puck schließt mit `done`
 (`reason=intercom_sent`, `intercom_unreachable`, `intercom_room_not_found`, `intercom_nothing_to_answer`, `intercom_no_other_room`).
 
-Dokumentiert wird jede gesendete Durchsage in EINEM Chat „Durchsagen“ für alle Räume (Kanal `intercom`, Emoji 📣 in
-`NON_PLUGIN_CHANNEL_EMOJIS`, Routing-Schlüssel `intercom/rooms`): ein Eintrag „<von> → <nach>“ mit dem erkannten Text
+Dokumentiert wird jede gesendete Durchsage in EINEM Chat „Durchsagen“ für alle Räume (Kanal `intercom`, ein Nebenkanal des Plugins:
+`FreeEchoChannel.side_channels` mit Emoji 📣 und Namen, Routing-Schlüssel `intercom/rooms`): ein Eintrag „<von> → <nach>“ mit dem erkannten Text
 und zum Nachhören dem, was im Zielraum lief. Im Modus `recording` ist das die zugeschnittene Aufnahme, an den Eintrag
 gelegt, nachdem sie in die Alarm-Queue ging (`intercom.keep_recording`). Im Modus `voice` die gesprochene Fassung: Der
 Eintrag entsteht zuerst (Feld `voice` = die Ansagen-Stimme), und `speak_in_rooms` gibt ihn der ersten Zustellung mit, die

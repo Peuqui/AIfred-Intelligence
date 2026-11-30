@@ -231,8 +231,8 @@ Benötigt `channel` und optional `recipient` im Payload:
 ```
 
 Auf `freeecho2` wird die Antwort in den Räumen vorgelesen, über denselben Weg wie
-das Werkzeug `freeecho2_announce` und die Ansage-API (`resolve_announce_targets`,
-`announce_into_rooms`). `recipient` ist ein Raum, `@gruppe` oder `*`; ohne Angabe
+das Werkzeug `freeecho2_announce` und die Ansage-API (`resolve_announce_targets`, das
+die Räume beim Kanal erfragt: `speaks_in_rooms`, `announce_rooms`; `announce_into_rooms`). `recipient` ist ein Raum, `@gruppe` oder `*`; ohne Angabe
 gehen alle verbundenen Pucks. `audio_type` wählt den Ton davor (`notification`,
 `alarm`), gesprochen wird als der Agent des Jobs, mit dessen Stimme (die Stimme gehört dem Absender). Der Job-Prompt sagt dem Agenten,
 dass er zum Hören schreiben soll.

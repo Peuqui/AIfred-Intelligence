@@ -380,6 +380,23 @@ Every channel plugin inherits these from `BaseChannel`:
 
 Tool plugins use the module-level helpers from `aifred/lib/plugin_base.py` instead: `load_plugin_settings()`, `save_plugin_settings()`, `load_plugin_i18n()`, `load_tool_description()`, `load_tool_parameters()`, `load_plugin_instructions()`.
 
+## What a Plugin Reports to the Core
+
+The core imports no plugin and names none. What a plugin contributes to a place of the core it reports itself; the
+core only asks (plugin → core is allowed, core → plugin is not).
+
+| Hook | Where | What for |
+|------|-------|----------|
+| `api_router` | `BaseChannel` property (default `None`), an optional attribute of a tool plugin | The HTTP endpoints only this plugin serves (paths under `/api`). `api/app.mount_plugin_routers()` mounts every router, the plugin on or off, behind the check of its switch (channel: `require_channel_on`, tool plugin: `require_plugin_enabled`): while off, every endpoint answers 409, before anything else, its own token check included. Import the module with the routes inside the property, not when the plugin loads: it imports the API package, whose import mounts the routers. Example: `POST /api/audio/announce` of the FreeEcho.2 channel (`announce_api.py`) |
+| `speaks_in_rooms` + `announce_rooms(target)` | `BaseChannel` (default `False`) | A channel whose announcements are spoken in rooms instead of sent to someone. `announce_rooms` returns the rooms of an announcement to `target` (all, groups, only reachable ones; empty when none); `message_processor.resolve_announce_targets` and `announces_in_rooms` only ask this, Horarium and alerts then go through `announce_into_rooms` |
+| `side_channels` → `SideChannel(name, emoji, label_key)` | `BaseChannel` property (default `[]`) | Chats the plugin keeps under a channel name of their own that is no channel (no listener, no replies), e.g. the "Durchsagen" (intercom) chat of the FreeEcho.2 channel. The session list and the bubbles show it with `emoji` and the text of `label_key` from the plugin's `i18n.json` |
+| `VoiceRoute(name, label)` | `lib/routing_table.py` | A voice route: a wake word whose words go to an outside service. The channel hands it to `open_routed_session`, `session_for_channel`, `record_autonomous_turn`, `announce_into_rooms` and `record_routed_voice_turn`; `name` is the route's key (`channel_route_key`), `label` the readable name of the service (title of the session, sender). The core reads no route table |
+| `metadata["calibration_gate"]` | `send_reply` | During a GPU calibration `process_inbound` sends every channel a refusal with this marker. A channel that would speak the answer gives its own sign instead (the FreeEcho.2 channel a local tone), since speech output would take the GPU |
+| `UserError(key, catalog=<plugin folder>, …)` | `lib/user_error.py` | A refusal of the plugin's own (`Invalid`, `Missing` …): the text `error_<key>` is in the plugin's `i18n.json`, not in the core's texts. The API and `message(lang)` read it there (`plugin_i18n_text`) |
+
+A plugin reads its own texts with `plugin_i18n_text(<plugin folder>, key, lang)` from its `i18n.json` (placeholders
+with `.format(…)`), not with the core's `t()`.
+
 ## Debug Messages
 
 Use the centralized Debug Bus. Works in all contexts (browser, hub, standalone):
@@ -411,7 +428,7 @@ Plugins are managed via the **Plugin Manager** (Settings > Plugin Manager > gear
 **Tool plugins** (Calculator, Workspace, EPIM, etc.) have toggles that apply **immediately**:
 - Switching off puts an empty `.disabled` file into the plugin's folder; the registry then does not load the plugin
 - Switching on removes the marker; a plugin without a marker is on, so a new plugin needs nothing
-- Off means off: what belongs to the plugin alone stops with it, at once and likewise at the service start. The plugin names its background parts itself: optional `background_parts() -> dict[str, BackgroundPart]` (name -> coroutine factory; `in_hub=True` runs in the Message Hub's thread, otherwise on the server's loop), optional `async on_switched_off()` (runs while the plugin is still loaded, e.g. to end playback) and `on_switched_on()`. One place, `lib/plugin_background.py`, brings the running parts in line with the state; endpoints that belong to the plugin alone hang on its router in `lib/api/app.py` and answer 409 while it is off
+- Off means off: what belongs to the plugin alone stops with it, at once and likewise at the service start. The plugin names its background parts itself: optional `background_parts() -> dict[str, BackgroundPart]` (name -> coroutine factory; `in_hub=True` runs in the Message Hub's thread, otherwise on the server's loop), optional `async on_switched_off()` (runs while the plugin is still loaded, e.g. to end playback) and `on_switched_on()`. One place, `lib/plugin_background.py`, brings the running parts in line with the state; endpoints that belong to the plugin alone are reported by it as `api_router` (see "What a plugin reports to the core") and answer 409 while it is off
 - The code always stays where it is under `tools/` or `channels/`: the marker is gitignored and applies to this machine only, and the plugin's tests run while it is switched off
 
 ### Channel Sub-Toggles
