@@ -17,7 +17,7 @@ import { useAuth } from "./stores/auth";
 import { useChat } from "./stores/chat";
 import { usePlugins } from "./stores/plugins";
 import { useSettings } from "./stores/settings";
-import { ZOOM, type ZoomName, chatZoom, consoleZoom, pinQuestion, resetZooms, uiZoom, zoomBy } from "./lib/devicePrefs";
+import { ZOOM, type ZoomName, chatZoom, consoleZoom, pinQuestion, resetZooms, sessionListZoom, uiZoom, zoomBy } from "./lib/devicePrefs";
 import { useSessionsColumn } from "./lib/sessionsColumn";
 import hatIcon from "../../assets/AIfred-Zylinder.png";
 
@@ -33,7 +33,7 @@ const sessionsColumn = useSessionsColumn().shown;
 const wide = computed(() => sessionsColumn.value && ["/", "/documents"].includes(route.path));
 const menuOpen = ref(false);
 
-// The two sizes the menu offers (the chat's own is above the chat).
+// The sizes the menu offers (the chat's own is above the chat).
 // The menu's pages, each its icon in a colour of its own from the palette (theme.py), as the coloured emojis
 // before them were; the audio page's speaker keeps the TTS suite's own colours.
 // The chat is amber, here and in the way back to it in the header.
@@ -60,10 +60,12 @@ const shownEntries = computed(() =>
 const sizes = computed<{ name: ZoomName; label: string; value: number }[]>(() => [
   { name: "ui", label: "size_interface", value: uiZoom.value },
   { name: "console", label: "size_console", value: consoleZoom.value },
+  { name: "sessionList", label: "size_session_list", value: sessionListZoom.value },
 ]);
 
-// The three sizes of this device reach the stylesheet as numbers: the interface scales the whole page (body), the
-// chat's history and the console take it out again and apply their own.
+// The sizes of this device reach the stylesheet as numbers: the interface scales the whole page (body), the
+// chat's history and the console take it out again and apply their own (the list of chats does the same from its own
+// component, which reads its size itself).
 watchEffect(() => {
   const root = document.documentElement.style;
   root.setProperty("--ui-zoom", String(uiZoom.value / 100));

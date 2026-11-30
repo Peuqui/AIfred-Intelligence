@@ -66,6 +66,8 @@ class SessionSummary(BaseModel):
     last_message_display: str
     message_count: int
     channel: str
+    channel_label: str = Field(description="The channel's name in the UI language ('' = interactive session)")
+    channel_emoji: str = Field(description="The channel's bubble emoji ('' = interactive session)")
     read_until: str = Field(description="Timestamp of the last bubble the user has read ('' = none)")
     unread: int = Field(description="Replies after read_until")
 
@@ -169,11 +171,23 @@ class SessionCreated(BaseModel):
     session_id: str
 
 
+def _summary_of(entry: dict[str, Any]) -> SessionSummary:
+    """The list entry with what the channel looks like (name and emoji from the one place the bubbles take them from)."""
+    from ..message_processor import channel_display_label, channel_emoji
+
+    channel = entry["channel"]
+    return SessionSummary(
+        **entry,
+        channel_label=channel_display_label(channel) if channel else "",
+        channel_emoji=channel_emoji(channel) if channel else "",
+    )
+
+
 @api_app.get("/sessions", response_model=list[SessionSummary], tags=["Sessions"])
 async def sessions_list(request: Request) -> list[SessionSummary]:
     from ..session_storage import list_sessions
 
-    return [SessionSummary(**entry) for entry in list_sessions(owner=current_user(request))]
+    return [_summary_of(entry) for entry in list_sessions(owner=current_user(request))]
 
 
 @api_app.post("/sessions", response_model=SessionCreated, status_code=201, tags=["Sessions"])

@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight, ListChecks, MessagesSquare, PanelLeft, Panel
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { t, tCount } from "../i18n";
 import { useSessionsColumn } from "../lib/sessionsColumn";
+import { sessionListZoom } from "../lib/devicePrefs";
 import { closeWhenBeside } from "../lib/dismiss";
 import { useChat } from "../stores/chat";
 import { useSessions } from "../stores/sessions";
@@ -54,6 +55,14 @@ watch(dropDown, async (on) => {
   }
 });
 onBeforeUnmount(() => followWindow(false));
+// A channel's session is titled "<channel name> <room> · <route>" (lib/message_processor.open_routed_session): the
+// channel shows as its emoji in front, so the title's own beginning does not repeat it and two lines suffice for the
+// part that tells the chats apart. The stored title stays whole.
+function shownTitle(session: { title: string | null; channel_label: string }): string {
+  const title = session.title ?? "";
+  const prefix = `${session.channel_label} `;
+  return session.channel_label && title.startsWith(prefix) ? title.slice(prefix.length) : title;
+}
 const selecting = ref(false);
 const chosen = ref<string[]>([]);
 
@@ -117,11 +126,11 @@ function removeAll(): void {
       </template>
     </div>
     <p v-if="!sessions.list.length" class="empty">{{ t("no_saved_chats") }}</p>
-    <ul>
+    <ul :style="{ '--session-list-zoom': sessionListZoom / 100 }">
       <li v-for="session in sessions.list" :key="session.session_id" :class="{ active: session.session_id === current }">
         <input v-if="selecting" v-model="chosen" type="checkbox" :value="session.session_id" class="pick" />
-        <button class="entry" @click="openSession(session.session_id)">
-          <span class="title"><span class="name">{{ session.title || t("untitled_chat") }}</span><span v-if="unreadOf(session)" class="unread" role="img" :aria-label="tCount('session_unread', unreadOf(session))" /></span>
+        <button class="entry" :title="session.title ?? undefined" @click="openSession(session.session_id)">
+          <span class="title"><span v-if="session.channel" class="channel" role="img" :aria-label="session.channel_label" :title="session.channel_label">{{ session.channel_emoji }}</span><span class="name clamped">{{ shownTitle(session) || t("untitled_chat") }}</span><span v-if="unreadOf(session)" class="unread" role="img" :aria-label="tCount('session_unread', unreadOf(session))" /></span>
           <span class="meta">{{ session.last_message_display }} · {{ session.message_count }}</span>
         </button>
         <button v-if="!selecting" class="remove" :title="t('delete_chat')" @click="emit('remove', [session.session_id])"><Trash2 :size="16" /></button>
@@ -166,11 +175,18 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .bulk .select.on { border-color: var(--aifred-primary); color: var(--aifred-primary); --icon-own: currentColor; }
 .pick { accent-color: var(--aifred-primary); margin-left: 6px; }
 ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-li { display: flex; align-items: center; border-radius: 6px; }
+/* The list's own text size (the menu's "chat list"): only the entries scale, the box keeps its width and its scrolling, so
+   a smaller size shows more of each title and more entries. Zoom rather than font-size: the icons and paddings are px.
+   The interface's size, which the whole panel carries, is taken out again, as the console does. */
+li { display: flex; align-items: center; border-radius: 6px; zoom: calc(var(--session-list-zoom) / var(--ui-zoom)); }
 li.active, li:hover { background: var(--aifred-input-bg); }
 .entry { flex: 1; min-width: 0; text-align: left; padding: 6px 8px; display: flex; flex-direction: column; }
 .title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long title (a channel's room and route) breaks over two lines before it ends in an ellipsis; a word longer than the
+   narrow phone's line breaks too instead of widening the list. */
+.name { min-width: 0; overflow: hidden; overflow-wrap: anywhere; }
+.name.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.channel { flex: none; }
 /* Unread answers in the chat: a dot in the green of the read line, beside the title so that a long one does not cut it
    off (Peuqui 28.11.2026: smaller than "N new"). It stays until the last answer is read. */
 .unread { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--aifred-accent-success); }

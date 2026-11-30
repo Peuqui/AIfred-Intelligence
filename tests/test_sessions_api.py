@@ -226,3 +226,14 @@ def test_the_login_cookie_is_secure_over_https_only(monkeypatch: pytest.MonkeyPa
     assert "Secure" in over_https.headers["set-cookie"]
     plain = TestClient(api_app).post("/auth/login", json=credentials)
     assert "Secure" not in plain.headers["set-cookie"]
+
+
+def test_the_list_names_the_channel_of_a_session_with_its_emoji(client: TestClient) -> None:
+    channel_session = "c" * 32
+    session_storage.create_empty_session(channel_session, owner="ki", channel="scheduler")
+    try:
+        by_id = {entry["session_id"]: entry for entry in client.get("/sessions").json()}
+        assert (by_id[channel_session]["channel_label"], by_id[channel_session]["channel_emoji"]) == ("Horarium", "⏰")
+        assert (by_id[MINE]["channel_label"], by_id[MINE]["channel_emoji"]) == ("", "")
+    finally:
+        session_events._channels.pop(channel_session, None)
