@@ -68,7 +68,6 @@ test_output/
 # Backups
 *.backup
 *.backup-*
-*.bak-*
 
 # Benchmark Results
 benchmark_output.log
