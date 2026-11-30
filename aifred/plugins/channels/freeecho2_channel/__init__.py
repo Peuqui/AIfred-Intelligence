@@ -294,7 +294,6 @@ class FreeEchoChannel(ConnectionMixin):
         Pucks schicken. Läuft über denselben Queue-Pfad wie die Vision-
         Alerts (announce_to_channel → enqueue → Worker → _done)."""
         from ....lib.function_calling import Tool
-        from ....lib.security import TIER_COMMUNICATE
         import json
 
         async def _execute_announce(

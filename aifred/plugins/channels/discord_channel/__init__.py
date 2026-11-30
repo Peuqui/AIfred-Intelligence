@@ -395,7 +395,7 @@ class DiscordChannel(BaseChannel):
     def get_tools(self, ctx: PluginContext) -> list[Tool]:
         """Provide discord_send tool for LLM function calling."""
         from ....lib.function_calling import Tool
-        from ....lib.security import TIER_COMMUNICATE, sanitize_outbound
+        from ....lib.security import sanitize_outbound
         from ....lib.credential_broker import broker
         import json
 

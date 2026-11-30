@@ -244,10 +244,12 @@ per `dotenv.set_key` und Plugin-Settings, startet Kanal-Worker per `asyncio.crea
   Zugangsdaten, OAuth-Token, Scheduler, Gedächtnis, Dokumentindex und Personarium sind global; nur
   Sitzungen gehören einem Konto.
 - **Tool-Stufen** (`security.py:33-37`): T0 lesen, T1 kommunizieren, T2 Daten schreiben, T3 System
-  schreiben, T4 Admin. Höchststufe je Quelle `DEFAULT_TIER_BY_SOURCE` (40–49, Browser = T4), Überschreibung je
-  Kanal in `settings.json` `channel_security_tiers` (Plugin-Tab, `SM:438-447`). Besitzer auf Kanälen
-  bekommt `max(Kanal, OWNER_TIER = T2)` (63, 66–99); Besitzer ist der erste Eintrag der Erlaubnisliste,
-  bei E-Mail nur mit SPF/DKIM/DMARC „pass“ (167–208). Scheduler und Webhook nehmen die Stufe aus Job bzw.
+  schreiben, T4 Admin. Höchststufe je Quelle `security.default_tier`: die Quellen des Kerns aus
+  `DEFAULT_TIER_BY_CORE_SOURCE` (Browser = T4), jeder Kanal meldet seine selbst (`BaseChannel.default_tier`);
+  Überschreibung je Kanal in `settings.json` `channel_security_tiers` (Plugin-Tab, `SM:438-447`). Besitzer auf
+  Kanälen bekommt `max(Kanal, OWNER_TIER = T2)`; ob der Absender der Besitzer ist, entscheidet der Kanal
+  (`BaseChannel.is_owner`): der erste Eintrag der Erlaubnisliste, bei E-Mail nur mit SPF/DKIM/DMARC „pass“.
+  Scheduler und Webhook nehmen die Stufe aus Job bzw.
   Aufruf (77–82), Webhook gedeckelt (`api/agents.py:52-54`). Filter `filter_tools_by_tier` (235),
   Rückfrage `needs_confirmation` (469–483), Gedächtnis und Dokumentordner nur im Besitzer-Kontext
   `in_owner_context` (244–254).

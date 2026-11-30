@@ -295,7 +295,7 @@ class AIConnectChannel(BaseChannel):
     def get_tools(self, ctx: PluginContext) -> list[Tool]:
         """Provide the peer tools for LLM function calling."""
         from ....lib.function_calling import Tool
-        from ....lib.security import TIER_COMMUNICATE, TIER_READONLY, sanitize_outbound
+        from ....lib.security import TIER_COMMUNICATE, sanitize_outbound
 
         def _bridge_or_error() -> BridgeClient | None:
             return _bridge

@@ -57,7 +57,7 @@ async def trigger_agent(request: AgentTriggerRequest, background_tasks: Backgrou
     from ..auth import require_service_token
     require_service_token("webhook", request.token)
 
-    # Tier cap: webhooks max tier 1 by default
+    # Tier cap: the caller may ask for less than the webhook source's tier, never more
     from ..security import DEFAULT_TIER_BY_CORE_SOURCE
     max_allowed = DEFAULT_TIER_BY_CORE_SOURCE["webhook"]
     effective_tier = min(request.max_tier, max_allowed)

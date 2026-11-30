@@ -567,7 +567,7 @@ class TelegramChannel(BaseChannel):
     def get_tools(self, ctx: PluginContext) -> list[Tool]:
         """Provide telegram_send tool for LLM function calling."""
         from ....lib.function_calling import Tool
-        from ....lib.security import TIER_COMMUNICATE, sanitize_outbound
+        from ....lib.security import sanitize_outbound
 
         async def _execute_telegram_send(message: str, chat_id: str = "", attachment: str = "") -> str:
             from telegram import Bot
