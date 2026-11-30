@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The hint of a channel's message at the top of the page; a click opens its session in the chat.
+// The hint of a channel's message at the top of the page; a click opens its session in the chat (an empty recording
+// has none: nothing was recognized, so no chat was made).
 import { useRouter } from "vue-router";
 import { t } from "../i18n";
 import { useChat } from "../stores/chat";
@@ -12,7 +13,7 @@ const router = useRouter();
 async function open(): Promise<void> {
   const notice = hub.notice;
   hub.dismiss();
-  if (!notice?.session_id) return;
+  if (!notice?.session_id || notice.status === "empty") return;
   await router.push("/");
   await chat.open(notice.session_id);
 }
@@ -34,5 +35,6 @@ async function open(): Promise<void> {
 }
 .toast.done { border-color: var(--aifred-accent-success); }
 .toast.error { border-color: var(--aifred-danger); }
+.toast.empty { border-color: var(--aifred-border); color: var(--aifred-text-muted); }
 .close { background: none; border: none; color: inherit; cursor: pointer; font-size: 1.1rem; margin-left: auto; }
 </style>

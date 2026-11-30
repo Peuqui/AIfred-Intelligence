@@ -66,28 +66,21 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             wf.writeframes(audio_data)
         wav_bytes = wav_buffer.getvalue()
 
-        # Resolve session IMMEDIATELY so all debug messages (STT, TTS loading,
-        # model switching) reach the browser UI via session_scope.
+        # The session id is fixed IMMEDIATELY so all debug messages (STT, TTS loading, model
+        # switching) reach the browser UI via session_scope. The chat itself exists only when the
+        # recording has text (see ``session_opened`` below): a recording without text must
+        # not leave an empty chat behind.
         import secrets as _secrets
 
         from ....lib.config import MESSAGE_HUB_OWNER
-        from ....lib.debug_bus import debug, session_scope
+        from ....lib.debug_bus import debug, drop_pending, session_scope
         from ....lib.message_processor import hub_notification_scope
         from ....lib.routing_table import routing_table
         from ....lib.session_storage import create_empty_session
 
         route = routing_table.get_route("freeecho2", room)
-        if route:
-            session_id = route.session_id
-        else:
-            session_id = _secrets.token_hex(16)
-            # channel-Tag hält die Herkunft der Session fest (Puck-Raum),
-            # damit in der Session-Liste erkennbar bleibt, dass hier ein
-            # Gerät und nicht der Browser geschrieben hat.
-            create_empty_session(
-                session_id, owner=MESSAGE_HUB_OWNER, channel="freeecho2",
-            )
-            routing_table.set_route("freeecho2", room, session_id)
+        session_id = route.session_id if route else _secrets.token_hex(16)
+        session_opened = route is not None
 
         # Heartbeat task — sends heartbeat every 5s while processing. The device
         # counts every silent ws_recv_timeout (200 ms) as a miss and gives up
@@ -114,7 +107,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
 
         try:
             # Write the temp WAV INSIDE the try so the finally always unlinks it.
-            # (Session resolution above can raise; creating the file earlier would
+            # (Resolving the session above can raise; creating the file earlier would
             # leak it on that path.)
             with tempfile.NamedTemporaryFile(suffix=".wav", delete=False, dir="/tmp") as f:
                 f.write(wav_bytes)
@@ -122,51 +115,73 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             self.channel_log(f"[FreeEcho.2 {room}] WAV prepared ({_fe2_time.monotonic()-_fe2_t0:.2f}s)")
             # session_scope routes debug() messages to this session's UI.
             # hub_notification_scope owns the toast lifecycle: writes "received"
-            # on entry, "error" on any exception leaving the block, and "done"
-            # on a clean return — covers the STT-empty path and any failure
-            # in the TTS-setup phase. We hand off to process_inbound's own
-            # scope via .delegate() before calling it (otherwise we'd write
-            # a brief "done" between our scope ending and process_inbound's
-            # scope opening).
+            # on entry, "error" on any exception leaving the block, "empty" when
+            # STT recognized nothing and "done" on any other clean return — covers
+            # the voice route and any failure in the TTS-setup phase. We hand off
+            # to process_inbound's own scope via .delegate() before calling it
+            # (otherwise we'd write a brief "done" between our scope ending and
+            # process_inbound's scope opening).
             with session_scope(session_id), hub_notification_scope(
                 session_id, f"FreeEcho.2 {room}", "FreeEcho.2", room,
             ) as hub:
-                debug(f"📨 FreeEcho.2: Audio from {room} ({duration:.1f}s)")
-                debug("🎤 STT running...")
+                # Ends the scope without a chat (empty recording, error during the STT): the lines
+                # collected so far must not be flushed at the scope's end, that write would create the
+                # session (they are in the log anyway, ``debug`` writes it).
+                try:
+                    debug(f"📨 FreeEcho.2: Audio from {room} ({duration:.1f}s)")
+                    debug("🎤 STT running...")
 
-                # Start the heartbeat BEFORE STT so the device's lifeline ticks
-                # from the moment we own the audio — covers a cold Whisper run
-                # AND the cold model load that follows. Send one "processing"
-                # frame first so the device immediately knows the server works.
-                await ws.send_str(json.dumps({"type": "processing"}))
-                heartbeat_task = asyncio.create_task(_heartbeat())
+                    # Start the heartbeat BEFORE STT so the device's lifeline ticks
+                    # from the moment we own the audio — covers a cold Whisper run
+                    # AND the cold model load that follows. Send one "processing"
+                    # frame first so the device immediately knows the server works.
+                    await ws.send_str(json.dumps({"type": "processing"}))
+                    heartbeat_task = asyncio.create_task(_heartbeat())
 
-                # Run STT
-                text = await self._run_stt(wav_path)
-                if not text:
-                    self.channel_log(f"[FreeEcho.2 {room}] STT returned empty text", "warning")
-                    debug("❌ STT: no text recognized")
-                    await self.send_done(room, reason="stt_empty")
-                    return  # hub scope writes "done" on exit → toast closes after 5 s
+                    # Run STT
+                    text = await self._run_stt(wav_path)
+                    if not text:
+                        self.channel_log(f"[FreeEcho.2 {room}] STT returned empty text", "warning")
+                        debug("❌ STT: no text recognized")
+                        hub.empty()  # toast "arrived, nothing recognized" instead of "reply sent"
+                        await self.send_done(room, reason="stt_empty")
+                        return
 
-                self.channel_log(f"[FreeEcho.2 {room}] STT ({_fe2_time.monotonic()-_fe2_t0:.1f}s): {text}")
+                    self.channel_log(f"[FreeEcho.2 {room}] STT ({_fe2_time.monotonic()-_fe2_t0:.1f}s): {text}")
 
-                # Sprach-Weiche: dieses Wake-Wort gehört einem externen Dienst (z. B. Agent-Orc),
-                # nicht AIfreds LLM-Pipeline. Die Runde am Puck schließt die Weiche selbst.
-                voice_route = load_voice_routes().get(wake_agent) if wake_agent else None
-                if voice_route is not None:
-                    await self._route_voice(room, str(wake_agent), voice_route, text, wav_path)
-                    return
+                    # Text recognized: now the recording belongs in a chat, be it AIfred's answer or the
+                    # exchange a voice route documents (``record_routed_voice_turn`` finds this session by
+                    # its route). Created and routed here, still inside the session_scope, so the scope's
+                    # end flushes the STT lines into it.
+                    if not session_opened:
+                        # channel-Tag hält die Herkunft der Session fest (Puck-Raum), damit in der
+                        # Session-Liste erkennbar bleibt, dass hier ein Gerät und nicht der Browser
+                        # geschrieben hat.
+                        create_empty_session(
+                            session_id, owner=MESSAGE_HUB_OWNER, channel="freeecho2",
+                        )
+                        routing_table.set_route("freeecho2", room, session_id)
+                        session_opened = True
 
-                hub.update("processing")
+                    # Sprach-Weiche: dieses Wake-Wort gehört einem externen Dienst (z. B. Agent-Orc),
+                    # nicht AIfreds LLM-Pipeline. Die Runde am Puck schließt die Weiche selbst.
+                    voice_route = load_voice_routes().get(wake_agent) if wake_agent else None
+                    if voice_route is not None:
+                        await self._route_voice(room, str(wake_agent), voice_route, text, wav_path)
+                        return
 
-                self.channel_log(f"[FreeEcho.2 {room}] → process_inbound ({_fe2_time.monotonic()-_fe2_t0:.1f}s)")
-                # Hand off the notification lifecycle to process_inbound's own
-                # hub_notification_scope — its received → processing → done is
-                # the user-visible progress now. Without delegate() our scope
-                # would briefly write "done" between leaving this block and
-                # process_inbound's scope opening, causing a toast flicker.
-                hub.delegate()
+                    hub.update("processing")
+
+                    self.channel_log(f"[FreeEcho.2 {room}] → process_inbound ({_fe2_time.monotonic()-_fe2_t0:.1f}s)")
+                    # Hand off the notification lifecycle to process_inbound's own
+                    # hub_notification_scope — its received → processing → done is
+                    # the user-visible progress now. Without delegate() our scope
+                    # would briefly write "done" between leaving this block and
+                    # process_inbound's scope opening, causing a toast flicker.
+                    hub.delegate()
+                finally:
+                    if not session_opened:
+                        drop_pending(session_id)
 
             # Create inbound message and process through AIfred engine
             # (process_inbound creates its own session_scope)

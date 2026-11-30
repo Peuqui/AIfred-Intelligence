@@ -34,7 +34,8 @@ def push_hub_notification(
     session_id: str, session_title: str, channel: str, sender: str,
     status: str = "received",
 ) -> None:
-    """Show every open page the phase of a channel's message (``received`` | ``processing`` | ``done`` | ``error``).
+    """Show every open page the phase of a channel's message
+    (``received`` | ``processing`` | ``done`` | ``error`` | ``empty``).
 
     Goes to the stream of every session a page follows, the newest replacing the older ones (one hint, not a
     history); a later phase replaces the earlier one on the page too. Safe from the hub's thread (session_events
@@ -78,6 +79,9 @@ class HubNotifier:
       returned no response). If an exception bubbles out of the ``with``
       block, the scope writes ``error`` automatically — calling
       ``.fail()`` first is harmless but unnecessary.
+    * ``notifier.empty()`` — mark the final exit as ``empty`` instead of
+      ``done``: something arrived (a recording), but nothing in it became
+      a question, so nobody gets an answer and there may be no session.
     * ``notifier.delegate()`` — hand off the closing notification to a
       nested pipeline (e.g. ``process_inbound`` is called immediately
       after this scope exits). The current scope writes no final toast,
@@ -89,14 +93,17 @@ class HubNotifier:
 
     def __init__(self, write_fn):
         self._write = write_fn
-        self.failed = False
+        self.final_status = "done"
         self.delegated = False
 
     def update(self, status: str) -> None:
         self._write(status)
 
     def fail(self) -> None:
-        self.failed = True
+        self.final_status = "error"
+
+    def empty(self) -> None:
+        self.final_status = "empty"
 
     def delegate(self) -> None:
         self.delegated = True
@@ -112,7 +119,8 @@ def hub_notification_scope(
 
     On entry, writes ``received`` (unless inheriting from a delegated
     parent scope — see ``HubNotifier.delegate``). On normal exit, writes
-    ``done`` (or ``error`` if the caller invoked ``notifier.fail()``).
+    ``done`` (``error`` if the caller invoked ``notifier.fail()``, ``empty`` if
+    it invoked ``notifier.empty()``).
     On an exception, writes ``error`` and re-raises. If the caller
     invoked ``notifier.delegate()``, the scope writes nothing on exit —
     the next scope in the same task takes over.
@@ -141,7 +149,7 @@ def hub_notification_scope(
         raise
     finally:
         if not raised and not notifier.delegated:
-            _write("error" if notifier.failed else "done")
+            _write(notifier.final_status)
 
 
 def _mapped_user_name(channel: str, channel_id: str, sender: str) -> str | None:

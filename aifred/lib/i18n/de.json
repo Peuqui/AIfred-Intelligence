@@ -133,6 +133,7 @@
   "hub_toast_processing": "🔄 {channel}: {sender} — Generiere Antwort...",
   "hub_toast_done": "✅ {channel}: Antwort gesendet an {sender}",
   "hub_toast_error": "❌ {channel}: Fehler bei {sender}",
+  "hub_toast_empty": "🔇 {channel}: Aufnahme von {sender} angekommen, aber nichts erkannt",
   "restart_aifred": "AIfred Neustart",
   "backend_restart_info": "Backend-Neustart: Entlädt Models aus VRAM",
   "backend_switching": "Wechsle...",
