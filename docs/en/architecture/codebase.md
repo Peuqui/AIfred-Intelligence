@@ -34,7 +34,7 @@ AIfred-Intelligence/
 │   │   ├── tts_llm_coordination.py · tts_stress_burnin.py   # LLM profile plan, release before a load, TTS burn-in measurement
 │   │   ├── gpu_orc_client.py      # Connection to GPU-Orc: clear the cards before a load, who holds which card (empty `GPU_ORC_URL` = off)
 │   │   ├── gpu_orc_protocol.py    # GPU-Orc's protocol: a copy from the GPU-Orc repo (scripts/sync_clients.py), never edit here
-│   │   ├── speech_synthesis.py · audio_*.py · audio_channels/   # Synthesis, STT, output paths (browser, FreeEcho.2, local)
+│   │   ├── speech_synthesis.py · pcm_buffer.py · audio_*.py · audio_channels/   # Synthesis, STT, output paths (browser, local; channels report their own)
 │   │   ├── api/                   # REST API (FastAPI, mounted under /api): chat, agents, audio, announce, tts, documents, vision, …
 │   │   ├── i18n/                  # UI translations (de.json, en.json)
 │   │   └── config.py              # Defaults and tunables

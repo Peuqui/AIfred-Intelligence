@@ -24,7 +24,7 @@ As of: 2026-09-25. Living document — grows along with the implementation.
 | YouTube plugin | ❌ Phase 2.0 (after 3.0) | not implemented |
 | Internet radio (HTTP streams) | ⚠️ | Infrastructure yes, streams in `settings.json` currently empty |
 | Audiobook auto-pause (wake word → pause) | ⚠️ | Browser via `media_paused_for_tts` yes; FreeEcho.2: the TTS reply replaces the music (position via `consumed_ms`), no automatic resume (Phase 4.0) |
-| Audio bus refactor (FreeEcho.2 = dumb sink) | ✅ Phase 5.0 | `AudioOrchestrator` per room ([_audio_orchestrator.py](../../../aifred/lib/audio_channels/_audio_orchestrator.py)), `audio_flag` frame; firmware handles `audio_flag` |
+| Audio bus refactor (FreeEcho.2 = dumb sink) | ✅ Phase 5.0 | `AudioOrchestrator` per room ([audio_orchestrator.py](../../../aifred/plugins/channels/freeecho2_channel/audio_orchestrator.py)), `audio_flag` frame; firmware handles `audio_flag` |
 
 ## Motivation
 
@@ -175,12 +175,11 @@ class AudioOutputChannel(Protocol):
                          ctx: PluginContext, audio_type: str = "music",
                          shuffle: bool = False) -> dict: ...
     async def status(self, target_id: str, ctx: PluginContext | None = None) -> dict: ...
-
-    # Optional, for push sinks (FreeEcho.2): app-level flow control
-    def supports_flow_control(self) -> bool: ...        # default False
-    def notify_flow(self, target_id: str, state: str) -> None: ...   # "pause" | "resume"
-    def get_stream_start_offset(self, target_id: str) -> float | None: ...
 ```
+
+Flow control (the puck's `flow` frame → `notify_flow`) and a stream's start offset (`get_stream_start_offset`, for
+`consumed_ms`) are not part of the protocol: they are methods of the FreeEcho.2 sink in the plugin, called only by the
+plugin itself.
 
 `play_queue()` (sequential folder playback) is implemented by the Browser and
 FreeEcho.2 channels; the `LocalChannel` returns "not implemented".
@@ -188,21 +187,26 @@ FreeEcho.2 channels; the `LocalChannel` returns "not implemented".
 **Registry** (`aifred/lib/audio_channels/__init__.py`):
 
 ```python
-_REGISTRY: list[AudioOutputChannel] = []
+# The core's channels are fixed in the registry
+_REGISTRY: list[AudioOutputChannel] = [LocalChannel(), BrowserChannel()]
 
-def register(channel: AudioOutputChannel) -> None: ...
-def resolve(target_id: str) -> AudioOutputChannel | None:
-    for ch in _REGISTRY:
-        if ch.can_handle(target_id):
-            return ch
-    return None
+def _channels() -> list[AudioOutputChannel]:
+    # plus the sinks channel plugins report, only while the channel is on
+    reported = [sink for channel in on_channels().values() if (sink := channel.audio_output) is not None]
+    return [*_REGISTRY, *reported]
 
+def resolve(target_id: str) -> AudioOutputChannel | None: ...   # first channel whose can_handle() fits
 def all_targets(ctx: PluginContext) -> list[TargetInfo]: ...
 def all_channels() -> list[AudioOutputChannel]: ...
-
-# Built-in channels register themselves on import:
-register(LocalChannel()); register(BrowserChannel()); register(FreeEcho2Channel())
+async def stop_everything() -> None: ...   # the player is switched off: end its playback everywhere
 ```
+
+The core does not know the FreeEcho.2: the plugin reports its sink itself through the hook
+`BaseChannel.audio_output` (`FreeEchoChannel.audio_output` → `audio_channel.AUDIO_CHANNEL`). It is asked on every
+call (`plugin_registry.on_channels()`), so "off means off" holds at once: with the channel's main switch off no
+`freeecho2:<room>` resolves, `audio_targets()` names no puck, and switching the player off does not reach it. There is
+nothing to register or unregister. The plugin's own paths (reply, alert queue, commands like `_stop`/`_resume`,
+`flow`) take the sink straight from `audio_channel`, not through the registry.
 
 **Format requirements per channel:**
 
@@ -216,8 +220,8 @@ register(LocalChannel()); register(BrowserChannel()); register(FreeEcho2Channel(
 queries at call time:
 - `LocalChannel` → always `[{"id":"local","ready":True}]`
 - `BrowserChannel` → `browser:<ctx.session_id>` of the current request
-- `FreeEcho2Channel` → iterates the connected speakers in `freeecho2_channel._devices`
-  (defined in `_shared.py`)
+- `FreeEcho2Channel` (plugin, `freeecho2_channel/audio_channel.py`) → iterates the connected speakers in
+  `freeecho2_channel._devices` (defined in `_shared.py`)
 
 `audio_targets()` hides the browser target when the request does not come from
 the browser.
@@ -334,7 +338,7 @@ Write rules:
   (shipped: 60); the plugin applies it to the local channel before each play
   (`audio_manager.configure_save_interval()`, code default
   `POSITION_SAVE_INTERVAL_SEC = 30` in `audio_manager.py`). FreeEcho.2 streams use
-  `DEFAULT_SAVE_INTERVAL_SEC = 60` in `_freeecho2_stream.py`. Values ≤ 0 are ignored.
+  `DEFAULT_SAVE_INTERVAL_SEC = 60` in `freeecho2_channel/audio_stream.py`. Values ≤ 0 are ignored.
 - **Immediately on pause and stop** — the most important save point, because this
   is where the user's intent to resume is stored.
 - On FreeEcho.2 wakes, `consumed_ms` from the puck overwrites the mpv position
@@ -461,7 +465,7 @@ All tokens are handled in `_handle_command_token(token, room)` in
 | SSRF via HTTP stream | The LLM knows no raw URLs. URLs only in the plugin config (user-maintained). `audio_play(item="swr3")` → plugin resolves to the configured URL. |
 | Internal network probing | Not implemented: configured stream URLs are not checked against private address ranges (planned: block `127.*`, `10.*`, `192.168.*`, `172.16-31.*` with an explicit allowlist). Protection so far: URLs come only from the user-maintained config. |
 | Decoder vulnerabilities (manipulated MP3) | mpv runs as a subprocess with user privileges. `apt update` regularly. Optional: `firejail`/`bwrap` sandboxing. |
-| DoS via stream | mpv arguments `--demuxer-max-bytes=512MiB`, `--network-timeout=30` (`audio_manager.py`, `_freeecho2_stream.py`). A duration limit does not exist. |
+| DoS via stream | mpv arguments `--demuxer-max-bytes=512MiB`, `--network-timeout=30` (`audio_manager.py`, `freeecho2_channel/audio_stream.py`). A duration limit does not exist. |
 | Prompt injection from external channels | Control tools are only listed for `browser`/`freeecho2` (`_CONTROL_SOURCES`). |
 | Credential leak | There are no authenticated audio sources yet; if they come: auth via `credential_broker`, never cookies/headers in plugin code. |
 
@@ -540,13 +544,14 @@ Five stages — tightly coupled, ~6 h total. Status: **a, b, c done; d open; e p
 **✅ 3.0a — Channel protocol refactor** (done):
 - New folder `aifred/lib/audio_channels/` with `base.py` (protocol +
   AudioFormat + TargetInfo), `__init__.py` (registry), `local.py`, `browser.py`,
-  `freeecho2.py` (fully implemented since 3.0b).
+  `freeecho2.py` (fully implemented since 3.0b; since the rework "the core names no plugin" in the plugin as
+  `freeecho2_channel/audio_channel.py`).
 - Replace the existing if-else cascade in `_route_play()` with a registry
   lookup.
 - `audio_targets()` iterates the registry, no longer hardcoded.
 
 **✅ 3.0b — FreeEcho2Channel implementation** (done):
-- `aifred/lib/audio_channels/_freeecho2_stream.py` new — `FreeEcho2Stream`
+- `aifred/lib/audio_channels/_freeecho2_stream.py` new (today `freeecho2_channel/audio_stream.py`) — `FreeEcho2Stream`
   class per target (mpv + FIFO + IPC + reader pump + save loop).
 - mpv alone as decoder + resampler:
   ```
@@ -655,7 +660,7 @@ synchronized position save. In the backlog.
 instance and the FreeEcho.2 firmware instance (negotiated 2026-05-10 via AI-Connect
 using the Salomo principle). Both sides were rebuilt in parallel,
 no capability gate, no legacy fallback. Server: `AudioOrchestrator` in
-[_audio_orchestrator.py](../../../aifred/lib/audio_channels/_audio_orchestrator.py),
+[audio_orchestrator.py](../../../aifred/plugins/channels/freeecho2_channel/audio_orchestrator.py),
 frame senders in `freeecho2_channel/ws_bridge.py`; firmware: `audio_flag` handling
 in `freeecho2_client.c`.
 
@@ -738,7 +743,7 @@ sound is always the start tone); which sound plays is decided by the puck.
 **Streaming through the TTS service** (announcements and replies via `TtsReplyMixin`, core: `lib/speech_synthesis.py`): the
 service cuts the text by the unit of the speaking entry and delivers audio segments as soon as they exist; the first
 one is converted to 48 kHz PCM and starts playing, a producer task appends the rest to a growing `TTSBuffer`
-(thread-safe, `total_size` in `audio_start` is unknown then). Announcements with several paragraphs (`texts`) are ONE
+(core: `lib/pcm_buffer.py` with the PCM format, frame size and silence; thread-safe, `total_size` in `audio_start` is unknown then). Announcements with several paragraphs (`texts`) are ONE
 text and ONE stream: silence between the paragraphs = real zero samples, put by AIfred in front of each segment of an
 entry whose unit is `paragraph` (the service does not mark paragraph borders). If a segment takes long, the service
 sends keep-alive markers (`KEEPALIVE_SEC` of the suite); AIfred turns each into 20 ms of silence in the buffer: the
@@ -767,7 +772,7 @@ with different semantics:
 
 `rate` is not sent — the puck hardware is fixed at 48 kHz int16. `audio_start`
 does carry `channels` (1 or 2); currently all streams are mono
-(`_CHANNELS_PER_TYPE` in `_freeecho2_stream.py`, stereo for music/speech reverted
+(`_CHANNELS_PER_TYPE` in `freeecho2_channel/audio_stream.py`, stereo for music/speech reverted
 on 2026-05-31 because of puck problems).
 
 ### Four Operations — Semantically Clear per Type
