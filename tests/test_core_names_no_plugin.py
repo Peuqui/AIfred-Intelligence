@@ -1,7 +1,6 @@
 """Kern → Plugin ist verboten (CLAUDE.md, Plugin-Atomarität): Der Kern (``aifred/lib``, seine Texte in
 ``aifred/lib/i18n``) importiert kein Plugin und kennt keinen Sonderfall für die Kennung eines Kanals. Was ein Plugin
-beiträgt, meldet es über einen Hook. Die Ausnahmen unten sind benannt und werden in ihren Paketen abgebaut; eine neue
-Stelle schlägt hier an."""
+beiträgt, meldet es über einen Hook. Jede Stelle schlägt hier an."""
 
 from __future__ import annotations
 
@@ -12,15 +11,6 @@ from pathlib import Path
 LIB = Path(__file__).resolve().parent.parent / "aifred" / "lib"
 CHANNEL_PLUGINS = Path(__file__).resolve().parent.parent / "aifred" / "plugins" / "channels"
 
-# Noch nicht abgebaut, je mit ihrem Paket (Umbau „Kern nennt kein Plugin“):
-#   Paket 4: die Audio-Kanäle des Pucks (lib/audio_channels/: Stream, Orchestrator, Zugriff auf die Geräte des Plugins)
-PLUGIN_IMPORTS_STILL_ALLOWED = {"audio_channels/freeecho2.py"}
-CHANNEL_ID_STILL_ALLOWED = {
-    "audio_channels/freeecho2.py",
-    "audio_channels/_freeecho2_stream.py",
-    "audio_channels/_audio_orchestrator.py",
-    "audio_channels/base.py",
-}
 CHANNEL_ID = "freeecho2"
 
 
@@ -46,7 +36,7 @@ def test_no_core_module_imports_a_plugin() -> None:
         relative for relative, tree in _lib_modules()
         if any(name == "aifred.plugins" or name.startswith("aifred.plugins.") for name in _imported_modules(relative, tree))
     )
-    assert set(importing) <= PLUGIN_IMPORTS_STILL_ALLOWED, importing
+    assert importing == [], importing
 
 
 def test_the_import_check_sees_relative_imports() -> None:
@@ -63,7 +53,7 @@ def test_no_core_module_has_a_special_case_for_the_echo_channel() -> None:
         if any(isinstance(node, ast.Constant) and isinstance(node.value, str) and CHANNEL_ID in node.value
                for node in ast.walk(tree))
     )
-    assert set(naming) <= CHANNEL_ID_STILL_ALLOWED, naming
+    assert naming == [], naming
 
 
 def _channel_names() -> set[str]:
@@ -81,7 +71,7 @@ def test_no_core_module_has_a_special_case_for_any_channel() -> None:
         relative for relative, tree in _lib_modules()
         if any(isinstance(node, ast.Constant) and node.value in names for node in ast.walk(tree))
     )
-    assert set(naming) <= CHANNEL_ID_STILL_ALLOWED, naming
+    assert naming == [], naming
 
 
 def test_the_core_texts_name_no_plugin() -> None:

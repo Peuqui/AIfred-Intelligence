@@ -101,7 +101,8 @@ _REJECT_LOG_INTERVAL_SEC = 60.0
 
 # Raumgruppen der Ansagen (Gruppenname → Räume), maschinenlokal im Datenordner; die Firmware kennt nur ihren Raum.
 GROUPS_FILE_NAME = "freeecho2_groups.json"
-# Ein Ziel, das ein Modell mit dem Kanalnamen davor schreibt („freeecho2:wohnzimmer“).
+# Das Ziel eines Raums mit dem Kanalnamen davor („freeecho2:wohnzimmer“): so heißt der Puck als Ziel des
+# Audio-Players (audio_channel), und so schreibt ein Modell eine Ansage manchmal.
 TARGET_PREFIX = "freeecho2:"
 
 

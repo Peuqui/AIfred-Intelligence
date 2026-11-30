@@ -18,14 +18,10 @@ from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .audio_channels._audio_orchestrator import (
-    KEEPALIVE_SILENCE,
-    TTSBuffer,
-    silence_pcm,
-)
 from .config import REPLAY_PARAGRAPH_PAUSE_MS, SPEAKER_CHANGE_PAUSE_MS
 from .debug_bus import debug
 from .logging_utils import log_message
+from .pcm_buffer import KEEPALIVE_SILENCE, TTSBuffer, silence_pcm
 from .tts_client import (
     SpeakSummary,
     SpeechStream,

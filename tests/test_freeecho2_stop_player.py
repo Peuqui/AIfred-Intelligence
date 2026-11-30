@@ -9,12 +9,13 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from aifred.lib import audio_channels
-from aifred.lib.audio_channels import freeecho2
-from aifred.lib.audio_channels._audio_orchestrator import AudioOrchestrator, TTSBuffer
-from aifred.lib.audio_channels.freeecho2 import FreeEcho2Channel
+from aifred.lib.pcm_buffer import TTSBuffer
+from aifred.plugins.channels.freeecho2_channel import audio_channel
+from aifred.plugins.channels.freeecho2_channel.audio_channel import FreeEcho2Channel
+from aifred.plugins.channels.freeecho2_channel.audio_orchestrator import AudioOrchestrator
 
 if TYPE_CHECKING:
-    from aifred.lib.audio_channels._freeecho2_stream import FreeEcho2Stream as _StreamBase
+    from aifred.plugins.channels.freeecho2_channel.audio_stream import FreeEcho2Stream as _StreamBase
 else:
     _StreamBase = object
 
@@ -45,7 +46,7 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> tuple[FreeEcho2Channel, MagicMock,
         setattr(bridge, name, AsyncMock(return_value=True))
     orchestrator = AudioOrchestrator(ROOM, bridge)
     channel._orchestrators[ROOM] = orchestrator
-    monkeypatch.setattr(freeecho2, "_connected_devices", lambda: {ROOM: object()})
+    monkeypatch.setattr(audio_channel, "_connected_devices", lambda: {ROOM: object()})
     monkeypatch.setattr(audio_channels, "_REGISTRY", [channel])
     return channel, bridge, orchestrator
 

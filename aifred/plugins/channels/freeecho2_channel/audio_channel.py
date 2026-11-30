@@ -1,11 +1,12 @@
 """FreeEcho2Channel — Audio-Output an FreeEcho.2-Speaker via WebSocket-Bridge.
 
-Eine ``FreeEcho2Channel``-Instanz verwaltet **alle** verbundenen Speaker.
+Eine ``FreeEcho2Channel``-Instanz (``AUDIO_CHANNEL``) verwaltet **alle** verbundenen Speaker.
 Pro aktivem Target läuft genau eine ``FreeEcho2Stream``-Instanz (mpv-
-Subprocess, FIFO, IPC-Socket, FIFO-Reader).
+Subprocess, FIFO, IPC-Socket, FIFO-Reader). Der Kern kennt sie nur als Audio-Senke, die der Kanal meldet
+(``FreeEchoChannel.audio_output``), solange er an ist.
 
 ``target_id``-Format: ``"freeecho2:<room>"``. Discovery der verbundenen
-Räume läuft live über ``freeecho2_channel._devices``.
+Räume läuft live über ``_shared._devices``.
 
 Format-Anforderung des Speakers (Hardware-fix): 48 kHz mono int16 LE PCM.
 mpv resampled selbst, keine separate ffmpeg-Stage nötig.
@@ -16,26 +17,23 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
-from typing import TYPE_CHECKING, Any
 from collections.abc import Callable, Coroutine
+from typing import TYPE_CHECKING, Any
 
-from ._audio_orchestrator import AudioOrchestrator
-from ._freeecho2_stream import STREAM_ERRORS, FreeEcho2Stream
-from ..logging_utils import log_message
-from ..loudness import build_music_filter_chain
-from .base import AudioFormat, TargetInfo
+from ....lib.audio_channels.base import AudioFormat, AudioOutputChannel, TargetInfo
+from ....lib.logging_utils import log_message
+from ....lib.loudness import build_music_filter_chain
+from ._shared import TARGET_PREFIX, _devices
+from .alert_queue import run_on_ws_loop
+from .audio_orchestrator import AudioOrchestrator
+from .audio_stream import STREAM_ERRORS, FreeEcho2Stream
 
 if TYPE_CHECKING:
-    from ..audio_sources import ResolvedSource
-    from ..plugin_base import PluginContext
+    from ....lib.audio_sources import ResolvedSource
+    from ....lib.plugin_base import PluginContext
+    from . import FreeEchoChannel
 
 logger = logging.getLogger(__name__)
-
-
-# Target-ID-Konvention: ``freeecho2:<room>`` — der Prefix ist gleich
-# zum FreeEcho2-Channel-Plugin-Namen, damit Wake/Routing/Audio konsistent
-# benannt sind. User-facing Label ist trotzdem "FreeEcho.2 <room>" mit Punkt.
-TARGET_PREFIX = "freeecho2:"
 
 
 def _parse_room(target_id: str) -> str | None:
@@ -45,27 +43,14 @@ def _parse_room(target_id: str) -> str | None:
 
 
 def _connected_devices() -> dict[str, Any]:
-    """Lazy-import um zirkuläre Imports beim Modul-Load zu vermeiden."""
-    try:
-        from ...plugins.channels.freeecho2_channel import _devices
-        return dict(_devices)
-    except ImportError:
-        return {}
+    return dict(_devices)
 
 
-def _bridge() -> Any:
-    """Liefere das FreeEchoChannel-Instanz oder None.
-
-    Lazy-import — der Channel-Plugin ist beim Import des audio_channels-
-    Moduls noch nicht zwingend geladen.
-    """
-    try:
-        from ...plugins.channels.freeecho2_channel import FreeEchoChannel_instance
-        return FreeEchoChannel_instance
-    except ImportError:
-        return None
-
-
+def _bridge() -> FreeEchoChannel:
+    """The channel's instance with the ``send_*`` frame methods. Imported on use: the package imports this module
+    before it creates the instance."""
+    from . import FreeEchoChannel_instance
+    return FreeEchoChannel_instance
 
 
 def _on_ws_loop[F: Callable[..., Coroutine[Any, Any, Any]]](method: F) -> F:
@@ -78,13 +63,12 @@ def _on_ws_loop[F: Callable[..., Coroutine[Any, Any, Any]]](method: F) -> F:
     Aufruf bereits im ws-Loop (reaktiver Puck-Request), awaited sie direkt."""
     @functools.wraps(method)
     async def wrapper(*args: Any, **kwargs: Any) -> Any:
-        from ...plugins.channels.freeecho2_channel import run_on_ws_loop
         return await run_on_ws_loop(method(*args, **kwargs))
 
     return wrapper  # type: ignore[return-value]
 
 
-class FreeEcho2Channel:
+class FreeEcho2Channel(AudioOutputChannel):
     """FreeEcho.2-Bridge mit eigener mpv-Pipeline pro Raum."""
 
     name = "freeecho2"
@@ -126,11 +110,8 @@ class FreeEcho2Channel:
             for room in _connected_devices()
         ]
 
-    async def _get_or_create_stream(self, room: str) -> FreeEcho2Stream | None:
+    async def _get_or_create_stream(self, room: str) -> FreeEcho2Stream:
         bridge = _bridge()
-        if bridge is None:
-            logger.warning("FreeEcho2Channel: freeecho2 bridge not loaded — cannot stream")
-            return None
         async with self._streams_lock:
             stream = self._streams.get(room)
             if stream is None:
@@ -174,25 +155,14 @@ class FreeEcho2Channel:
             await self.stop(target_id)
         return _cb
 
-    def _get_or_create_orchestrator(self, room: str) -> AudioOrchestrator | None:
-        """Lazy-Init des AudioOrchestrator pro Room. Returnt None wenn
-        die Bridge nicht geladen ist."""
-        if room in self._orchestrators:
-            return self._orchestrators[room]
-        bridge = _bridge()
-        if bridge is None:
-            logger.warning(
-                "FreeEcho2Channel: freeecho2 bridge not loaded — cannot orchestrate"
-            )
-            return None
-        orc = AudioOrchestrator(room, bridge)
-        self._orchestrators[room] = orc
+    def get_orchestrator(self, room: str) -> AudioOrchestrator:
+        """Der AudioOrchestrator des Raums, beim ersten Zugriff angelegt — auch für send_reply und die
+        Alarm-Queue, die TTS darüber pumpen statt direkt am Wire."""
+        orc = self._orchestrators.get(room)
+        if orc is None:
+            orc = AudioOrchestrator(room, _bridge())
+            self._orchestrators[room] = orc
         return orc
-
-    def get_orchestrator(self, room: str) -> AudioOrchestrator | None:
-        """Public Accessor — vom freeecho2-Plugin (send_reply) genutzt
-        um TTS via Orchestrator zu pumpen statt direkt am Wire."""
-        return self._get_or_create_orchestrator(room)
 
     @_on_ws_loop
     async def play(
@@ -212,12 +182,6 @@ class FreeEcho2Channel:
                 "error": f"FreeEcho.2 '{room}' is not connected",
             }
         stream = await self._get_or_create_stream(room)
-        if stream is None:
-            return {
-                "success": False,
-                "target": target_id,
-                "error": "freeecho2 bridge unavailable",
-            }
         # Einzeltitel: läuft er von selbst aus, schließt der natural-end-cb
         # die Turn-Grenze (audio_end + done). Bei Queue wird er in
         # _start_queue_item auf None gesetzt (dort steuert _on_eof_cb).
@@ -246,9 +210,7 @@ class FreeEcho2Channel:
                 "error": f"FreeEcho.2 stream start failed: {exc}",
             }
         # AudioOrchestrator informieren: aktive Source ist jetzt music
-        orc = self._get_or_create_orchestrator(room)
-        if orc is not None:
-            await orc.play_music(stream)
+        await self.get_orchestrator(room).play_music(stream)
         return {
             "success": True,
             "label": src.label,
@@ -404,8 +366,6 @@ class FreeEcho2Channel:
     ) -> dict[str, Any]:
         """Start a single queue item and wire up the EOF-advance callback."""
         stream = await self._get_or_create_stream(room)
-        if stream is None:
-            return {"success": False, "error": "freeecho2 bridge unavailable"}
 
         queue_state = self._queues.get(room, {})
         audio_type = queue_state.get("audio_type", "music")
@@ -456,9 +416,6 @@ class FreeEcho2Channel:
             f"{queue_state['idx'] + 1}/{len(queue_state['items'])} → {next_item['state_key']}"
         )
         await self._start_queue_item(room, next_item["uri"], next_item["state_key"])
-
-    def supports_flow_control(self) -> bool:
-        return True
 
     def get_stream_start_offset(self, target_id: str) -> float | None:
         """Return die Track-Position bei der der aktuelle Stream startete.
@@ -544,3 +501,8 @@ class FreeEcho2Channel:
             }
         status: dict[str, Any] = await stream.status()
         return status
+
+
+# The channel's one audio sink: the plugin's own modules use it directly, the core gets it through
+# ``FreeEchoChannel.audio_output`` while the channel is on.
+AUDIO_CHANNEL = FreeEcho2Channel()

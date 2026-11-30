@@ -17,8 +17,8 @@ from fake_tts_service import (
 )
 
 from aifred.lib import speech_synthesis
-from aifred.lib.audio_channels._audio_orchestrator import silence_pcm
 from aifred.lib.envelope import InboundMessage, OutboundMessage, ReplyPart
+from aifred.lib.pcm_buffer import silence_pcm
 from aifred.lib.read_mark import BubbleRef
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, _devices, tts_reply
 
@@ -57,7 +57,7 @@ def echo(monkeypatch, tmp_path):
     orc.play_tts = AsyncMock(side_effect=play_tts)
     audio_channel = MagicMock()
     audio_channel.get_orchestrator = MagicMock(return_value=orc)
-    with patch("aifred.lib.audio_channels.resolve", return_value=audio_channel):
+    with patch("aifred.plugins.channels.freeecho2_channel.audio_channel.AUDIO_CHANNEL", audio_channel):
         yield fake, settings, orc
     _devices.clear()
 

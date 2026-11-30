@@ -7,12 +7,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from aifred.lib.audio_channels._audio_orchestrator import (
-    KEEPALIVE_SILENCE,
-    AudioOrchestrator,
-    TTSBuffer,
-    silence_pcm,
-)
+from aifred.lib.pcm_buffer import KEEPALIVE_SILENCE, TTSBuffer, silence_pcm
+from aifred.plugins.channels.freeecho2_channel.audio_orchestrator import AudioOrchestrator
 from aifred.plugins.channels.freeecho2_channel.ws_bridge import WsBridgeMixin
 
 

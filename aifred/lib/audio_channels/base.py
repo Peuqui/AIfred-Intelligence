@@ -1,17 +1,16 @@
 """AudioOutputChannel protocol — abstrakte Schnittstelle für Audio-Senken.
 
-Jede konkrete Senke (lokales mpv, Browser-Tab, FreeEcho.2, …) erfüllt
+Jede konkrete Senke (lokales mpv, Browser-Tab, die Lautsprecher eines Kanals, …) erfüllt
 dieses Protocol. Der Audio-Player wählt zur Aufrufzeit per Registry-Lookup
 den passenden Channel anhand der ``target_id``-Präfix-Konvention:
 
   ``local``                → LocalChannel
   ``browser:<session_id>`` → BrowserChannel
-  ``freeecho2:<room>``     → FreeEcho2Channel (FreeEcho.2-Speaker)
+  ``<kanal>:<raum>``       → die Senke, die ein Kanal-Plugin meldet (``BaseChannel.audio_output``)
 
-Das Protocol dehnt sich bewusst nicht auf FreeEcho.2-Lifecycle
-(``_standby`` / ``_activate``) aus — das ist Mikrofon-Mute am Speaker und
-gehört in den FreeEcho.2-Channel-Plugin selbst, nicht in die Audio-Senken-
-Abstraktion.
+Das Protocol dehnt sich bewusst nicht auf den Lebenszyklus eines Geräts aus
+(Mikrofon stumm, Bereitschaft) und nicht auf seine Flusskontrolle — das gehört
+in das Kanal-Plugin selbst, nicht in die Audio-Senken-Abstraktion.
 """
 
 from __future__ import annotations
@@ -29,8 +28,8 @@ class AudioFormat:
     """Format-Anforderung eines Output-Channels.
 
     ``None`` für Felder die der Channel egal sind. mpv default akzeptiert
-    z.B. alles → leeres ``AudioFormat()``. Der FreeEcho.2 verlangt ein konkretes
-    Format → ``AudioFormat(48000, 1, "s16le")``.
+    z.B. alles → leeres ``AudioFormat()``. Ein Gerät mit festem Format verlangt ein
+    konkretes → z.B. ``AudioFormat(48000, 1, "s16le")``.
     """
 
     sample_rate: int | None = None
@@ -42,7 +41,7 @@ class AudioFormat:
 class TargetInfo:
     """Beschreibt ein konkretes, gerade verfügbares Output-Target."""
 
-    id: str        # "local", "browser:abc123", "freeecho2:wohnzimmer"
+    id: str        # "local", "browser:abc123", "<channel>:wohnzimmer"
     label: str     # User-facing Name in audio_targets()
     ready: bool    # True = Hardware/Connection erreichbar
 
@@ -51,19 +50,19 @@ class TargetInfo:
 class AudioOutputChannel(Protocol):
     """Eine Senke für Audio-Streams.
 
-    Implementierungen leben in ``aifred/lib/audio_channels/<name>.py`` und
-    werden beim Import von ``audio_channels`` automatisch im Registry
-    angemeldet (siehe ``audio_channels/__init__.py``).
+    Die Kern-Implementierungen leben in ``aifred/lib/audio_channels/<name>.py`` und
+    stehen fest im Register; ein Kanal-Plugin meldet seine als ``audio_output``
+    (siehe ``audio_channels/__init__.py``).
     """
 
-    name: str                       # "local", "browser", "freeecho2"
+    name: str                       # "local", "browser", the name of a channel plugin
     required_format: AudioFormat    # was die Senke an Eingabe erwartet
 
     def can_handle(self, target_id: str) -> bool:
         """True wenn dieser Channel die ``target_id`` bedienen kann.
 
         Konvention: Präfix-Match auf ``self.name``. ``"local"`` matcht exakt,
-        ``"browser:..."`` und ``"freeecho2:..."`` matchen via Präfix.
+        ``"browser:..."`` und ``"<kanal>:..."`` matchen via Präfix.
         """
         ...
 
@@ -81,7 +80,7 @@ class AudioOutputChannel(Protocol):
 
         Wird von ``audio_targets()``-Tool aufgerufen — Result fließt in die
         UI/LLM-Antwort. Darf I/O machen (Browser-Sessions auflisten,
-        FreeEcho.2-WebSocket-Connections checken etc.) sollte aber schnell sein.
+        verbundene Geräte prüfen etc.) sollte aber schnell sein.
         """
         ...
 
@@ -109,7 +108,7 @@ class AudioOutputChannel(Protocol):
 
         ``ctx`` wird vom BrowserChannel benötigt, um die Sitzung zu finden, in
         deren Event-Strom er pausiert (HTML5-Player wird per Push gesteuert).
-        Channels die ctx nicht brauchen (Local, FreeEcho.2) ignorieren ihn.
+        Channels die ctx nicht brauchen (z.B. Local) ignorieren ihn.
         """
         ...
 
@@ -169,38 +168,3 @@ class AudioOutputChannel(Protocol):
         ...}``. Channel-spezifische Felder erlaubt.
         """
         ...
-
-    # ── Optional: App-Level-Flow-Control (push-Sinks) ────────
-    #
-    # Pull-basierte Sinks (Browser-HTML5) und Direkt-OS-Sinks (Local/mpv→
-    # ALSA) brauchen keine App-Level-Flow-Control — der Receiver pullt
-    # selbst bzw. das Betriebssystem hält die Sound-Karte synchron. Push-
-    # basierte Sinks (FreeEcho.2 via WS, ggf. zukünftige BT-Speaker) müssen
-    # signalisieren wenn ihr Buffer voll ist, sonst läuft der Server
-    # ihnen davon.
-    #
-    # Channels die das nicht brauchen, lassen ``supports_flow_control``
-    # auf False und ``notify_flow`` als No-Op — der WS-Receive-Loop
-    # kann dann generisch ``channel.notify_flow(...)`` rufen ohne
-    # hasattr-Check, und no-flow-control-Channels ignorieren das.
-
-    def supports_flow_control(self) -> bool:
-        """True wenn der Channel App-Level-Flow-Control implementiert."""
-        return False
-
-    def notify_flow(self, target_id: str, state: str) -> None:
-        """Signal vom Sink: ``state`` = "pause" | "resume".
-
-        Default: No-Op. Push-Sinks überschreiben dies und steuern damit
-        ihre interne Pump-Logik (z.B. Asyncio-Event clear/set).
-        """
-        return
-
-    def get_stream_start_offset(self, target_id: str) -> float | None:
-        """Track-Position, bei der der aktuelle Stream startete.
-
-        Default: None (kein Stream-Konzept). Streaming-Sinks (FreeEcho2)
-        überschreiben dies — der WS-Layer rechnet damit ``consumed_ms``
-        auf eine absolute Track-Position um.
-        """
-        return None

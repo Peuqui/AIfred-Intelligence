@@ -2,15 +2,15 @@
 
 Public API:
 
-    from aifred.lib.audio_channels import resolve, all_targets, register
+    from aifred.lib.audio_channels import resolve, all_targets, all_channels, stop_everything
 
-Eingebaute Channels (LocalChannel, BrowserChannel, FreeEcho2Channel) werden
-beim Import dieses Moduls automatisch registriert. Externe Channels
-können via ``register(channel)`` hinzugefügt werden — nützlich für
-Tests oder zukünftige Plugin-Erweiterungen.
+Die Kern-Channels (LocalChannel, BrowserChannel) stehen fest im Register. Ein Kanal-Plugin mit eigenen
+Lautsprechern meldet seine Senke selbst (``BaseChannel.audio_output``); sie zählt nur, solange der Hauptschalter
+des Kanals an ist (``plugin_registry.on_channels``): aus heißt kein Ziel, kein Abspielen. Gefragt wird bei jedem
+Aufruf, also wirkt ein Umschalten sofort, ohne An- und Abmelden.
 
 ``resolve(target_id)`` liefert den ersten Channel, der ``can_handle()``
-True meldet — Reihenfolge ist Registrierungs-Reihenfolge. ``None`` wenn
+True meldet — Reihenfolge: erst die Kern-Channels, dann die der Kanäle. ``None`` wenn
 kein Channel passt.
 """
 
@@ -22,7 +22,6 @@ from ..logging_utils import log_message
 from .base import AudioFormat, AudioOutputChannel, TargetInfo
 from .browser import BrowserChannel
 from .local import LocalChannel
-from .freeecho2 import FreeEcho2Channel
 
 if TYPE_CHECKING:
     from ..plugin_base import PluginContext
@@ -33,34 +32,33 @@ __all__ = [
     "TargetInfo",
     "all_channels",
     "all_targets",
-    "register",
     "resolve",
     "stop_everything",
 ]
 
-_REGISTRY: list[AudioOutputChannel] = []
+_REGISTRY: list[AudioOutputChannel] = [LocalChannel(), BrowserChannel()]
 
 
-def register(channel: AudioOutputChannel) -> None:
-    """Füge einen Channel zur Registry hinzu. Idempotent gegen Re-Imports."""
-    for existing in _REGISTRY:
-        if existing.name == channel.name:
-            return
-    _REGISTRY.append(channel)
+def _channels() -> list[AudioOutputChannel]:
+    """The core's channels, then the sinks of the channel plugins that are on."""
+    from ..plugin_registry import on_channels
+
+    reported = [sink for channel in on_channels().values() if (sink := channel.audio_output) is not None]
+    return [*_REGISTRY, *reported]
 
 
 def resolve(target_id: str) -> AudioOutputChannel | None:
     """Finde den Channel der ``target_id`` bedienen kann. None wenn keiner."""
-    for ch in _REGISTRY:
+    for ch in _channels():
         if ch.can_handle(target_id):
             return ch
     return None
 
 
 def all_targets(ctx: PluginContext) -> list[TargetInfo]:
-    """Sammle Live-Targets aller registrierten Channels."""
+    """Sammle Live-Targets aller Channels."""
     targets: list[TargetInfo] = []
-    for ch in _REGISTRY:
+    for ch in _channels():
         try:
             targets.extend(ch.list_targets(ctx))
         except Exception as exc:  # noqa: BLE001 — one channel's discovery must not empty the list; logged
@@ -69,21 +67,15 @@ def all_targets(ctx: PluginContext) -> list[TargetInfo]:
 
 
 def all_channels() -> list[AudioOutputChannel]:
-    """Liste aller registrierten Channels (read-only Snapshot)."""
-    return list(_REGISTRY)
+    """Liste aller Channels, die gerade gelten (Snapshot)."""
+    return _channels()
 
 
 async def stop_everything() -> None:
     """Beende die Wiedergabe des Players auf allen Channels (er wird abgeschaltet), nie die Sprachausgabe."""
-    for ch in _REGISTRY:
+    for ch in _channels():
         for target_id in ch.running_targets():
             try:
                 await ch.stop_player(target_id)
             except Exception as exc:  # noqa: BLE001 — one target must not keep the others playing; logged
                 log_message(f"⚠️ Audio stop of '{target_id}' failed: {exc!r}", "warning")
-
-
-# ── Auto-Registrierung der eingebauten Channels ──────────────────────
-register(LocalChannel())
-register(BrowserChannel())
-register(FreeEcho2Channel())

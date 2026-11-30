@@ -30,22 +30,18 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-from ..config import DATA_DIR
-from ..debug_bus import debug as debug_event
-from ..formatting import format_clock, format_number
-from ..logging_utils import log_exception, log_message
-from ..mpv_ipc import MpvIpcClient
-from ..task_utils import cancel_and_wait
+from ....lib.config import DATA_DIR
+from ....lib.debug_bus import debug as debug_event
+from ....lib.formatting import format_clock, format_number
+from ....lib.logging_utils import log_exception, log_message
+from ....lib.mpv_ipc import MpvIpcClient
+from ....lib.pcm_buffer import PCM_CHUNK_BYTES
+from ....lib.task_utils import cancel_and_wait
+from ._shared import TARGET_PREFIX
 
 MPV_BINARY = "/usr/bin/mpv"
 SOCKET_WAIT_TIMEOUT_SEC = 5.0
 COMMAND_TIMEOUT_SEC = 5.0
-# Größe jedes PCM-Frames zum Puck — SSOT für Musik/Hörbuch UND Ansagen (TTSBuffer).
-# ~666 ms @ 48 kHz mono int16. Klein halten: Das Senden eines Frames darf höchstens
-# 10 s dauern (FreeEchoChannel._CHUNK_SEND_TIMEOUT_SEC); ist der Ring am Puck voll,
-# wartet jedes Frame so lange, wie es abzuspielen dauert. Messung 06.10.2026 an einer
-# 80-s-Ansage: mit 512-KB-Frames (5,3 s) vertrug der Puck nur ~4,6 s Stocken, mit 64 KB ~9 s.
-PCM_CHUNK_BYTES = 64 * 1024
 DEFAULT_SAVE_INTERVAL_SEC = 60
 
 FE2_SAMPLE_RATE = 48000
@@ -145,7 +141,6 @@ class FreeEcho2Stream:
     ) -> None:
         self.room = room
         # Target-ID-Prefix muss zum FreeEcho2Channel passen — Single-Source-of-Truth
-        from .freeecho2 import TARGET_PREFIX
         self.target_id = f"{TARGET_PREFIX}{room}"
         self._send_flag = send_flag
         self._send_start = send_start
@@ -354,7 +349,7 @@ class FreeEcho2Stream:
             # (consumed_ms-Override, Smart-Resume) die in der Zeit
             # zwischen Stream-Start und erstem Save anrollen.
             if state_key:
-                from ..audio_state import audio_state
+                from ....lib.audio_state import audio_state
                 audio_state.update(
                     key=state_key,
                     uri=uri,
@@ -473,7 +468,7 @@ class FreeEcho2Stream:
                 pos = await self._ipc.get_property("time-pos", default=None)
                 dur = await self._ipc.get_property("duration", default=None)
                 if pos is not None:
-                    from ..audio_state import audio_state
+                    from ....lib.audio_state import audio_state
                     audio_state.update(
                         key=self._current_state_key,
                         uri=self._current_uri or "",
@@ -602,7 +597,7 @@ class FreeEcho2Stream:
 
     async def _on_eof(self) -> None:
         if self._current_state_key:
-            from ..audio_state import audio_state
+            from ....lib.audio_state import audio_state
             audio_state.mark_completed(self._current_state_key)
             log_message(f"FreeEcho2Stream[{self.room}]: completed {self._current_state_key}")
         # Cleanup nicht hier — der fifo_pump merkt das natürliche Ende
@@ -903,7 +898,7 @@ class FreeEcho2Stream:
                 if pos is None or paused:
                     continue
                 dur = await self._ipc.get_property("duration", default=None)
-                from ..audio_state import audio_state
+                from ....lib.audio_state import audio_state
                 audio_state.update(
                     key=self._current_state_key,
                     uri=self._current_uri or "",

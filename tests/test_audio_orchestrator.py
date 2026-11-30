@@ -10,11 +10,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from aifred.lib.audio_channels._audio_orchestrator import (
-    AudioOrchestrator,
-    TTSBuffer,
-)
-from aifred.lib.audio_channels._freeecho2_stream import FreeEcho2Stream
+from aifred.lib.pcm_buffer import TTSBuffer
+from aifred.plugins.channels.freeecho2_channel.audio_orchestrator import AudioOrchestrator
+from aifred.plugins.channels.freeecho2_channel.audio_stream import FreeEcho2Stream
 from aifred.plugins.channels.freeecho2_channel.ws_bridge import WsBridgeMixin
 
 

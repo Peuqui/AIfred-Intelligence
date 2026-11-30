@@ -20,8 +20,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from aifred.lib.audio_channels._audio_orchestrator import TTSBuffer
 from aifred.lib.envelope import InboundMessage, OutboundMessage
+from aifred.lib.pcm_buffer import TTSBuffer
 from aifred.lib.read_mark import BubbleRef
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, _devices
 
@@ -115,13 +115,13 @@ class TestSendReplyProactive:
 
     def _patched_call(self, audio_ch_mock, outbound, original):
         """send_reply mit den teuren Teilen gemockt: die Sprach-Erzeugung (TTS-Dienst) liefert
-        einen fertigen Puffer, der FreeEcho2Channel-Resolver liefert unseren Mock-Orchestrator."""
+        einen fertigen Puffer, die Audio-Senke des Plugins (AUDIO_CHANNEL) liefert unseren Mock-Orchestrator."""
         ch = FreeEchoChannel()
         with patch(
             "aifred.plugins.channels.freeecho2_channel.tts_reply.start_speech_stream",
             AsyncMock(return_value=TTSBuffer(b"\x00\x01" * 48000)),
         ), patch(
-            "aifred.lib.audio_channels.resolve", return_value=audio_ch_mock
+            "aifred.plugins.channels.freeecho2_channel.audio_channel.AUDIO_CHANNEL", audio_ch_mock
         ):
             run(ch.send_reply(outbound, original))
 
@@ -228,7 +228,7 @@ class TestSendReplyAudioType:
             "aifred.plugins.channels.freeecho2_channel.tts_reply.start_speech_stream",
             AsyncMock(return_value=TTSBuffer(b"\x00\x01" * 48000)),
         ), patch(
-            "aifred.lib.audio_channels.resolve", return_value=audio_ch_mock
+            "aifred.plugins.channels.freeecho2_channel.audio_channel.AUDIO_CHANNEL", audio_ch_mock
         ):
             run(ch.send_reply(outbound, original))
 

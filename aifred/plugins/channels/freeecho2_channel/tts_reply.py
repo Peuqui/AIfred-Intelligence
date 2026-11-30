@@ -14,6 +14,7 @@ from ....lib.envelope import AUDIO_TYPES
 from ....lib.plugin_base import BaseChannel
 from ....lib.read_mark import BubbleRef, mark_heard
 from ....lib.speech_synthesis import start_speech_stream
+from . import audio_channel
 from ._shared import _devices, channel_language, notification_tone_enabled
 from .alert_queue import enqueue_alert
 
@@ -54,14 +55,8 @@ class TtsReplyMixin(BaseChannel):
         # genau die GPU belegen; stattdessen der LOKALE Notification-Ton des Pucks (audio_flag ohne TTS), damit der
         # Nutzer hört, dass der Dienst gerade nicht kann, statt vor einem stummen Puck zu stehen.
         if outbound.metadata.get("calibration_gate"):
-            from ....lib import audio_channels
-            ch = audio_channels.resolve(f"freeecho2:{room}")
-            orc = ch.get_orchestrator(room) if ch is not None and hasattr(ch, "get_orchestrator") else None
-            if orc is None:
-                self.channel_log(f"[FreeEcho.2 {room}] orchestrator unavailable — calibration refusal not played", "error")
-                return
             self.channel_log(f"[FreeEcho.2 {room}] calibration in progress — refusal tone instead of speech")
-            await orc.play_notification(None, start_tone=True, end_tone=False)
+            await audio_channel.AUDIO_CHANNEL.get_orchestrator(room).play_notification(None, start_tone=True, end_tone=False)
             return
 
         # silent_reply: bei erfolgreichem Audio-Tool (audio_play/folder/
@@ -97,22 +92,7 @@ class TtsReplyMixin(BaseChannel):
             return
 
         try:
-            from ....lib import audio_channels
-            ch = audio_channels.resolve(f"freeecho2:{room}")
-            if ch is None or not hasattr(ch, "get_orchestrator"):
-                self.channel_log(
-                    f"[FreeEcho.2 {room}] FreeEcho2Channel unavailable — cannot send TTS",
-                    "error",
-                )
-                buffer.discard()
-                return
-            orc = ch.get_orchestrator(room)
-            if orc is None:
-                self.channel_log(
-                    f"[FreeEcho.2 {room}] orchestrator unavailable", "error",
-                )
-                buffer.discard()
-                return
+            orc = audio_channel.AUDIO_CHANNEL.get_orchestrator(room)
 
             # Proaktive Push-Nachricht? Erkannt am dummy-inbound
             # ``sender == "system"`` aus message_processor.announce_to_channel.

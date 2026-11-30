@@ -2,7 +2,7 @@
 
 Die Datei GEHÖRT dem audio_player-Plugin, aber vier Konsumenten brauchen
 denselben Lesepfad: die Plugin-Tools selbst, die Audio-Bibliothek (audio_library), der
-TTS-Listen-Filter (audio_processing) und der FreeEcho2-Voice-Resume.
+TTS-Listen-Filter (audio_processing) und das Fortsetzen per Sprachbefehl eines Kanals.
 Als lib-Helper, damit kein Plugin aus einem anderen importieren muss
 (Plugin-Atomaritäts-Regel: Plugin→Plugin verboten, Plugin→lib erlaubt).
 """
@@ -48,7 +48,7 @@ def build_configured_source_map() -> dict[str, Any]:
     """Source-Map-SSOT: auto-discovered lokale Ordner + settings-Streams.
 
     Genutzt vom audio_player-Plugin (Resolver, play_folder) und vom
-    FreeEcho2-Voice-Resume (der vorher privat aus dem Plugin importierte).
+    Fortsetzen per Sprachbefehl eines Kanals (kein Plugin→Plugin-Import).
     """
     from .audio_sources import build_source_map
     from .config import MEDIA_AUDIO_DIR

@@ -37,37 +37,15 @@ ALARM/NOTIF  ─pause───────────────────�
 from __future__ import annotations
 
 import asyncio
-import threading
 from typing import TYPE_CHECKING, Any
 
-from ..formatting import format_number
-from ..logging_utils import log_exception, log_message
-from ..task_utils import cancel_and_wait
-from ._freeecho2_stream import PCM_CHUNK_BYTES
-
-# 48 kHz, mono, int16: das Format aller Ströme zum Puck (SSOT für Dauer-Rechnungen)
-PCM_BYTES_PER_SEC = 96000
-PCM_BYTES_PER_MS = PCM_BYTES_PER_SEC // 1000
-# Länge der Stille, die ein Keep-alive-Marker des TTS-Dienstes im Puffer ergibt: Er hält
-# den Strom zum Puck offen, solange das nächste Segment fehlt (der Dienst setzt die Marker,
-# das Inaktivitäts-Timeout des Pucks löst so nie aus)
-KEEPALIVE_SILENCE_MS = 20
-
-
-def silence_pcm(duration_ms: int) -> bytes:
-    """Echte Null-Samples (nie einfach pausieren: der Puck beendet einen Strom ohne Chunks)."""
-    return bytes(PCM_BYTES_PER_MS * duration_ms)
-
-
-KEEPALIVE_SILENCE = silence_pcm(KEEPALIVE_SILENCE_MS)
-
-
-def _fmt_mib(num_bytes: int) -> str:
-    """Bytes als MiB mit 1 Nachkomma (locale-aware Tausender/Dezimal)."""
-    return f"{format_number(num_bytes / (1024 * 1024), 1)} MiB"
+from ....lib.logging_utils import log_exception, log_message
+from ....lib.pcm_buffer import TTSBuffer
+from ....lib.task_utils import cancel_and_wait
+from ._shared import _fmt_mib
 
 if TYPE_CHECKING:
-    from ._freeecho2_stream import FreeEcho2Stream
+    from .audio_stream import FreeEcho2Stream
 
 
 # Audio-Types, die ein Ansage/Alarm pausieren muss (der Puck nimmt sie nur im Leerlauf
@@ -79,90 +57,6 @@ BUFFER_TYPES = frozenset({"tts", "alarm", "notification"})
 
 # Audio-Types bei denen Pause = Stop (semantisch transient)
 TRANSIENT_TYPES = frozenset({"alarm", "notification"})
-
-
-class TTSBuffer:
-    """In-Memory PCM-Buffer mit Cursor fuer Pause/Resume mid-TTS.
-
-    Server-Side: nach TTS-Render wird das ganze PCM hier gehalten,
-    pro Chunk an die WS-Bridge gepumpt. Bei Pause: Cursor merken.
-    Bei Resume: ab Cursor weiter pumpen — KEIN Re-Render.
-
-    ``growing=True``: wachsender Puffer — ein Erzeuger (``append``, am Ende
-    ``close``) füllt den Puffer, während der Pump schon sendet. Erzeuger und Pump
-    laufen evtl. in verschiedenen Event-Loops/Threads: alles hier ist thread-sicher.
-    """
-
-    # Gleiche Frame-Groesse wie der Musik-Stream (SSOT, Begruendung dort)
-    CHUNK_SIZE = PCM_CHUNK_BYTES
-
-    def __init__(self, pcm_data: bytes = b"", *, growing: bool = False) -> None:
-        self._pcm = bytearray(pcm_data)
-        self._cursor = 0  # Bytes bereits gepumpt
-        self._closed = not growing
-        self.failed = False  # der Erzeuger ist abgebrochen: Strom ohne Ende-Ton schließen
-        # Erzeuger-Task (satzweises Streaming); discard() bricht ihn ab
-        self.producer: asyncio.Task[None] | None = None
-        self._lock = threading.Lock()
-        self._event = asyncio.Event()
-        self._waiter_loop: asyncio.AbstractEventLoop | None = None
-
-    @property
-    def total_bytes(self) -> int:
-        return len(self._pcm)
-
-    @property
-    def known_size(self) -> int | None:
-        """Gesamtgröße für audio_start, ``None`` solange der Puffer noch wächst."""
-        return len(self._pcm) if self._closed else None
-
-    @property
-    def remaining_bytes(self) -> int:
-        return len(self._pcm) - self._cursor
-
-    @property
-    def done(self) -> bool:
-        return self._closed and self._cursor >= len(self._pcm)
-
-    def next_chunk(self) -> bytes:
-        """Liefere den naechsten Chunk und schiebe den Cursor weiter
-        (leer, wenn gerade nichts da ist — bei wachsendem Puffer ggf. nur vorerst)."""
-        with self._lock:
-            end = min(self._cursor + self.CHUNK_SIZE, len(self._pcm))
-            chunk = bytes(self._pcm[self._cursor:end])
-            self._cursor = end
-            return chunk
-
-    def append(self, pcm: bytes) -> None:
-        with self._lock:
-            self._pcm.extend(pcm)
-        self._notify()
-
-    def close(self, *, failed: bool = False) -> None:
-        with self._lock:
-            self._closed = True
-            self.failed = self.failed or failed
-        self._notify()
-
-    async def wait_for_data(self) -> None:
-        """Wartet, bis Daten da sind oder der Puffer geschlossen ist."""
-        with self._lock:
-            self._waiter_loop = asyncio.get_running_loop()
-            if self._cursor < len(self._pcm) or self._closed:
-                return
-            self._event.clear()
-        await self._event.wait()
-
-    def discard(self) -> None:
-        """Puffer verwerfen: einen noch laufenden Erzeuger abbrechen (thread-sicher)."""
-        task = self.producer
-        if task is not None and not task.done():
-            task.get_loop().call_soon_threadsafe(task.cancel)
-
-    def _notify(self) -> None:
-        loop = self._waiter_loop
-        if loop is not None:
-            loop.call_soon_threadsafe(self._event.set)
 
 
 class AudioOrchestrator:
@@ -237,7 +131,6 @@ class AudioOrchestrator:
             await cancel_and_wait(self._tts_pump_task, f"AudioOrchestrator[{self.room}]: TTS pump")
             self._tts_pump_task = None
             self._tts_buffer = None
-            self._takeover_active = False
 
             self._stream = stream
             self._active_type = "music"

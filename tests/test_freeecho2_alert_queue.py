@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import asyncio
 
-import aifred.lib.audio_channels as ac
 
 # Direkt das alert_queue-Modul, nicht das Paket: die Tests REBINDEN
 # fe._ws_loop, und run_on_ws_loop löst das Global zur Laufzeit in
 # alert_queue auf — ein Rebind am Paket-Re-Export käme dort nie an.
 import aifred.plugins.channels.freeecho2_channel.alert_queue as fe
+from aifred.plugins.channels.freeecho2_channel import audio_channel
 
 
 class _FakeBridge:
@@ -67,7 +67,7 @@ def _reset_state():
 
 def test_alerts_play_sequentially_paced_by_done(monkeypatch):
     orc = _FakeOrc()
-    monkeypatch.setattr(ac, "resolve", lambda key: _FakeCh(orc))
+    monkeypatch.setattr(audio_channel, "AUDIO_CHANNEL", _FakeCh(orc))
     _reset_state()
 
     async def go():
@@ -104,7 +104,7 @@ def test_alerts_play_sequentially_paced_by_done(monkeypatch):
 
 def test_doorbell_without_speech(monkeypatch):
     orc = _FakeOrc()
-    monkeypatch.setattr(ac, "resolve", lambda key: _FakeCh(orc))
+    monkeypatch.setattr(audio_channel, "AUDIO_CHANNEL", _FakeCh(orc))
     _reset_state()
 
     async def go():
@@ -128,7 +128,7 @@ def test_aborted_announcement_does_not_wait_for_done(monkeypatch):
     wartet nicht darauf, die nächste Ansage läuft sofort."""
     orc = _FakeOrc()
     orc.completed = False
-    monkeypatch.setattr(ac, "resolve", lambda key: _FakeCh(orc))
+    monkeypatch.setattr(audio_channel, "AUDIO_CHANNEL", _FakeCh(orc))
     _reset_state()
 
     async def go():
@@ -154,7 +154,7 @@ def test_unacknowledged_pause_drops_only_that_announcement(monkeypatch):
     geloggt), ohne _done-Wartezeit; die nächste Ansage der Queue läuft."""
     orc = _FakeOrc()
     orc.pause_error = TimeoutError("no ack")
-    monkeypatch.setattr(ac, "resolve", lambda key: _FakeCh(orc))
+    monkeypatch.setattr(audio_channel, "AUDIO_CHANNEL", _FakeCh(orc))
     _reset_state()
 
     async def go():

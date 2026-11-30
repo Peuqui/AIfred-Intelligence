@@ -22,6 +22,9 @@ Modulaufteilung (Paket-Schnittstelle bleibt dieses ``__init__``):
   intercom.py    — Durchsagen zwischen Pucks (Wake-Agent intercom, ohne LLM)
   tts_reply.py   — send_reply + TTS-Engine-Handling
   ws_bridge.py   — Audio-Bus-Frame-API (send_audio_*/heartbeat/done)
+  audio_channel.py      — die Audio-Senke der Pucks (``AUDIO_CHANNEL``), dem Kern als ``audio_output`` gemeldet
+  audio_orchestrator.py — eine aktive Audio-Quelle je Raum (Musik, Sprache, Ansage, Alarm; Pause/Fortsetzen)
+  audio_stream.py       — die mpv-Pipeline je Raum für Musik, Hörbuch und Streams
 """
 
 from __future__ import annotations
@@ -59,6 +62,7 @@ from .alert_queue import (
     run_on_ws_loop,
     signal_playback_done,
 )
+from . import audio_channel
 from .announce_api import router as announce_router
 from .connection import ConnectionMixin
 from .config import ANNOUNCE_SERVICE
@@ -66,6 +70,7 @@ from .intercom import INTERCOM_CHANNEL, INTERCOM_EMOJI, INTERCOM_LABEL_KEY
 from .voice_routes import save_voice_route_rows, voice_route_rows
 
 if TYPE_CHECKING:
+    from ....lib.audio_channels.base import AudioOutputChannel
     from ....lib.envelope import InboundMessage
     from ....lib.function_calling import Tool
     from ....lib.plugin_base import PluginContext
@@ -124,6 +129,11 @@ class FreeEchoChannel(ConnectionMixin):
     def api(self) -> PluginApi:
         # The announce endpoints: Agent-Orc reads out through them with the announce token, no login cookie.
         return PluginApi(announce_router, service_token=ANNOUNCE_SERVICE)
+
+    @property
+    def audio_output(self) -> AudioOutputChannel:
+        # The pucks as targets of the audio player (``freeecho2:<room>``), offered by the core while the channel is on.
+        return audio_channel.AUDIO_CHANNEL
 
     @property
     def always_reply(self) -> bool:

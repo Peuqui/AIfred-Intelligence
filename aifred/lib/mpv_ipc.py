@@ -1,7 +1,7 @@
 """Gemeinsamer JSON-IPC-Client für mpv (SSOT).
 
 Ein Client = ein mpv-Prozess = ein Unix-Socket. Der Browser-Player
-(``AudioManager``) und jeder ``FreeEcho2Stream`` halten je eine EIGENE
+(``AudioManager``) und jede mpv-Pipeline eines Kanals halten je eine EIGENE
 Instanz mit eigenem Socket, eigener Read-Loop und eigener
 Request-ID-Verwaltung — es gibt keinen geteilten Zustand zwischen den
 Consumern, sie können sich nicht gegenseitig blockieren.
@@ -29,10 +29,10 @@ class MpvIpcClient:
     Args:
         command_timeout_sec: Timeout für eine Kommando-Antwort.
         error_factory: Baut die consumer-spezifische Exception
-            (``MpvError`` bzw. ``FreeEcho2StreamError`` mit Room-Prefix).
+            (``MpvError`` bzw. die eigene eines Kanals, z.B. mit Raum-Prefix).
         log_prefix: Prefix für Log-Zeilen der Read-Loop.
         read_error_log_level: Log-Level für Read-Loop-Fehler
-            (Browser-Player loggt "error", FreeEcho2 "warning").
+            (Browser-Player loggt "error", ein Kanal ggf. "warning").
         on_eof: Async-Callback, wenn mpv ``eof-reached=True`` meldet.
     """
 
@@ -66,7 +66,7 @@ class MpvIpcClient:
     @property
     def reader_task(self) -> asyncio.Task[None] | None:
         """Read-Loop-Task — für Consumer, die ihn in ihre eigene
-        Cancel/Await-Reihenfolge einsortieren (FreeEcho2-Cleanup)."""
+        Cancel/Await-Reihenfolge einsortieren (Aufräumen einer Kanal-Pipeline)."""
         return self._reader_task
 
     async def connect(self, socket_path: str | Path, *, task_name: str) -> None:

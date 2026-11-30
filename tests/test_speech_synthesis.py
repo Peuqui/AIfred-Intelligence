@@ -18,9 +18,9 @@ from fake_tts_service import (
 )
 
 from aifred.lib import speech_synthesis, tts_client
-from aifred.lib.audio_channels._audio_orchestrator import KEEPALIVE_SILENCE, silence_pcm
 from aifred.lib.config import SPEAKER_CHANGE_PAUSE_MS
 from aifred.lib.envelope import ReplyPart
+from aifred.lib.pcm_buffer import KEEPALIVE_SILENCE, silence_pcm
 
 
 def run(coro):

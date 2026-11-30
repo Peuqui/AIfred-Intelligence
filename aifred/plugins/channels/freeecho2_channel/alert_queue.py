@@ -15,7 +15,7 @@ import asyncio
 from collections.abc import Coroutine
 from typing import Any
 
-from ....lib.audio_channels._audio_orchestrator import PCM_BYTES_PER_SEC, TTSBuffer
+from ....lib.pcm_buffer import PCM_BYTES_PER_SEC, TTSBuffer
 from ....lib.read_mark import BubbleRef, mark_heard
 from .config import FREEECHO2_PAUSE_ACK_TIMEOUT_SEC
 
@@ -113,26 +113,17 @@ async def _alert_worker(room: str) -> None:
     """Langlebiger per-room-Worker: spielt Queue-Items seriell, wartet je
     Item auf das _done-Signal des Pucks (mit Timeout). Musik-Pause/Resume
     um den Queue-Lauf kommt mit Firmware-Phase 2 dazu."""
-    from ....lib import audio_channels
     from ....lib.logging_utils import log_exception, log_message
+
+    # Imported on use: audio_channel imports run_on_ws_loop from this module
+    from . import audio_channel
 
     queue = _alert_queues[room]
     while True:
         audio_type, tts_pcm, start_tone, end_tone, bubble = await queue.get()
         buffer = tts_pcm if isinstance(tts_pcm, TTSBuffer) else TTSBuffer(tts_pcm or b"")
         try:
-            ch = audio_channels.resolve(f"freeecho2:{room}")
-            orc = (
-                ch.get_orchestrator(room)
-                if ch is not None and hasattr(ch, "get_orchestrator")
-                else None
-            )
-            if orc is None:
-                log_message(
-                    f"[FreeEcho.2 {room}] alert worker: no orchestrator — drop",
-                    "warning",
-                )
-                continue
+            orc = audio_channel.AUDIO_CHANNEL.get_orchestrator(room)
             # Läuft Musik/Hörbuch/TTS: erst per _pause am Puck anhalten (bestätigt), sonst
             # nimmt der Puck die Ansage nicht an. Ohne Bestätigung wird verworfen.
             await orc.pause_for_announcement(FREEECHO2_PAUSE_ACK_TIMEOUT_SEC)

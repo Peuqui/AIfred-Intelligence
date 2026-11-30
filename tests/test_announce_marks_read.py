@@ -9,8 +9,7 @@ from typing import Any
 
 import pytest
 
-from aifred.lib import audio_channels
-from aifred.plugins.channels.freeecho2_channel import alert_queue
+from aifred.plugins.channels.freeecho2_channel import alert_queue, audio_channel
 from aifred.lib import message_processor, plugin_registry, session_events, session_storage, session_trash
 from aifred.lib.envelope import OutboundMessage, ReplyPart
 from aifred.lib.read_mark import BubbleRef, mark_read
@@ -63,7 +62,7 @@ def marks(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 
 
 def _play(monkeypatch: pytest.MonkeyPatch, orc: _Orc, steps: Any) -> None:
-    monkeypatch.setattr(audio_channels, "resolve", lambda key: _Channel(orc))
+    monkeypatch.setattr(audio_channel, "AUDIO_CHANNEL", _Channel(orc))
     asyncio.run(steps())
 
 

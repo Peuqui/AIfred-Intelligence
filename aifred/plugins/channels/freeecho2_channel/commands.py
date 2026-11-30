@@ -12,7 +12,14 @@ from typing import TYPE_CHECKING, Any
 
 from ....lib.formatting import format_clock, format_number
 from ....lib.plugin_base import BaseChannel
-from ._shared import PendingWake, _pending_wake, _pipeline_tasks, signal_pause_ack
+from . import audio_channel
+from ._shared import (
+    TARGET_PREFIX,
+    PendingWake,
+    _pending_wake,
+    _pipeline_tasks,
+    signal_pause_ack,
+)
 from .alert_queue import signal_playback_done
 
 if TYPE_CHECKING:
@@ -45,10 +52,7 @@ class CommandsMixin(BaseChannel):
             # weiter, dort wird der pump-Task pausiert/fortgesetzt.
             state = msg.get("state", "")
             self.channel_log(f"[FreeEcho.2 {room}] flow={state}")
-            from ....lib import audio_channels
-            ch = audio_channels.resolve(f"freeecho2:{room}")
-            if ch is not None and hasattr(ch, "notify_flow"):
-                ch.notify_flow(room, state)
+            audio_channel.AUDIO_CHANNEL.notify_flow(room, state)
 
         elif msg_type == "wake":
             wake_agent = msg.get("agent")
@@ -78,11 +82,7 @@ class CommandsMixin(BaseChannel):
                 # also: track_pos = offset + consumed_ms/1000. Ohne den
                 # Snapshot waere der offset nach _handle_command_token
                 # nicht mehr verfuegbar (Stream-Slot leer).
-                from ....lib import audio_channels
-                ch = audio_channels.resolve(f"freeecho2:{room}")
-                stream_offset = (
-                    ch.get_stream_start_offset(room) if ch is not None else None
-                )
+                stream_offset = audio_channel.AUDIO_CHANNEL.get_stream_start_offset(room)
 
                 # Command tokens (leading underscore, e.g. "_stop") are
                 # processed immediately on the WAKE event — no audio is
@@ -322,9 +322,6 @@ class CommandsMixin(BaseChannel):
 
         ``token`` dient nur dem Logging — die Reaktion ist identisch.
         """
-        from ....lib import audio_channels
-
-        target_id = f"freeecho2:{room}"
         # Erst direkt die _handle_audio-Task canceln. Das deckt die Phase
         # vor process_inbound ab (STT, TTS-Engine-Setup), in der
         # cancel_pipeline_for_room nichts findet weil pipeline_scope noch
@@ -337,16 +334,7 @@ class CommandsMixin(BaseChannel):
             task_cancelled = True
         cancelled = self._cancel_pipeline_for_room(room) or task_cancelled
 
-        stopped = False
-        channel = audio_channels.resolve(target_id)
-        if channel is not None:
-            stopped = await channel.stop(target_id)
-        else:
-            self.channel_log(
-                f"⚠️ [FreeEcho.2 {room}] no channel resolves '{target_id}' — "
-                f"{token} stream-stop skipped",
-                "warning",
-            )
+        stopped = await audio_channel.AUDIO_CHANNEL.stop(f"{TARGET_PREFIX}{room}")
 
         # Aufbereitete Status-Zusammenfassung — was wurde tatsaechlich
         # ausgeloest. Beide false = nothing was running (idempotent stop).
@@ -367,18 +355,13 @@ class CommandsMixin(BaseChannel):
         zurück, nicht auf Live-Channel-State. Wenn nichts unfinished ist,
         wird das nur geloggt — der User hört nichts, aber das ist erwartet.
         """
-        from ....lib import audio_channels
         from ....lib.audio_player_settings import (
             build_configured_resolver,
             load_audio_player_settings,
         )
         from ....lib.audio_state import audio_state
 
-        target_id = f"freeecho2:{room}"
-        channel = audio_channels.resolve(target_id)
-        if channel is None:
-            return
-
+        target_id = f"{TARGET_PREFIX}{room}"
         key = audio_state.last_played_key()
         if not key:
             self.channel_log(
@@ -431,7 +414,7 @@ class CommandsMixin(BaseChannel):
             session_id="", source="freeecho2",
             metadata={"room": room},
         )
-        result = await channel.play(src, target_id, start_pos, ctx)
+        result = await audio_channel.AUDIO_CHANNEL.play(src, target_id, start_pos, ctx)
         if result.get("success"):
             pre_roll_used = saved_pos - start_pos
             self.channel_log(

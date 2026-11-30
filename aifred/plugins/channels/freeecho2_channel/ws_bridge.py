@@ -35,6 +35,8 @@ class WsBridgeMixin(BaseChannel):
     """Frame-Sende-API des FreeEcho.2-Channels (audio_flag/start/chunk/end,
     heartbeat, done)."""
 
+    # Sizes the PCM frames (lib/pcm_buffer.PCM_CHUNK_BYTES): with the puck's ring full a frame waits as long as it
+    # plays, and it must arrive within this time
     _CHUNK_SEND_TIMEOUT_SEC = 10.0
 
     # Whitelist-Validation für audio_flag/audio_start. Schema-Verletzung

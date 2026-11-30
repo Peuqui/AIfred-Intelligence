@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 
     from fastapi import APIRouter
 
+    from ..lib.audio_channels.base import AudioOutputChannel
     from ..lib.envelope import InboundMessage, OutboundMessage
     from ..lib.function_calling import Tool
     from ..lib.logging_utils import LogCategory
@@ -646,6 +647,13 @@ class BaseChannel(ABC):
         filtering (e.g. local hardware, no external senders).
         """
         return True
+
+    @property
+    def audio_output(self) -> AudioOutputChannel | None:
+        """The audio sink this channel brings (its devices as targets of ``audio_channels.resolve``, e.g.
+        ``"<name>:<room>"``), None for none. The core offers it only while the channel's main switch is on
+        (``audio_channels``); off, its targets are gone."""
+        return None
 
     @property
     def api(self) -> PluginApi | None:

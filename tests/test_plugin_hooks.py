@@ -358,7 +358,7 @@ def test_the_echo_answers_the_calibration_refusal_with_its_tone_and_speaks_nothi
     )
     original = InboundMessage(channel="freeecho2", channel_id="buero", sender="buero", text="", timestamp=datetime.now())
     try:
-        with patch("aifred.lib.audio_channels.resolve", return_value=audio_channel):
+        with patch("aifred.plugins.channels.freeecho2_channel.audio_channel.AUDIO_CHANNEL", audio_channel):
             asyncio.run(FreeEchoChannel().send_reply(refusal, original))
     finally:
         _devices.clear()

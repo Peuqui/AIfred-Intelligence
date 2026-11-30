@@ -8,10 +8,9 @@ import json
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
-import aifred.lib.audio_channels as ac
 import aifred.plugins.channels.freeecho2_channel.alert_queue as fe
-from aifred.lib.audio_channels._audio_orchestrator import AudioOrchestrator
-from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, _devices
+from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, _devices, audio_channel
+from aifred.plugins.channels.freeecho2_channel.audio_orchestrator import AudioOrchestrator
 from aifred.plugins.channels.freeecho2_channel._shared import signal_pause_ack
 
 ROOM = "buero"
@@ -47,7 +46,7 @@ def _setup(monkeypatch):
     orc = AudioOrchestrator(ROOM, bridge)
     channel = MagicMock()
     channel.get_orchestrator = MagicMock(return_value=orc)
-    monkeypatch.setattr(ac, "resolve", lambda key: channel)
+    monkeypatch.setattr(audio_channel, "AUDIO_CHANNEL", channel)
     fe._alert_queues.clear()
     fe._alert_workers.clear()
     fe._playback_done.clear()
