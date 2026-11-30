@@ -203,7 +203,12 @@ after the other and a running announcement is not interrupted.
   *Announcements* speaks (`tts_voices.ANNOUNCE_VOICE`, per engine in `tts_agent_voices_per_engine`,
   `GET/PUT /api/speech/announce/{engine}`); without a choice of its own (the default) AIfred's voice speaks on that
   engine. `announce_into_rooms` / `announce_to_channel` take the sender as parameter `sender` (no default, every
-  caller names it): `Sender(name, agent)`, `Sender.of_agent(id)`, `Sender.voice`.
+  caller names it): `Sender(name, agent)`, `Sender.of_agent(id)`, `Sender.voice`. An alert worded by an agent
+  (`compose` `llm`) is that agent's reply and speaks in its voice.
+- **Replay in the browser:** every reply bubble keeps whose voice reads it (field `voice`: an agent's reply its agent,
+  a channel's bubble such as an announcement, an alert or a job `Sender.voice`, written by `record_autonomous_turn` /
+  `record_chat_only_bubble`, which require the sender as `sender`). Reading aloud and "read all again"
+  (`reply_speech.bubble_voice`) take this voice, not `agent`, which on a channel's bubble is the channel.
 
 ### `announce_into_rooms`
 

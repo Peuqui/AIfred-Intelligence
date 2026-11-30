@@ -783,12 +783,14 @@ def record_routed_voice_turn(
             session_id, list(data.get("chat_history", [])),
             llm_history=llm_history, owner=MESSAGE_HUB_OWNER,
         )
-    record_autonomous_turn(channel, channel_id, label, outcome, voice_route=route_name)
+    # The outcome comes from no agent of AIfred's: read again, it speaks with the announcement voice.
+    record_autonomous_turn(channel, channel_id, label, outcome, sender=Sender(label, None), voice_route=route_name)
     return session_id
 
 
 def record_autonomous_turn(
     channel: str, channel_id: str, title: str, text: str, *,
+    sender: Sender,
     media_gallery: list[str] | None = None,
     owner: str = MESSAGE_HUB_OWNER,
     speaker: str | None = None,
@@ -806,6 +808,9 @@ def record_autonomous_turn(
     ``speaker``: ein anderer Agent spricht (Name) — das Modell sieht dann eine
     „Nachricht von <speaker>“ statt einer automatischen Meldung. Die Bubble
     zeigt den Absender (``title``) in der Kopfzeile, der Text bleibt ohne Namen.
+
+    ``sender``: wer die Meldung macht; die Stimme gehört ihm (``Sender.voice``), mit ihr liest der Browser die Bubble
+    wieder vor. Der Name in der Kopfzeile bleibt ``title`` (ein Auftrag zeigt seinen Namen, spricht aber als sein Agent).
 
     ``voice_route``: die Bubble kommt in die Sitzung dieser Sprach-Weiche im Raum ``channel_id`` statt in die des Raums."""
     session_id = session_for_channel(channel, channel_id, owner, voice_route)
@@ -841,22 +846,24 @@ def record_autonomous_turn(
     from .message_builder import build_autonomous_history_entry
     llm_entry = build_autonomous_history_entry(channel, text, image_urls, speaker)
 
-    entry = _append_assistant_bubble(session_id, content, channel, title, llm_entry, owner)
+    entry = _append_assistant_bubble(session_id, content, channel, title, llm_entry, owner, sender)
     push_hub_notification(session_id, title, channel, "system", status="done")
     return BubbleRef(session_id, str(entry["timestamp"]))
 
 
 def _append_assistant_bubble(
     session_id: str, content: str, channel: str, title: str, llm_entry: dict[str, Any] | None, owner: str,
+    sender: Sender,
 ) -> dict[str, Any]:
     """Append an assistant bubble to a session's chat history, and ``llm_entry`` to the model's history when given
-    (``None``: the model does not see it). Load, append and save are ONE unit (M4, see session_rmw_lock)."""
+    (``None``: the model does not see it). Load, append and save are ONE unit (M4, see session_rmw_lock).
+    The bubble keeps whose voice reads it (``voice``: ``sender.voice``; its ``agent`` is the channel)."""
     from .session_storage import load_session, session_rmw_lock
 
     with session_rmw_lock:
         session = load_session(session_id)
         data = (session or {}).get("data", {})
-        entry = build_channel_chat_entry(content, channel, title, "assistant")
+        entry = {**build_channel_chat_entry(content, channel, title, "assistant"), "voice": sender.voice}
         chat_history = [*data.get("chat_history", []), entry]
         llm_history = list(data.get("llm_history", []))
         if llm_entry is not None:
@@ -875,12 +882,12 @@ def _publish_outside_bubble(session_id: str, entry: dict[str, Any]) -> None:
 
 
 def record_chat_only_bubble(
-    session_id: str, channel: str, title: str, content: str, owner: str = MESSAGE_HUB_OWNER,
+    session_id: str, channel: str, title: str, content: str, owner: str = MESSAGE_HUB_OWNER, *, sender: Sender,
 ) -> None:
     """A bubble in a session's chat history that the model never sees (``llm_history`` stays as it is): what a
     person may read, but must not fill the model's context, e.g. the transcripts of sub-agents. Open pages get it at
-    once (_append_assistant_bubble): a job's parts show while they run."""
-    _append_assistant_bubble(session_id, content, channel, title, None, owner)
+    once (_append_assistant_bubble): a job's parts show while they run. ``sender``: whose voice reads it again."""
+    _append_assistant_bubble(session_id, content, channel, title, None, owner, sender)
 
 
 async def announce_into_rooms(
@@ -905,7 +912,9 @@ async def announce_into_rooms(
     require_channel_on(channel)
     reached: list[str] = []
     for room in rooms:
-        bubble = record_autonomous_turn(channel, room, sender.name, text, speaker=sender.name, voice_route=voice_route)
+        bubble = record_autonomous_turn(
+            channel, room, sender.name, text, sender=sender, speaker=sender.name, voice_route=voice_route,
+        )
         if await announce_to_channel(
             channel, room, text, sender=sender, session_id=bubble.session_id, bubble=bubble.timestamp, metadata=metadata,
         ):

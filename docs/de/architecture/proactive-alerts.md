@@ -71,8 +71,11 @@ Producer (Vision emittiert nur, wenn scharf) — der Kern bleibt agnostisch.
    session_id, media, metadata)` — Empfänger-Auflösung (user_mapping →
    erster gemappter User → Allowlist-Fallback) inklusive. Genau
    diese Funktion nutzt auch der **Scheduler** (`_deliver_announce` delegiert
-   dorthin). Ein Alarm kommt von keinem Agenten (`Sender(title, None)`): ein sprechender
-   Sink liest ihn mit der Stimme „Ansagen“ vor (die Stimme gehört dem Absender).
+   dorthin). Die Stimme gehört dem Absender: Ein Alarm aus Vorlage oder Bildbeschreibung kommt von keinem
+   Agenten (`Sender(title, None)`), ein sprechender Sink liest ihn mit der Stimme „Ansagen“ vor; formuliert ihn
+   ein Agent (`compose` `llm` / `vlm+llm`), ist er dessen Antwort-Blase und spricht mit dessen Stimme
+   (`Sender.of_agent` des letzten Beitrags). Die Blase behält die Stimme (`voice`), mit ihr liest auch der
+   Browser sie wieder vor.
    `send_reply` sendet `media` (Foto) mit; Telegram schickt ein Album,
    wenn `metadata.media_context` gesetzt ist (Dual-Lens: Zoom + Weitwinkel).
    Ein Sink-Eintrag `"kanal:ziel"` wird von `resolve_announce_targets` in

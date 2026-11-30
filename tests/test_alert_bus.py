@@ -209,21 +209,22 @@ class TestSinkMedia:
         asyncio.run(_default_deliver(ev, rule))
         return sent
 
-    def _bubble_announced(self, monkeypatch, compose: str, reply_bubbles: list[str]) -> str | None:
-        """The bubble the announcement carries to the channel (where a speaking device keeps its audio and marks it read)."""
+    def _announced(self, monkeypatch, compose: str, reply_bubbles: list[tuple[str, str]]) -> dict[str, Any]:
+        """The bubble the announcement carries to the channel (where a speaking device keeps its audio and marks it read)
+        and its sender; ``reply_bubbles``: agent and bubble of each reply of a composing turn."""
         import aifred.lib.message_processor as mp
         from aifred.lib.alert_bus import _default_deliver
         from aifred.lib.envelope import OutboundMessage, ReplyPart
         from aifred.lib.routing_table import routing_table
 
-        seen: dict[str, str | None] = {}
+        seen: dict[str, Any] = {}
 
         async def fake_announce(channel, recipient, text, *, sender, session_id=None, bubble=None, media=None, metadata=None):
-            seen["bubble"] = bubble
+            seen.update(bubble=bubble, sender=sender)
             return True
 
         async def fake_process_inbound(message):
-            parts = [ReplyPart("aifred", f"Antwort {n}", stamp) for n, stamp in enumerate(reply_bubbles)]
+            parts = [ReplyPart(agent, f"Antwort {n}", stamp) for n, (agent, stamp) in enumerate(reply_bubbles)]
             return OutboundMessage(channel="vision", channel_id="x", recipient="x", text="Antworten", media=None,
                                    metadata={}, parts=parts)
 
@@ -234,13 +235,18 @@ class TestSinkMedia:
         monkeypatch.setattr(mp, "session_for_channel", lambda *a, **k: "sess")
         monkeypatch.setattr(routing_table, "get_route", lambda *a, **k: None)
         asyncio.run(_default_deliver(_ev(), AlertRule(producer="vision", sinks=["telegram:1"], rule_id="r", compose=compose)))
-        return seen["bubble"]
+        return seen
 
     def test_the_announcement_carries_the_bubble_it_recorded(self, monkeypatch):
-        assert self._bubble_announced(monkeypatch, "template", []) == "t-recorded"
+        assert self._announced(monkeypatch, "template", [])["bubble"] == "t-recorded"
 
     def test_an_answer_of_several_agents_carries_the_last_bubble_all_of_it_is_spoken_up_to_there(self, monkeypatch):
-        assert self._bubble_announced(monkeypatch, "llm", ["t1", "t2"]) == "t2"
+        assert self._announced(monkeypatch, "llm", [("aifred", "t1"), ("aifred", "t2")])["bubble"] == "t2"
+
+    def test_an_alert_worded_by_an_agent_speaks_in_its_voice(self, monkeypatch):
+        """Its bubble is the agent's reply: the agent is the sender (30.11.2026: the announcement voice read it)."""
+        sender = self._announced(monkeypatch, "llm", [("aifred", "t1"), ("hal", "t2")])["sender"]
+        assert (sender.agent, sender.voice) == ("hal", "hal")
 
     def test_new_media_goes_to_the_channel_with_its_context(self, monkeypatch):
         ev = _ev(media="/x/zoom.jpg", media_context="/x/wide.jpg")

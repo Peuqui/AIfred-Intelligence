@@ -71,8 +71,10 @@ producer (vision only emits when armed) — the core stays agnostic.
    session_id, media, metadata)` — recipient resolution (user_mapping →
    first mapped user → allowlist fallback) included. The **scheduler** uses
    exactly this function too (`_deliver_announce` delegates to it).
-   An alert comes from no agent (`Sender(title, None)`): a speaking sink reads
-   it in the announcement voice (the voice belongs to the sender).
+   The voice belongs to the sender: an alert from a template or an image description comes from no
+   agent (`Sender(title, None)`), a speaking sink reads it in the announcement voice; worded by an agent
+   (`compose` `llm` / `vlm+llm`) it is that agent's reply bubble and speaks in its voice (`Sender.of_agent`
+   of the last part). The bubble keeps the voice (`voice`), the browser reads it again in it too.
    `send_reply` sends `media` (photo) along; Telegram sends an album when
    `metadata.media_context` is set (dual-lens: zoom + wide).
    A sink entry `"channel:target"` is expanded by `resolve_announce_targets`

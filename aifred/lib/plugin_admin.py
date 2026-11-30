@@ -17,7 +17,9 @@ from .formatting import format_number
 from .plugin_base import (
     CredentialField,
     NumberRange,
+    StatusRow,
     StatusTable,
+    TableRow,
     TableSetting,
     load_plugin_i18n,
     plugin_description,
@@ -244,7 +246,7 @@ class TableView:
     label: str
     hint: str
     columns: list[TableColumnView]
-    rows: list[dict[str, str | int | float]]
+    rows: list[TableRow]
 
 
 @dataclass(frozen=True)
@@ -264,7 +266,7 @@ class StatusView:
     hint: str
     empty: str
     columns: list[StatusColumnView]
-    rows: list[dict[str, str | bool]]
+    rows: list[StatusRow]
 
 
 @dataclass(frozen=True)
@@ -382,7 +384,7 @@ def _check_number(field: CredentialField, label: str, value: str) -> None:
         raise Invalid("field_number_range", field=label, value=value, minimum=_bound(rule.minimum), maximum=_bound(rule.maximum))
 
 
-def _save_tables(plugin: Any, tables: dict[str, list[dict[str, str | int | float]]]) -> None:
+def _save_tables(plugin: Any, tables: dict[str, list[TableRow]]) -> None:
     """The tables of the form, each through its plugin's own ``save`` (it validates and writes its place)."""
     by_key = {table.key: table for table in _table_settings(plugin)}
     unknown = set(tables) - set(by_key)
@@ -396,7 +398,7 @@ def _save_tables(plugin: Any, tables: dict[str, list[dict[str, str | int | float
         by_key[key].save(rows)
 
 
-async def save_form(name: str, values: dict[str, str], tables: dict[str, list[dict[str, str | int | float]]] | None = None) -> None:
+async def save_form(name: str, values: dict[str, str], tables: dict[str, list[TableRow]] | None = None) -> None:
     """Store the form: secrets in .env (and the environment), the rest in the plugin's settings.json; an empty
     password keeps the stored one. A channel takes the values and is switched on with its listener. The tables
     come first: a row the plugin refuses stops the save before anything else is written. ``Missing`` for no such

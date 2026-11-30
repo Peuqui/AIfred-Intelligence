@@ -1274,6 +1274,7 @@
   "error_no_echo_room": "Einen verbundenen FreeEcho.2-Raum „{room}“ gibt es nicht.",
   "error_unknown_voice_route": "Eine Sprach-Weiche „{route}“ gibt es nicht.",
   "error_voice_route_name_invalid": "Der Name einer Sprach-Weiche darf nicht leer sein und keine Leerzeichen am Anfang oder Ende haben.",
+  "error_voice_route_name_reserved": "„{route}“ ist der Agentenname der Durchsagen und kann keine Sprach-Weiche sein.",
   "error_voice_route_name_duplicate": "Der Name „{route}“ kommt bei den Sprach-Weichen mehrfach vor.",
   "error_voice_route_missing_keys": "Sprach-Weiche „{route}“: Es fehlen {keys}.",
   "error_voice_route_label": "Sprach-Weiche „{route}“: Der Dienst muss einen Namen haben, ohne Leerzeichen am Anfang oder Ende.",

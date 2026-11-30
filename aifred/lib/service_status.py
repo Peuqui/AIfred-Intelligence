@@ -422,8 +422,9 @@ class ServiceStatusMonitor:
         return [anchor for _, anchor in self._tts]
 
     def _runs_without_countdown(self, service: str) -> bool:
-        """Does the service hold something that can unload but reports no time for it? (The STT CPU
-        model never unloads.)"""
+        """Does the service hold something with no time left reported? An STT GPU worker that never unloads on its
+        own (the suite reports None) still changes when another machine's worker comes or goes, so it is looked at
+        now and then too. (The STT CPU model never unloads.)"""
         if service == "stt":
             return any(status.device == "cuda" and anchor is None for status, anchor in self._stt)
         return any(anchor is None for _, anchor in self._tts)

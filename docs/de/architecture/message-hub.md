@@ -244,14 +244,15 @@ aber für den Message Hub ist erstmal nur der Hauptnutzer relevant.
 Ein Wake-Wort kann statt zur LLM-Pipeline zu einem externen Dienst führen (z. B. „Hallo Orc“ →
 Agent-Orc). `voice_routes.json` im FreeEcho.2-Plugin (maschinenlokal, Vorlage
 `voice_routes.example.json`) ordnet den Agentennamen aus dem Wake-Frame einem Ziel zu
-(`url`, `token_file`, `timeout_seconds`); bearbeitet wird sie in den Einstellungen des FreeEcho.2-Plugins als Tabelle (Name, Adresse, Token-Datei, Zeitlimit), `voice_routes.save_voice_routes` prüft wie `load_voice_routes` und schreibt die Datei atomar, die Änderung gilt ab der nächsten Äußerung. Nach der Spracherkennung schickt `_route_voice`
+(`label`, der lesbare Name des Dienstes, `url`, `token_file`, `timeout_seconds`); bearbeitet wird sie in den Einstellungen des FreeEcho.2-Plugins als Tabelle (Dienst, Name, Adresse, Token-Datei, Zeitlimit), `voice_routes.save_voice_routes` prüft wie `load_voice_routes` und schreibt die Datei atomar, die Änderung gilt ab der nächsten Äußerung. Der Name `intercom` ist den Durchsagen vorbehalten (siehe unten) und wird als Weiche abgelehnt. Nach der Spracherkennung schickt `_route_voice`
 `room`, `text` (der Text NACH dem Wake-Wort), `route` (der Name der Weiche, damit das Ziel ihn bei seinen Ansagen zurückmeldet), `wake` (die Wake-Phrase aus dem Feld `phrase` des Wake-Frames; nur dort ist sie eingestellt, das Ziel nennt sie in seinen Ansagen) und die Aufnahme des Pucks unverändert
 (`audio`, WAV, 16 kHz, mono, 16 Bit) als multipart/form-data per `POST` mit Bearer-Token aus der Token-Datei und schließt
 die Runde am Puck mit `done` (`reason=routed_to_<name>`). Bei jedem Fehler, auch einem Wake-Frame ohne `phrase`: laut loggen,
 `reason=route_failed`, KEIN Rückfall in die LLM-Pipeline.
 
 Der Austausch wird wie bei den anderen Kanälen dokumentiert, aber in einer eigenen Sitzung je Raum und Weiche
-(Titel „FreeEcho.2 <Raum> · <Weiche>“, Routing-Schlüssel `voice:<Weiche>:<Raum>`, `routing_table.channel_route_key`),
+(Titel „FreeEcho.2 <Raum> · <Dienst>“ mit dem `label` der Weiche, einmal beim Anlegen geschrieben; Routing-Schlüssel
+`voice:<Weiche>:<Raum>`, `routing_table.channel_route_key`),
 nicht in der Sitzung des Raums, damit AIfreds eigenes Gespräch den Dialog mit dem Ziel nicht als Kontext liest;
 auch die Aufnahme samt Debug-Zeilen der Spracherkennung gehört dorthin
 (`message_processor.record_routed_voice_turn`): Chat-History (wer hat was gesagt, wohin ging es,
@@ -298,14 +299,15 @@ Wie die Durchsage im Zielraum läuft, ist eine Plugin-Einstellung (`FREEECHO2_IN
   der Zeile „Ansagen“ (Seite Audio). `intercom.speak_in_rooms` schickt ihn je Raum über `announce_to_channel` (Absender
   `intercom_sender()`: kein Agent, Name wie der Chat „Durchsagen“), also mit denselben Metadaten wie eine Ansage in Räume
   (Art „notification“, Beginn- und Ende-Ton laut Plugin-Einstellung, Alarm-Queue des Raums). Gesendet gilt nur, wohin
-  es wirklich zugestellt wurde; ein Raum, in den es nicht ankam, steht in der Rückmeldung bei den nicht erreichbaren.
+  die Zustellung nicht scheiterte; ein Raum, in dem sie scheiterte, steht in der Rückmeldung bei den nicht erreichbaren.
+  Einen Ausfall der Sprachausgabe erfährt die Durchsage dabei nicht (`send_reply` meldet ihn nur im Log).
 
-Der Zuschnitt und der Chat „Durchsagen“ mit der Original-Aufnahme sind in beiden Arten gleich. Im Modus `recording` schneidet
-`intercom.trim_to_speech` sie in place auf die Sprache zu: Die STT-Suite meldet auf Wunsch (`speech_span`, nur für
-Durchsagen) Beginn des ersten und Ende des letzten Wortes (`Transcription.speech`), die Aufnahme behält davon
-`FREEECHO2_INTERCOM_SPEECH_LEAD_S` davor und `FREEECHO2_INTERCOM_SPEECH_TRAIL_S` danach (config.py); das „Ping“ des Pucks
-und die Stille an den Rändern fallen weg, auch im Chat „Durchsagen“.
-`intercom.play_in_rooms` bringt die 16-kHz-WAV des Pucks mit `speech_synthesis.convert_to_pcm` auf das PCM der Pucks
+Der Zuschnitt und der Chat „Durchsagen“ sind in beiden Arten gleich: `intercom.trim_to_speech` schneidet die Aufnahme
+in place auf die Sprache zu. Die STT-Suite meldet auf Wunsch (`speech_span`, nur für Durchsagen) Beginn des ersten und
+Ende des letzten Wortes (`Transcription.speech`), die Aufnahme behält davon `FREEECHO2_INTERCOM_SPEECH_LEAD_S` davor und
+`FREEECHO2_INTERCOM_SPEECH_TRAIL_S` danach (config.py); das „Ping“ des Pucks und die Stille an den Rändern fallen weg,
+auch in der Aufnahme am Eintrag im Chat „Durchsagen“.
+Im Modus `recording` bringt `intercom.play_in_rooms` die 16-kHz-WAV des Pucks mit `speech_synthesis.convert_to_pcm` auf das PCM der Pucks
 und legt sie in die Alarm-Queue des Zielraums (`enqueue_alert`, Art „notification“, Beginn- und Ende-Ton laut
 Plugin-Einstellung): dieselbe Warteschlange wie jede Ansage, sie wartet auf eine laufende Antwort oder Musik. Der
 Absender hört eine kurze Rückmeldung über `announce_to_channel` (gesendet an <Raum> / an alle, Raum nicht gefunden,

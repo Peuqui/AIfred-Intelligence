@@ -49,7 +49,7 @@ class Page:
 
     def reading(self) -> BrowserReading:
         return BrowserReading(
-            session_id="s1", agent="aifred", language="de", ui_language="de", push=self.push,
+            session_id="s1", voice="aifred", label="AIfred", language="de", ui_language="de", push=self.push,
             report=self.report.append, notify=lambda kind, message: self.toasts.append((kind, message)),
             on_first_output=self.first_output,
         )

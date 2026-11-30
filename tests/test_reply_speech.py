@@ -16,10 +16,12 @@ from fake_reading import FakeReading
 from starlette.testclient import TestClient
 
 from aifred.backends.base import LLMOptions
-from aifred.lib import audio_processing, reply_speech, session_events, session_storage
+from aifred.lib import audio_processing, message_processor, reply_speech, session_events, session_storage
 from aifred.lib.formatting import build_assistant_chat_entry
+from aifred.lib.routing_table import routing_table
 from aifred.lib.speech_synthesis import SpokenReading
 from aifred.lib.tts_client import TTSSuiteError
+from aifred.lib.tts_voices import ANNOUNCE_VOICE, Sender
 from aifred.lib.turn_service import AgentCall
 
 SESSION = "e" * 32
@@ -208,7 +210,7 @@ def test_the_next_reading_waits_until_the_previous_one_is_kept(session: list[lis
         speech.end(complete=False)
 
     asyncio.run(scenario())
-    assert [reading.agent for reading in FakeReading.made] == ["aifred", "sokrates"]
+    assert [reading.voice for reading in FakeReading.made] == ["aifred", "sokrates"]
 
 
 def test_stop_ends_the_reading_and_tells_the_clients(session: list[list[str]]) -> None:
@@ -266,6 +268,46 @@ def test_a_bubble_read_again_keeps_its_audio_when_the_service_breaks_off(session
     assert "message_updated" not in _kinds()
 
 
+def _announcement_bubble(sender: Sender) -> dict[str, Any]:
+    """An announcement's bubble in the room's session, as announce_into_rooms leaves it (its ``agent`` is the channel)."""
+    session_storage.save_session(SESSION, {"data": {"chat_history": [], "llm_history": []}}, owner="ki")
+    routing_table.set_route("freeecho2", "Küche", SESSION)
+    ref = message_processor.record_autonomous_turn("freeecho2", "Küche", sender.name, "Das Essen ist fertig.", sender=sender)
+    saved = session_storage.load_session(SESSION)
+    assert saved is not None
+    entry: dict[str, Any] = next(m for m in saved["data"]["chat_history"] if m["timestamp"] == ref.timestamp)
+    assert entry["agent"] == "freeecho2"
+    return entry
+
+
+@pytest.mark.parametrize(("sender", "voice"), [(Sender("Agent-Orc", None), ANNOUNCE_VOICE), (Sender("HAL", "hal"), "hal")])
+def test_an_announcement_is_read_again_with_its_senders_voice(
+    session: list[list[str]], monkeypatch: pytest.MonkeyPatch, sender: Sender, voice: str,
+) -> None:
+    """30.11.2026: the browser read an announcement's bubble by its ``agent``, the channel, i.e. as AIfred."""
+    monkeypatch.setattr(message_processor, "push_hub_notification", lambda *args, **kwargs: None)
+    entry = _announcement_bubble(sender)
+    monkeypatch.setattr(FakeReading, "ends_on_finish", True)
+
+    async def scenario() -> None:
+        await reply_speech.read_bubble(SESSION, entry, "Das Essen ist fertig.", Settings(), "de")
+        await reply_speech._readings[SESSION].settled()
+
+    asyncio.run(scenario())
+    (reading,) = FakeReading.made
+    assert (reading.voice, reading.label) == (voice, entry["agent_display_name"])
+    spoken: list[str] = []
+    voices: list[str] = []
+    _speak_to_files(monkeypatch, spoken, voices=voices)
+
+    async def regenerate() -> None:
+        assert reply_speech.regenerate_all(SESSION, Settings(), "de")
+        await reply_speech._regenerations[SESSION]
+
+    asyncio.run(regenerate())
+    assert voices == [voice]
+
+
 def _api(monkeypatch: pytest.MonkeyPatch, view: SimpleNamespace) -> TestClient:
     """The API as the session's owner, with ``view`` as the runtime settings."""
     from aifred.lib import runtime_settings
@@ -321,12 +363,17 @@ def _replies(*texts: str) -> list[dict[str, Any]]:
     return entries
 
 
-def _speak_to_files(monkeypatch: pytest.MonkeyPatch, spoken: list[str], fails_on: str = "") -> None:
-    """The TTS service as a stand-in: each text becomes one audio file, ``fails_on`` a service error."""
+def _speak_to_files(
+    monkeypatch: pytest.MonkeyPatch, spoken: list[str], fails_on: str = "", voices: list[str] | None = None,
+) -> None:
+    """The TTS service as a stand-in: each text becomes one audio file, ``fails_on`` a service error; ``voices``
+    gets the voice owner of each reading."""
     from aifred.lib import speech_synthesis
 
     async def speak(text: str, *, language: str, agent: str) -> SpokenReading:
         spoken.append(text)
+        if voices is not None:
+            voices.append(agent)
         if text == fails_on:
             raise TTSSuiteError("Dienst weg")
         return SpokenReading(audio_urls=[f"/_upload/tts_audio/{agent}-{len(spoken)}.wav"])

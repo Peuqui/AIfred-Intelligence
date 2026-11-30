@@ -35,6 +35,7 @@ from .i18n import t
 from .logging_utils import log_exception, log_message
 from .security import JOB_DEFAULT_TIER
 from .task_plan import PLAN_KEYS, TaskPlan, plan_problem
+from .tts_voices import Sender
 from .user_error import Invalid
 
 if TYPE_CHECKING:
@@ -741,7 +742,7 @@ async def _run_job(job: Job, store: JobStore, session_id: str, channel_id: str, 
         raise
     except asyncio.CancelledError:
         if plan_run is not None:
-            _record_plan_results(plan_run, channel_id, job.name, "plan_closing_cancelled")
+            _record_plan_results(plan_run, channel_id, job, "plan_closing_cancelled")
         raise
 
     # What goes out is what the model wrote after its last tool call, without thinking — the same text
@@ -750,19 +751,19 @@ async def _run_job(job: Job, store: JobStore, session_id: str, channel_id: str, 
     # The coverage line of a plan is appended by the code, not written by the model; the session shows it too.
     text = f"{outbound.text}\n\n{plan_run.coverage}" if plan_run else outbound.text
     if plan_run:
-        message_processor.record_chat_only_bubble(session_id, "scheduler", job.name, plan_run.coverage)
+        message_processor.record_chat_only_bubble(session_id, "scheduler", job.name, plan_run.coverage, sender=Sender.of_agent(job.agent))
     store.add_run(job.job_id, outbound_session_id, text)
     await _deliver_result(job, text, outbound_session_id)
 
 
-def _record_plan_results(plan_run: _PlanRun, channel_id: str, job_name: str, prompt: str, **values: str) -> str:
+def _record_plan_results(plan_run: _PlanRun, channel_id: str, job: Job, prompt: str, **values: str) -> str:
     """The results of the parts with a notice (prompt ``scheduler/<prompt>``) as a message in the job's session that the
     model sees in its history: the user can go on there. Returns the text."""
     from .message_processor import record_autonomous_turn
     from .prompt_loader import load_prompt
 
     text = load_prompt(f"scheduler/{prompt}", lang=plan_run.lang, results=plan_run.results, **values).strip()
-    record_autonomous_turn("scheduler", channel_id, job_name, text)
+    record_autonomous_turn("scheduler", channel_id, job.name, text, sender=Sender.of_agent(job.agent))
     return text
 
 
@@ -771,7 +772,7 @@ async def _deliver_unclosed_plan(
 ) -> None:
     """The closing turn of a plan failed: the run still delivers what the parts found, with the notice and the coverage line
     (and the session shows it). The run stays failed (the caller re-raises): the closing step is missing."""
-    text = _record_plan_results(plan_run, channel_id, job.name, "plan_closing_failed", reason=reason)
+    text = _record_plan_results(plan_run, channel_id, job, "plan_closing_failed", reason=reason)
     text = f"{text}\n\n{plan_run.coverage}"
     store.add_run(job.job_id, session_id, text)
     await _deliver_result(job, text, session_id)
@@ -810,12 +811,14 @@ async def _run_plan_parts(job: Job, plan: TaskPlan, session_id: str, metadata: d
         max_tier=job.max_tier, source="scheduler", trust=resolve_trust_label("scheduler", job.name, metadata),
         metadata=dict(metadata),
     )
+    # The parts' bubbles are the job's: read again, they speak with the voice of its agent.
+    sender = Sender.of_agent(job.agent)
     # The parts only gather; sending is the Horarium's delivery.
     allowed_tiers = frozenset(tier for tier, _label, _description in TIER_I18N_KEYS
                               if tier <= job.max_tier and tier != TIER_COMMUNICATE)
 
     def post(text: str, artifacts: list[BubbleArtifact]) -> None:
-        message_processor.record_chat_only_bubble(session_id, "scheduler", job.name, render_bubble(text, artifacts))
+        message_processor.record_chat_only_bubble(session_id, "scheduler", job.name, render_bubble(text, artifacts), sender=sender)
 
     head, parts_block = _plan_started_bubble(job.name, plan, lang)
     post(head, [BubbleArtifact(KIND_COLLAPSIBLE, parts_block, offset=len(head))])
@@ -1053,7 +1056,6 @@ async def _send_announcement(job: Job, text: str, session_id: str | None) -> boo
         announces_in_rooms,
         resolve_announce_targets,
     )
-    from .tts_voices import Sender
 
     channel = _delivery_channel(job)
     recipient = job.payload.get("recipient", "")

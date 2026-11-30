@@ -1,5 +1,5 @@
 """The speech page: AIfred's list of speech engines, each agent's voice per engine, the narrator's voice, the voice
-of announcements from outside and whether speech recognition answers. Thin over ``lib/tts_settings.py``; the catalog of engines and voices
+of announcements no agent sends and whether speech recognition answers. Thin over ``lib/tts_settings.py``; the catalog of engines and voices
 is the TTS service's, its being unreachable is shown, not hidden (``service_error``)."""
 
 import asyncio
@@ -319,7 +319,8 @@ def _announce(engine: str) -> AnnounceVoice:
 
 @api_app.get("/speech/announce/{engine}", response_model=AnnounceVoice, tags=["Speech"])
 async def speech_announce(engine: str) -> AnnounceVoice:
-    """The voice announcements from outside (the announce API) speak with on ``engine``; 409 while the Echo channel is off."""
+    """The voice announcements no agent sends speak with on ``engine`` (the announce API, intercom, alerts); 409 while
+    the Echo channel is off."""
     require_channel_on("freeecho2")
     return await asyncio.to_thread(_announce, engine)
 

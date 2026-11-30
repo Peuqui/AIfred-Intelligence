@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from ....lib.formatting import format_number
+from ....lib.plugin_base import StatusRow
 
 if TYPE_CHECKING:
     from aiohttp.web import WebSocketResponse
@@ -88,10 +89,10 @@ _reject_log_last: dict[str, float] = {}
 _REJECT_LOG_INTERVAL_SEC = 60.0
 
 
-def connected_device_rows() -> list[dict[str, str | bool]]:
+def connected_device_rows() -> list[StatusRow]:
     """The pucks connected now for the settings form (``StatusTable``): room, address, since when (ISO time stamp),
     and whether a round of the room is running (the pipeline task of the room is not done)."""
-    rows: list[dict[str, str | bool]] = []
+    rows: list[StatusRow] = []
     for room, connection in _device_connections.items():
         task = _pipeline_tasks.get(room)
         rows.append({

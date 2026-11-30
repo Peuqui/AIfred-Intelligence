@@ -141,7 +141,8 @@ def intercom_sender() -> Sender:
 async def speak_in_rooms(rooms: list[str], caller: str, message: str, language: str) -> list[str]:
     """Die Durchsage als Text in den Räumen sprechen lassen, mit der Stimme „Ansagen“: wie jede Ansage in einen
     Raum (Art notification, Beginn- und Ende-Ton laut Plugin-Einstellung, Alarm-Queue des Raums, die auf eine
-    laufende Antwort oder Musik wartet). Gibt die Räume zurück, in die sie wirklich zugestellt wurde."""
+    laufende Antwort oder Musik wartet). Gibt die Räume zurück, in denen die Zustellung nicht scheiterte; dass dort
+    auch Ton ankam, weiß es nicht: ``send_reply`` meldet einen Ausfall der Sprachausgabe nur im Log."""
     from ....lib.message_processor import announce_to_channel
 
     spoken = t("intercom_spoken", lang=language, room=caller, message=message)

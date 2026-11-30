@@ -239,6 +239,97 @@ but for the Message Hub only the primary user matters for now.
 
 ---
 
+## Voice routes (FreeEcho.2)
+
+A wake word can lead to an external service instead of the LLM pipeline (e.g. "Hallo Orc" → Agent-Orc).
+`voice_routes.json` in the FreeEcho.2 plugin (local to the machine, template `voice_routes.example.json`) maps the
+agent name of the wake frame to a target (`label`, the readable name of the service, `url`, `token_file`,
+`timeout_seconds`); it is edited in the settings of the FreeEcho.2 plugin as a table (Service, Name, URL, Token file,
+Timeout), `voice_routes.save_voice_routes` validates like `load_voice_routes` and writes the file atomically, a change
+applies from the next utterance. The name `intercom` belongs to the intercom (see below) and is refused as a route.
+After speech recognition `_route_voice` sends `room`, `text` (the text AFTER the wake word), `route` (the route's name,
+so the target can report it back with its announcements), `wake` (the wake phrase from the field `phrase` of the wake
+frame; it is set only there, the target names it in its announcements) and the puck's recording unchanged (`audio`,
+WAV, 16 kHz, mono, 16 bit) as multipart/form-data by `POST` with the bearer token from the token file, and closes the
+round at the puck with `done` (`reason=routed_to_<name>`). On any error, a wake frame without `phrase` too: log it
+loudly, `reason=route_failed`, NO fallback to the LLM pipeline.
+
+The exchange is documented like on the other channels, but in a session of its own per room and route (title
+"FreeEcho.2 <room> · <service>" with the route's `label`, written once when it is created; routing key
+`voice:<route>:<room>`, `routing_table.channel_route_key`), not in the room's session, so that AIfred's own
+conversation does not read the dialogue with the target as context; the recording with the debug lines of the speech
+recognition goes there too (`message_processor.record_routed_voice_turn`): chat history (who said what, where it went,
+what came back) AND llm_history (user message in the external-message fence, outcome as an autonomous event). The
+outcome is a sentence in the channel's language (`voice_route_outcome_<action>`). Announcements through
+`POST /api/audio/announce` with the field `route` land in that same route session via `record_autonomous_turn`,
+without `route` in the room's session.
+
+---
+
+## Intercom between the pucks (FreeEcho.2, `intercom.py`)
+
+An intercom without a language model: the user speaks into one puck, the recording plays as an announcement in another
+room. Set up at the puck: a wake word of its own ("Hallo Durchsage") with the agent name `intercom`
+(`INTERCOM_AGENT`); AIfred recognises the intercom by this name in the wake frame alone, before the voice routes.
+
+After speech recognition the first words name the target, a leading filler word is skipped ("an Küche, das Essen ist
+fertig"; the filler words per language are `intercom_filler_words` in the i18n):
+
+- the room name of a known puck (rooms come from the register frame; `_known_rooms` holds every room that registered
+  since AIfred started, also while its puck is off), never the caller's own room;
+- "alle" / "all": every other known room;
+- "Antwort" / "reply": the room that last sent this room an intercom message, unless that is longer ago than the reply
+  window (setting "Intercom: 'reply' works for this long", default 10 min); otherwise the calling puck says "There is
+  nothing to answer".
+
+The name is compared by letters and by sound (`lib/name_matching.py`: Kölner Phonetik, the same method as the agent
+addressing in Agent-Orc, not imported); the first one to three words count as the name ("Buero Puck 2"), from the
+setting "minimum similarity of the spoken room name" (default 0.75) it is a match. An unknown room is reported with the
+word heard ("Room Keller not found"), and nothing plays.
+
+Reachability: before sending, `_shared.probe_room` probes every target room in parallel (a WebSocket PING; the puck's
+PONG answers the probe, at most `FREEECHO2_PROBE_TIMEOUT_S`). Only the reachable rooms get the message, are remembered
+and documented in the chat; the feedback names the others ("Küche not reachable", with "all": "sent to all, Bad not
+reachable"). The server also drops dead connections itself: the puck pings every 10 s; when no frame arrives for
+`FREEECHO2_SILENT_DISCONNECT_S` (30 s), `_handle_ws` clears the room (`_devices` etc., `_known_rooms` stays) and only
+then closes the half-open socket. The read loop answers the puck's PINGs itself (`autoping=False`).
+
+How the message plays in the target room is a plugin setting (`FREEECHO2_INTERCOM_PLAYBACK`, read by
+`_shared.intercom_playback_mode`, an unknown value is a loud error):
+
+- `recording` (default): the user's own recording (their voice, the room name at its start stays in);
+- `voice`: the recognised text ("Announcement from <calling room>: <text>", text `intercom_spoken`), spoken in the
+  voice of the row "Announcements" (Audio page). `intercom.speak_in_rooms` sends it per room through
+  `announce_to_channel` (sender `intercom_sender()`: no agent, named like the chat "Intercom"), i.e. with the same
+  metadata as an announcement into rooms (kind "notification", start and end tone per plugin setting, the room's
+  alert queue). It counts as sent only where the delivery did not fail; a room where it failed is listed among the
+  unreachable ones in the feedback. A failure of the speech output is not reported back (`send_reply` only logs it).
+
+Trimming and the chat "Intercom" are the same in both modes: `intercom.trim_to_speech` trims the recording in place
+to the speech. The STT-Suite reports on request (`speech_span`, for the intercom only) the start of the first and the
+end of the last word (`Transcription.speech`); the recording keeps `FREEECHO2_INTERCOM_SPEECH_LEAD_S` before and
+`FREEECHO2_INTERCOM_SPEECH_TRAIL_S` after it (config.py); the puck's own "ping" and the silence at the edges are gone,
+also in the recording on the entry of the chat "Intercom".
+In mode `recording` `intercom.play_in_rooms` converts the puck's 16 kHz WAV with `speech_synthesis.convert_to_pcm`
+to the pucks' PCM and puts it into the target room's alert queue (`enqueue_alert`, kind "notification", start and end
+tone per plugin setting): the same queue as every announcement, it waits for a running answer or music. The caller
+hears a short feedback through `announce_to_channel` (sent to <room> / to all, room not found, nothing to answer;
+texts `intercom_*` in the channel's language), spoken in the voice "Announcements" (a sender without an agent: the
+voice belongs to the sender), and the round at the puck closes with `done` (`reason=intercom_sent`,
+`intercom_unreachable`, `intercom_room_not_found`, `intercom_nothing_to_answer`, `intercom_no_other_room`).
+
+Every message sent is documented in ONE chat "Intercom" for all rooms (channel `intercom`, emoji 📣 in
+`NON_PLUGIN_CHANNEL_EMOJIS`, routing key `intercom/rooms`): an entry "<from> → <to>" with the recognised text and the
+recording to listen to. Chat history only: neither this chat's `llm_history` nor a room's gets anything, there is no
+turn of a language model. The session's channel id decides nothing about delivery; it only sets the emoji and the
+name in the list.
+
+Stage 2 (not built): a conversation in both directions at once (duplex), the puck sends audio continuously and the
+server passes it live to the target room. What is missing is a live stream from puck to puck (today only the recording
+after the wake word and playback through the alert queue).
+
+---
+
 ## Design Principles
 
 - Envelope normalization (InboundMessage/OutboundMessage)

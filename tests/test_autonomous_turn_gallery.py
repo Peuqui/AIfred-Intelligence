@@ -13,6 +13,9 @@ import pytest
 
 import aifred.lib.message_processor as mp
 from aifred.lib.message_builder import image_marker
+from aifred.lib.tts_voices import ANNOUNCE_VOICE, Sender
+
+CAMERA = Sender("Kamera", None)    # an alert of a camera: no agent sends it
 
 
 class _FakeRoutingTable:
@@ -48,7 +51,7 @@ def _content(written: list[list[dict]]) -> str:
 
 def test_gallery_images_are_embedded(recorded):
     mp.record_autonomous_turn(
-        "vision", "cam/door", "Unbekannte Person erkannt", "Text",
+        "vision", "cam/door", "Unbekannte Person erkannt", "Text", sender=CAMERA,
         media_gallery=["/_upload/wide.jpg", "/_upload/face_crops/a.jpg"],
     )
     content = _content(recorded)
@@ -58,7 +61,7 @@ def test_gallery_images_are_embedded(recorded):
 
 def test_empty_gallery_means_no_image_at_all(recorded):
     mp.record_autonomous_turn(
-        "vision", "cam/door", "Unbekannte Person erkannt", "Neues Kapitel",
+        "vision", "cam/door", "Unbekannte Person erkannt", "Neues Kapitel", sender=CAMERA,
         media_gallery=[],
     )
     assert _content(recorded) == "Neues Kapitel"
@@ -86,7 +89,7 @@ def test_llm_history_gets_text_and_image_urls(llm_recorded):
     """Das Modell sieht die llm_history, nicht die Bubble: ohne diesen
     Eintrag bestritt AIfred, je ein Bild bekommen zu haben (24.09.)."""
     mp.record_autonomous_turn(
-        "vision", "cam/door", "Person erkannt", "Hauseingang · 13:44",
+        "vision", "cam/door", "Person erkannt", "Hauseingang · 13:44", sender=CAMERA,
         media_gallery=["/_upload/wide.jpg", "/_upload/face_crops/a.jpg"],
     )
     history = llm_recorded[0]
@@ -103,7 +106,7 @@ def test_llm_history_gets_text_and_image_urls(llm_recorded):
 
 def test_llm_history_without_images_has_no_marker(llm_recorded):
     mp.record_autonomous_turn(
-        "vision", "cam/door", "Titel", "Neues Kapitel", media_gallery=[],
+        "vision", "cam/door", "Titel", "Neues Kapitel", sender=CAMERA, media_gallery=[],
     )
     content = llm_recorded[0][-1]["content"]
     assert "Neues Kapitel" in content
@@ -117,7 +120,17 @@ def test_an_open_page_gets_the_alert_bubble_at_once(recorded, monkeypatch):
 
     published: list[tuple[str, str, dict]] = []
     monkeypatch.setattr(session_events, "publish", lambda sid, kind, data: published.append((sid, kind, data)))
-    ref = mp.record_autonomous_turn("vision", "cam-1", "Kamera", "Bewegung im Hof")
+    ref = mp.record_autonomous_turn("vision", "cam-1", "Kamera", "Bewegung im Hof", sender=CAMERA)
     assert [(sid, kind) for sid, kind, _ in published] == [(ref.session_id, "message_added")]
     data = published[0][2]
     assert data["ends_turn"] is False and data["entry"]["content"] == "Bewegung im Hof"
+
+
+def test_the_bubble_keeps_whose_voice_reads_it(recorded):
+    """The browser reads a channel's bubble again with its sender's voice, not by its ``agent`` (the channel): a camera's
+    alert with the announcement voice, an agent's announcement with that agent's (30.11.2026: both read as AIfred)."""
+    mp.record_autonomous_turn("vision", "cam-1", "Kamera", "Bewegung im Hof", sender=CAMERA)
+    mp.record_autonomous_turn("freeecho2", "Küche", "HAL", "Essen ist fertig", sender=Sender("HAL", "hal"))
+    camera, hal = (written[-1] for written in recorded)
+    assert (camera["agent"], camera["voice"]) == ("vision", ANNOUNCE_VOICE)
+    assert (hal["agent"], hal["voice"]) == ("freeecho2", "hal")

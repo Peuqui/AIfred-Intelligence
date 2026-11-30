@@ -409,6 +409,12 @@ class CredentialField:
             self.is_secret = True
 
 
+# One row of a plugin's table setting, by column key (a number column holds a number).
+TableRow = dict[str, str | int | float]
+# One row of a plugin's status list, by column key (a bool is shown as yes or no).
+StatusRow = dict[str, str | bool]
+
+
 @dataclass(frozen=True)
 class TableColumn:
     """One column of a ``TableSetting``: its key in a row, the i18n key of its heading (plugin's own i18n.json)."""
@@ -429,8 +435,8 @@ class TableSetting:
     key: str
     label_key: str
     columns: list[TableColumn]
-    load: Callable[[], list[dict[str, str | int | float]]]
-    save: Callable[[list[dict[str, str | int | float]]], None]
+    load: Callable[[], list[TableRow]]
+    save: Callable[[list[TableRow]], None]
 
 
 @dataclass(frozen=True)
@@ -450,7 +456,7 @@ class StatusTable:
     key: str
     label_key: str
     columns: list[StatusColumn]
-    rows: Callable[[], list[dict[str, str | bool]]]
+    rows: Callable[[], list[StatusRow]]
 
 
 class BaseChannel(ABC):

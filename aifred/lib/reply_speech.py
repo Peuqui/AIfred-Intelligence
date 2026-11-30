@@ -156,7 +156,7 @@ async def begin(
         log_message("🔊 TTS: waiting for the previous reply's reading")
         await previous.settled()
     language = speech_language(settings.tts_agents, agent, detected_language, ui_language)
-    speech = ReplySpeech(session_id, call, _reading(session_id, agent, language, ui_language), keep_partial=True)
+    speech = ReplySpeech(session_id, call, _reading(session_id, agent, call.label, language, ui_language), keep_partial=True)
     _readings[session_id] = speech
     speech.reading.start()
     return speech
@@ -164,6 +164,13 @@ async def begin(
 
 # The shortest text of a bubble worth a reading (after the reading's filter).
 MIN_READING_CHARS = 5
+
+
+def bubble_voice(entry: dict[str, Any]) -> str:
+    """Whose voice reads a finished bubble: the voice owner it was saved with (``voice``; an agent's reply: its
+    agent, a channel's bubble such as an announcement or an alert: its sender's, ``tts_voices.Sender.voice``).
+    Not ``agent``: on a channel's bubble that is the channel."""
+    return str(entry["voice"])
 
 
 def bubble_reading_text(entry: dict[str, Any]) -> str:
@@ -185,9 +192,12 @@ async def read_bubble(session_id: str, entry: dict[str, Any], text: str, setting
     previous = _readings.get(session_id)
     if previous is not None:
         await previous.settled()
-    agent = str(entry["agent"])
-    language = speech_language(settings.tts_agents, agent, "", ui_language)
-    speech = ReplySpeech(session_id, None, _reading(session_id, agent, language, ui_language), keep_partial=False)
+    voice = bubble_voice(entry)
+    language = speech_language(settings.tts_agents, voice, "", ui_language)
+    speech = ReplySpeech(
+        session_id, None, _reading(session_id, voice, str(entry["agent_display_name"]), language, ui_language),
+        keep_partial=False,
+    )
     _readings[session_id] = speech
     speech.reading.start()
     speech.feed(text)
@@ -195,14 +205,16 @@ async def read_bubble(session_id: str, entry: dict[str, Any], text: str, setting
     speech.keep_on(entry)
 
 
-def _reading(session_id: str, agent: str, language: str, ui_language: str) -> BrowserReading:
-    """The reading of one reply onto the session's playlist (the push bus of its event stream)."""
+def _reading(session_id: str, voice: str, label: str, language: str, ui_language: str) -> BrowserReading:
+    """The reading of one reply onto the session's playlist (the push bus of its event stream), in the voice of
+    ``voice`` (an agent, or ``tts_voices.ANNOUNCE_VOICE``); ``label`` names the speaker in the log lines."""
     from .browser_push import browser_push
 
-    log_message(f"🔊 TTS: reading for agent={agent}, language={language}")
+    log_message(f"🔊 TTS: reading for {label} (voice={voice}), language={language}")
     return BrowserReading(
         session_id=session_id,
-        agent=agent,
+        voice=voice,
+        label=label,
         language=language,
         ui_language=ui_language,
         push=browser_push,
@@ -307,8 +319,8 @@ async def _read_into_audio(session_id: str, entry: dict[str, Any], settings: Spe
     text = bubble_reading_text(entry)
     if not text:
         return False
-    agent = str(entry["agent"])
-    reading = await speak_to_files(text, language=speech_language(settings.tts_agents, agent, "", ui_language), agent=agent)
+    voice = bubble_voice(entry)
+    reading = await speak_to_files(text, language=speech_language(settings.tts_agents, voice, "", ui_language), agent=voice)
     note = await asyncio.to_thread(spoken_note, reading.summary.trace, ui_language) if reading.summary else ""
     # The new audio replaces what the browser spoke of the bubble before.
     return await put_on_bubble(session_id, str(entry["timestamp"]), reading.audio_urls, [], note)

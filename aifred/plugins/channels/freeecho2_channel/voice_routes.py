@@ -16,6 +16,7 @@ import httpx
 
 from ....lib.atomic_write import write_text_atomic
 from ....lib.user_error import Invalid
+from .intercom import INTERCOM_AGENT
 
 ROUTES_FILE = Path(__file__).parent / "voice_routes.json"
 REQUIRED_ROUTE_KEYS = ("label", "url", "token_file", "timeout_seconds")
@@ -26,9 +27,12 @@ def validate_voice_route(name: object, route: dict[str, Any]) -> str:
     """Die eine Prüfung einer Weiche, fürs Lesen der Datei wie fürs Speichern aus der Oberfläche; ``Invalid``
     nennt Weiche und Feld. Der Name muss genau dem Agentennamen des Pucks entsprechen: Leerzeichen am Rand
     ergäben eine Weiche, die nie trifft. ``label``: der lesbare Name des Dienstes, Titel des Chats der Weiche
-    (der Name bleibt deren Schlüssel). Liefert den geprüften Namen."""
+    (der Name bleibt deren Schlüssel). Der Agentenname der Durchsagen gehört keiner Weiche: Die Pipeline nimmt ihn
+    vor den Weichen, eine solche Weiche träfe nie. Liefert den geprüften Namen."""
     if not isinstance(name, str) or not name or name != name.strip():
         raise Invalid("voice_route_name_invalid")
+    if name == INTERCOM_AGENT:
+        raise Invalid("voice_route_name_reserved", route=name)
     missing = [key for key in REQUIRED_ROUTE_KEYS if key not in route]
     if missing:
         raise Invalid("voice_route_missing_keys", route=name, keys=", ".join(missing))

@@ -1274,6 +1274,7 @@
   "error_no_echo_room": "There is no connected FreeEcho.2 room “{room}”.",
   "error_unknown_voice_route": "There is no voice route “{route}”.",
   "error_voice_route_name_invalid": "A voice route's name must not be empty or start or end with a space.",
+  "error_voice_route_name_reserved": "“{route}” is the agent name of intercom messages and cannot be a voice route.",
   "error_voice_route_name_duplicate": "The name “{route}” appears more than once among the voice routes.",
   "error_voice_route_missing_keys": "Voice route “{route}”: {keys} missing.",
   "error_voice_route_label": "Voice route “{route}”: the service needs a name, without a space at its start or end.",

@@ -28,7 +28,6 @@ import asyncio
 from collections.abc import Callable
 from typing import Any
 
-from .agent_config import load_agents
 from .audio_processing import (
     clean_text_for_tts,
     reset_content_hint_flags,
@@ -65,13 +64,15 @@ class BrowserReading:
     ``on_first_output`` is called once before the first entry reaches the playlist."""
 
     def __init__(
-        self, *, session_id: str, agent: str, language: str, ui_language: str,
+        self, *, session_id: str, voice: str, label: str, language: str, ui_language: str,
         push: Callable[..., None], report: Callable[[str], None], notify: Callable[[str, str], None],
         on_first_output: Callable[[], None],
     ) -> None:
         self.session_id = session_id
-        self.agent = agent
-        self.agent_label = load_agents()[agent].display_name
+        # Whose voice reads (``tts_voices.Sender.voice``: an agent, or the announcement voice for a bubble no agent
+        # sent) and the speaker's name for the log lines: a voice owner need not be an agent.
+        self.voice = voice
+        self.label = label
         self.language = language
         self._ui_language = ui_language
         self._push = push
@@ -95,7 +96,7 @@ class BrowserReading:
     # ---- the text in ----
 
     def start(self) -> None:
-        self._task = asyncio.create_task(self._run(), name=f"browser-reading-{self.agent}")
+        self._task = asyncio.create_task(self._run(), name=f"browser-reading-{self.voice}")
 
     def feed(self, chunk: str) -> None:
         """Next piece of the reply as the model writes it (synchronous: called per token)."""
@@ -134,11 +135,11 @@ class BrowserReading:
         try:
             await self._read()
         except asyncio.CancelledError:
-            self._report(f"🔊 [Browser {self.agent_label}] reading aborted")
+            self._report(f"🔊 [Browser {self.label}] reading aborted")
             raise
         except Exception as error:  # noqa: BLE001 — a background task must not die silently
-            log_message(f"❌ [Browser {self.agent_label}] reading failed: {type(error).__name__}: {error}", "error")
-            self._report(f"❌ [Browser {self.agent_label}] reading failed: {type(error).__name__}: {error}")
+            log_message(f"❌ [Browser {self.label}] reading failed: {type(error).__name__}: {error}", "error")
+            self._report(f"❌ [Browser {self.label}] reading failed: {type(error).__name__}: {error}")
             self._notify("error", t("tts_reading_service_failed_silent", lang=self._ui_language, reason=str(error)))
         finally:
             # The playlist learns that no part follows, however the reading ended: until then the page keeps the
@@ -156,7 +157,7 @@ class BrowserReading:
                 if not self._handle_service_failure(error, browser_unit):
                     return
         elif browser_unit is None:
-            self._report(f"⚠️ [Browser {self.agent_label}] no TTS entry is switched on")
+            self._report(f"⚠️ [Browser {self.label}] no TTS entry is switched on")
             self._notify("error", t("tts_reading_no_entry", lang=self._ui_language))
             return
         assert browser_unit is not None
@@ -168,23 +169,23 @@ class BrowserReading:
         if isinstance(error, ReadingAborted):
             # The card was needed (GPU-Orc before a load): the reading ends with its reason, it moves on to
             # no other entry, also not the browser — as in the service itself.
-            log_message(f"⚠️ [Browser {self.agent_label}] TTS reading aborted: {reason}", "warning")
-            self._report(f"⚠️ [Browser {self.agent_label}] TTS reading aborted: {reason}")
+            log_message(f"⚠️ [Browser {self.label}] TTS reading aborted: {reason}", "warning")
+            self._report(f"⚠️ [Browser {self.label}] TTS reading aborted: {reason}")
             self._notify("warning", reading_failure_text(error, self._ui_language))
             return False
         if self._first_tone:
             self.broke_off = True
-            log_message(f"❌ [Browser {self.agent_label}] TTS service broke off after the first sound: {reason}", "error")
-            self._report(f"❌ [Browser {self.agent_label}] TTS service broke off after the first sound: {reason}")
+            log_message(f"❌ [Browser {self.label}] TTS service broke off after the first sound: {reason}", "error")
+            self._report(f"❌ [Browser {self.label}] TTS service broke off after the first sound: {reason}")
             self._notify("error", t("tts_reading_broke_off", lang=self._ui_language, reason=str(error)))
             return False
         if browser_unit is None:
-            log_message(f"❌ [Browser {self.agent_label}] TTS service cannot speak: {reason}", "error")
-            self._report(f"❌ [Browser {self.agent_label}] TTS service cannot speak, no browser entry: {reason}")
+            log_message(f"❌ [Browser {self.label}] TTS service cannot speak: {reason}", "error")
+            self._report(f"❌ [Browser {self.label}] TTS service cannot speak, no browser entry: {reason}")
             self._notify("error", t("tts_reading_service_failed_silent", lang=self._ui_language, reason=str(error)))
             return False
-        log_message(f"⚠️ [Browser {self.agent_label}] TTS service gave no sound ({reason}) — the browser speaks", "warning")
-        self._report(f"⚠️ [Browser {self.agent_label}] TTS service gave no sound ({reason}) — the browser speaks")
+        log_message(f"⚠️ [Browser {self.label}] TTS service gave no sound ({reason}) — the browser speaks", "warning")
+        self._report(f"⚠️ [Browser {self.label}] TTS service gave no sound ({reason}) — the browser speaks")
         self._notify("warning", t("tts_reading_service_failed", lang=self._ui_language, reason=str(error)))
         return True
 
@@ -196,7 +197,7 @@ class BrowserReading:
         engines = await asyncio.to_thread(request_engines_before_browser)
         stream = await client.open_stream(
             language=self.language, engines=engines, paragraph_pause_ms=BROWSER_PARAGRAPH_PAUSE_MS,
-            voices=voices_for(engines, self.agent), run=new_run_id(),
+            voices=voices_for(engines, self.voice), run=new_run_id(),
         )
         workers = [asyncio.ensure_future(self._consume(stream)), asyncio.ensure_future(self._send(stream))]
         try:
@@ -224,19 +225,19 @@ class BrowserReading:
             if segment.pause_ms:
                 self._playlist("tts_pause", ms=segment.pause_ms)
                 continue
-            url = await asyncio.to_thread(store_tts_audio, segment.audio, segment.media_type, self.agent, segment.engine)
+            url = await asyncio.to_thread(store_tts_audio, segment.audio, segment.media_type, self.voice, segment.engine)
             self._first_tone = True
             self.audio_urls.append(url)
             self._playlist("tts", url=url)
         self.note = await asyncio.to_thread(spoken_note, stream.summary.trace, self._ui_language)
-        for line in await asyncio.to_thread(escalation_report, stream.summary, f"Browser {self.agent_label}"):
+        for line in await asyncio.to_thread(escalation_report, stream.summary, f"Browser {self.label}"):
             self._report(line)
 
     # ---- through the browser's own voice ----
 
     async def _read_with_browser(self, unit: Unit) -> None:
         reset_content_hint_flags()
-        voice, speed, pitch = configured_voice(TTS_BROWSER_ENGINE_KEY, self.agent)
+        voice, speed, pitch = configured_voice(TTS_BROWSER_ENGINE_KEY, self.voice)
 
         def speak(units: list[CutUnit]) -> None:
             for cut in units:

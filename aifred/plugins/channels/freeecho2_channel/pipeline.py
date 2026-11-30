@@ -300,6 +300,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         die Sprache zugeschnittene Aufnahme (ohne das „Ping“ des Pucks und die Stille an den Rändern), auch im Chat
         „Durchsagen“."""
         text = transcription.text
+        label = f"FreeEcho.2 {room}"
         language = channel_language()
         now = time.monotonic()
         address = parse_address(
@@ -313,7 +314,6 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         ]
         unreachable = [candidate for candidate in candidates if candidate not in recipients]
         if recipients:
-            label = f"FreeEcho.2 {room}"
             if transcription.speech is None:
                 raise RuntimeError(f"[{label}] the service named no speech span for the recognized text {text!r}")
             trim_to_speech(wav_path, transcription.speech, label)

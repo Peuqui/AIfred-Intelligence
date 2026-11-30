@@ -18,11 +18,14 @@ import sqlite3
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .atomic_write import write_text_atomic
 from .config import VISION_ALERT_ANALYZED_BY
 from .user_error import Conflict, Invalid
+
+if TYPE_CHECKING:
+    from .envelope import ReplyPart
 
 logger = logging.getLogger(__name__)
 
@@ -273,11 +276,11 @@ async def _describe_media_via_vlm(ev: AlertEvent) -> str | None:
         return None
 
 
-async def _compose_via_llm(ev: AlertEvent, extra_context: str = "") -> tuple[str, str | None] | None:
+async def _compose_via_llm(ev: AlertEvent, extra_context: str = "") -> tuple[str, ReplyPart] | None:
     """AIfred formuliert den Alert via ``process_inbound`` — das legt
-    gleichzeitig die Browser-Session an. Returnt Text und Zeitstempel der Blase
-    der letzten Antwort (gesprochen wird der Text aller Antworten: bis zu ihr ist alles gehört) oder None bei
-    Fehlschlag (Caller fällt dann aufs Template zurück).
+    gleichzeitig die Browser-Session an. Returnt den Text und den letzten Beitrag (seine Blase: gesprochen wird
+    der Text aller Antworten, bis zu ihr ist alles gehört; sein Agent ist der Absender, mit dessen Stimme es
+    gesprochen wird) oder None bei Fehlschlag (Caller fällt dann aufs Template zurück).
 
     ``extra_context``: optionale VLM-Bildbeschreibung, die AIfred als
     zusätzlichen Kontext mitbekommt (compose-Modus ``vlm+llm``)."""
@@ -302,9 +305,9 @@ async def _compose_via_llm(ev: AlertEvent, extra_context: str = "") -> tuple[str
         task=True,
     )
     out = await process_inbound(msg)
-    if not out or not out.text:
+    if not out or not out.text or not out.parts:
         return None
-    return out.text, out.parts[-1].bubble if out.parts else None
+    return out.text, out.parts[-1]
 
 
 def _ensure_session_title(channel: str, channel_id: str, title: str) -> None:
@@ -363,6 +366,9 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
     text = _format(ev)
     recorded = False  # browser session already written?
     bubble: str | None = None  # its bubble: what a speaking sink plays goes there and is marked read
+    # Camera and system alerts come from no agent: the announcement voice reads them, named as their bubble. Worded
+    # by an agent (compose "llm"), the alert is that agent's reply bubble and speaks in its voice.
+    sender = Sender(ev.title or ev.category, None)
 
     # VLM-Bildbeschreibung holen, wenn der Modus sie braucht ("vlm" oder
     # "vlm+llm"). Läuft hier — NACH dem Dedup in emit() — also genau einmal
@@ -404,7 +410,8 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
             logger.warning("alert: LLM compose failed (%s) — template fallback", e, exc_info=True)
             composed = None
         if composed:
-            text, bubble = composed
+            text, last_part = composed
+            bubble, sender = last_part.bubble, Sender.of_agent(last_part.agent)
             recorded = True  # process_inbound recorded the session itself
     elif mode == "vlm":
         # Reine VLM-Beschreibung in den Body. Bei leerer VLM-Antwort bleibt
@@ -421,8 +428,8 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
         try:
             bubble = record_autonomous_turn(
                 ev.producer, ev.session_key or ev.source_id or ev.producer,
-                ev.title or ev.category, text + _film_players(ev.media_album),
-                media_gallery=ev.media_gallery,
+                sender.name, text + _film_players(ev.media_album),
+                sender=sender, media_gallery=ev.media_gallery,
             ).timestamp
             recorded = True
         except OSError as e:  # the session file; the alert is delivered anyway
@@ -473,9 +480,6 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
     route = routing_table.get_route(ev.producer, ev.session_key or ev.source_id or ev.producer)
     alert_session_id = route.session_id if route else None
     channel_ok = False
-    # Camera and system alerts come from no agent: the announcement voice reads them. The name is the one the
-    # alert's own bubble shows (record_autonomous_turn above).
-    sender = Sender(ev.title or ev.category, None)
     for sink in rule.sinks:
         channel, _, target = sink.partition(":")
         recipients = resolve_announce_targets(channel, target) or [target]

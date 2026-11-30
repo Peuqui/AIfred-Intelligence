@@ -856,9 +856,6 @@ def transcribe_audio(audio_path: str, language: str = "de", device: str = "cpu",
         Transcription — with diarize the text carries speaker markers, so callers need no
         separate handling.
     """
-    if not audio_path:
-        return Transcription("", 0.0, device)
-
     from .config import WHISPER_TRANSCRIBE_TIMEOUT_S
     from .stt_client import (
         STTError,

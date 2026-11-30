@@ -25,12 +25,13 @@ class FakeReading(_ReadingBase):
     ends_on_finish: ClassVar[bool] = False   # the reading is over as soon as the text is
 
     def __init__(
-        self, *, session_id: str, agent: str, language: str, ui_language: str,
+        self, *, session_id: str, voice: str, label: str, language: str, ui_language: str,
         push: Callable[..., None], report: Callable[[str], None], notify: Callable[[str, str], None],
         on_first_output: Callable[[], None],
     ) -> None:
         self.session_id = session_id
-        self.agent = agent
+        self.voice = voice
+        self.label = label
         self.language = language
         self._push = push
         self.fed: list[str] = []
@@ -57,7 +58,7 @@ class FakeReading(_ReadingBase):
             if self.ends_on_finish:
                 self.over.set()
             return
-        url = f"/_upload/tts_audio/{self.agent}-{len(FakeReading.made)}.wav"
+        url = f"/_upload/tts_audio/{self.voice}-{len(FakeReading.made)}.wav"
         self.audio_urls.append(url)
         self.note = "Edge · Cloud"
         self._push(self.session_id, "tts", url=url)

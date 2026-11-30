@@ -1,5 +1,5 @@
 """The settings of the spoken output, for every interface (the speech page of Vue): the rows of AIfred's list, a change of the list as one transaction, each agent's switch, language
-and voice per engine, the narrator's voice per engine, the voice of announcements from outside per engine.
+and voice per engine, the narrator's voice per engine, the voice per engine of announcements no agent sends.
 
 The list, the unit per engine, the agents' voices, the narrator's and the announcements' live in settings.json; what exists
 (engines, machines, voices, status) is the TTS service's catalog (``tts_service``).
@@ -216,7 +216,7 @@ def set_narrator_voice(engine: str, voice: str) -> bool:
 
 @dataclass(frozen=True)
 class AnnounceVoiceView:
-    """The voice announcements from outside speak with on one engine."""
+    """The voice announcements no agent sends speak with on one engine (``tts_voices.ANNOUNCE_VOICE``)."""
 
     own: bool           # an entry of its own is saved; False = the default, AIfred's voice
     voice: str

@@ -272,7 +272,9 @@ Raums laufen nacheinander). Aufrufer ist z. B. Agent-Orc.
   Ansagen-Stimme (Seite Audio, `tts_voices.ANNOUNCE_VOICE` je Engine in `tts_agent_voices_per_engine`; ohne eigene
   Wahl AIfreds Stimme; die Stimme gehört dem Absender: `tts_voices.Sender`, ein Agent als Absender spricht mit seiner
   Stimme, das Agenten-Werkzeug und Aufträge also mit der ihres Agenten); `speaker`
-  ist PFLICHT (Name des sprechenden Agenten, keine anonymen Ansagen, sonst 422): er steht in der Bubble-Kopfzeile, das Modell sieht „Nachricht von <speaker>“. Ob ein Ding vor und ein Dong nach der Ansage angefordert wird,
+  ist PFLICHT (Name des Sprechers, etwa ein Agent von Agent-Orc, keine anonymen Ansagen, sonst 422): er steht in der Bubble-Kopfzeile, das Modell sieht „Nachricht von <speaker>“. `route` (optional) = Name einer Sprach-Weiche
+  (`voice_routes.json` des Echo-Plugins): die Ansage steht dann in der Sitzung dieser Weiche im Raum statt in der des
+  Raums (unbekannte Weiche: 404). Ob ein Ding vor und ein Dong nach der Ansage angefordert wird,
   ist eine Plugin-Einstellung (`FREEECHO2_NOTIFICATION_START_TONE` / `_END_TONE`, an/aus), nicht
   Sache des Aufrufers; welcher Ton das ist, legt der Puck fest (`notification_wav` / `_end_wav`).
   `GET /api/audio/announce/rooms` liefert die gerade verbundenen Räume.

@@ -31,6 +31,7 @@ from aifred.lib.plugin_base import PluginContext
 from aifred.lib.security import TIER_COMMUNICATE, TIER_READONLY, TIER_WRITE_DATA, TIER_WRITE_SYSTEM
 from aifred.lib.session_storage import create_empty_session, load_session
 from aifred.lib.task_plan import TaskPlan
+from aifred.lib.tts_voices import Sender
 
 SESSION_ID = "0123456789abcdef0123456789abcdef"
 SHOP = "https://shop.example/a"
@@ -256,9 +257,10 @@ def test_a_job_without_parts_runs_as_before(monkeypatch) -> None:
 
 def test_the_chat_only_bubble_does_not_touch_the_llm_history() -> None:
     session_id = session_for_channel("scheduler", "chan-1")
-    record_chat_only_bubble(session_id, "scheduler", "Preise", "Protokolle")
+    record_chat_only_bubble(session_id, "scheduler", "Preise", "Protokolle", sender=Sender("Codine", "codine"))
     data = (load_session(session_id) or {})["data"]
     assert [entry["content"] for entry in data["chat_history"]] == ["Protokolle"]
+    assert data["chat_history"][0]["voice"] == "codine"     # read again with the voice of the job's agent
     assert data.get("llm_history", []) == []
 
 

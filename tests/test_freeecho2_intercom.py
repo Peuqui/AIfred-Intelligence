@@ -7,6 +7,7 @@ Umwandlung ins Puck-PCM, Alarm-Queue (``enqueue_alert``), die Ansage der Rückme
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 import wave
 from collections.abc import Iterator
@@ -25,6 +26,7 @@ from aifred.lib.config import (
     FREEECHO2_INTERCOM_SPEECH_TRAIL_S as TRAIL,
     MESSAGE_HUB_OWNER,
 )
+from aifred.lib.plugin_base import BaseChannel
 from aifred.lib.name_matching import cologne, name_similarity
 from aifred.lib.routing_table import RoutingTable
 from aifred.lib.session_storage import list_sessions, load_session
@@ -103,6 +105,12 @@ def disconnect(monkeypatch: pytest.MonkeyPatch, room: str) -> None:
 
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[World]:
+    # The plugin's live settings (settings.json, loaded into the environment) must not decide a test: the defaults
+    # hold, and a test sets what it needs (30.11.2026: the playback mode "voice" saved in the UI failed 9 tests).
+    # Both ways in: settings loaded by an earlier test's plugin discovery, and a discovery during this test.
+    for key in [key for key in os.environ if key.startswith("FREEECHO2_")]:
+        monkeypatch.delenv(key)
+    monkeypatch.setattr(BaseChannel, "load_settings_to_env", lambda self: None)
     table = RoutingTable(tmp_path / "routing.db")
     monkeypatch.setattr(routing_table, "routing_table", table)
     monkeypatch.setattr(mp, "routing_table", table)

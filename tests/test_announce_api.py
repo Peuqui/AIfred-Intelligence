@@ -32,7 +32,8 @@ def client(monkeypatch: pytest.MonkeyPatch, channels_on: Callable[..., None]) ->
         order.append("announce")
         return True
 
-    def fake_record(channel, room, title, text, *, speaker, voice_route):
+    def fake_record(channel, room, title, text, *, sender, speaker, voice_route):
+        assert sender.voice == ANNOUNCE_VOICE    # the bubble is read again with the voice its announcement spoke in
         recorded.append((channel, room, title, text, speaker, voice_route))
         order.append("record")
         return BubbleRef(f"session-{room}", f"t-{room}")

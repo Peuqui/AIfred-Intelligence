@@ -9,6 +9,7 @@ from fastapi import Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..logging_utils import log_message
+from ..plugin_base import StatusRow, TableRow
 from .app import api_app
 from .schemas import ChoiceOption
 
@@ -81,9 +82,6 @@ class FormField(BaseModel):
     number: FormNumber | None = Field(description="Set for a number field: a number input within these bounds")
 
 
-TableRow = dict[str, str | int | float]
-
-
 class FormTableColumn(BaseModel):
     key: str
     label: str
@@ -111,7 +109,7 @@ class FormStatus(BaseModel):
     hint: str = Field(description="What the list shows, as text (not a tooltip)")
     empty: str = Field(description="The text for no rows")
     columns: list[FormStatusColumn]
-    rows: list[dict[str, str | bool]] = Field(description="One object per row, by column key; a bool is shown as yes or no")
+    rows: list[StatusRow] = Field(description="One object per row, by column key; a bool is shown as yes or no")
 
 
 class PluginForm(BaseModel):

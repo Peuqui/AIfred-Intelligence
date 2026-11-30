@@ -59,6 +59,7 @@ def test_the_file_is_swapped_in_atomically(tmp_path: Path, monkeypatch: pytest.M
     (row(name=""), "Name"),
     (row(name=" orc"), "Name"),
     (row(name=None), "Name"),
+    (row(name="intercom"), "Durchsagen"),      # the intercom takes that wake agent before any route: it would never match
     ({k: v for k, v in ROW.items() if k != "token_file"}, "token_file"),
     ({k: v for k, v in ROW.items() if k != "label"}, "label"),
     (row(label=""), "Dienst"),

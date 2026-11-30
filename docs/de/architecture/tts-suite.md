@@ -207,7 +207,12 @@ laufen nacheinander, eine laufende Ansage wird nicht unterbrochen.
   spricht die Zeile *Ansagen* (`tts_voices.ANNOUNCE_VOICE`, je Engine in `tts_agent_voices_per_engine`,
   `GET/PUT /api/speech/announce/{engine}`); ohne eigene Wahl (der Standard) spricht AIfreds Stimme auf dieser
   Engine. `announce_into_rooms` / `announce_to_channel` nehmen den Absender als Parameter `sender` (ohne
-  Vorgabe, jeder Aufrufer nennt ihn): `Sender(name, agent)`, `Sender.of_agent(id)`, `Sender.voice`.
+  Vorgabe, jeder Aufrufer nennt ihn): `Sender(name, agent)`, `Sender.of_agent(id)`, `Sender.voice`. Ein von einem
+  Agenten formulierter Alarm (`compose` `llm`) ist dessen Antwort und spricht mit dessen Stimme.
+- **Nachhören im Browser:** Jede Antwort-Blase behält, wessen Stimme sie liest (Feld `voice`: bei einer Agenten-Antwort
+  der Agent, bei einer Blase eines Kanals wie Ansage, Alarm oder Auftrag `Sender.voice`, geschrieben von
+  `record_autonomous_turn` / `record_chat_only_bubble`, die den Absender als `sender` verlangen). Vorlesen und „alle neu
+  lesen“ (`reply_speech.bubble_voice`) nehmen diese Stimme, nicht `agent`, das bei einer Kanal-Blase der Kanal ist.
 
 ### `announce_into_rooms`
 

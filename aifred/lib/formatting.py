@@ -464,6 +464,8 @@ def build_assistant_chat_entry(
         "agent": agent,
         "agent_display_name": agent_display_name,
         "agent_emoji": agent_emoji,
+        # Whose voice reads the bubble again (reply_speech.bubble_voice): an agent's reply speaks with its own.
+        "voice": agent,
         "metadata": metadata or {},
         "timestamp": datetime.now().isoformat(),
         "time_display": datetime.now().strftime("%d.%m. \u2014 %H:%M"),
@@ -531,6 +533,7 @@ def build_channel_chat_entry(content: str, channel: str, sender: str, role: Lite
     ``agent`` carries the channel id — it is no agent, get_agent_config() yields None.
     ``role`` is the one the model sees: "user" for a request it answers (a job's task, a peer's
     or a stranger's message), "assistant" for an event it is only told of (an announcement, an alert).
+    An assistant bubble also names whose voice reads it (``voice``, see message_processor._append_assistant_bubble).
     """
     from .message_processor import channel_display_label, channel_emoji
 
