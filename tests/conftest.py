@@ -42,10 +42,12 @@ def _no_debug_log_file():
 
 @pytest.fixture(autouse=True, scope="session")
 def _api_built_like_the_server():
-    """Die API wird gebaut wie im Server: beim Import hängt sie die Router der Plugins ein, die die echte Registry
-    meldet (``api/app.mount_plugin_routers``). Ein Test, der ``api_app`` erst in seiner Funktion importiert, während
-    er die Registry durch Stellvertreter ersetzt hat, bekäme sonst deren Router oder gar keine."""
-    import aifred.lib.api  # noqa: F401
+    """Die API wird gebaut wie im Server (``build_api``): Sie hängt die Router ein, die die echte Registry meldet
+    (``api/app.mount_plugin_routers``), einmal vor allen Tests. Ein Test, der die Registry durch Stellvertreter
+    ersetzt, bekäme sonst deren Router oder gar keine."""
+    from aifred.lib.api import build_api
+
+    build_api()
 
 
 @pytest.fixture(autouse=True)

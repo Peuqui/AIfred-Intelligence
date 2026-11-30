@@ -64,8 +64,8 @@ async def _unreadable_request(_request: Request, error: RequestValidationError) 
 # ============================================================
 # Off means off: what only a plugin uses answers with its refusal (409, in the UI language) while it is switched off.
 # A plugin reports its endpoints itself (``api``: a ``PluginApi``, a property of every channel, an optional attribute
-# of a tool plugin); ``mount_plugin_routers`` (called by api/__init__.py once every core module has its routes) mounts
-# each behind the caller's check and the check of its plugin's switch. The routers below are the endpoints of tool
+# of a tool plugin); ``mount_plugin_routers`` (called by ``build_api`` in api/__init__.py, the step that makes the API
+# servable, never at an import) mounts each behind the caller's check and the check of its plugin's switch. The routers below are the endpoints of tool
 # plugins whose code still lives in the core; their plugins report them as their ``api``.
 
 vision_api = APIRouter()
@@ -75,6 +75,8 @@ narrator_api = APIRouter()
 # The paths of plugin endpoints that take their plugin's service token instead of the login cookie, as the plugins
 # report them (``PluginApi.service_token``): the cookie gate below lets them through, their token check is theirs.
 _plugin_token_paths: list[re.Pattern[str]] = []
+# The mark on an app's state that its plugins' endpoints are mounted (``mount_plugin_routers``).
+_PLUGIN_ROUTERS_MOUNTED = "plugin_routers_mounted"
 
 
 def _switch_check(require_on: Callable[[str], None], name: str) -> Callable[[], None]:
@@ -114,10 +116,20 @@ def _mount(app: FastAPI, name: str, plugin: object, switch: Callable[[], None]) 
     app.include_router(api.router, dependencies=checks)
 
 
+def plugin_routers_mounted(app: FastAPI) -> bool:
+    """Whether ``mount_plugin_routers`` has mounted the plugins' endpoints on ``app``."""
+    return bool(getattr(app.state, _PLUGIN_ROUTERS_MOUNTED, False))
+
+
 def mount_plugin_routers(app: FastAPI) -> None:
     """Mount on ``app`` the endpoints every plugin reports (on or off: switched on later, they serve at once), each
     behind the caller's check (``PluginApi``) and then the check that its plugin is on: a channel's main switch
-    (``require_channel_on``), a tool plugin's marker (``require_plugin_enabled``)."""
+    (``require_channel_on``), a tool plugin's marker (``require_plugin_enabled``). Once per app (``build_api`` in
+    api/__init__.py does it for the served one).
+
+    Raises:
+        RuntimeError: the endpoints are mounted on ``app`` already; a second mount would serve each of them twice.
+    """
     from ..plugin_registry import (
         all_channels,
         require_channel_on,
@@ -125,10 +137,13 @@ def mount_plugin_routers(app: FastAPI) -> None:
         tool_plugins_on_or_off,
     )
 
+    if plugin_routers_mounted(app):
+        raise RuntimeError("the plugins' endpoints are mounted on this app already")
     for name, channel in all_channels().items():
         _mount(app, name, channel, _switch_check(require_channel_on, name))
     for plugin in tool_plugins_on_or_off():
         _mount(app, plugin.name, plugin, _switch_check(require_plugin_enabled, plugin.name))
+    setattr(app.state, _PLUGIN_ROUTERS_MOUNTED, True)
 
 
 # NOTE: CORS middleware is NOT added here (the page and the API share one origin).

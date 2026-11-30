@@ -180,6 +180,47 @@ def test_the_announce_endpoints_pass_the_cookie_gate_because_the_plugin_reports_
     assert TestClient(server).get("/api/health").json()["detail"] == t("error_login_required")    # a core page's
 
 
+@pytest.mark.parametrize("first", [
+    "aifred.plugins.channels.freeecho2_channel.announce_api",
+    "aifred.plugins.channels.freeecho2_channel",
+    "aifred.plugins.tools.vision",
+])
+def test_a_plugin_may_import_its_endpoint_module_first_and_the_built_api_serves_it(first: str) -> None:
+    """Mounting is a build step, no import: a plugin's endpoint module imports from the API package, and whichever is
+    imported first, the built API has the plugins' endpoints (in a fresh process, as at a start)."""
+    import os
+    import subprocess
+    import sys
+
+    script = (
+        f"import importlib; importlib.import_module({first!r})\n"
+        "from aifred.lib.api import build_api\n"
+        "paths = build_api().openapi()['paths']\n"
+        "assert '/audio/announce' in paths and '/audio/announce/rooms' in paths, sorted(paths)\n"
+        "assert any(path.startswith('/vision/') for path in paths)\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", script], cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True,
+        env={**os.environ, "AIFRED_CLI_MODE": "1"}, timeout=300, check=False,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+
+
+def test_the_plugins_endpoints_are_mounted_once_per_app(mounted) -> None:
+    """A second mount on the same app is refused instead of serving every endpoint twice; building the served API
+    again finds it built and leaves it as it is."""
+    from aifred.lib.api import build_api
+
+    client, _reached, _on = mounted
+    routes = len(client.app.routes)
+    with pytest.raises(RuntimeError, match="mounted on this app already"):
+        mount_plugin_routers(client.app)
+    assert len(client.app.routes) == routes
+    served = len(api_app.routes)
+    assert build_api() is api_app
+    assert len(api_app.routes) == served
+
+
 def test_the_core_routers_of_tool_plugins_are_reported_by_their_plugins() -> None:
     """Vision, audio player and narrator still have their endpoints in the core: their plugins report them, behind
     the login cookie like every page."""

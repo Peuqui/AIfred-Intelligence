@@ -57,6 +57,7 @@ from .alert_queue import (
     run_on_ws_loop,
     signal_playback_done,
 )
+from .announce_api import router as announce_router
 from .connection import ConnectionMixin
 from .config import ANNOUNCE_SERVICE
 from .intercom import INTERCOM_CHANNEL, INTERCOM_EMOJI, INTERCOM_LABEL_KEY
@@ -109,10 +110,7 @@ class FreeEchoChannel(ConnectionMixin):
     @property
     def api(self) -> PluginApi:
         # The announce endpoints: Agent-Orc reads out through them with the announce token, no login cookie.
-        # Imported here, not at the plugin's import (see BaseChannel.api).
-        from .announce_api import router
-
-        return PluginApi(router, service_token=ANNOUNCE_SERVICE)
+        return PluginApi(announce_router, service_token=ANNOUNCE_SERVICE)
 
     @property
     def always_reply(self) -> bool:

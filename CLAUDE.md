@@ -33,7 +33,7 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Umschalten in `plugin_admin`). Ein Kanal ist an, wenn sein Hauptschalter `monitor` in `channel_toggles` an ist
   (`plugin_registry.channel_is_on` / `on_channels` / `require_channel_on`): aus heißt kein Listener, keine
   Werkzeuge, kein Senden, nicht als Ziel angeboten. Endpunkte, die nur einem Plugin gehören, hängen an dessen
-  Router, den das Plugin als `api` meldet (`PluginApi`, `api/app.mount_plugin_routers`; `vision_api`, `audio_player_api`,
+  Router, den das Plugin als `api` meldet (`PluginApi`; eingehängt im Bauschritt `api.build_api`, nicht beim Import; `vision_api`, `audio_player_api`,
   `narrator_api` liegen noch im Kern), und antworten bei aus mit 409, nach der Prüfung des Aufrufers (Cookie oder
   das Token, das der Router als `service_token` meldet). Was mehrere nutzen, ist
   Kern und bleibt (Bildbeschreiber im Chat, Dokumentablage, Löschen nach Aufbewahrungsfrist). Ein Kanal hat keine

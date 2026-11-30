@@ -332,8 +332,7 @@ class ToolPlugin(Protocol):
     e.g. stop what runs for the moment or let missed appointments lapse.
 
     **Optional** ``api: PluginApi``: the HTTP endpoints only this plugin serves. Behind the caller's check they answer
-    409 while the plugin is off (``api/app.mount_plugin_routers``). Import the module that defines the routes inside
-    the property, not at the plugin's import: that module imports the API package, whose import mounts the routers.
+    409 while the plugin is off (``api/app.mount_plugin_routers``, run by ``api.build_api``).
 
     **Optional class attribute** ``oauth_provider: str = "<provider_name>"``
     (e.g. ``"google"``) — when set on the plugin instance, the plugin manager
@@ -619,8 +618,8 @@ class BaseChannel(ABC):
     @property
     def api(self) -> PluginApi | None:
         """The HTTP endpoints only this channel serves (``PluginApi``), None for none. Behind the caller's check they
-        answer 409 while the channel's main switch is off. Import the module that defines the routes inside the
-        property, not at the plugin's import: that module imports the API package, whose import mounts the routers."""
+        answer 409 while the channel's main switch is off (``api/app.mount_plugin_routers``, run by
+        ``api.build_api``)."""
         return None
 
     def announce_rooms(self, target: str) -> list[str]:

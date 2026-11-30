@@ -8,7 +8,7 @@ the cookie-protected endpoints.
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from fastapi import Request
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.staticfiles import StaticFiles
 
@@ -106,6 +106,7 @@ async def app_texts(lang: str) -> JSONResponse:
     return JSONResponse(texts)
 
 
-# Registered after the routes above, so they win over the mount. check_dir=False: before
-# the first `npm run build` the folder does not exist and /app/ answers 404.
-api_app.mount("/app", StaticFiles(directory=FRONTEND_DIST, html=True, check_dir=False), name="app_shell")
+def mount_app_shell(app: FastAPI) -> None:
+    """Mount the built frontend under /app. Called by ``build_api`` after every route, the plugins' too, so they win
+    over the mount. check_dir=False: before the first `npm run build` the folder does not exist and /app/ answers 404."""
+    app.mount("/app", StaticFiles(directory=FRONTEND_DIST, html=True, check_dir=False), name="app_shell")

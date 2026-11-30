@@ -26,6 +26,7 @@ from ....lib.audio_player_settings import (
 )
 from ....lib.function_calling import Tool
 from ....lib.logging_utils import log_exception, log_message
+from ....lib.api.app import audio_player_api
 from ....lib.plugin_base import BackgroundPart, PluginApi, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA
 
@@ -110,9 +111,7 @@ class AudioPlayerPlugin:
     @property
     def api(self) -> PluginApi:
         # Its endpoints still live in the core (lib/api) until its code moves here; the core mounts them through this
-        # report like any plugin's, behind the login cookie and its switch (see ToolPlugin: imported here, not at load).
-        from ....lib.api.app import audio_player_api
-
+        # report like any plugin's, behind the login cookie and its switch.
         return PluginApi(audio_player_api)
 
     def is_available(self) -> bool:

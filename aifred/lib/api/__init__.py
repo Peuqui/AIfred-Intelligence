@@ -29,10 +29,13 @@ Endpoints (all prefixed with /api):
 Package layout: app.py holds the FastAPI app + middleware; the router
 modules below register their endpoints on import (same registration
 order as the former single-file api.py). The endpoints of a plugin are the
-plugin's (``api``), mounted after them by ``mount_plugin_routers``.
+plugin's (``api``): ``build_api`` mounts them, not the import, so a plugin may
+import from this package like any other module.
 """
 
-from .app import API_VERSION, api_app, mount_plugin_routers
+from fastapi import FastAPI
+
+from .app import API_VERSION, api_app, mount_plugin_routers, plugin_routers_mounted
 
 # Router modules — importing them registers their routes on api_app.
 # Order matters: it mirrors the original single-file section order.
@@ -64,11 +67,22 @@ from . import backend
 from . import files
 from . import gpu
 
-# The endpoints of a plugin answer only while it is on (app.py): mounted once every module has put its routes on the
-# routers of the tool plugins whose code still lives here.
-mount_plugin_routers(api_app)
+from . import app_shell  # its /app mount follows every route, in build_api
 
-from . import app_shell  # last: its /app mount must follow every /app route
+
+def build_api() -> FastAPI:
+    """The API as it is served and described: the core's routes (registered on import) plus the endpoints every plugin
+    reports (``mount_plugin_routers``), then the app shell's mount, which has to follow every route under /app. Called
+    by whoever serves or describes the API: ``server.create_app``, ``scripts/export_openapi.py``, the tests' conftest.
+
+    Building is not done on import because the plugins are asked here: a plugin that imports from this package (its
+    endpoint module does) must find it importable before its own import ends. ``api_app`` is one per process: the
+    first call builds it, a later one (a second server app in the same process, as in the tests of aifred/server.py)
+    finds it built and returns it as it is; ``mount_plugin_routers`` itself refuses a second mount."""
+    if not plugin_routers_mounted(api_app):
+        mount_plugin_routers(api_app)
+        app_shell.mount_app_shell(api_app)
+    return api_app
 
 
 __all__ = [
@@ -76,6 +90,7 @@ __all__ = [
     "agents",
     "api_app",
     "audio",
+    "build_api",
     "chat",
     "core",
     "documents",

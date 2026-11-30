@@ -12,12 +12,13 @@ import json
 import sys
 from pathlib import Path
 
-from aifred.lib.api import api_app
+from aifred.lib.api import build_api
 
 
 def main() -> None:
     target = Path(sys.argv[1])
-    target.write_text(json.dumps(api_app.openapi(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    # Built like the server's: the plugins' endpoints belong to the description (the frontend's types).
+    target.write_text(json.dumps(build_api().openapi(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

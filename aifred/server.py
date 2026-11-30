@@ -21,7 +21,7 @@ Lifespan = Callable[[], contextlib.AbstractAsyncContextManager[None]]
 
 def create_app(lifespans: Sequence[Lifespan]) -> FastAPI:
     """The app with ``lifespans`` entered in order at the start and left in reverse at the end."""
-    from .lib.api import api_app
+    from .lib.api import build_api
     from .lib.config import VENDOR_DIR, VENDOR_URL
     from .lib.upload_files import mount_upload_folders
     from .lib.vendor_files import VendorFiles
@@ -34,7 +34,7 @@ def create_app(lifespans: Sequence[Lifespan]) -> FastAPI:
             yield
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    app.mount("/api", api_app)
+    app.mount("/api", build_api())
     mount_upload_folders(app)
     app.mount(VENDOR_URL, VendorFiles(directory=VENDOR_DIR), name="vendor")
 

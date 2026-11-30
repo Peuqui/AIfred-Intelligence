@@ -20,6 +20,7 @@ from typing import Any
 
 from ....lib.function_calling import Tool
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, in_owner_context
+from ....lib.api.app import narrator_api
 from ....lib.plugin_base import PluginApi, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.tts_client import EngineRef, TTSSuiteError, new_run_id
 
@@ -80,9 +81,7 @@ class NarratorPlugin:
     @property
     def api(self) -> PluginApi:
         # Its endpoints still live in the core (lib/api) until its code moves here; the core mounts them through this
-        # report like any plugin's, behind the login cookie and its switch (see ToolPlugin: imported here, not at load).
-        from ....lib.api.app import narrator_api
-
+        # report like any plugin's, behind the login cookie and its switch.
         return PluginApi(narrator_api)
 
     def is_available(self) -> bool:

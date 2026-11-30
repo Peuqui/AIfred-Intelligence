@@ -7,8 +7,7 @@ announcement is not interrupted: items of one room play one after the other.
 Token-guarded like inject/webhook, with ``Authorization: Bearer`` (the announce token, ``ANNOUNCE_SERVICE``).
 
 Mounted by the core through ``FreeEchoChannel.api``: the core checks the token, then the channel's main switch (409
-while it is off), then the endpoint runs. Imported only from there: this module imports the API package, whose import
-mounts the plugin routers.
+while it is off), then the endpoint runs.
 """
 
 from typing import Annotated
