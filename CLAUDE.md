@@ -17,6 +17,9 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Ein Plugin kann aus sein oder fehlen, der Kern ist immer da. Was ein Plugin zu einer Kernstelle
   beitragen will (Text, Liste, Name), meldet es selbst über einen Hook (Muster: `status_tables`,
   `table_settings`). Plugin → Kern-Verweise sind erlaubt („…die Stimme ‚Ansagen‘ auf der Seite Audio“).
+  Entschieden 30.11.2026: **Horarium ist Kern** (der Kanal `scheduler` trägt auch Alarme und Meldungen;
+  abschaltbar darf es bleiben). **Vigilantia (vision) und der Audio-Player sind echte Plugins** und ziehen
+  samt ihrem Code unter `aifred/lib` aus dem Kern aus.
 - **Abschalten = Markierung, nie Verschieben** (seit 06.11.2026): Der Plugin-Manager
   legt `.disabled` in den Ordner des Plugins (gitignoriert, gilt nur auf diesem
   Rechner); die Registry lädt es dann nicht. Der Code bleibt unter `plugins/tools/`
