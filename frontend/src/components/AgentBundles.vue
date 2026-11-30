@@ -58,7 +58,7 @@ async function runImport(): Promise<void> {
 </script>
 
 <template>
-  <ModalDialog @close="emit('close')">
+  <ModalDialog size="narrow" @close="emit('close')">
     <div class="bundles">
       <template v-if="mode === 'export'">
         <strong><Package :size="16" /> {{ t("bundle_export_title") }}</strong>
@@ -106,7 +106,7 @@ async function runImport(): Promise<void> {
 </template>
 
 <style scoped>
-.bundles { width: min(560px, calc(86 * var(--vw))); display: flex; flex-direction: column; gap: 8px; }
+.bundles { display: flex; flex-direction: column; gap: 8px; }
 .hint { margin: 0; font-size: 0.85rem; color: var(--aifred-text-secondary); }
 .choice { display: flex; gap: 8px; align-items: center; }
 .exists { font-size: 0.75rem; color: var(--aifred-accent-amber); }

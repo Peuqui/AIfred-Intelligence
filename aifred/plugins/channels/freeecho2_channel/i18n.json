@@ -66,5 +66,33 @@
   "freeecho2_voice_route_timeout": {
     "de": "Zeitlimit (s)",
     "en": "Timeout (s)"
+  },
+  "freeecho2_devices": {
+    "de": "Verbundene Pucks",
+    "en": "Connected pucks"
+  },
+  "freeecho2_devices_hint": {
+    "de": "Die Pucks, die gerade mit AIfred verbunden sind. „Runde läuft“ heißt: Für diesen Puck wird gerade eine Äußerung verarbeitet (Spracherkennung, Antwort oder Vorlesen).",
+    "en": "The pucks connected to AIfred right now. \"Round running\" means an utterance of this puck is being processed (speech recognition, answer or reading aloud)."
+  },
+  "freeecho2_devices_empty": {
+    "de": "Zurzeit ist kein Puck verbunden.",
+    "en": "No puck is connected at the moment."
+  },
+  "freeecho2_device_room": {
+    "de": "Raum",
+    "en": "Room"
+  },
+  "freeecho2_device_address": {
+    "de": "IP-Adresse",
+    "en": "IP address"
+  },
+  "freeecho2_device_since": {
+    "de": "Verbunden seit",
+    "en": "Connected since"
+  },
+  "freeecho2_device_busy": {
+    "de": "Runde läuft",
+    "en": "Round running"
   }
 }

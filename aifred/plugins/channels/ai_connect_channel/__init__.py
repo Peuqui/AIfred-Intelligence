@@ -19,7 +19,14 @@ from collections.abc import Awaitable
 
 from ....lib.credential_broker import broker
 from ....lib.logging_utils import log_message
-from ....lib.plugin_base import BaseChannel, CredentialField, load_tool_description, load_tool_parameters
+from ....lib.plugin_base import (
+    PORT_NUMBER,
+    BaseChannel,
+    CredentialField,
+    NumberRange,
+    load_tool_description,
+    load_tool_parameters,
+)
 from .client import BRIDGE_SENDER, BridgeClient, BridgeFatalError
 
 if TYPE_CHECKING:
@@ -128,6 +135,7 @@ class AIConnectChannel(BaseChannel):
                 env_key="AI_CONNECT_BRIDGE_PORT",
                 label_key="ai_connect_cred_bridge_port",
                 default="9999",
+                number=PORT_NUMBER,
                 group="bridge",
                 width_ratio=1,
             ),
@@ -153,6 +161,7 @@ class AIConnectChannel(BaseChannel):
                 env_key="AI_CONNECT_REPLY_LIMIT",
                 label_key="ai_connect_cred_reply_limit",
                 default="6",
+                number=NumberRange(1, integer=True),
                 group="loop_guard",
                 width_ratio=1,
             ),
@@ -160,6 +169,7 @@ class AIConnectChannel(BaseChannel):
                 env_key="AI_CONNECT_REPLY_WINDOW_MINUTES",
                 label_key="ai_connect_cred_reply_window",
                 default="10",
+                number=NumberRange(0),
                 group="loop_guard",
                 width_ratio=1,
             ),

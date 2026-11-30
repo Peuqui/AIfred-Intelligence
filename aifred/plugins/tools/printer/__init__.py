@@ -17,6 +17,7 @@ from ....lib.function_calling import Tool
 from ....lib.logging_utils import log_message
 from ....lib.plugin_base import (
     CredentialField,
+    NumberRange,
     PluginContext,
     load_plugin_instructions,
     load_plugin_settings,
@@ -59,6 +60,7 @@ class PrinterPlugin:
                 env_key=MAX_COPIES_KEY,
                 label_key="printer_cred_max_copies",
                 default=DEFAULT_MAX_COPIES,
+                number=NumberRange(1, integer=True),
             ),
         ]
 

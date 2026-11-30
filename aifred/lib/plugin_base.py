@@ -365,6 +365,19 @@ class ToolPlugin(Protocol):
 # CHANNEL PLUGIN
 # ============================================================
 
+@dataclass(frozen=True)
+class NumberRange:
+    """A numeric field's rule, the one place for both sides: the form renders ``<input type="number">`` with these
+    bounds and saving refuses a value outside them (``plugin_admin.save_form``). ``maximum`` None: no upper bound."""
+
+    minimum: float
+    maximum: float | None = None
+    integer: bool = False
+
+
+PORT_NUMBER = NumberRange(1, 65535, integer=True)    # a TCP port
+
+
 @dataclass
 class CredentialField:
     """Describes a single credential field for the Settings UI.
@@ -386,6 +399,7 @@ class CredentialField:
     width_ratio: int = 1    # Relative width in a row
     group: str = ""         # Group fields into one hstack
     options: list[tuple[str, str]] | None = None  # If set, render as dropdown: [(value, label), ...]
+    number: NumberRange | None = None  # If set, a number input; an empty value stays allowed (the plugin's default)
 
     def __post_init__(self) -> None:
         if self.placeholder and not self.default:
@@ -417,6 +431,26 @@ class TableSetting:
     columns: list[TableColumn]
     load: Callable[[], list[dict[str, str | int | float]]]
     save: Callable[[list[dict[str, str | int | float]]], None]
+
+
+@dataclass(frozen=True)
+class StatusColumn:
+    key: str
+    label_key: str
+    is_time: bool = False       # the cell is an ISO time stamp, shown in the viewer's local time
+
+
+@dataclass(frozen=True)
+class StatusTable:
+    """A read-only list in the plugin's settings form: what the plugin knows only at run time (the pucks connected
+    right now). The plugin lists it in its ``status_tables``; ``label_key`` heads it, ``<label_key>_hint`` explains it
+    and ``<label_key>_empty`` is the text for no rows (visible text, not a tooltip). A cell is a string, or a bool
+    (shown as yes or no)."""
+
+    key: str
+    label_key: str
+    columns: list[StatusColumn]
+    rows: Callable[[], list[dict[str, str | bool]]]
 
 
 class BaseChannel(ABC):

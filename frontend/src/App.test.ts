@@ -19,6 +19,7 @@ vi.mock("./stores/chat", () => ({ useChat: () => ({ openLatest: () => Promise.re
 
 const { default: App } = await import("./App.vue");
 const { sessionListZoom, resetZooms } = await import("./lib/devicePrefs");
+const { menuEntries } = await import("./lib/menuEntries");
 
 async function openedMenu() {
   setActivePinia(createPinia());
@@ -52,4 +53,30 @@ test("the chat list's buttons change its size, and the reset takes it back", asy
   expect(sessionListZoom.value).toBe(80);
   await wrapper.find("button.reset").trigger("click");
   expect(sessionListZoom.value).toBe(90);
+});
+
+// The page heading under the top bar comes from the menu's own list (lib/menuEntries.ts), so every page the menu leads
+// to names itself with its icon and name; the chat has its own header and gets none.
+async function shownAt(path: string) {
+  setActivePinia(createPinia());
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:rest(.*)*", component: { template: "<div />" } }] });
+  await router.push(path);
+  const wrapper = mount(App, {
+    global: { plugins: [router], stubs: { PluginGate: true, FileViewer: true, HubNoticeToast: true, ServiceStatusBar: true, UpdateNotice: true } },
+  });
+  await router.isReady();
+  await flushPromises();
+  return wrapper;
+}
+
+test.each(menuEntries.filter((entry) => entry.to !== "/"))("the page $to is headed by its menu entry", async (entry) => {
+  const wrapper = await shownAt(entry.to === "/vision" ? "/vision/live" : entry.to);
+  const heading = wrapper.find("h2.page-title");
+  expect(heading.text()).toBe(entry.label);
+  expect(heading.findComponent(entry.icon).exists()).toBe(true);
+});
+
+test("the chat page has no heading of its own", async () => {
+  const wrapper = await shownAt("/");
+  expect(wrapper.find("h2.page-title").exists()).toBe(false);
 });

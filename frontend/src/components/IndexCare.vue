@@ -47,7 +47,7 @@ async function clearAll(): Promise<void> {
 </script>
 
 <template>
-  <ModalDialog @close="emit('close')">
+  <ModalDialog size="medium" @close="emit('close')">
     <div class="care">
       <header>
         <strong><BrushCleaning :size="16" /> {{ t("db_index_title") }}</strong>
@@ -90,7 +90,7 @@ async function clearAll(): Promise<void> {
 </template>
 
 <style scoped>
-.care { width: min(640px, calc(86 * var(--vw))); display: flex; flex-direction: column; gap: 10px; }
+.care { display: flex; flex-direction: column; gap: 10px; }
 header, .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .close { background: none; border: none; font-size: 1.2rem; }
 button { padding: 4px 8px; }

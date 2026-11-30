@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from ....lib.formatting import format_number
@@ -24,12 +25,37 @@ def _fmt_mib(num_bytes: int) -> str:
 
 # Connected FreeEcho.2 devices: room_name → WebSocketResponse
 _devices: dict[str, WebSocketResponse] = {}
+
+
+@dataclass(frozen=True)
+class DeviceConnection:
+    """What the register frame's connection says about a puck, for the overview in the settings form."""
+
+    remote: str             # the peer address of its WebSocket
+    connected_at: datetime  # with the local time zone
+
+
+# Set with ``_devices[room]`` at register, removed with it (connection.py); the same rooms as ``_devices``.
+_device_connections: dict[str, DeviceConnection] = {}
 # A6 reject-log rate limit: remote-IP → monotonic timestamp of the last
 # logged rejection. A puck with a wrong/missing token reconnects in a loop
 # (old firmware retried instantly); without this cap every attempt writes a
 # log line — flooding the debug log is itself a DoS vector.
 _reject_log_last: dict[str, float] = {}
 _REJECT_LOG_INTERVAL_SEC = 60.0
+
+
+def connected_device_rows() -> list[dict[str, str | bool]]:
+    """The pucks connected now for the settings form (``StatusTable``): room, address, since when (ISO time stamp),
+    and whether a round of the room is running (the pipeline task of the room is not done)."""
+    rows: list[dict[str, str | bool]] = []
+    for room, connection in _device_connections.items():
+        task = _pipeline_tasks.get(room)
+        rows.append({
+            "room": room, "address": connection.remote, "since": connection.connected_at.isoformat(),
+            "busy": task is not None and not task.done(),
+        })
+    return rows
 
 
 def channel_language() -> str:

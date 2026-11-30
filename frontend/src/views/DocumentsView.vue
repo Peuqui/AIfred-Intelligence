@@ -7,7 +7,7 @@
 // The search index (the whole of what the page was about before it had VueFinder): the sections of a file as a badge on
 // its icon, the entries of the context menu (lib/documentMenu.ts), the buttons in the menu bar, and in the status bar
 // how far a run of the server's indexing is and how it ended. For the local folder and for every source alike.
-import { BookPlus, BrushCleaning, Folder, Library, TriangleAlert } from "lucide-vue-next";
+import { BookPlus, BrushCleaning, Library, TriangleAlert } from "lucide-vue-next";
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
 import type { DirEntry } from "vuefinder";
 import DocumentItemIcon from "../components/DocumentItemIcon.vue";
@@ -118,7 +118,6 @@ function nudgeDivider(event: KeyboardEvent): void {
 <template>
   <main class="documents">
     <header class="bar">
-      <h2><Folder :size="16" /> {{ t("doc_manager_title") }}</h2>
       <label v-if="docs.sources.length > 1" class="source">
         {{ t("doc_source_label") }}
         <select :value="docs.source" @change="docs.source = ($event.target as HTMLSelectElement).value">
@@ -188,7 +187,6 @@ function nudgeDivider(event: KeyboardEvent): void {
 <style scoped>
 .documents { padding: 12px 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-h2 { margin: 0; font-size: 1rem; }
 .source { display: flex; align-items: center; gap: 8px; color: var(--aifred-text-secondary); }
 .source select { background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 4px 8px; font: inherit; }
 .notice { margin: 0; color: var(--aifred-accent-amber); --icon-own: currentColor; }

@@ -80,7 +80,7 @@ const chosenText = computed(() => `${info.value?.root ?? ""}/${chosen.value.slic
     </div>
   </ModalDialog>
 
-  <ModalDialog v-if="linking" @close="linking = null">
+  <ModalDialog v-if="linking" size="narrow" @close="linking = null">
     <form class="link" @submit.prevent="makeLink">
       <strong><Link :size="16" /> {{ t("files_make_link") }}</strong>
       <span>{{ t("files_link_target") }} <code>{{ linking.path.slice(prefix.length) }}</code></span>
@@ -102,7 +102,7 @@ const chosenText = computed(() => `${info.value?.root ?? ""}/${chosen.value.slic
 .close { background: none; border: none; color: inherit; font-size: 1.3rem; cursor: pointer; }
 .finder { flex: 1; min-height: 0; }
 .pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; }
-.link { display: flex; flex-direction: column; gap: 10px; width: min(520px, calc(88 * var(--vw))); }
+.link { display: flex; flex-direction: column; gap: 10px; }
 .link label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--aifred-text-secondary); }
 input { background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 4px 10px; font: inherit; }
 button { padding: 4px 10px; }

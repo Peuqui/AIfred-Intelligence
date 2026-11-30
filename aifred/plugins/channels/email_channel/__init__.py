@@ -24,7 +24,7 @@ from .config import (
     EMAIL_READONLY_IMAP_HOST_DEFAULT,
     EMAIL_SENT_FOLDER_DEFAULT,
 )
-from ....lib.plugin_base import BaseChannel, CredentialField
+from ....lib.plugin_base import PORT_NUMBER, BaseChannel, CredentialField
 from ....lib.logging_utils import log_message
 
 if TYPE_CHECKING:
@@ -138,6 +138,7 @@ class EmailChannel(BaseChannel):
                 env_key="EMAIL_IMAP_PORT",
                 label_key="email_cred_imap_port",
                 default=EMAIL_IMAP_PORT_DEFAULT,
+                number=PORT_NUMBER,
                 group="imap",
                 width_ratio=1,
             ),
@@ -152,6 +153,7 @@ class EmailChannel(BaseChannel):
                 env_key="EMAIL_SMTP_PORT",
                 label_key="email_cred_smtp_port",
                 default="587",
+                number=PORT_NUMBER,
                 group="smtp",
                 width_ratio=1,
             ),
@@ -191,6 +193,7 @@ class EmailChannel(BaseChannel):
                 env_key="EMAIL_READONLY_IMAP_PORT",
                 label_key="email_cred_readonly_imap_port",
                 default=EMAIL_IMAP_PORT_DEFAULT,
+                number=PORT_NUMBER,
                 group="imap_readonly",
                 width_ratio=1,
             ),

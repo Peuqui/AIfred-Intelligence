@@ -81,7 +81,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <ModalDialog @close="emit('close')">
+  <ModalDialog size="wide" @close="emit('close')">
     <form class="job" @submit.prevent="save">
       <strong class="title"><Clock :size="16" /> {{ job ? job.name : t("scheduler_new_job") }}</strong>
       <label>{{ t("agent_editor_name") }}<input v-model="form.name" required /></label>
@@ -189,7 +189,7 @@ async function save(): Promise<void> {
 </template>
 
 <style scoped>
-.job { width: min(820px, calc(88 * var(--vw))); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.job { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .title, .notice, .wide { grid-column: 1 / -1; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--aifred-text-secondary); }
 label.check { flex-direction: row; align-items: center; margin-top: 6px; }

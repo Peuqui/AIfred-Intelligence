@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from ....lib.logging_utils import log_exception
@@ -18,6 +19,8 @@ from ._shared import (
     _DEFAULT_PATH,
     _DEFAULT_PORT,
     _REJECT_LOG_INTERVAL_SEC,
+    DeviceConnection,
+    _device_connections,
     _devices,
     _pending_wake,
     _pipeline_tasks,
@@ -102,6 +105,7 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
                         f"Error closing WebSocket for {room}: {e}", "warning",
                     )
             _devices.clear()
+            _device_connections.clear()
             # Cancel all long-lived per-room alert workers so they don't
             # survive the server (each is a `while True` on queue.get()).
             for worker in alert_queue._alert_workers.values():
@@ -203,6 +207,7 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
                                     "warning",
                                 )
                         _devices[room] = ws
+                        _device_connections[room] = DeviceConnection(str(request.remote), datetime.now().astimezone())
                         self.channel_log(f"FreeEcho.2 registered: room={room}")
                     if room is None:
                         self.channel_log(
@@ -264,6 +269,7 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
                 # owns the slot (a takeover by a newer connection must not clobber it).
                 if _devices.get(room) is ws:
                     del _devices[room]
+                    _device_connections.pop(room, None)
                     # Cancel the long-lived alert worker (a `while True` blocked on
                     # queue.get() that is otherwise never stopped → one leaked task
                     # per room). It respawns on the next enqueue_alert if needed.

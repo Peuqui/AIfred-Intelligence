@@ -3,6 +3,7 @@ OAuth connection (lib/plugin_admin.py). A password never comes back: the form sa
 
 import asyncio
 from dataclasses import asdict
+from typing import TYPE_CHECKING
 
 from fastapi import Query, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,6 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..logging_utils import log_message
 from .app import api_app
 from .schemas import ChoiceOption
+
+if TYPE_CHECKING:
+    from ..plugin_admin import StatusView
 
 
 class ToolPluginRow(BaseModel):
@@ -57,6 +61,12 @@ class FormOption(BaseModel):
     label: str
 
 
+class FormNumber(BaseModel):
+    minimum: float
+    maximum: float | None = Field(description="No upper bound when null")
+    integer: bool
+
+
 class FormField(BaseModel):
     key: str
     label: str
@@ -68,6 +78,7 @@ class FormField(BaseModel):
     options: list[FormOption]
     value: str
     is_set: bool
+    number: FormNumber | None = Field(description="Set for a number field: a number input within these bounds")
 
 
 TableRow = dict[str, str | int | float]
@@ -88,11 +99,27 @@ class FormTable(BaseModel):
     rows: list[TableRow] = Field(description="One object per row, by column key")
 
 
+class FormStatusColumn(BaseModel):
+    key: str
+    label: str
+    is_time: bool = Field(description="The cell is an ISO time stamp, shown in the viewer's local time")
+
+
+class FormStatus(BaseModel):
+    key: str
+    label: str
+    hint: str = Field(description="What the list shows, as text (not a tooltip)")
+    empty: str = Field(description="The text for no rows")
+    columns: list[FormStatusColumn]
+    rows: list[dict[str, str | bool]] = Field(description="One object per row, by column key; a bool is shown as yes or no")
+
+
 class PluginForm(BaseModel):
     plugin: str
     title: str
     fields: list[FormField]
     tables: list[FormTable]
+    status: list[FormStatus] = Field(description="Read-only lists of what the plugin knows at run time (read again: GET status)")
     oauth_provider: str
     connected: bool
     rights_missing: bool = Field(description="Connected, but a service switched on since needs a new consent")
@@ -120,6 +147,17 @@ def _overview() -> PluginOverview:
     )
 
 
+def _status(name: str) -> list[FormStatus]:
+    from ..plugin_admin import status
+    from ..prompt_loader import get_language
+
+    return _status_models(status(name, get_language()))
+
+
+def _status_models(described: "list[StatusView]") -> list[FormStatus]:
+    return [FormStatus(**asdict(table)) for table in described]
+
+
 def _form(name: str) -> PluginForm:
     from ..plugin_admin import form
     from ..prompt_loader import get_language
@@ -128,7 +166,8 @@ def _form(name: str) -> PluginForm:
     fields = [FormField(**{**asdict(field), "options": [FormOption(value=value, label=label) for value, label in field.options]})
               for field in described.fields]
     tables = [FormTable(**asdict(table)) for table in described.tables]
-    return PluginForm(plugin=described.plugin, title=described.title, fields=fields, tables=tables, oauth_provider=described.oauth_provider,
+    return PluginForm(plugin=described.plugin, title=described.title, fields=fields, tables=tables, status=_status_models(described.status),
+                      oauth_provider=described.oauth_provider,
                       connected=described.connected, rights_missing=described.rights_missing)
 
 
@@ -163,6 +202,13 @@ async def plugins_channel_change(name: str, change: ChannelChange) -> PluginOver
 async def plugins_form(name: str) -> PluginForm:
     """The plugin's settings form in the UI language; 404 for a plugin without one."""
     return await asyncio.to_thread(_form, name)
+
+
+@api_app.get("/plugins/{name}/status", response_model=list[FormStatus], tags=["Plugins"])
+async def plugins_status(name: str) -> list[FormStatus]:
+    """The plugin's read-only status lists as they are now (the pucks connected right now …), for the form's refresh
+    button; 404 for a plugin without a settings form."""
+    return await asyncio.to_thread(_status, name)
 
 
 @api_app.put("/plugins/{name}/form", response_model=PluginForm, tags=["Plugins"])

@@ -86,7 +86,7 @@ const canSave = computed(() => Boolean(session.value?.captures.length) && (props
 </script>
 
 <template>
-  <ModalDialog @close="cancel">
+  <ModalDialog size="medium" @close="cancel">
     <div class="enroll">
       <header>
         <strong>{{ t("multipose_title") }}</strong>
@@ -120,7 +120,7 @@ const canSave = computed(() => Boolean(session.value?.captures.length) && (props
 </template>
 
 <style scoped>
-.enroll { display: flex; flex-direction: column; gap: 10px; width: min(720px, calc(90 * var(--vw))); }
+.enroll { display: flex; flex-direction: column; gap: 10px; }
 header { display: flex; align-items: baseline; gap: 10px; }
 .who { color: var(--aifred-text-secondary); }
 .line { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }

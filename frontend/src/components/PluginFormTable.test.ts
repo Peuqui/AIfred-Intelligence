@@ -14,7 +14,7 @@ const { default: PluginForm } = await import("./PluginForm.vue");
 const { ApiError } = await import("../api/client");
 
 const form = (rows: Record<string, string | number>[]) => ({
-  plugin: "freeecho2", title: "FreeEcho.2", fields: [], oauth_provider: "", connected: false, rights_missing: false,
+  plugin: "freeecho2", title: "FreeEcho.2", fields: [], status: [], oauth_provider: "", connected: false, rights_missing: false,
   tables: [{
     key: "voice_routes", label: "Sprach-Weichen", hint: "Was eine Weiche ist.", rows,
     columns: [

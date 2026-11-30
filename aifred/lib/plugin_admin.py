@@ -8,12 +8,16 @@ stored one. Field texts come from the plugin's own i18n.json, the page's frame f
 
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 from typing import Any
 
+from .formatting import format_number
 from .plugin_base import (
     CredentialField,
+    NumberRange,
+    StatusTable,
     TableSetting,
     load_plugin_i18n,
     plugin_description,
@@ -221,6 +225,7 @@ class FormField:
     options: list[tuple[str, str]]    # (value, label) of a dropdown
     value: str
     is_set: bool
+    number: NumberRange | None        # a number input with these bounds
 
 
 @dataclass(frozen=True)
@@ -243,11 +248,32 @@ class TableView:
 
 
 @dataclass(frozen=True)
+class StatusColumnView:
+    key: str
+    label: str
+    is_time: bool
+
+
+@dataclass(frozen=True)
+class StatusView:
+    """A plugin's read-only status list (``StatusTable``) as the form shows it: heading, visible explanation, the text
+    for no rows, columns, rows."""
+
+    key: str
+    label: str
+    hint: str
+    empty: str
+    columns: list[StatusColumnView]
+    rows: list[dict[str, str | bool]]
+
+
+@dataclass(frozen=True)
 class Form:
     plugin: str
     title: str
     fields: list[FormField]
     tables: list[TableView]
+    status: list[StatusView]
     oauth_provider: str
     connected: bool                   # connected with the rights the settings need
     rights_missing: bool              # connected, but a service switched on since needs a new consent
@@ -289,6 +315,23 @@ def _table_views(plugin: Any, lang: str) -> list[TableView]:
     ]
 
 
+def status(name: str, lang: str) -> list[StatusView]:
+    """The plugin's read-only status lists as they are right now (the form shows them and refreshes them on its own)."""
+    plugin, _fields, _is_channel = _plugin(name)
+    tables: list[StatusTable] = list(getattr(plugin, "status_tables", None) or [])
+    return [
+        StatusView(
+            key=table.key, label=translated_key(table.label_key, plugin, lang) or table.label_key,
+            hint=translated_key(f"{table.label_key}_hint", plugin, lang) or "",
+            empty=translated_key(f"{table.label_key}_empty", plugin, lang) or "",
+            columns=[StatusColumnView(column.key, translated_key(column.label_key, plugin, lang) or column.label_key, column.is_time)
+                     for column in table.columns],
+            rows=table.rows(),
+        )
+        for table in tables
+    ]
+
+
 def form(name: str, lang: str) -> Form:
     from .i18n import t
     from .oauth import oauth_broker
@@ -303,15 +346,40 @@ def form(name: str, lang: str) -> Form:
             tooltip=translated_key(f"{field.label_key}_tooltip", plugin, lang) or "", placeholder=field.placeholder,
             password=field.is_password, group=field.group, width=field.width_ratio,
             options=translated_options(field, plugin, lang), value="" if field.is_password else value,
-            is_set=bool(os.environ.get(field.env_key)),
+            is_set=bool(os.environ.get(field.env_key)), number=field.number,
         ))
     provider = getattr(plugin, "oauth_provider", None) or ""
     connected = bool(provider) and _oauth_current(plugin)
     return Form(
         plugin=name, title=f"{plugin_display_name(plugin, lang)} — {t('cred_title_suffix', lang=lang)}",
-        fields=described, tables=_table_views(plugin, lang), oauth_provider=provider, connected=connected,
+        fields=described, tables=_table_views(plugin, lang), status=status(name, lang), oauth_provider=provider, connected=connected,
         rights_missing=bool(provider) and oauth_broker.is_connected(provider) and not connected,
     )
+
+
+def _bound(value: float) -> str:
+    return format_number(value, 0 if value == int(value) else 2)
+
+
+def _check_number(field: CredentialField, label: str, value: str) -> None:
+    """A numeric field takes a number within its bounds, or nothing (empty: the plugin's default). ``Invalid`` names the
+    field by its label and the value as typed."""
+    rule = field.number
+    if rule is None or not value:
+        return
+    try:
+        number = float(value)
+    except ValueError:
+        number = math.nan
+    if not math.isfinite(number):
+        raise Invalid("field_number_invalid", field=label, value=value)
+    if rule.integer and number != int(number):
+        raise Invalid("field_number_not_integer", field=label, value=value)
+    if rule.maximum is None:
+        if number < rule.minimum:
+            raise Invalid("field_number_minimum", field=label, value=value, minimum=_bound(rule.minimum))
+    elif not rule.minimum <= number <= rule.maximum:
+        raise Invalid("field_number_range", field=label, value=value, minimum=_bound(rule.minimum), maximum=_bound(rule.maximum))
 
 
 def _save_tables(plugin: Any, tables: dict[str, list[dict[str, str | int | float]]]) -> None:
@@ -332,7 +400,8 @@ async def save_form(name: str, values: dict[str, str], tables: dict[str, list[di
     """Store the form: secrets in .env (and the environment), the rest in the plugin's settings.json; an empty
     password keeps the stored one. A channel takes the values and is switched on with its listener. The tables
     come first: a row the plugin refuses stops the save before anything else is written. ``Missing`` for no such
-    form, ``Invalid`` for a field it does not have, an option it does not offer or a table row the plugin refuses."""
+    form, ``Invalid`` for a field it does not have, an option it does not offer, a number outside its bounds or a table row the
+    plugin refuses."""
     from dotenv import set_key
 
     from .config import PROJECT_ROOT
@@ -346,6 +415,7 @@ async def save_form(name: str, values: dict[str, str], tables: dict[str, list[di
         offered = [option for option, _label in by_key[key].options or []]
         if offered and value not in offered:
             raise Invalid("unknown_option", field=key, value=value)
+        _check_number(by_key[key], translated_key(by_key[key].label_key, plugin, _lang()) or by_key[key].label_key, value)
     _save_tables(plugin, tables or {})
     env_path = str(PROJECT_ROOT / ".env")
     stored = _stored_settings(plugin, is_channel)

@@ -316,6 +316,10 @@ In `send_reply()`, call `self.format_outbound(outbound.text)` and pass the appro
 
 **Tables:** a plugin that keeps a list of rows in a file of its own (not in `settings.json`) offers it as a table in its settings form through a `table_settings` property (`TableSetting` with `TableColumn`s from `plugin_base`). `load` returns the rows (one dict per row, by column key), `save` validates them, raises `Invalid` with the reason and writes the file; the form sends the tables with Save, and a refused row shows its reason and writes nothing else. `<label_key>` heads the table and `<label_key>_hint` explains it as visible text; both and the column headings come from the plugin's `i18n.json`. Example: the voice routes of the FreeEcho.2 channel (`voice_routes.py`).
 
+**Number fields:** `CredentialField(number=NumberRange(minimum, maximum, integer=...))` makes a field a number field (`PORT_NUMBER` for a TCP port): the form shows it as `<input type="number">` with these bounds, and `save_form` refuses a value outside them (or no number at all) with 422 naming the field, before anything is written. Empty stays allowed (the plugin's default).
+
+**Status lists:** what a plugin knows only at run time (the pucks connected right now) it reports through a `status_tables` property (`StatusTable` with `StatusColumn`s): `rows` returns the rows, `<label_key>` is the heading, `<label_key>_hint` the explanation and `<label_key>_empty` the text for no rows. The form shows the list read-only with a refresh button (`GET /plugins/{name}/status`); a cell is a string, a bool (yes/no) or, with `is_time=True`, an ISO time stamp shown in the viewer's local time. Example: "Connected pucks" of the FreeEcho.2 channel.
+
 ## Plugin i18n
 
 Every plugin, tool and channel alike, carries its own user-facing texts in its own `i18n.json`. Two keys are **required**, each in DE and EN:

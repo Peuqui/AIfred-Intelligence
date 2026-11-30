@@ -23,7 +23,7 @@ const BODIES: Record<HelpTopic, Component> = {
 </script>
 
 <template>
-  <ModalDialog @close="emit('close')">
+  <ModalDialog size="medium" @close="emit('close')">
     <div class="help">
       <header class="head">
         <strong><Lightbulb :size="16" /> {{ HELP_TOPICS[current].title() }}</strong>
@@ -36,7 +36,7 @@ const BODIES: Record<HelpTopic, Component> = {
 </template>
 
 <style scoped>
-.help { display: flex; flex-direction: column; gap: 14px; width: min(680px, calc(90 * var(--vw))); line-height: 1.5; }
+.help { display: flex; flex-direction: column; gap: 14px; line-height: 1.5; }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 1.05rem; }
 .head strong { color: var(--aifred-accent-gold); --icon-own: currentColor; }
 .close { background: none; border: none; color: inherit; font-size: 1.3rem; cursor: pointer; }

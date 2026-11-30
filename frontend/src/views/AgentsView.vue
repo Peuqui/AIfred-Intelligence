@@ -5,7 +5,7 @@
 // its quick choices (model, persona, reasoning, thinking, speed: the row of the quick-choice modal). ✏️ opens
 // the editor (persona, prompt texts, rights); ＋ makes a new agent from the template.
 import { computed, onMounted, ref } from "vue";
-import { Bot, Cloud, Import, NotebookPen, Package, Pencil, Trash2, TriangleAlert } from "lucide-vue-next";
+import { Cloud, Import, NotebookPen, Package, Pencil, Trash2, TriangleAlert } from "lucide-vue-next";
 import { RouterLink } from "vue-router";
 import type { AgentCard, SystemAgentCard } from "../api/types";
 import AgentBundles from "../components/AgentBundles.vue";
@@ -54,7 +54,6 @@ async function confirmDelete(): Promise<void> {
 <template>
   <main class="agents">
     <header class="bar page-head">
-      <h2><Bot :size="16" /> {{ t("nav_agents") }}</h2>
       <HelpButton topic="thinking" />
       <button :title="t('agent_editor_export_tooltip')" @click="bundles = 'export'"><Package :size="16" /></button>
       <button :title="t('agent_editor_import_tooltip')" @click="bundles = 'import'"><Import :size="16" /></button>
@@ -139,7 +138,6 @@ async function confirmDelete(): Promise<void> {
 
 <style scoped>
 .agents { padding: 4px 0 12px; display: flex; flex-direction: column; gap: 12px; }
-h2 { margin: 0; font-size: 1rem; }
 h3 { margin: 8px 0 0; font-size: 0.95rem; }
 .system-hint { margin: 0; font-size: 0.85rem; color: var(--aifred-text-secondary); }
 .bar { display: flex; flex-direction: row; align-items: center; gap: 14px; }

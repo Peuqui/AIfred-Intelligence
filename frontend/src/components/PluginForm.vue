@@ -4,12 +4,14 @@
 // sign-in page opens in a new tab, the form then asks every few seconds whether the connection has come.
 // A plugin's table setting (several rows kept in a file of the plugin's own) is a table below the fields: rows can be
 // added, edited and deleted, and Save sends them with the values; the plugin refuses a wrong row with the reason,
-// which stays on the form.
-import { CircleCheck, Lightbulb, TriangleAlert } from "lucide-vue-next";
+// which stays on the form. A plugin's read-only status list (the pucks connected now) shows above the buttons and is read
+// again by its refresh button. A field that is no credential tells the browser not to fill it (autocomplete off; a
+// secret: new-password), or its password manager writes the login's user name into the first text field before it.
+import { CircleCheck, Lightbulb, RefreshCw, TriangleAlert } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ApiError, api } from "../api/client";
 import type { PluginForm } from "../api/types";
-import { t } from "../i18n";
+import { language, t } from "../i18n";
 import ModalDialog from "./ModalDialog.vue";
 
 const props = defineProps<{ plugin: string }>();
@@ -22,6 +24,7 @@ const form = ref<PluginForm | null>(null);
 type TableRow = Record<string, string | number>;
 const values = reactive<Record<string, string>>({});
 const tableRows = reactive<Record<string, TableRow[]>>({});
+const status = ref<PluginForm["status"]>([]);
 const notice = ref("");
 const busy = ref(false);
 const link = ref("");
@@ -51,6 +54,7 @@ async function call<T>(work: () => Promise<T>): Promise<T | null> {
 async function load(described: PluginForm | null): Promise<void> {
   if (!described) return;
   form.value = described;
+  status.value = described.status;
   for (const field of described.fields) values[field.key] = field.value;
   for (const table of described.tables) tableRows[table.key] = table.rows.map((row) => ({ ...row }));
   link.value = "";
@@ -61,6 +65,22 @@ async function load(described: PluginForm | null): Promise<void> {
 }
 onMounted(async () => load(await call(() => api<PluginForm>(`plugins/${props.plugin}/form`))));
 onBeforeUnmount(() => window.clearInterval(poll));
+
+async function refreshStatus(): Promise<void> {
+  const fresh = await call(() => api<PluginForm["status"]>(`plugins/${props.plugin}/status`));
+  if (fresh) status.value = fresh;
+}
+
+function cell(column: PluginForm["status"][number]["columns"][number], value: string | boolean | undefined): string {
+  if (typeof value === "boolean") return t(value ? "plugin_status_yes" : "plugin_status_no");
+  if (column.is_time) return new Date(value ?? "").toLocaleString(language.value);
+  return value ?? "";
+}
+
+function inputType(field: PluginForm["fields"][number]): string {
+  if (field.password) return "password";
+  return field.number ? "number" : "text";
+}
 
 function addRow(table: PluginForm["tables"][number]): void {
   tableRows[table.key]?.push(Object.fromEntries(table.columns.map((column) => [column.key, ""])));
@@ -98,7 +118,7 @@ async function disconnect(): Promise<void> {
 </script>
 
 <template>
-  <ModalDialog @close="emit('close')">
+  <ModalDialog size="wide" @close="emit('close')">
     <header class="head">
       <strong>{{ form?.title ?? plugin }}</strong>
       <button class="icon" :title="t('dialog_close')" @click="emit('close')">×</button>
@@ -111,12 +131,17 @@ async function disconnect(): Promise<void> {
           <select v-if="field.options.length" v-model="values[field.key]">
             <option v-for="option in field.options" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
+          <!-- :value and @input, not v-model: a number input would hand the value over as a number, the form sends text. -->
           <input
             v-else
-            v-model="values[field.key]"
-            :type="field.password ? 'password' : 'text'"
+            :value="values[field.key]"
+            :type="inputType(field)"
+            :min="field.number?.minimum"
+            :max="field.number?.maximum ?? undefined"
+            :step="field.number ? (field.number.integer ? 1 : 'any') : undefined"
             :placeholder="field.password && field.is_set ? t('plugin_password_stored') : field.placeholder"
-            autocomplete="off"
+            :autocomplete="field.password ? 'new-password' : 'off'"
+            @input="values[field.key] = ($event.target as HTMLInputElement).value"
           />
         </label>
       </div>
@@ -144,6 +169,22 @@ async function disconnect(): Promise<void> {
         </div>
         <div><button @click="addRow(table)">{{ t("plugin_table_add") }}</button></div>
       </section>
+      <section v-for="list in status" :key="list.key" class="status">
+        <div class="status-head">
+          <strong>{{ list.label }}</strong>
+          <button :title="t('plugin_status_refresh')" @click="refreshStatus"><RefreshCw :size="14" /> {{ t("plugin_status_refresh") }}</button>
+        </div>
+        <p class="hint">{{ list.hint }}</p>
+        <p v-if="!list.rows.length" class="hint">{{ list.empty }}</p>
+        <div v-else class="status-scroll">
+          <table>
+            <thead><tr><th v-for="column in list.columns" :key="column.key">{{ column.label }}</th></tr></thead>
+            <tbody>
+              <tr v-for="(row, index) in list.rows" :key="index"><td v-for="column in list.columns" :key="column.key">{{ cell(column, row[column.key]) }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
       <div v-if="form.oauth_provider" class="oauth">
         <template v-if="form.connected">
           <span class="ok"><CircleCheck :size="16" /> {{ t("oauth_connect_connected") }}</span>
@@ -167,16 +208,18 @@ async function disconnect(): Promise<void> {
 </template>
 
 <style scoped>
-.head { display: flex; align-items: center; gap: 10px; min-width: min(560px, calc(88 * var(--vw))); }
+.head { display: flex; align-items: center; gap: 10px; }
 .head strong { flex: 1; color: var(--aifred-primary); }
 .icon { background: none; border: none; color: inherit; font-size: 1.3rem; cursor: pointer; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .field { display: flex; flex-direction: column; gap: 3px; min-width: 160px; font-size: 0.85rem; }
 .label { color: var(--aifred-text-secondary); }
 input, select { background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 0.85rem; }
+/* A number needs no more than its digits; the text fields take the row. */
+input[type="number"] { max-width: 12rem; }
 button { padding: 4px 8px; font-size: 0.85rem; }
 button.primary { font-weight: 600; }
-.table { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; min-width: min(820px, calc(88 * var(--vw))); }
+.table { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
 .table > strong { color: var(--aifred-primary); }
 .grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) 8rem; gap: 6px; align-items: end; }
 .head-row { align-items: start; }
@@ -189,6 +232,13 @@ button.primary { font-weight: 600; }
   .grid { grid-template-columns: 1fr; }
   .cell-label { display: inline; }
 }
+.status { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
+.status-head { display: flex; align-items: center; gap: 10px; }
+.status-head strong { color: var(--aifred-primary); margin-right: auto; }
+.status-scroll { overflow-x: auto; }
+.status table { border-collapse: collapse; }
+.status th { text-align: left; color: var(--aifred-text-secondary); font-weight: normal; }
+.status th, .status td { padding: 2px 14px 2px 0; white-space: nowrap; }
 .oauth { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.85rem; }
 .connect { color: var(--aifred-primary); font-weight: 600; }
 .ok { color: var(--aifred-accent-success); --icon-own: currentColor; }

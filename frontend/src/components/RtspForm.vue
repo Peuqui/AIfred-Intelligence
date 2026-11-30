@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A network camera's connection: new (with its name) or changed (the name stays, it is the base of the source id).
 // User and password are never shown; left empty when changing, the stored ones stay. Fields the form does not
-// show stay in the camera's entry (the server merges).
+// show stay in the camera's entry (the server merges). Every field tells the browser not to fill it (autocomplete): its
+// password manager would write the login's user name into the field before the password.
 import { Trash2, TriangleAlert } from "lucide-vue-next";
 import { reactive, ref } from "vue";
 import { ApiError, api } from "../api/client";
@@ -63,21 +64,21 @@ const optional = (event: Event): number | null => ((event.target as HTMLInputEle
   <form class="rtsp" @submit.prevent="save">
     <strong>{{ t(camera ? "vision_rtsp_form_edit_header" : "vision_rtsp_form_new_header") }}</strong>
     <div class="grid">
-      <label v-if="!camera">{{ t("vision_rtsp_field_name") }}<input v-model="form.name" required /></label>
-      <label>{{ t("vision_rtsp_field_host") }}<input v-model="form.host" required /></label>
-      <label>{{ t("vision_rtsp_field_port") }}<input v-model.number="form.port" type="number" min="1" max="65535" /></label>
-      <label>{{ t("vision_rtsp_field_path") }}<input v-model="form.path" /></label>
+      <label v-if="!camera">{{ t("vision_rtsp_field_name") }}<input autocomplete="off" v-model="form.name" required /></label>
+      <label>{{ t("vision_rtsp_field_host") }}<input autocomplete="off" v-model="form.host" required /></label>
+      <label>{{ t("vision_rtsp_field_port") }}<input autocomplete="off" v-model.number="form.port" type="number" min="1" max="65535" /></label>
+      <label>{{ t("vision_rtsp_field_path") }}<input autocomplete="off" v-model="form.path" /></label>
       <label>{{ t("vision_rtsp_field_profile") }}
         <select v-model="form.profile"><option v-for="profile in profiles" :key="profile" :value="profile">{{ profile }}</option></select>
       </label>
-      <label>{{ t("vision_rtsp_field_cred") }}<input v-model="form.cred" pattern="[a-z0-9_]*" /></label>
+      <label>{{ t("vision_rtsp_field_cred") }}<input autocomplete="off" v-model="form.cred" pattern="[a-z0-9_]*" /></label>
       <label>{{ t("vision_rtsp_field_user") }}<input v-model="form.user" autocomplete="off" :placeholder="camera?.user_set ? '••••' : ''" /></label>
       <label>{{ t("vision_rtsp_field_password") }}<input v-model="form.password" type="password" autocomplete="new-password" :placeholder="camera?.password_set ? '••••' : ''" /></label>
       <template v-if="form.profile === 'ai_camera'">
-        <label>{{ t("vision_rtsp_field_apiport") }}<input v-model.number="form.api_port" type="number" min="1" max="65535" /></label>
-        <label>{{ t("vision_rtsp_field_facechannel") }}<input :value="form.face_channel ?? ''" type="number" min="0" max="15" @input="form.face_channel = optional($event)" /></label>
-        <label>{{ t("vision_rtsp_field_snapchannel") }}<input :value="form.snap_channel ?? ''" type="number" min="0" max="15" @input="form.snap_channel = optional($event)" /></label>
-        <label>{{ t("vision_rtsp_field_onvifport") }}<input :value="form.onvif_port ?? ''" type="number" min="1" max="65535" @input="form.onvif_port = optional($event)" /></label>
+        <label>{{ t("vision_rtsp_field_apiport") }}<input autocomplete="off" v-model.number="form.api_port" type="number" min="1" max="65535" /></label>
+        <label>{{ t("vision_rtsp_field_facechannel") }}<input autocomplete="off" :value="form.face_channel ?? ''" type="number" min="0" max="15" @input="form.face_channel = optional($event)" /></label>
+        <label>{{ t("vision_rtsp_field_snapchannel") }}<input autocomplete="off" :value="form.snap_channel ?? ''" type="number" min="0" max="15" @input="form.snap_channel = optional($event)" /></label>
+        <label>{{ t("vision_rtsp_field_onvifport") }}<input autocomplete="off" :value="form.onvif_port ?? ''" type="number" min="1" max="65535" @input="form.onvif_port = optional($event)" /></label>
       </template>
       <label class="check"><input v-model="form.ptz" type="checkbox" /> {{ t("vision_rtsp_field_ptz") }}</label>
     </div>

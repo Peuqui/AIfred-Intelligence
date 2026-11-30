@@ -19,7 +19,7 @@ const vision = computed(() => store.choices?.agents.find((row) => row.id === "vi
 </script>
 
 <template>
-  <ModalDialog @close="emit('close')">
+  <ModalDialog size="medium" @close="emit('close')">
     <header class="head">
       <strong><SlidersHorizontal :size="16" /> {{ t("agent_choices_title") }}</strong>
       <HelpButton topic="thinking" />
@@ -69,7 +69,6 @@ const vision = computed(() => store.choices?.agents.find((row) => row.id === "vi
 .head { display: flex; align-items: center; gap: 12px; }
 .head strong { margin-right: auto; }
 .close { background: none; border: none; color: inherit; font-size: 1.3rem; cursor: pointer; }
-.rows { width: min(720px, calc(88 * var(--vw))); }
 .notice { margin: 0; color: var(--aifred-accent-amber); --icon-own: currentColor; }
 .loading { color: var(--aifred-text-muted); }
 </style>

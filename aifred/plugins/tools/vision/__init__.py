@@ -31,7 +31,7 @@ from ....lib.frame_sources import (
     rescan as rescan_sources,
 )
 from ....lib.function_calling import Tool
-from ....lib.plugin_base import BackgroundPart, CredentialField, PluginContext, load_tool_description, load_tool_parameters
+from ....lib.plugin_base import BackgroundPart, CredentialField, NumberRange, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA
 from ....lib.vision_analyzer import (
     DEFAULT_KEEP_ALIVE,
@@ -42,6 +42,7 @@ from ....lib.vigilantia import vision_mode
 from ....lib.vision_cleanup import (
     DEFAULT_RETENTION_DAYS,
     GC_FORM_KEYS,
+    RETENTION_DAYS_RANGE,
     RETENTION_FORM_KEY,
     SWITCH_VALUES,
     cleanup_form_values,
@@ -156,7 +157,7 @@ class VisionPlugin:
         switch_options = [(value, f"vision_cleanup_switch_{value}") for value in SWITCH_VALUES]
         return [
             CredentialField(env_key=RETENTION_FORM_KEY, label_key="vision_cred_retention_days",
-                            default=str(DEFAULT_RETENTION_DAYS)),
+                            default=str(DEFAULT_RETENTION_DAYS), number=NumberRange(*RETENTION_DAYS_RANGE, integer=True)),
             CredentialField(env_key=GC_FORM_KEYS["gc_prune"], label_key="vision_cred_gc_prune",
                             default=SWITCH_VALUES[0], options=switch_options),
             CredentialField(env_key=GC_FORM_KEYS["gc_describe"], label_key="vision_cred_gc_describe",

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The shell: the login, then the top bar (the pages behind ☰, as under Reflex) and the page itself. The chat
 // page stays alive while another page shows (its session and event stream go on).
-import { Bot, Clock, Eye, Feather, Folder, LogOut, Menu, MessageSquare, NotebookPen, Settings, Wrench } from "lucide-vue-next";
-import { type Component, computed, onMounted, ref, watch, watchEffect } from "vue";
+import { LogOut, Menu, MessageSquare } from "lucide-vue-next";
+import { computed, onMounted, ref, watch, watchEffect } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import { UPDATE_CHECK_MS, api, checkForUpdate } from "./api/client";
 import PluginGate from "./components/PluginGate.vue";
@@ -10,7 +10,6 @@ import FileViewer from "./components/FileViewer.vue";
 import HubNoticeToast from "./components/HubNoticeToast.vue";
 import LoginForm from "./components/LoginForm.vue";
 import ServiceStatusBar from "./components/ServiceStatusBar.vue";
-import TtsIcon from "./components/TtsIcon.vue";
 import UpdateNotice from "./components/UpdateNotice.vue";
 import { loadLanguage, t } from "./i18n";
 import { useAuth } from "./stores/auth";
@@ -18,6 +17,7 @@ import { useChat } from "./stores/chat";
 import { usePlugins } from "./stores/plugins";
 import { useSettings } from "./stores/settings";
 import { type ZoomName, chatZoom, consoleZoom, pinQuestion, resetZooms, sessionListZoom, uiZoom, zoomBounds, zoomBy } from "./lib/devicePrefs";
+import { CHAT_COLOR, entryOfPath, menuEntries } from "./lib/menuEntries";
 import { useSessionsColumn } from "./lib/sessionsColumn";
 import hatIcon from "../../assets/AIfred-Zylinder.png";
 
@@ -33,23 +33,9 @@ const sessionsColumn = useSessionsColumn().shown;
 const wide = computed(() => sessionsColumn.value && ["/", "/documents"].includes(route.path));
 const menuOpen = ref(false);
 
-// The sizes the menu offers (the chat's own is above the chat).
-// The menu's pages, each its icon in a colour of its own from the palette (theme.py), as the coloured emojis
-// before them were; the audio page's speaker keeps the TTS suite's own colours.
-// The chat is amber, here and in the way back to it in the header.
-const CHAT_COLOR = "var(--aifred-accent-amber)";
-const menuEntries: { to: string; icon: Component; label: string; color?: string }[] = [
-  { to: "/", icon: MessageSquare, label: "nav_chat", color: CHAT_COLOR },
-  { to: "/agents", icon: Bot, label: "nav_agents", color: "var(--aifred-user-name)" },
-  { to: "/documents", icon: Folder, label: "doc_manager_title", color: "var(--aifred-accent-blue)" },
-  { to: "/vision", icon: Eye, label: "nav_vision", color: "var(--aifred-accent-purple)" },
-  { to: "/memory", icon: NotebookPen, label: "nav_memory", color: "var(--aifred-accent-success)" },
-  { to: "/jobs", icon: Clock, label: "nav_jobs", color: "var(--aifred-primary)" },
-  { to: "/audio", icon: TtsIcon, label: "nav_audio" },
-  { to: "/maintenance", icon: Wrench, label: "nav_maintenance", color: "var(--aifred-accent-cyan)" },
-  { to: "/settings", icon: Settings, label: "settings", color: "var(--aifred-accent-gold)" },
-  { to: "/auctor", icon: Feather, label: "nav_auctor", color: "var(--aifred-accent-purple)" },
-];
+// The chat has its own header (the session's title above the history): only the other pages get the heading naming
+// them, and the page keeps the room on the phone.
+const pageEntry = computed(() => (route.path === "/" ? undefined : entryOfPath(route.path)));
 // A page of a plugin (the route's meta `plugin`, router.ts) is in the menu only while the plugin is on.
 const shownEntries = computed(() =>
   menuEntries.filter((entry) => {
@@ -150,6 +136,7 @@ onMounted(async () => {
     <ServiceStatusBar />
     <div class="divider" role="separator" />
     <HubNoticeToast />
+    <h2 v-if="pageEntry" class="page-title"><component :is="pageEntry.icon" :size="18" :style="{ color: pageEntry.color }" /> {{ t(pageEntry.label) }}</h2>
     <RouterView v-slot="{ Component, route: shown }">
       <PluginGate v-if="shown.meta.plugin" :name="shown.meta.plugin">
         <component :is="Component" class="page" />
@@ -250,6 +237,7 @@ h1, h2, h3, input, textarea, select { color: var(--aifred-text-primary); }
 /* Only the exit sign, everywhere: the tooltip names it. */
 .logout { display: inline-flex; align-items: center; padding: 4px 6px; background: none; border: none; }
 .page { flex: 1; }
+.page-title { margin: 0 0 8px; font-size: 1.15rem; }
 /* A page that lays its content out in the rest of the window (the documents: list and preview scroll inside) needs the shell
    exactly as high as the window; the other pages grow with their content. */
 .app:has(> .documents) { height: 100dvh; min-height: 0; }

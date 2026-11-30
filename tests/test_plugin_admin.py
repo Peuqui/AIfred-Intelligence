@@ -18,7 +18,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from aifred.lib import browser_push, config, plugin_admin, plugin_background, plugin_registry, settings
-from aifred.lib.plugin_base import CredentialField, TableColumn, TableSetting
+from aifred.lib.plugin_base import CredentialField, NumberRange, StatusColumn, StatusTable, TableColumn, TableSetting
 from aifred.lib.user_error import Conflict, Invalid, Missing
 
 
@@ -48,12 +48,24 @@ class _Mail:
         CredentialField(env_key="MAIL_USER", label_key="Benutzer", is_secret=True),
         CredentialField(env_key="MAIL_PASSWORD", label_key="Passwort", is_password=True),
         CredentialField(env_key="MAIL_MODE", label_key="Modus", options=[("imap", "IMAP"), ("pop", "POP")]),
+        CredentialField(env_key="MAIL_PORT", label_key="Port", number=NumberRange(1, 65535, integer=True)),
+        CredentialField(env_key="MAIL_SIMILARITY", label_key="Ähnlichkeit", number=NumberRange(0, 1)),
+        CredentialField(env_key="MAIL_MINUTES", label_key="Minuten", number=NumberRange(0)),
     ]
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.applied: dict[str, str] = {}
         self.rows: list[dict[str, str | int | float]] = [{"name": "a", "limit": 1}]
+        self.connections: list[dict[str, str | bool]] = [{"host": "10.0.0.5", "since": "2026-11-30T20:15:00+01:00", "busy": False}]
+
+    @property
+    def status_tables(self) -> list[StatusTable]:
+        return [StatusTable(
+            key="connections", label_key="Verbindungen",
+            columns=[StatusColumn("host", "Rechner"), StatusColumn("since", "Seit", is_time=True), StatusColumn("busy", "Beschäftigt")],
+            rows=lambda: list(self.connections),
+        )]
 
     @property
     def table_settings(self) -> list[TableSetting]:
@@ -127,7 +139,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
 
     monkeypatch.setattr(plugin_registry, "enable_plugin", enable)
     monkeypatch.setattr(plugin_registry, "disable_plugin", disable)
-    for key in ("MAIL_USER", "MAIL_PASSWORD", "MAIL_MODE", "MAIL_ENABLED", "CHAT_ENABLED"):
+    for key in ("MAIL_USER", "MAIL_PASSWORD", "MAIL_MODE", "MAIL_PORT", "MAIL_SIMILARITY", "MAIL_MINUTES", "MAIL_ENABLED", "CHAT_ENABLED"):
         monkeypatch.setenv(key, "")      # recorded: whatever the code sets goes again after the test
         monkeypatch.delenv(key)
     yield {"hub": hub, "channels": channels, "off": switched_off, "env": tmp_path / ".env", "settings": settings_file}
@@ -175,7 +187,7 @@ def test_the_form_never_sends_a_password_and_an_empty_one_keeps_it(world: dict[s
     shown = {field.key: field for field in plugin_admin.form("mail", "de").fields}
     assert (shown["MAIL_USER"].value, shown["MAIL_PASSWORD"].value, shown["MAIL_PASSWORD"].is_set) == ("aifred", "", True)
     assert shown["MAIL_MODE"].value == "pop" and shown["MAIL_MODE"].options == [("imap", "IMAP"), ("pop", "POP")]
-    assert "MAIL_PASSWORD=" in world["env"].read_text() and json.loads((world["env"].parent / "mail.json").read_text()) == {"MAIL_MODE": "pop"}
+    assert "MAIL_PASSWORD=" in world["env"].read_text() and json.loads((world["env"].parent / "mail.json").read_text()) == {"MAIL_MODE": "pop", "MAIL_PORT": "", "MAIL_SIMILARITY": "", "MAIL_MINUTES": ""}
     asyncio.run(plugin_admin.save_form("mail", {"MAIL_USER": "aifred", "MAIL_PASSWORD": "", "MAIL_MODE": "imap"}))
     assert os.environ["MAIL_PASSWORD"] == "geheim" and world["channels"]["mail"].applied["MAIL_PASSWORD"] == "geheim"
     assert world["hub"].running == {"mail"} and os.environ["MAIL_ENABLED"] == "true"      # a saved channel is on
@@ -200,7 +212,7 @@ def test_the_page_lists_switches_and_fills_the_form(world: dict[str, Any]) -> No
         assert client.put("/plugins/tools/wetter", json={"enabled": True}).json()["tools"][1]["enabled"] is True
         assert client.patch("/plugins/channels/mail", json={"monitor": True}).status_code == 409
         saved = client.put("/plugins/mail/form", json={"values": {"MAIL_USER": "a", "MAIL_PASSWORD": "b", "MAIL_MODE": "imap"}}).json()
-        assert [field["value"] for field in saved["fields"]] == ["a", "", "imap"] and saved["fields"][1]["is_set"]
+        assert [field["value"] for field in saved["fields"]] == ["a", "", "imap", "", "", ""] and saved["fields"][1]["is_set"]
         assert client.get("/plugins/wetter/form").status_code == 404
 
 
@@ -247,3 +259,74 @@ def test_the_page_saves_a_table_and_says_why_a_row_is_refused(world: dict[str, A
         assert client.get("/plugins/mail/form").json()["tables"][0]["rows"] == [{"name": "x", "limit": 3}]
         refused = client.put("/plugins/mail/form", json={"values": values, "tables": {"things": [{"name": "", "limit": 3}]}})
         assert refused.status_code == 422 and "Name" in refused.json()["detail"]
+
+
+# ── A number field: refused with the reason, shown with its bounds ───────────────────────────────────────────────
+
+
+MAIL_VALUES = {"MAIL_USER": "aifred", "MAIL_PASSWORD": "geheim", "MAIL_MODE": "pop"}
+
+
+@pytest.mark.parametrize(("field", "value", "reason"), [
+    ("MAIL_PORT", "peuqui", "keine Zahl"),          # what the browser's autofill wrote into the port
+    ("MAIL_PORT", "nan", "keine Zahl"),
+    ("MAIL_PORT", "12.5", "keine ganze Zahl"),
+    ("MAIL_PORT", "0", "zwischen 1 und 65.535"),
+    ("MAIL_PORT", "70000", "zwischen 1 und 65.535"),
+    ("MAIL_SIMILARITY", "1.5", "zwischen 0 und 1"),
+    ("MAIL_MINUTES", "-1", "mindestens 0"),
+])
+def test_a_number_field_refuses_a_wrong_value_with_its_name_and_the_reason(world: dict[str, Any], field: str, value: str, reason: str) -> None:
+    with pytest.raises(Invalid) as refused:
+        asyncio.run(plugin_admin.save_form("mail", {**MAIL_VALUES, field: value}))
+    message = refused.value.message("de")
+    assert value in message and reason in message and {"MAIL_PORT": "Port", "MAIL_SIMILARITY": "Ähnlichkeit", "MAIL_MINUTES": "Minuten"}[field] in message
+    assert "MAIL_USER" not in os.environ and not world["hub"].running      # nothing was written, no listener started
+
+
+def test_a_number_field_takes_a_number_within_its_bounds_or_nothing(world: dict[str, Any]) -> None:
+    asyncio.run(plugin_admin.save_form("mail", {**MAIL_VALUES, "MAIL_PORT": "9777", "MAIL_SIMILARITY": "0.75", "MAIL_MINUTES": "10.5"}))
+    assert (os.environ["MAIL_PORT"], os.environ["MAIL_SIMILARITY"], os.environ["MAIL_MINUTES"]) == ("9777", "0.75", "10.5")
+    asyncio.run(plugin_admin.save_form("mail", {**MAIL_VALUES, "MAIL_PORT": "", "MAIL_SIMILARITY": "", "MAIL_MINUTES": ""}))      # empty: the plugin's default
+    assert os.environ["MAIL_PORT"] == ""
+
+
+def test_the_form_tells_a_number_fields_bounds(world: dict[str, Any]) -> None:
+    shown = {field.key: field for field in plugin_admin.form("mail", "de").fields}
+    assert shown["MAIL_PORT"].number == NumberRange(1, 65535, integer=True) and shown["MAIL_USER"].number is None
+
+
+def test_the_page_says_why_a_number_is_refused(world: dict[str, Any]) -> None:
+    from aifred.lib.api.app import api_app
+    from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
+
+    with TestClient(api_app) as client:
+        client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
+        refused = client.put("/plugins/mail/form", json={"values": {**MAIL_VALUES, "MAIL_PORT": "peuqui"}})
+        assert refused.status_code == 422 and "Port" in refused.json()["detail"] and "peuqui" in refused.json()["detail"]
+        port = next(field for field in client.get("/plugins/mail/form").json()["fields"] if field["key"] == "MAIL_PORT")
+        assert port["number"] == {"minimum": 1, "maximum": 65535, "integer": True}
+
+
+# ── A plugin's read-only status list ─────────────────────────────────────────────────────────────────────────────
+
+
+def test_the_form_carries_the_plugins_status_list(world: dict[str, Any]) -> None:
+    (status,) = plugin_admin.form("mail", "de").status
+    assert (status.key, status.label, [(c.label, c.is_time) for c in status.columns], status.rows) == (
+        "connections", "Verbindungen", [("Rechner", False), ("Seit", True), ("Beschäftigt", False)],
+        [{"host": "10.0.0.5", "since": "2026-11-30T20:15:00+01:00", "busy": False}])
+
+
+def test_the_status_endpoint_reads_the_list_anew_for_a_logged_in_user_only(world: dict[str, Any]) -> None:
+    from aifred.lib.api.app import api_app
+    from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
+
+    with TestClient(api_app) as client:
+        assert client.get("/plugins/mail/status").status_code == 403      # no login cookie
+        client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
+        world["channels"]["mail"].connections = [{"host": "10.0.0.9", "since": "2026-11-30T21:00:00+01:00", "busy": True}]
+        (status,) = client.get("/plugins/mail/status").json()
+        assert status["rows"] == [{"host": "10.0.0.9", "since": "2026-11-30T21:00:00+01:00", "busy": True}]
+        assert client.get("/plugins/mail/form").json()["status"][0]["rows"] == status["rows"]
+        assert client.get("/plugins/wetter/status").status_code == 404

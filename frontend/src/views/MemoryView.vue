@@ -3,7 +3,7 @@
 // collection of an agent deleted since), right the entries of the one open, newest first, filtered by type:
 // read, edit (summary and content; the summary is one line, the index's limit), delete one or all. An agent's
 // card opens the page with that agent (#/memory?agent=<id>).
-import { NotebookPen, Pencil, Trash2, TriangleAlert } from "lucide-vue-next";
+import { Pencil, Trash2, TriangleAlert } from "lucide-vue-next";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import type { MemoryEntry } from "../api/types";
@@ -45,7 +45,6 @@ watch(() => route.query.agent, (agent) => void (typeof agent === "string" && age
 
 <template>
   <main class="memory">
-    <h2><NotebookPen :size="16" /> {{ t("nav_memory") }}</h2>
     <p v-if="memory.notice" class="notice"><TriangleAlert :size="16" /> {{ memory.notice }}</p>
     <div class="split">
       <nav class="agents">
@@ -108,7 +107,6 @@ watch(() => route.query.agent, (agent) => void (typeof agent === "string" && age
 
 <style scoped>
 .memory { padding: 12px 0; display: flex; flex-direction: column; gap: 12px; }
-h2 { margin: 0; font-size: 1rem; }
 .notice { margin: 0; color: var(--aifred-accent-amber); --icon-own: currentColor; }
 .split { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 14px; align-items: start; }
 /* The list of agents stays in view while the page scrolls the entries (no scroll container of its own around it).

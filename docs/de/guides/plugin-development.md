@@ -316,6 +316,10 @@ In `send_reply()` `self.format_outbound(outbound.text)` aufrufen und die passend
 
 **Tabellen:** Hält ein Plugin eine Liste von Zeilen in einer eigenen Datei (nicht in `settings.json`), bietet es sie über die Eigenschaft `table_settings` als Tabelle in seinem Einstellungsformular an (`TableSetting` mit `TableColumn` aus `plugin_base`). `load` liefert die Zeilen (ein Dict je Zeile, nach Spaltenschlüssel), `save` prüft sie, wirft `Invalid` mit dem Grund und schreibt die Datei; das Formular schickt die Tabellen mit „Speichern“, eine abgelehnte Zeile zeigt ihren Grund und schreibt nichts anderes. `<label_key>` ist die Überschrift der Tabelle und `<label_key>_hint` ihre Erklärung als sichtbarer Text; beide und die Spaltenüberschriften stehen in der `i18n.json` des Plugins. Beispiel: die Sprach-Weichen des FreeEcho.2-Kanals (`voice_routes.py`).
 
+**Zahlenfelder:** `CredentialField(number=NumberRange(minimum, maximum, integer=…))` macht ein Feld zum Zahlenfeld (`PORT_NUMBER` für einen TCP-Port): Das Formular zeigt es als `<input type="number">` mit diesen Grenzen, und `save_form` lehnt einen Wert außerhalb (oder keine Zahl) mit 422 und dem Namen des Feldes ab, bevor etwas geschrieben wird. Leer bleibt erlaubt (der Standard des Plugins).
+
+**Status-Listen:** Was ein Plugin nur zur Laufzeit weiß (die gerade verbundenen Pucks), meldet es über die Eigenschaft `status_tables` (`StatusTable` mit `StatusColumn`): `rows` liefert die Zeilen, `<label_key>` ist die Überschrift, `<label_key>_hint` die Erklärung und `<label_key>_empty` der Text ohne Zeilen. Das Formular zeigt die Liste schreibgeschützt mit „Aktualisieren“ (`GET /plugins/{name}/status`); eine Zelle ist ein String, ein bool (ja/nein) oder, bei `is_time=True`, ein ISO-Zeitstempel in der Ortszeit des Betrachters. Beispiel: „Verbundene Pucks“ des FreeEcho.2-Kanals.
+
 ## Plugin-i18n
 
 Jedes Plugin, ob Tool oder Channel, bringt seine nutzersichtbaren Texte in seiner eigenen `i18n.json` mit. Zwei Keys sind **Pflicht**, jeweils in DE und EN:

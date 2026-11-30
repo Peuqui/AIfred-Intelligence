@@ -29,7 +29,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ....lib.plugin_base import (
+    PORT_NUMBER,
     CredentialField,
+    NumberRange,
+    StatusColumn,
+    StatusTable,
     TableColumn,
     TableSetting,
     load_tool_description,
@@ -39,6 +43,7 @@ from ....lib.plugin_base import (
 from ._shared import (
     _DEFAULT_PORT,
     _devices,
+    connected_device_rows,
 )
 from .alert_queue import (
     _alert_queues,
@@ -108,6 +113,7 @@ class FreeEchoChannel(ConnectionMixin):
                 env_key="FREEECHO2_PORT",
                 label_key="freeecho2_cred_port",
                 placeholder="9777",
+                number=PORT_NUMBER,
             ),
             CredentialField(
                 env_key="FREEECHO2_AUTH_TOKEN",
@@ -154,12 +160,14 @@ class FreeEchoChannel(ConnectionMixin):
                 label_key="freeecho2_cred_intercom_reply_minutes",
                 placeholder="10",
                 # Wie lange „Antwort“ nach einer Durchsage noch an deren Absender geht (Wake-Agent intercom).
+                number=NumberRange(0),
             ),
             CredentialField(
                 env_key="FREEECHO2_INTERCOM_ROOM_SIMILARITY",
                 label_key="freeecho2_cred_intercom_room_similarity",
                 placeholder="0.75",
                 # Wie ähnlich ein gesprochener Raumname dem Raum mindestens klingen muss (0 bis 1).
+                number=NumberRange(0, 1),
             ),
         ]
 
@@ -179,6 +187,22 @@ class FreeEchoChannel(ConnectionMixin):
                 ],
                 load=voice_route_rows,
                 save=save_voice_route_rows,
+            ),
+        ]
+
+    @property
+    def status_tables(self) -> list[StatusTable]:
+        return [
+            StatusTable(
+                key="devices",
+                label_key="freeecho2_devices",
+                columns=[
+                    StatusColumn("room", "freeecho2_device_room"),
+                    StatusColumn("address", "freeecho2_device_address"),
+                    StatusColumn("since", "freeecho2_device_since", is_time=True),
+                    StatusColumn("busy", "freeecho2_device_busy"),
+                ],
+                rows=connected_device_rows,
             ),
         ]
 

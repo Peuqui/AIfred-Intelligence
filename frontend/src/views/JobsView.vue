@@ -48,7 +48,6 @@ async function runNow(job: JobRow): Promise<void> {
 <template>
   <main class="jobs">
     <header class="bar page-head">
-      <h2><Clock :size="16" /> {{ t("nav_jobs") }}</h2>
       <button v-if="jobs.options" @click="editing = { job: null }">＋ {{ t("scheduler_new_job") }}</button>
     </header>
     <p v-if="jobs.notice && !editing" class="notice"><TriangleAlert :size="16" /> {{ jobs.notice }}</p>
@@ -93,7 +92,7 @@ async function runNow(job: JobRow): Promise<void> {
       </div>
     </ModalDialog>
 
-    <ModalDialog v-if="runs" @close="runs = null">
+    <ModalDialog v-if="runs" size="medium" @close="runs = null">
       <div class="runs">
         <strong><ScrollText :size="16" /> {{ runs.job.name }}: {{ t("jobs_runs") }}</strong>
         <p v-if="!runs.runs.length" class="empty">–</p>
@@ -110,7 +109,6 @@ async function runNow(job: JobRow): Promise<void> {
 .jobs { padding: 4px 0 12px; display: flex; flex-direction: column; gap: 12px; }
 .bar { display: flex; flex-direction: row; align-items: center; gap: 14px; }
 .bar button { margin-left: auto; }
-h2 { margin: 0; font-size: 1rem; }
 button { padding: 4px 8px; }
 .notice { margin: 0; color: var(--aifred-accent-amber); --icon-own: currentColor; }
 .empty { margin: 0; color: var(--aifred-text-muted); }
@@ -127,7 +125,7 @@ button { padding: 4px 8px; }
 .row-actions button { background: none; border: none; padding: 2px 4px; }
 input[type="checkbox"] { accent-color: var(--aifred-primary); }
 .dialog-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
-.runs { width: min(760px, calc(86 * var(--vw))); max-height: calc(70 * var(--dvh)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
+.runs { max-height: calc(70 * var(--dvh)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
 /* What a run delivered, set like the chat's bubbles (the same renderer), a little smaller. */
 .runs .text { margin-top: 4px; font-size: 0.9rem; overflow-wrap: anywhere; }
 .runs .text :deep(p) { margin: 0.5em 0; }

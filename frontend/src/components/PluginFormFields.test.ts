@@ -1,0 +1,108 @@
+// A plugin's settings form: the dialog has a width of its own, a field that is no credential tells the browser not to
+// fill it (a password manager wrote the login's user name into the port), a number field is a number input that still
+// sends text, and the plugin's status list (the pucks connected now) shows with an empty state and a refresh button.
+import { flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, expect, test, vi } from "vitest";
+
+const api = vi.fn();
+vi.mock("../api/client", () => ({
+  ApiError: class extends Error { constructor(readonly status: number, readonly detail: string) { super(detail); } },
+  api: (path: string, init?: RequestInit) => api(path, init),
+}));
+vi.mock("../i18n", () => ({ t: (key: string) => key, language: { value: "de" } }));
+
+const { default: PluginForm } = await import("./PluginForm.vue");
+
+const field = (key: string, extra: Record<string, unknown> = {}) => ({
+  key, label: key, tooltip: "", placeholder: "", password: false, group: "", width: 1, options: [], value: "", is_set: false, number: null, ...extra,
+});
+const devices = (rows: Record<string, string | boolean>[]) => ({
+  key: "devices", label: "Verbundene Pucks", hint: "Was die Liste zeigt.", empty: "Kein Puck verbunden.",
+  columns: [
+    { key: "room", label: "Raum", is_time: false },
+    { key: "address", label: "IP-Adresse", is_time: false },
+    { key: "since", label: "Verbunden seit", is_time: true },
+    { key: "busy", label: "Runde läuft", is_time: false },
+  ],
+  rows,
+});
+const form = (status: ReturnType<typeof devices>[] = []) => ({
+  plugin: "freeecho2", title: "FreeEcho.2", oauth_provider: "", connected: false, rights_missing: false, tables: [], status,
+  fields: [
+    field("FREEECHO2_PORT", { value: "9777", number: { minimum: 1, maximum: 65535, integer: true } }),
+    field("FREEECHO2_INTERCOM_ROOM_SIMILARITY", { value: "0.75", number: { minimum: 0, maximum: 1, integer: false } }),
+    field("FREEECHO2_NAME", { value: "Haus" }),
+    field("FREEECHO2_AUTH_TOKEN", { password: true, is_set: true }),
+  ],
+});
+const wohnzimmer = { room: "wohnzimmer", address: "192.168.0.42", since: "2026-11-30T20:15:00+01:00", busy: true };
+
+async function opened(described = form()) {
+  api.mockResolvedValueOnce(described);
+  const wrapper = mount(PluginForm, { props: { plugin: "freeecho2" } });
+  await flushPromises();
+  return wrapper;
+}
+const inputOf = (wrapper: Awaited<ReturnType<typeof opened>>, key: string) =>
+  wrapper.findAll("label.field").find((found) => found.text().includes(key))!.find("input");
+
+beforeEach(() => api.mockReset());
+
+test("the dialog has the wide size, not the width of its widest field", async () => {
+  const wrapper = await opened();
+  expect(wrapper.find(".dialog").classes()).toContain("wide");
+});
+
+test("no field but the secret one may be filled by the browser; the secret one gets no saved password either", async () => {
+  const wrapper = await opened();
+  expect(inputOf(wrapper, "FREEECHO2_PORT").attributes("autocomplete")).toBe("off");
+  expect(inputOf(wrapper, "FREEECHO2_NAME").attributes("autocomplete")).toBe("off");
+  expect(inputOf(wrapper, "FREEECHO2_AUTH_TOKEN").attributes("autocomplete")).toBe("new-password");
+  expect(inputOf(wrapper, "FREEECHO2_AUTH_TOKEN").attributes("type")).toBe("password");
+});
+
+test("a number field is a number input with its bounds, a text field stays text", async () => {
+  const wrapper = await opened();
+  const port = inputOf(wrapper, "FREEECHO2_PORT");
+  expect(port.attributes("type")).toBe("number");
+  expect([port.attributes("min"), port.attributes("max"), port.attributes("step")]).toEqual(["1", "65535", "1"]);
+  const similarity = inputOf(wrapper, "FREEECHO2_INTERCOM_ROOM_SIMILARITY");
+  expect([similarity.attributes("min"), similarity.attributes("max"), similarity.attributes("step")]).toEqual(["0", "1", "any"]);
+  expect(inputOf(wrapper, "FREEECHO2_NAME").attributes("type")).toBe("text");
+});
+
+test("Save sends the number field as text", async () => {
+  const wrapper = await opened();
+  await inputOf(wrapper, "FREEECHO2_PORT").setValue("9800");
+  api.mockResolvedValueOnce(form());
+  await wrapper.findAll("button").find((found) => found.text() === "cred_save")!.trigger("click");
+  await flushPromises();
+  expect(JSON.parse(api.mock.calls.at(-1)![1].body).values.FREEECHO2_PORT).toBe("9800");
+});
+
+test("the status list shows its explanation and a row per puck, the time in local time, the flag as yes or no", async () => {
+  const wrapper = await opened(form([devices([wohnzimmer])]));
+  expect(wrapper.text()).toContain("Verbundene Pucks");
+  expect(wrapper.text()).toContain("Was die Liste zeigt.");
+  const cells = wrapper.findAll(".status tbody td").map((cellOf) => cellOf.text());
+  expect(cells[0]).toBe("wohnzimmer");
+  expect(cells[1]).toBe("192.168.0.42");
+  expect(cells[2]).toBe(new Date("2026-11-30T20:15:00+01:00").toLocaleString("de"));
+  expect(cells[3]).toBe("plugin_status_yes");
+});
+
+test("no puck connected: the empty text instead of the table", async () => {
+  const wrapper = await opened(form([devices([])]));
+  expect(wrapper.text()).toContain("Kein Puck verbunden.");
+  expect(wrapper.find(".status table").exists()).toBe(false);
+});
+
+test("the refresh button reads the list again", async () => {
+  const wrapper = await opened(form([devices([])]));
+  api.mockResolvedValueOnce([devices([{ ...wohnzimmer, busy: false }])]);
+  await wrapper.find(".status-head button").trigger("click");
+  await flushPromises();
+  expect(api.mock.calls.at(-1)![0]).toBe("plugins/freeecho2/status");
+  expect(wrapper.findAll(".status tbody tr")).toHaveLength(1);
+  expect(wrapper.findAll(".status tbody td")[3]!.text()).toBe("plugin_status_no");
+});
