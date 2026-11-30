@@ -56,8 +56,8 @@ async def probe_room(room: str) -> bool:
     """Ob der Puck des Raums gerade antwortet: ein PING und das PONG abwarten, höchstens
     ``FREEECHO2_PROBE_TIMEOUT_S``. Ein Raum ohne Verbindung ist nicht erreichbar. Gleichzeitige Proben desselben
     Raums warten auf dasselbe Event. Die Probe trennt nie selbst: Tote Verbindungen räumt der Lese-Loop ab."""
-    from ....lib.config import FREEECHO2_PROBE_TIMEOUT_S
     from ....lib.logging_utils import log_message
+    from .config import FREEECHO2_PROBE_TIMEOUT_S
 
     ws = _devices.get(room)
     if ws is None:
@@ -189,8 +189,8 @@ def notification_tone_enabled(which: str) -> bool:
 def intercom_reply_window_seconds() -> float:
     """Wie lange nach einer Durchsage „Antwort“ noch an den Absender geht (Plugin-Einstellung
     FREEECHO2_INTERCOM_REPLY_MINUTES, leer = Standard aus der Konfiguration)."""
-    from ....lib.config import FREEECHO2_INTERCOM_REPLY_MINUTES
     from ....lib.credential_broker import broker
+    from .config import FREEECHO2_INTERCOM_REPLY_MINUTES
 
     minutes = broker.get("freeecho2", "intercom_reply_minutes")
     return (float(minutes) if minutes else FREEECHO2_INTERCOM_REPLY_MINUTES) * 60
@@ -203,11 +203,11 @@ def intercom_playback_mode() -> str:
     Raises:
         ValueError: der gespeicherte Wert ist keine der beiden Arten.
     """
-    from ....lib.config import (
+    from ....lib.credential_broker import broker
+    from .config import (
         FREEECHO2_INTERCOM_PLAYBACK_DEFAULT,
         FREEECHO2_INTERCOM_PLAYBACK_MODES,
     )
-    from ....lib.credential_broker import broker
 
     mode = broker.get("freeecho2", "intercom_playback") or FREEECHO2_INTERCOM_PLAYBACK_DEFAULT
     if mode not in FREEECHO2_INTERCOM_PLAYBACK_MODES:
@@ -220,8 +220,8 @@ def intercom_playback_mode() -> str:
 def intercom_room_similarity() -> float:
     """Wie ähnlich ein gesprochener Raumname dem Raum mindestens klingen muss (Plugin-Einstellung
     FREEECHO2_INTERCOM_ROOM_SIMILARITY, leer = Standard aus der Konfiguration)."""
-    from ....lib.config import FREEECHO2_INTERCOM_ROOM_SIMILARITY
     from ....lib.credential_broker import broker
+    from .config import FREEECHO2_INTERCOM_ROOM_SIMILARITY
 
     similarity = broker.get("freeecho2", "intercom_room_similarity")
     return float(similarity) if similarity else FREEECHO2_INTERCOM_ROOM_SIMILARITY

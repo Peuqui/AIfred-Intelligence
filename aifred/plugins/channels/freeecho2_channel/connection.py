@@ -13,7 +13,6 @@ import json
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from ....lib.config import FREEECHO2_SILENT_DISCONNECT_S
 from ....lib.logging_utils import log_exception
 from . import alert_queue
 from ._shared import (
@@ -31,6 +30,7 @@ from ._shared import (
     signal_pong,
 )
 from .commands import CommandsMixin
+from .config import FREEECHO2_SILENT_DISCONNECT_S
 from .pipeline import AudioPipelineMixin
 
 if TYPE_CHECKING:

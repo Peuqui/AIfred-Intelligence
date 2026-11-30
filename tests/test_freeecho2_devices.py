@@ -113,7 +113,7 @@ def test_the_probe_is_true_when_the_puck_answers_with_a_pong() -> None:
 
 
 def test_the_probe_is_false_without_a_pong_after_the_time_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("aifred.lib.config.FREEECHO2_PROBE_TIMEOUT_S", 0.05)
+    monkeypatch.setattr("aifred.plugins.channels.freeecho2_channel.config.FREEECHO2_PROBE_TIMEOUT_S", 0.05)
     with patch.dict(_devices, {"buero": _puck(False)}, clear=True):
         assert asyncio.run(_shared.probe_room("buero")) is False
     assert _shared._probe_pongs == {}

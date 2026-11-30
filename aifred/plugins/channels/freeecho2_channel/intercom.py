@@ -111,11 +111,11 @@ def remember_callers(caller: str, rooms: list[str], now: float) -> None:
 def trim_to_speech(wav_path: str, speech: tuple[float, float], label: str) -> None:
     """Die WAV-Datei in place auf die Sprache zuschneiden: von ``Beginn - Vorlauf`` bis ``Ende + Nachlauf``
     (config.py), begrenzt auf die Dateigrenzen. Davor liegen das „Ping“ des Pucks und Stille, dahinter Stille."""
-    from ....lib.config import (
+    from ....lib.logging_utils import log_message
+    from .config import (
         FREEECHO2_INTERCOM_SPEECH_LEAD_S,
         FREEECHO2_INTERCOM_SPEECH_TRAIL_S,
     )
-    from ....lib.logging_utils import log_message
 
     start, end = speech
     with wave.open(wav_path, "rb") as source:

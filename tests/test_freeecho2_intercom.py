@@ -21,10 +21,10 @@ import aifred.lib.message_processor as mp
 from aifred.lib import audio_processing, routing_table, session_events, speech_synthesis
 from aifred.lib.api.sessions import _summary_of
 from aifred.lib.audio_processing import Transcription
-from aifred.lib.config import (
+from aifred.lib.config import MESSAGE_HUB_OWNER
+from aifred.plugins.channels.freeecho2_channel.config import (
     FREEECHO2_INTERCOM_SPEECH_LEAD_S as LEAD,
     FREEECHO2_INTERCOM_SPEECH_TRAIL_S as TRAIL,
-    MESSAGE_HUB_OWNER,
 )
 from aifred.lib.plugin_base import BaseChannel
 from aifred.lib.name_matching import cologne, name_similarity
@@ -263,7 +263,7 @@ def test_a_known_room_whose_puck_is_off_is_not_reachable(world: World, monkeypat
 
 
 def test_a_connected_puck_that_does_not_answer_is_not_reachable(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("aifred.lib.config.FREEECHO2_PROBE_TIMEOUT_S", 0.05)
+    monkeypatch.setattr("aifred.plugins.channels.freeecho2_channel.config.FREEECHO2_PROBE_TIMEOUT_S", 0.05)
     connect(monkeypatch, "Küche", answers=False)   # the half open socket
     send_done = speak("Küche das Essen ist fertig")
     assert world.played == []

@@ -307,7 +307,7 @@ How the message plays in the target room is a plugin setting (`FREEECHO2_INTERCO
 
 Trimming is the same in both modes: `intercom.trim_to_speech` trims the recording in place to the speech. The STT-Suite reports on request (`speech_span`, for the intercom only) the start of the first and the
 end of the last word (`Transcription.speech`); the recording keeps `FREEECHO2_INTERCOM_SPEECH_LEAD_S` before and
-`FREEECHO2_INTERCOM_SPEECH_TRAIL_S` after it (config.py); the puck's own "ping" and the silence at the edges are gone.
+`FREEECHO2_INTERCOM_SPEECH_TRAIL_S` after it (config.py of the plugin); the puck's own "ping" and the silence at the edges are gone.
 In mode `recording` `intercom.play_in_rooms` converts the puck's 16 kHz WAV with `speech_synthesis.convert_to_pcm`
 to the pucks' PCM and puts it into the target room's alert queue (`enqueue_alert`, kind "notification", start and end
 tone per plugin setting): the same queue as every announcement, it waits for a running answer or music. The caller

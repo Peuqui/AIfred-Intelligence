@@ -126,7 +126,7 @@ class TestNarrateFile:
             lambda name: SimpleNamespace(success=True, detail="", metadata={"content": source["text"]}),
         )
         monkeypatch.setattr(file_manager, "safe_resolve", lambda name: (env.tmp / "out" / name, None))
-        monkeypatch.setattr("aifred.lib.config.NARRATE_CHUNK_LIMIT_CHARS", 15)   # one chunk per paragraph
+        monkeypatch.setattr("aifred.plugins.tools.narrator.config.NARRATE_CHUNK_LIMIT_CHARS", 15)   # one chunk per paragraph
         env.source = source
         return env
 

@@ -14,7 +14,7 @@ Available agents (for context only — DO NOT route based on topic):
 
 **Set an addressee ONLY when the user EXPLICITLY addresses an agent by name.**
 Topic-based / expertise routing is DISABLED — the user picks their agent
-manually via UI button (browser) or wake-word (Puck). Do not infer based
+manually via a UI button or a voice wake-word. Do not infer based
 on the query subject (math → Codine, philosophy → Sokrates etc.).
 
 Rules for name detection:

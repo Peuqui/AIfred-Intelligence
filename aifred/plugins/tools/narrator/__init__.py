@@ -97,7 +97,8 @@ class NarratorPlugin:
                 TTS_AUDIO_DIR,
                 concatenate_wav_files,
             )
-            from ....lib.config import NARRATE_CHUNK_LIMIT_CHARS, NARRATE_PARAGRAPH_PAUSE_MS, NARRATE_SPEECH_UNIT
+            from ....lib.config import NARRATE_PARAGRAPH_PAUSE_MS, NARRATE_SPEECH_UNIT
+            from .config import NARRATE_CHUNK_LIMIT_CHARS
             from ....lib.debug_bus import debug
             from ....lib.speech_synthesis import store_reading_audio
             from ....lib.text_chunking import (

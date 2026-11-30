@@ -16,8 +16,8 @@ from collections.abc import Coroutine
 from typing import Any
 
 from ....lib.audio_channels._audio_orchestrator import PCM_BYTES_PER_SEC, TTSBuffer
-from ....lib.config import FREEECHO2_PAUSE_ACK_TIMEOUT_SEC
 from ....lib.read_mark import BubbleRef, mark_heard
+from .config import FREEECHO2_PAUSE_ACK_TIMEOUT_SEC
 
 # Item: (audio_type, tts_pcm, start_tone, end_tone, bubble); die Töne gelten nur für notification;
 # bubble = die Blase, zu der die Ansage gehört (None: keine Sitzung/Blase, z. B. Türklingel)

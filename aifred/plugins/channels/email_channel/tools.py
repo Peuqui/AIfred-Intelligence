@@ -378,8 +378,8 @@ def get_email_tools(
     async def _email_safe(action: str, **kwargs: str) -> str:
         act = action.lower().strip()
         if act == "send" and "send" not in safe_actions:
-            from ....lib.prompt_loader import load_prompt
-            return load_prompt("scheduler/send_refused", lang=lang).strip()
+            from ....lib.plugin_base import load_plugin_prompt
+            return load_plugin_prompt(__file__, "messages/send_refused", lang).strip()
         if act not in safe_actions:
             return (
                 f"Error: action {act!r} is not available in the 'email' tool. "

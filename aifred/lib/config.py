@@ -354,12 +354,6 @@ BACKEND_LABELS = {
 # Which TTS engines exist, where they run and how they are started is the
 # TTS-Suite service's business (``aifred/lib/tts_service.py``); AIfred only
 # keeps its own list of engines to use and the per-engine toggles.
-# narrate_file (narrator plugin): characters per TTS synthesis call.
-# Qwen3-TTS is LLM-based — page-length inputs risk omissions, prosody
-# drift and KV growth toward the VRAM reserve, so text is chunked at
-# paragraph boundaries and the audio is ffmpeg-concatenated afterwards.
-# Raise cautiously after empirical testing with long inputs.
-NARRATE_CHUNK_LIMIT_CHARS = 800
 
 # narrate_file: fallback voice when the caller does not pass one.
 # Must match a reference voice of the TTS service (its shared voices folder).
@@ -1152,7 +1146,7 @@ def resolve_vlm_host(chat_backend_type: str | None = None) -> str:
     )
 
 # ============================================================
-# LOUDNESS NORMALIZATION (Music-Wiedergabe via FreeEcho.2)
+# LOUDNESS NORMALIZATION (Music playback)
 # ============================================================
 # Pro File einmal gemessen + in data/loudness.sqlite gecacht. Bei
 # Wiedergabe wird (Target − gemessener LUFS) als volume-dB-Filter an
@@ -1377,7 +1371,7 @@ VISION_REMOTE_HOSTS = os.environ.get("VISION_REMOTE_HOSTS", "[]")
 VISION_REMOTE_HEALTH_TIMEOUT_S = 0.5
 # The reason a hold set from the status bar carries on that machine's GPU-Orc (its log, the TTS-Suite).
 VISION_REMOTE_HOLD_REASON = "held from AIfred's status bar"
-# The narrator chunks its text itself (NARRATE_CHUNK_LIMIT_CHARS), so the service gets each
+# The narrator chunks its text itself (its NARRATE_CHUNK_LIMIT_CHARS), so the service gets each
 # chunk whole: one audio per chunk, as the engine takes it.
 NARRATE_SPEECH_UNIT = "whole"
 # No pause markers for the narrator: it concatenates the audio of the chunks itself.
@@ -1633,20 +1627,6 @@ BROWSER_RENDER_ACTION_TIMEOUT_MS = 5000      # per-action timeout (missing selec
                                              # fails fast instead of hanging)
 
 # ============================================================
-# EMAIL CONFIGURATION
-# ============================================================
-# Credentials managed by credential_broker.py (not as global variables!)
-# Non-secret tuning values live plugin-local in
-# aifred/plugins/channels/email_channel/config.py (each plugin owns its
-# own configuration) — 
-# EMAIL_MAX_PROCESS_ATTEMPTS moved there 2026-07-06.
-
-# ============================================================
-# DISCORD CONFIGURATION
-# ============================================================
-# Credentials managed by credential_broker.py (not as global variables!)
-
-# ============================================================
 # MESSAGE HUB CONFIGURATION
 # ============================================================
 # AIfred account that owns the sessions the hub creates (channels, scheduler,
@@ -1861,32 +1841,8 @@ UI_FONT_SIZE_SMALL = "0.85rem"
 SANDBOX_OUTPUT_DIR = DATA_DIR / "sandbox_output"
 # Max size of a file a channel *_send tool may attach. Guards against a
 # huge sandbox/upload file stalling the send or hitting provider limits
-# (Telegram bot API: 50 MB, most SMTP: ~25 MB). env-overridable.
+# (bot APIs: 50 MB, most SMTP: ~25 MB). env-overridable.
 OUTBOUND_ATTACHMENT_MAX_BYTES = int(os.environ.get("OUTBOUND_ATTACHMENT_MAX_BYTES", str(20 * 1024 * 1024)))
-# Vor einer Ansage/einem Alarm hält der Server einen laufenden Strom per _pause am Puck an
-# und wartet so lange auf dessen Bestätigung; danach wird die Ansage verworfen (laut geloggt).
-FREEECHO2_PAUSE_ACK_TIMEOUT_SEC = float(os.environ.get("FREEECHO2_PAUSE_ACK_TIMEOUT_SEC", "3"))
-# Durchsage zwischen Pucks (Wake-Agent "intercom"): so lange nach einer Durchsage gilt „Antwort“ als Antwort an den
-# Absender (Minuten), und so ähnlich muss ein gesprochener Raumname dem Raum mindestens klingen (0 bis 1).
-# Plugin-Einstellungen des FreeEcho.2-Kanals; leer = diese Werte.
-FREEECHO2_INTERCOM_REPLY_MINUTES = 10.0
-FREEECHO2_INTERCOM_ROOM_SIMILARITY = 0.75
-# Wie eine Durchsage im Zielraum läuft (Plugin-Einstellung FREEECHO2_INTERCOM_PLAYBACK): "recording" = die
-# zugeschnittene Aufnahme des Sprechers, "voice" = der erkannte Text mit der Stimme „Ansagen“. Leer = Standard.
-FREEECHO2_INTERCOM_PLAYBACK_MODES = ("recording", "voice")
-FREEECHO2_INTERCOM_PLAYBACK_DEFAULT = "recording"
-# Zuschnitt der Aufnahme einer Durchsage auf die Sprache (Sekunden vor dem ersten und nach dem letzten erkannten
-# Wort): Das Ende der Spracherkennung ist bei Parakeet der Beginn des letzten Wortstücks, also zu früh, deshalb
-# der größere Nachlauf; der Vorlauf ist klein, damit das eigene „Ping“ des Pucks davor wegfällt.
-FREEECHO2_INTERCOM_SPEECH_LEAD_S = 0.1
-FREEECHO2_INTERCOM_SPEECH_TRAIL_S = 0.4
-# Tote Pucks: Der Puck pingt den Server in jedem Zustand alle 10 s und trennt selbst nach drei unbeantworteten.
-# Kommt 30 s lang gar kein Frame, sind drei Pings ausgeblieben: die Verbindung ist tot (Strom weg, Socket halb offen)
-# und der Raum wird abgemeldet.
-FREEECHO2_SILENT_DISCONNECT_S = 30.0
-# Erreichbarkeitsprobe vor einer Durchsage: so lange wartet der Server auf das PONG des Pucks (er antwortet in seiner
-# Hauptschleife sofort).
-FREEECHO2_PROBE_TIMEOUT_S = 2.0
 # POST /api/audio/announce mit mehreren Absätzen (texts): Standardpause dazwischen in ms.
 ANNOUNCE_PAUSE_MS = int(os.environ.get("ANNOUNCE_PAUSE_MS", "1000"))
 
