@@ -16,7 +16,7 @@ const SNAPSHOT: ServiceSnapshot = {
     { name: "Eyes-visiond", role: "describer", state: "starting", busy: false, remaining_s: null, exact: true },
   ],
   stt_reachable: true,
-  stt: [{ device: "cuda", engine: "parakeet", model: "tdt", remaining_s: 60 }, { device: "cpu", engine: "whisper", model: "s", remaining_s: null }],
+  stt: [{ device: "cuda", engine: "parakeet", model: "tdt", host: null, remaining_s: 60 }, { device: "cpu", engine: "whisper", model: "s", host: null, remaining_s: null }, { device: "cuda", engine: "whisper", model: "large-v3", host: "Aragon", remaining_s: 600 }],
   tts_reachable: false,
   tts: [],
 };
@@ -32,8 +32,12 @@ describe("serviceRows", () => {
     expect(rows.describer[0]).toMatchObject({ color: "yellow", text: "Eyes-visiond · lädt", remaining: null, action: null });
   });
 
-  it("only the GPU worker of the speech recognition unloads, the CPU model stays", () => {
-    expect(rows.stt.map((row) => [row.text, row.action?.verb ?? null])).toEqual([["Parakeet · GPU", "unload"], ["Whisper · CPU", null]]);
+  it("only the service's own GPU worker unloads, the CPU model and another machine's worker stay", () => {
+    expect(rows.stt.map((row) => [row.text, row.action?.verb ?? null])).toEqual([["Parakeet · GPU", "unload"], ["Whisper · CPU", null], ["Whisper · GPU · Aragon", null]]);
+  });
+
+  it("the GPU worker of another machine shows the machine, with its time and without the unload button", () => {
+    expect(rows.stt[2]).toMatchObject({ text: "Whisper · GPU · Aragon", remaining: 600, action: null });
   });
 
   it("a service that does not answer is red, one with nothing loaded grey and loadable where it can", () => {

@@ -72,3 +72,16 @@ test("on a touch screen the focus stays where it was (no on-screen keyboard)", a
   await flushPromises();
   expect(document.activeElement).toBe(mic);
 });
+
+test("the GPU mark shows for a GPU worker on another machine too, not for the CPU model alone", async () => {
+  const { useServiceStatus } = await import("../stores/serviceStatus");
+  const status = useServiceStatus();
+  const snapshot = (stt: unknown[]) => ({ stt_reachable: true, stt }) as unknown as typeof status.snapshot;
+  const wrapper = mountInput();
+  status.snapshot = snapshot([{ device: "cpu", engine: "parakeet", model: "p", host: null, remaining_s: null }]);
+  await flushPromises();
+  expect(wrapper.find(".dictation-gpu").exists()).toBe(false);
+  status.snapshot = snapshot([{ device: "cuda", engine: "whisper", model: "w", host: "Aragon", remaining_s: 60 }]);
+  await flushPromises();
+  expect(wrapper.find(".dictation-gpu").exists()).toBe(true);
+});

@@ -115,6 +115,7 @@ class SttDeviceStatus:
     device: str  # cpu | cuda
     engine: str
     model: str
+    host: str | None  # None = the machine of the STT service itself, else the other machine's name
     remaining_s: float | None  # None = stays loaded
 
 
@@ -186,7 +187,7 @@ class ServiceStatusMonitor:
         self._llm: dict[str, _LlmModel] = {}
         self._requests: dict[str, str] = {}  # llama-swap's requests in flight: request id -> model
         self._stt_reachable = False
-        self._stt: dict[str, tuple[SttDeviceStatus, _Anchored | None]] = {}
+        self._stt: list[tuple[SttDeviceStatus, _Anchored | None]] = []
         self._tts_reachable = False
         self._tts: list[tuple[TtsEngineStatus, _Anchored | None]] = []
         self._recheck_handles: dict[str, asyncio.TimerHandle] = {}
@@ -212,7 +213,7 @@ class ServiceStatusMonitor:
             llm_reachable=self._llm_reachable,
             models=models,
             stt_reachable=self._stt_reachable,
-            stt=[self._with_remaining(status, anchor, now) for status, anchor in self._stt.values()],
+            stt=[self._with_remaining(status, anchor, now) for status, anchor in self._stt],
             tts_reachable=self._tts_reachable,
             tts=[self._with_remaining(status, anchor, now) for status, anchor in self._tts],
         )
@@ -355,24 +356,24 @@ class ServiceStatusMonitor:
             status = await asyncio.to_thread(get_default_client().status)
         except STTError as error:
             log_message(f"⚠️ STT status not readable: {error}")
-            self._stt_reachable, self._stt = False, {}
+            self._stt_reachable, self._stt = False, []
             return
         now = time.monotonic()
-        self._stt_reachable, self._stt = True, {}
+        self._stt_reachable, self._stt = True, []
         if status["cpu_loaded"]:
-            self._stt["cpu"] = (
-                SttDeviceStatus("cpu", status["cpu_loaded_engine"], status["cpu_loaded_model"], None),
+            self._stt.append((
+                SttDeviceStatus("cpu", status["cpu_loaded_engine"], status["cpu_loaded_model"], None, None),
                 None,
-            )
-        if status["gpu_loaded"]:
-            ttl_s = status["gpu_ttl_minutes"] * 60
-            # The service reports the time left only once the GPU worker has served a request
-            # (its timer starts then); a job in flight holds the full window.
-            remaining = ttl_s if status["gpu_busy"] else status.get("gpu_ttl_remaining_seconds")
-            self._stt["cuda"] = (
-                SttDeviceStatus("cuda", status["gpu_loaded_engine"], status["gpu_loaded_model"], None),
-                _Anchored(now, remaining) if ttl_s > 0 and remaining is not None else None,
-            )
+            ))
+        # One entry per GPU worker, the service's own and those of the other machines its device list uses;
+        # the service works out the time left (a job in flight holds the full window, None = never unloads).
+        for worker in status["gpu_workers"]:
+            remaining = worker["ttl_remaining_seconds"]
+            host = None if worker["host"] == status["machine"] else worker["host"]
+            self._stt.append((
+                SttDeviceStatus("cuda", worker["engine"], worker["model"], host, None),
+                None if remaining is None else _Anchored(now, remaining),
+            ))
 
     async def _refresh_tts(self) -> None:
         from .tts_client import TTSSuiteError
@@ -417,14 +418,14 @@ class ServiceStatusMonitor:
 
     def _anchors(self, service: str) -> list[_Anchored | None]:
         if service == "stt":
-            return [anchor for _, anchor in self._stt.values()]
+            return [anchor for _, anchor in self._stt]
         return [anchor for _, anchor in self._tts]
 
     def _runs_without_countdown(self, service: str) -> bool:
         """Does the service hold something that can unload but reports no time for it? (The STT CPU
         model never unloads.)"""
         if service == "stt":
-            return any(device == "cuda" and anchor is None for device, (_, anchor) in self._stt.items())
+            return any(status.device == "cuda" and anchor is None for status, anchor in self._stt)
         return any(anchor is None for _, anchor in self._tts)
 
     # -- From other loops and threads --

@@ -270,10 +270,15 @@ def test_the_embedding_server_is_not_listed_and_a_describer_is_told_apart(
 
 def stt_status(**changes: Any) -> dict[str, Any]:
     base = {
+        "machine": "Mini",
         "cpu_loaded": True, "cpu_loaded_engine": "parakeet", "cpu_loaded_model": "parakeet-fp32",
-        "gpu_loaded": False, "gpu_loaded_engine": None, "gpu_loaded_model": None, "gpu_busy": False,
-        "gpu_ttl_minutes": 30,
+        "gpu_workers": [],
     }
+    return {**base, **changes}
+
+
+def gpu_worker(host: str, remaining: float | None, **changes: Any) -> dict[str, Any]:
+    base = {"host": host, "engine": "whisper", "model": "large-v3", "busy": False, "ttl_remaining_seconds": remaining}
     return {**base, **changes}
 
 
@@ -287,25 +292,43 @@ def fake_stt(monkeypatch: pytest.MonkeyPatch, status: dict[str, Any] | Exception
 
 
 def test_stt_cpu_stays_loaded_and_the_gpu_worker_counts_down(monkeypatch: pytest.MonkeyPatch, clock: list[float]) -> None:
-    fake_stt(monkeypatch, stt_status(
-        gpu_loaded=True, gpu_loaded_engine="whisper", gpu_loaded_model="large-v3", gpu_ttl_remaining_seconds=1200,
-    ))
+    fake_stt(monkeypatch, stt_status(gpu_workers=[gpu_worker("Mini", 1200)]))
     monitor = ss.ServiceStatusMonitor()
     asyncio.run(monitor._refresh_stt())
     clock[0] += 20
     cpu, gpu = monitor.snapshot().stt
-    assert (cpu.device, cpu.remaining_s) == ("cpu", None)
-    assert (gpu.device, gpu.engine, gpu.model, gpu.remaining_s) == ("cuda", "whisper", "large-v3", 1180)
+    assert (cpu.device, cpu.host, cpu.remaining_s) == ("cpu", None, None)
+    assert (gpu.device, gpu.engine, gpu.model, gpu.host, gpu.remaining_s) == ("cuda", "whisper", "large-v3", None, 1180)
 
 
-def test_a_busy_gpu_worker_holds_the_full_window(monkeypatch: pytest.MonkeyPatch, clock: list[float]) -> None:
-    fake_stt(monkeypatch, stt_status(
-        gpu_loaded=True, gpu_loaded_engine="whisper", gpu_loaded_model="large-v3",
-        gpu_busy=True, gpu_ttl_remaining_seconds=5,
-    ))
+def test_gpu_workers_of_the_service_and_of_another_machine_are_both_listed(
+    monkeypatch: pytest.MonkeyPatch, clock: list[float],
+) -> None:
+    fake_stt(monkeypatch, stt_status(gpu_workers=[gpu_worker("Mini", 1200), gpu_worker("Aragon", 600, engine="parakeet", model="tdt")]))
     monitor = ss.ServiceStatusMonitor()
     asyncio.run(monitor._refresh_stt())
-    assert monitor.snapshot().stt[1].remaining_s == 1800
+    clock[0] += 20
+    _, own, other = monitor.snapshot().stt
+    assert [(d.device, d.host, d.remaining_s) for d in (own, other)] == [("cuda", None, 1180), ("cuda", "Aragon", 580)]
+    assert other.engine == "parakeet"
+
+
+def test_only_another_machines_gpu_worker_is_the_only_cuda_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_stt(monkeypatch, stt_status(gpu_workers=[gpu_worker("Aragon", 600)]))
+    monitor = ss.ServiceStatusMonitor()
+    asyncio.run(monitor._refresh_stt())
+    assert [(d.device, d.host) for d in monitor.snapshot().stt] == [("cpu", None), ("cuda", "Aragon")]
+
+
+def test_a_gpu_worker_without_a_time_left_is_polled(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_stt(monkeypatch, stt_status(gpu_workers=[gpu_worker("Aragon", None)]))
+    monitor = ss.ServiceStatusMonitor()
+    asyncio.run(monitor._refresh_stt())
+    assert monitor._anchors("stt") == [None, None]
+    assert monitor._runs_without_countdown("stt")
+    fake_stt(monkeypatch, stt_status(gpu_workers=[gpu_worker("Aragon", 600)]))
+    asyncio.run(monitor._refresh_stt())
+    assert not monitor._runs_without_countdown("stt")
 
 
 def test_stt_service_down_is_shown_as_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -412,9 +435,7 @@ def test_refresh_from_another_thread_does_nothing_before_the_monitor_runs() -> N
 def test_refresh_reads_the_service_and_schedules_the_next_look_before_the_expiry(
     monkeypatch: pytest.MonkeyPatch, clock: list[float],
 ) -> None:
-    fake_stt(monkeypatch, stt_status(
-        gpu_loaded=True, gpu_loaded_engine="whisper", gpu_loaded_model="large-v3", gpu_ttl_remaining_seconds=1200,
-    ))
+    fake_stt(monkeypatch, stt_status(gpu_workers=[gpu_worker("Mini", 1200)]))
     monitor = ss.ServiceStatusMonitor()
     heard: list[ss.ServiceSnapshot] = []
     monitor.add_listener(heard.append)

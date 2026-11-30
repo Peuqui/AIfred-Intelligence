@@ -11,9 +11,10 @@ import AttachMenu from "./AttachMenu.vue";
 import DictationBadge, { type BadgePhase } from "./DictationBadge.vue";
 import ResizeGrip from "./ResizeGrip.vue";
 
-// The GPU mark at the microphone: shown while the STT service has a model on a GPU (its snapshot lists a "cuda" device,
-// which the service pushes after every dictation and when the idle worker has ended), as in Agent-Orc. A dictation
-// goes to device "auto", so it may use that model.
+// The GPU mark at the microphone: shown while a GPU worker holds a model (the snapshot lists a "cuda" device, which the
+// service pushes after every dictation and when the idle worker has ended), as in Agent-Orc. A dictation from the
+// microphone is small and goes to device "auto" (audio_processing.transcription_device), so the service's device list
+// may send it to the GPU of any machine: every "cuda" entry counts, whatever its host.
 const serviceStatus = useServiceStatus();
 const onGpu = computed(() => serviceStatus.snapshot?.stt?.some((device) => device.device === "cuda") ?? false);
 

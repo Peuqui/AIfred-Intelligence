@@ -55,12 +55,14 @@ export function serviceRows(snapshot: ServiceSnapshot, labels: Labels): Record<S
     });
   }
   for (const device of snapshot.stt ?? []) {
+    const name = `${device.engine.charAt(0).toUpperCase()}${device.engine.slice(1)} · ${device.device === "cuda" ? "GPU" : "CPU"}`;
     rows.stt.push({
       color: "green",
-      text: `${device.engine.charAt(0).toUpperCase()}${device.engine.slice(1)} · ${device.device === "cuda" ? "GPU" : "CPU"}`,
+      text: device.host ? `${name} · ${device.host}` : name,
       remaining: device.remaining_s ?? null,
       upperBound: false,
-      action: device.device === "cuda" ? unload("stt", "") : null,
+      // The unload frees the GPU worker of the service's own machine only.
+      action: device.device === "cuda" && !device.host ? unload("stt", "") : null,
     });
   }
   for (const engine of snapshot.tts ?? []) {
