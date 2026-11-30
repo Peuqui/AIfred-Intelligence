@@ -30,16 +30,16 @@ def is_unit(value: object) -> TypeGuard[Unit]:
     before it goes where a ``Unit`` is typed."""
     return value in SPEECH_UNITS
 
+
 #: Sentences with fewer words are joined with the next one (the engines hallucinate on very short sentences).
-#: Source: ``TTS_MIN_SENTENCE_WORDS``.
 TTS_MIN_SENTENCE_WORDS = 3
 
 #: How many sentences of a reading (unit "sentence") are released as soon as they are complete; every
 #: later sentence waits until the NEXT one is complete or the text ends (safer sentence ends, and a
 #: very short closing sentence can still be joined to its predecessor). The first sentence decides the
 #: time to the first sound, so it goes at once. Fallback steps if that proves too weak (too many wrongly
-#: cut sentences, too short pieces sounding bad), see the TTS-Suite's docs/DESIGN-DECISIONS.de.md: 2 = the second sentence
-#: goes at once as well (less look-ahead); 0 = even the first waits for the second (safest detection, costs
+#: cut sentences, too short pieces sounding bad), see the TTS-Suite's docs/DESIGN-DECISIONS.de.md: 2 = the
+#: second sentence goes at once as well (less look-ahead); 0 = even the first waits for the second (safest detection, costs
 #: one sentence's generation time before the first sound: ~2.5-3.5 s at 10 tokens/s, ~0.5 s at 50).
 SENTENCES_RELEASED_IMMEDIATELY = 1
 
@@ -54,7 +54,7 @@ SENTENCE_CLOSERS = "\"')»”’」』）"
 #: wherever they stand, no abbreviation or number check and no space after them.
 SENTENCE_ENDS_ALWAYS = "!?！？。"
 
-#: Words that end with a period but not a sentence (lowercase). Source: ``ABBREVIATIONS_DE`` / ``_EN``.
+#: Words that end with a period but not a sentence (lowercase).
 ABBREVIATIONS_DE = frozenset({
     "z.b.", "z. b.", "d.h.", "d. h.", "u.a.", "u. a.", "o.ä.", "o. ä.",
     "bzw.", "ca.", "etc.", "evtl.", "ggf.", "inkl.", "max.", "min.",
@@ -93,6 +93,26 @@ ABBREVIATIONS = (
     ABBREVIATIONS_DE | ABBREVIATIONS_EN | ABBREVIATIONS_FR | ABBREVIATIONS_ES | ABBREVIATIONS_IT | ABBREVIATIONS_PT
     | ABBREVIATIONS_RU
 )
+
+#: Abbreviations (lowercase) that are at the same time ordinary words or end a sentence nearly every time: a
+#: period after them followed by a capitalized word ends the sentence ("Das ist so. Dann ...", "Käse usw. Dann ...").
+#: A false cut is worse than a sentence that is too long, so only these, each for its reason:
+#: "usw." / "etc." close a list and are practically never followed by a word that continues the sentence;
+#: German "so." and "es." and English "no." / "do." / "so." are ordinary words ("Ich weiß es.", "Yes, I do.") that
+#: the abbreviation lists (Sonntag, esempio, number, Donnerstag) would otherwise swallow. Not listed on purpose:
+#: "z. B.", "u. a.", "bzw.", "ggf.", "Dr.", "Nr.", "ca.", "max.", "min." (a word of the sentence follows) and the
+#: other days and months ("Mo. Abend", "Nov. Dann" cannot be told from a continuation).
+SENTENCE_FINAL_ABBREVIATIONS_DE = frozenset({"usw.", "etc.", "so.", "es."})
+SENTENCE_FINAL_ABBREVIATIONS_EN = frozenset({"etc.", "no.", "do.", "so."})
+SENTENCE_FINAL_ABBREVIATIONS = SENTENCE_FINAL_ABBREVIATIONS_DE | SENTENCE_FINAL_ABBREVIATIONS_EN
+
+#: Words (lowercase) that stand right before an ordinal number in German ("den 3. Platz", "am 3. Tag", "zum 1. Mal"):
+#: the period after the number is the ordinal's, no sentence end, even before a capitalized word. English writes
+#: no ordinal period, so it has no list; a sentence that is not cut here is only longer, never cut wrongly.
+ORDINAL_MARKERS_DE = frozenset({
+    "der", "die", "das", "den", "dem", "des", "am", "im", "zum", "zur", "vom", "beim",
+})
+ORDINAL_MARKERS = ORDINAL_MARKERS_DE
 
 #: Units, amounts, symbols and abbreviations and how they are spoken, per language (``speech_forms.py``).
 SPEECH_FORMS_FILE_NAME = "speech_forms.json"

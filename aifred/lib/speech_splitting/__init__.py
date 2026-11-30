@@ -26,8 +26,10 @@ from dataclasses import dataclass
 
 from .vocabulary import (
     ABBREVIATIONS,
+    ORDINAL_MARKERS,
     SENTENCE_CLOSERS,
     SENTENCE_ENDS_ALWAYS,
+    SENTENCE_FINAL_ABBREVIATIONS,
     SENTENCE_LOOKAHEAD_CHARS,
     SENTENCES_RELEASED_IMMEDIATELY,
     SPEECH_UNITS,
@@ -49,6 +51,10 @@ MIN_COLON_SENTENCE_CHARS = 11
 #: No sentence ends in these (lowercase): the list of the splitter and what the speech forms expand,
 #: which must reach the cleaner whole ("z. B." in one unit).
 PROTECTED_ABBREVIATIONS = ABBREVIATIONS | abbreviations_of_all_languages()
+#: How far in front of a period the marker word and the number are looked for ("beim 100" fits easily).
+ORDINAL_LOOKBACK_CHARS = 40
+#: The number before a period, with the word in front of it ("den 3"); ``search`` is bounded by ``endpos`` at the period.
+_WORD_AND_NUMBER_AT_END = re.compile(r"(?<!\w)(\w+)[ \t]+\d+$")
 #: Each period inside an abbreviation of several parts, with its offset in the abbreviation: the
 #: period after "z" in "z. B." is followed by a capital letter and looked like a sentence end.
 _INNER_PERIODS = tuple(
@@ -103,14 +109,14 @@ def _word_count(text: str) -> int:
     return len(_WORD.findall(text))
 
 
-def _ends_with_abbreviation(before: str) -> bool:
-    """Whether ``before`` (the text up to and including a period) ends with an abbreviation as a WORD.
+def _ends_with_abbreviation(before: str, abbreviations: frozenset[str] = PROTECTED_ABBREVIATIONS) -> bool:
+    """Whether ``before`` (the text up to and including a period) ends with one of ``abbreviations`` as a WORD.
     AIfred matched the end of the string only, so every word ending in ``s.`` or ``ch.`` ("Haus.",
     "noch.") counted as an abbreviation and its sentence was never cut."""
     return any(
         before.endswith(abbreviation)
         and (len(before) == len(abbreviation) or not before[-len(abbreviation) - 1].isalnum())
-        for abbreviation in PROTECTED_ABBREVIATIONS
+        for abbreviation in abbreviations
     )
 
 
@@ -136,11 +142,20 @@ def _number_before_month(text: str, i: int) -> bool:
     return word is not None and word.group().lower() in MONTH_WORDS
 
 
+def _ordinal_before_noun(text: str, i: int) -> bool:
+    """Whether the period at ``text[i]`` follows a number that an article or preposition introduces
+    ("den 3. Platz", "am 3. Tag"): an ordinal, whatever capitalized word follows."""
+    match = _WORD_AND_NUMBER_AT_END.search(text, max(0, i - ORDINAL_LOOKBACK_CHARS), i)
+    return match is not None and match.group(1).lower() in ORDINAL_MARKERS
+
+
 def _period_ends_sentence(text: str, i: int) -> bool:
     """Whether the period at ``text[i]`` ends a sentence (not an abbreviation, decimal number, URL part)."""
     before = text[max(0, i - 10):i + 1].lower()
     after = text[i + 1:i + 3]
-    if _ends_with_abbreviation(before) or _inside_abbreviation(text, i):
+    capital_follows = len(after) > 1 and after[0] in " \n\t" and after[1].isupper()
+    sentence_final_abbreviation = _ends_with_abbreviation(before, SENTENCE_FINAL_ABBREVIATIONS) and capital_follows
+    if (_ends_with_abbreviation(before) and not sentence_final_abbreviation) or _inside_abbreviation(text, i):
         return False
     if 0 < i < len(text) - 1 and text[i - 1].isdigit() and text[i + 1].isdigit():
         return False  # decimal number
@@ -154,7 +169,7 @@ def _period_ends_sentence(text: str, i: int) -> bool:
         return True  # end of text
     if after[0] in " \n\t":
         if len(after) > 1 and after[1].isupper():
-            return not _number_before_month(text, i)
+            return not (_number_before_month(text, i) or _ordinal_before_noun(text, i))
         return len(after) == 1
     return after[0] in SENTENCE_CLOSERS
 
