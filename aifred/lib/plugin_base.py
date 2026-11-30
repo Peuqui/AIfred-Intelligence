@@ -395,6 +395,30 @@ class CredentialField:
             self.is_secret = True
 
 
+@dataclass(frozen=True)
+class TableColumn:
+    """One column of a ``TableSetting``: its key in a row, the i18n key of its heading (plugin's own i18n.json)."""
+
+    key: str
+    label_key: str
+    is_number: bool = False     # shown and sent as a number, not as text
+    placeholder: str = ""
+
+
+@dataclass(frozen=True)
+class TableSetting:
+    """A list of rows a plugin keeps in its own place (a file of its own, not settings.json), edited as a table in
+    the plugin's settings form. The plugin lists it in its ``table_settings``; ``label_key`` heads the table and
+    ``<label_key>_hint`` (visible text, not a tooltip) explains it. ``save`` validates the rows, raises ``Invalid``
+    with the reason, and writes them; the same rules as when the plugin reads the file."""
+
+    key: str
+    label_key: str
+    columns: list[TableColumn]
+    load: Callable[[], list[dict[str, str | int | float]]]
+    save: Callable[[list[dict[str, str | int | float]]], None]
+
+
 class BaseChannel(ABC):
     """Abstract base class for all message channel plugins."""
 

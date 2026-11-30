@@ -70,10 +70,29 @@ class FormField(BaseModel):
     is_set: bool
 
 
+TableRow = dict[str, str | int | float]
+
+
+class FormTableColumn(BaseModel):
+    key: str
+    label: str
+    is_number: bool = Field(description="Shown and sent as a number")
+    placeholder: str
+
+
+class FormTable(BaseModel):
+    key: str
+    label: str
+    hint: str = Field(description="What the table is for, shown as text (not a tooltip)")
+    columns: list[FormTableColumn]
+    rows: list[TableRow] = Field(description="One object per row, by column key")
+
+
 class PluginForm(BaseModel):
     plugin: str
     title: str
     fields: list[FormField]
+    tables: list[FormTable]
     oauth_provider: str
     connected: bool
     rights_missing: bool = Field(description="Connected, but a service switched on since needs a new consent")
@@ -82,6 +101,7 @@ class PluginForm(BaseModel):
 class FormValues(BaseModel):
     model_config = ConfigDict(extra="forbid")
     values: dict[str, str] = Field(description="By field key; an empty password keeps the stored one")
+    tables: dict[str, list[TableRow]] = Field(default_factory=dict, description="The rows of each table, by table key")
 
 
 class OAuthLink(BaseModel):
@@ -107,7 +127,8 @@ def _form(name: str) -> PluginForm:
     described = form(name, get_language())
     fields = [FormField(**{**asdict(field), "options": [FormOption(value=value, label=label) for value, label in field.options]})
               for field in described.fields]
-    return PluginForm(plugin=described.plugin, title=described.title, fields=fields, oauth_provider=described.oauth_provider,
+    tables = [FormTable(**asdict(table)) for table in described.tables]
+    return PluginForm(plugin=described.plugin, title=described.title, fields=fields, tables=tables, oauth_provider=described.oauth_provider,
                       connected=described.connected, rights_missing=described.rights_missing)
 
 
@@ -147,11 +168,12 @@ async def plugins_form(name: str) -> PluginForm:
 @api_app.put("/plugins/{name}/form", response_model=PluginForm, tags=["Plugins"])
 async def plugins_form_save(name: str, saved: FormValues) -> PluginForm:
     """Store the form (secrets in .env, the rest in the plugin's settings.json); a channel is switched on with its
-    listener. 422 for a field it does not have or an option it does not offer."""
+    listener. 422 for a field it does not have, an option it does not offer or a table row the plugin refuses (the
+    text names the row and the field)."""
     from ..plugin_admin import save_form
 
-    await save_form(name, saved.values)
-    log_message(f"🔧 Plugin {name}: settings saved ({sorted(saved.values)})")
+    await save_form(name, saved.values, saved.tables)
+    log_message(f"🔧 Plugin {name}: settings saved ({sorted(saved.values)}, tables {sorted(saved.tables)})")
     return await asyncio.to_thread(_form, name)
 
 

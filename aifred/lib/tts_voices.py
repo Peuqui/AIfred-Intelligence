@@ -17,6 +17,12 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from .tts_client import EngineRef
 
+# The voice owner of announcements that come from outside (the announce API), saved in
+# ``tts_agent_voices_per_engine`` like an agent's voice. A hyphen is no part of an agent id
+# (``AGENT_ID_PATTERN``), so no agent can ever be this owner. Without an entry of its own on an engine
+# it speaks in AIfred's voice there: the documented default of the setting (``configured_voice``).
+ANNOUNCE_VOICE = "announce-voice"
+
 
 class NoVoiceConfigured(LookupError):
     """Neither the user nor ``agents.json`` names a voice for this agent on this engine."""

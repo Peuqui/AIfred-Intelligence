@@ -2,6 +2,9 @@
 // A plugin's settings form (GET/PUT plugins/{name}/form): the fields in the plugin's own words, grouped in rows, a
 // password only as "stored" (an empty field keeps it), and for an OAuth plugin the connection: the provider's
 // sign-in page opens in a new tab, the form then asks every few seconds whether the connection has come.
+// A plugin's table setting (several rows kept in a file of the plugin's own) is a table below the fields: rows can be
+// added, edited and deleted, and Save sends them with the values; the plugin refuses a wrong row with the reason,
+// which stays on the form.
 import { CircleCheck, Lightbulb, TriangleAlert } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ApiError, api } from "../api/client";
@@ -16,7 +19,9 @@ const OAUTH_POLL_MS = 5000;
 const OAUTH_POLL_TIMES = 60;   // five minutes: a sign-in with consent can take a while
 
 const form = ref<PluginForm | null>(null);
+type TableRow = Record<string, string | number>;
 const values = reactive<Record<string, string>>({});
+const tableRows = reactive<Record<string, TableRow[]>>({});
 const notice = ref("");
 const busy = ref(false);
 const link = ref("");
@@ -47,6 +52,7 @@ async function load(described: PluginForm | null): Promise<void> {
   if (!described) return;
   form.value = described;
   for (const field of described.fields) values[field.key] = field.value;
+  for (const table of described.tables) tableRows[table.key] = table.rows.map((row) => ({ ...row }));
   link.value = "";
   if (described.oauth_provider && !described.connected) {
     const offered = await call(() => api<{ url: string }>(`plugins/${props.plugin}/oauth-link?origin=${encodeURIComponent(window.location.origin)}`));
@@ -56,9 +62,13 @@ async function load(described: PluginForm | null): Promise<void> {
 onMounted(async () => load(await call(() => api<PluginForm>(`plugins/${props.plugin}/form`))));
 onBeforeUnmount(() => window.clearInterval(poll));
 
+function addRow(table: PluginForm["tables"][number]): void {
+  tableRows[table.key]?.push(Object.fromEntries(table.columns.map((column) => [column.key, ""])));
+}
+
 async function save(): Promise<void> {
   busy.value = true;
-  const saved = await call(() => api<PluginForm>(`plugins/${props.plugin}/form`, { method: "PUT", body: JSON.stringify({ values }) }));
+  const saved = await call(() => api<PluginForm>(`plugins/${props.plugin}/form`, { method: "PUT", body: JSON.stringify({ values, tables: tableRows }) }));
   busy.value = false;
   if (!saved) return;
   emit("saved");
@@ -110,6 +120,30 @@ async function disconnect(): Promise<void> {
           />
         </label>
       </div>
+      <section v-for="table in form.tables" :key="table.key" class="table">
+        <strong>{{ table.label }}</strong>
+        <p class="hint">{{ table.hint }}</p>
+        <p v-if="!tableRows[table.key]?.length" class="hint">{{ t("plugin_table_empty") }}</p>
+        <div v-else class="grid head-row" :style="{ '--columns': table.columns.length }">
+          <span v-for="column in table.columns" :key="column.key" class="label">{{ column.label }}</span>
+        </div>
+        <div v-for="(row, index) in tableRows[table.key]" :key="index" class="grid" :style="{ '--columns': table.columns.length }">
+          <label v-for="column in table.columns" :key="column.key" class="cell">
+            <span class="label cell-label">{{ column.label }}</span>
+            <input
+              v-if="column.is_number"
+              v-model.number="row[column.key]"
+              type="number"
+              min="0"
+              step="any"
+              :placeholder="column.placeholder"
+            />
+            <input v-else v-model="row[column.key]" type="text" :placeholder="column.placeholder" autocomplete="off" />
+          </label>
+          <button class="delete" @click="tableRows[table.key]?.splice(index, 1)">{{ t("plugin_table_delete") }}</button>
+        </div>
+        <div><button @click="addRow(table)">{{ t("plugin_table_add") }}</button></div>
+      </section>
       <div v-if="form.oauth_provider" class="oauth">
         <template v-if="form.connected">
           <span class="ok"><CircleCheck :size="16" /> {{ t("oauth_connect_connected") }}</span>
@@ -142,6 +176,19 @@ async function disconnect(): Promise<void> {
 input, select { background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 0.85rem; }
 button { padding: 4px 8px; font-size: 0.85rem; }
 button.primary { font-weight: 600; }
+.table { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; min-width: min(820px, calc(88 * var(--vw))); }
+.table > strong { color: var(--aifred-primary); }
+.grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) 8rem; gap: 6px; align-items: end; }
+.head-row { align-items: start; }
+.head-row::after { content: ""; }     /* the width of the delete buttons below */
+.cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cell-label { display: none; }
+.delete { white-space: nowrap; }
+@media (max-width: 640px) {
+  .head-row { display: none; }
+  .grid { grid-template-columns: 1fr; }
+  .cell-label { display: inline; }
+}
 .oauth { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.85rem; }
 .connect { color: var(--aifred-primary); font-weight: 600; }
 .ok { color: var(--aifred-accent-success); --icon-own: currentColor; }

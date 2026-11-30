@@ -27,7 +27,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ....lib.plugin_base import CredentialField, load_tool_description, load_tool_parameters
+from ....lib.plugin_base import (
+    CredentialField,
+    TableColumn,
+    TableSetting,
+    load_tool_description,
+    load_tool_parameters,
+)
 
 from ._shared import (
     _DEFAULT_PORT,
@@ -42,6 +48,7 @@ from .alert_queue import (
     signal_playback_done,
 )
 from .connection import ConnectionMixin
+from .voice_routes import save_voice_route_rows, voice_route_rows
 
 if TYPE_CHECKING:
     from ....lib.envelope import InboundMessage
@@ -140,6 +147,24 @@ class FreeEchoChannel(ConnectionMixin):
                 placeholder="true",
                 # Ob Ansagen den Ende-Ton (Dong) anfordern; den Ton selbst legt der Puck fest.
                 options=[("true", "On"), ("false", "Off")],
+            ),
+        ]
+
+    @property
+    def table_settings(self) -> list[TableSetting]:
+        # Die Sprach-Weichen liegen in ihrer eigenen Datei (maschinenlokal), nicht in settings.json.
+        return [
+            TableSetting(
+                key="voice_routes",
+                label_key="freeecho2_voice_routes",
+                columns=[
+                    TableColumn("name", "freeecho2_voice_route_name", placeholder="orc"),
+                    TableColumn("url", "freeecho2_voice_route_url", placeholder="http://127.0.0.1:8770/api/voice"),
+                    TableColumn("token_file", "freeecho2_voice_route_token_file", placeholder="~/.config/agent-orc/voice-token"),
+                    TableColumn("timeout_seconds", "freeecho2_voice_route_timeout", is_number=True, placeholder="10"),
+                ],
+                load=voice_route_rows,
+                save=save_voice_route_rows,
             ),
         ]
 

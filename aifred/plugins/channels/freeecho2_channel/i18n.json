@@ -30,5 +30,29 @@
   "freeecho2_cred_notification_end_tone": {
     "de": "Dong nach Ansagen anfordern (Ton legt der Puck fest)",
     "en": "Request the end tone (dong) after announcements (the puck decides which sound)"
+  },
+  "freeecho2_voice_routes": {
+    "de": "Sprach-Weichen",
+    "en": "Voice routes"
+  },
+  "freeecho2_voice_routes_hint": {
+    "de": "Eine Sprach-Weiche leitet ein Wake-Wort an einen anderen Dienst um: Steht der Agentenname, den der Puck beim Wake-Wort meldet, in der Spalte Name, geht die Äußerung an die Adresse der Zeile statt an AIfred, und der Austausch landet je Raum in einem eigenen Chat. Das Wake-Wort selbst stellst du am Puck ein. Die Token-Datei enthält das Zugangs-Token des Dienstes, das Zeitlimit gilt in Sekunden. Gespeichert wird in der Datei voice_routes.json dieses Rechners; die Änderung gilt ab der nächsten Äußerung.",
+    "en": "A voice route sends a wake word to another service: when the agent name the puck reports with the wake word is in the Name column, the utterance goes to that row's address instead of to AIfred, and the exchange lands in its own chat per room. You set the wake word itself on the puck. The token file holds the service's access token, the timeout is in seconds. It is stored in this machine's voice_routes.json; a change applies from the next utterance."
+  },
+  "freeecho2_voice_route_name": {
+    "de": "Name (Agent am Puck)",
+    "en": "Name (agent on the puck)"
+  },
+  "freeecho2_voice_route_url": {
+    "de": "Adresse",
+    "en": "URL"
+  },
+  "freeecho2_voice_route_token_file": {
+    "de": "Token-Datei",
+    "en": "Token file"
+  },
+  "freeecho2_voice_route_timeout": {
+    "de": "Zeitlimit (s)",
+    "en": "Timeout (s)"
   }
 }

@@ -107,6 +107,11 @@ ein/aus und Autoplay stehen auf der Hauptseite.
 - **Frische Installation:** Qwen3-TTS lokal → XTTS lokal → Qwen-Audio 3 → Piper → Edge → Browser.
 - **Stimme, Tempo, Tonhöhe** gelten je Agent und Engine (`tts_agent_voices_per_engine`; Vorgaben aus
   `agents.json`).
+- **Ansagen von außen** (`POST /api/audio/announce`) haben eine eigene Stimme je Engine, in der Stimmentabelle
+  der Seite *Audio* als Zeile *Ansagen* (nur bei eingeschaltetem Echo-Channel; gespeichert unter
+  `announce-voice` in `tts_agent_voices_per_engine`). Ohne eigene Wahl (Standard, „wie AIfred“) spricht AIfreds
+  Stimme auf dieser Engine. Ansagen eines Agenten (`freeecho2_announce`) und eines Auftrags sprechen weiter mit
+  AIfreds Stimme.
 - **Sprecheinheit** — `sentence`, `paragraph` oder `whole` — ist eine Einstellung je Engine, gültig
   für alle Agenten und Kanäle (`tts_toggles_per_engine`).
 - **VRAM:** Das kalibrierte Profil `<Modell>-tts-<Engine>` lässt Platz für die Engine; vor dem
@@ -130,7 +135,7 @@ Engine, Modell und Genauigkeit je Gerät, die Reihenfolge der Automatik und der 
 auf der Oberfläche der STT-Suite (`/stt-suite/ui/` am Proxy).
 
 **Diktat im Browser** (Knopf *Aufnahme*): Der Schalter **Diktat erst ins Eingabefeld (zum Bearbeiten)**
-in den Einstellungen (Abschnitt *Eingabe-Einstellungen*, `show_transcription` in `settings.json`) entscheidet,
+auf der Seite *Audio* (Abschnitt *Spracheingabe*, `show_transcription` in `settings.json`) entscheidet,
 wohin der erkannte Text geht.
 
 - **An:** Der Text landet im Eingabefeld (an vorhandenen Text angehängt); du korrigierst ihn und

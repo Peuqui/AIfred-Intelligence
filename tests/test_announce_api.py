@@ -8,6 +8,7 @@ from starlette.testclient import TestClient
 from aifred.lib.api import announce
 from aifred.lib.api.app import api_app
 from aifred.lib.read_mark import BubbleRef
+from aifred.lib.tts_voices import ANNOUNCE_VOICE
 from aifred.plugins.channels.freeecho2_channel import voice_routes
 
 TOKEN = "test-announce-token"
@@ -23,9 +24,11 @@ def client(monkeypatch: pytest.MonkeyPatch, channels_on: Callable[..., None]) ->
     delivered: list[tuple] = []
     recorded: list[tuple] = []
     order: list[str] = []
+    voices: list[str] = []
 
-    async def fake_announce(channel, room, text, *, session_id, bubble, metadata):
+    async def fake_announce(channel, room, text, *, session_id, bubble, metadata, voice):
         delivered.append((channel, room, text, session_id, metadata))
+        voices.append(voice)
         order.append("announce")
         return True
 
@@ -43,6 +46,7 @@ def client(monkeypatch: pytest.MonkeyPatch, channels_on: Callable[..., None]) ->
     test_client.delivered = delivered  # type: ignore[attr-defined]
     test_client.recorded = recorded  # type: ignore[attr-defined]
     test_client.order = order  # type: ignore[attr-defined]
+    test_client.voices = voices  # type: ignore[attr-defined]
     return test_client
 
 
@@ -70,6 +74,11 @@ def test_announce_leaves_the_tones_to_the_plugin_setting(client: TestClient) -> 
     assert (channel, room, text, session_id) == ("freeecho2", "wohnzimmer", "Hallo", "session-wohnzimmer")
     # no tone flags from the caller: the Echo plugin's setting decides
     assert metadata == {"audio_type": "notification", "proactive": True, "paragraph_pause_ms": announce.ANNOUNCE_PAUSE_MS}
+
+
+def test_the_announcement_is_read_in_the_announcement_voice(client: TestClient) -> None:
+    _post(client, text="Hallo")
+    assert client.voices == [ANNOUNCE_VOICE]  # type: ignore[attr-defined]
 
 
 def test_several_paragraphs_are_one_announcement(client: TestClient) -> None:

@@ -23,6 +23,7 @@ from aifred.lib.config import MESSAGE_HUB_OWNER
 from aifred.lib.routing_table import RoutingTable
 from aifred.lib.session_storage import create_empty_session, load_session
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, pipeline
+from aifred.plugins.channels.freeecho2_channel._shared import PendingWake
 
 ROOM = "buero"
 PCM = b"\x00\x01" * 1600
@@ -153,13 +154,14 @@ def test_text_without_route_creates_chat_and_route_before_the_engine_with_the_st
 
 # ── Wake word routed to an external service ──────────────────────────
 
+WAKE_PHRASE = "hallo whisper"
 ROUTE_KEY = f"voice:Whisper:{ROOM}"  # routing_table.channel_route_key: the route's own session in the room
 
 
 def route_wake_word(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
     """The wake word ``Whisper`` is routed to an external service that answers ``asked``."""
     monkeypatch.setattr(pipeline, "load_voice_routes", lambda: {"Whisper": {"url": "http://x"}})
-    monkeypatch.setattr(pipeline, "_pending_wake_agent", {ROOM: "Whisper"})
+    monkeypatch.setattr(pipeline, "_pending_wake", {ROOM: PendingWake("Whisper", WAKE_PHRASE)})
     forward = AsyncMock(return_value={"action": "asked", "agent": "Whisper"})
     monkeypatch.setattr(pipeline, "forward_voice", forward)
     return forward
@@ -188,9 +190,24 @@ def test_a_routed_recording_lands_in_the_routes_session_and_the_room_gets_none(
     assert any("STT running" in line for line in session["data"]["debug_messages"])
     assert world.inbound_seen == []  # AIfred's engine never ran
     assert forward.await_args is not None and forward.await_args.args[0] == "Whisper"  # the route names itself to its target
+    assert forward.await_args.args[-1] == WAKE_PHRASE  # the phrase of the wake frame travels with the request
     send_done.assert_awaited_once_with(ROOM, reason="routed_to_Whisper")
     # "done" twice: record_autonomous_turn (the outcome's bubble) writes its own, then the scope closes
     assert world.toast_statuses == ["received", "done", "done"]
+
+
+def test_a_routed_recording_without_a_wake_phrase_sends_nothing_and_closes_with_route_failed(
+    world: World, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    forward = route_wake_word(monkeypatch)
+    monkeypatch.setattr(pipeline, "_pending_wake", {ROOM: PendingWake("Whisper", None)})
+    channel, send_done = make_channel("Whisper, committe bitte")
+
+    record(channel)
+
+    forward.assert_not_awaited()
+    assert world.inbound_seen == []  # no fall back into AIfred's engine
+    send_done.assert_awaited_once_with(ROOM, reason="route_failed")
 
 
 def test_a_routed_recording_leaves_an_existing_room_session_untouched(
@@ -218,7 +235,7 @@ def test_a_second_routed_recording_goes_to_the_same_route_session(
     route_wake_word(monkeypatch)
     record(make_channel("erstens")[0])
     first = world.toast_session
-    monkeypatch.setattr(pipeline, "_pending_wake_agent", {ROOM: "Whisper"})
+    monkeypatch.setattr(pipeline, "_pending_wake", {ROOM: PendingWake("Whisper", WAKE_PHRASE)})
     record(make_channel("zweitens")[0])
 
     assert world.table.get_route("freeecho2", ROUTE_KEY).session_id == first  # type: ignore[union-attr]
@@ -246,7 +263,7 @@ def test_a_wake_word_without_a_voice_route_goes_to_the_rooms_session(
     world: World, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(pipeline, "load_voice_routes", lambda: {"Whisper": {"url": "http://x"}})
-    monkeypatch.setattr(pipeline, "_pending_wake_agent", {ROOM: "aifred"})  # a wake word that is not routed
+    monkeypatch.setattr(pipeline, "_pending_wake", {ROOM: PendingWake("aifred", None)})  # a wake word that is not routed
     channel, _ = make_channel("Wie wird das Wetter?")
 
     record(channel)

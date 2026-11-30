@@ -314,6 +314,8 @@ In `send_reply()` `self.format_outbound(outbound.text)` aufrufen und die passend
 
 **Tool-Plugins** lesen ihre `settings.json` direkt über `load_plugin_settings(__file__)` aus `aifred/lib/plugin_base.py` (Gegenstück: `save_plugin_settings(__file__, settings)`).
 
+**Tabellen:** Hält ein Plugin eine Liste von Zeilen in einer eigenen Datei (nicht in `settings.json`), bietet es sie über die Eigenschaft `table_settings` als Tabelle in seinem Einstellungsformular an (`TableSetting` mit `TableColumn` aus `plugin_base`). `load` liefert die Zeilen (ein Dict je Zeile, nach Spaltenschlüssel), `save` prüft sie, wirft `Invalid` mit dem Grund und schreibt die Datei; das Formular schickt die Tabellen mit „Speichern“, eine abgelehnte Zeile zeigt ihren Grund und schreibt nichts anderes. `<label_key>` ist die Überschrift der Tabelle und `<label_key>_hint` ihre Erklärung als sichtbarer Text; beide und die Spaltenüberschriften stehen in der `i18n.json` des Plugins. Beispiel: die Sprach-Weichen des FreeEcho.2-Kanals (`voice_routes.py`).
+
 ## Plugin-i18n
 
 Jedes Plugin, ob Tool oder Channel, bringt seine nutzersichtbaren Texte in seiner eigenen `i18n.json` mit. Zwei Keys sind **Pflicht**, jeweils in DE und EN:

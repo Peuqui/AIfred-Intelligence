@@ -1,10 +1,10 @@
 """The speech page's endpoints (lib/api/speech.py over lib/tts_settings.py): the list in speaking order, moved,
 switched and its units changed as one transaction each, shown from the settings while the service does not
-answer (and not changed then); each chat agent's switch, language and voice per engine; the narrator's voice.
+answer (and not changed then); each chat agent's switch, language and voice per engine; the narrator's voice; the voice of announcements.
 settings.json is a temporary one, the TTS service an httpx.MockTransport that only reads."""
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -173,3 +173,38 @@ def test_the_narrator_reads_with_a_voice_its_engine_offers(world: tuple[TestClie
     assert client.put("/speech/narrator/xtts", json={"voice": "Nemo"}).status_code == 422
     assert client.put("/speech/narrator/xtts", json={"voice": "Anton"}).json()["voice"] == "Anton"
     assert _saved(file)["narrator_voices"] == {"xtts": "Anton"}
+
+
+def test_announcements_speak_in_aifreds_voice_until_one_of_their_own_is_set(
+    world: tuple[TestClient, _Service, Path], channels_on: Callable[..., None],
+) -> None:
+    channels_on("freeecho2")
+    client, _service, file = world
+    default = client.get("/speech/announce/xtts").json()
+    assert (default["own"], default["voice"], default["speed"]) == (False, "Bettina", "1.1x")   # AIfred's voice there
+    own = client.put("/speech/announce/xtts", json={"voice": "Anton", "speed": "0.9x", "pitch": "0.95"}).json()
+    assert (own["own"], own["voice"], own["speed"], own["pitch"]) == (True, "Anton", "0.9x", "0.95")
+    assert _saved(file)["tts_agent_voices_per_engine"]["xtts"]["announce-voice"] == {"voice": "Anton", "speed": "0.9x", "pitch": "0.95"}
+    assert _saved(file)["tts_agent_voices_per_engine"]["xtts"]["aifred"]["voice"] == "Bettina"    # AIfred's own is untouched
+    back = client.put("/speech/announce/xtts", json={"voice": "", "speed": "1.0x", "pitch": "1.0"}).json()
+    assert (back["own"], back["voice"]) == (False, "Bettina")
+    assert "announce-voice" not in _saved(file)["tts_agent_voices_per_engine"]["xtts"]
+
+
+def test_an_announcement_voice_must_be_one_the_engine_offers_with_a_known_speed_and_pitch(
+    world: tuple[TestClient, _Service, Path], channels_on: Callable[..., None],
+) -> None:
+    channels_on("freeecho2")
+    client, _service, file = world
+    assert client.put("/speech/announce/xtts", json={"voice": "Nemo", "speed": "1.0x", "pitch": "1.0"}).status_code == 422
+    assert client.put("/speech/announce/xtts", json={"voice": "Anton", "speed": "3x", "pitch": "1.0"}).status_code == 422
+    assert "announce-voice" not in _saved(file)["tts_agent_voices_per_engine"]["xtts"]
+
+
+def test_the_announcement_voice_is_refused_while_the_echo_channel_is_off(
+    world: tuple[TestClient, _Service, Path], channels_on: Callable[..., None],
+) -> None:
+    channels_on()
+    client, _service, _file = world
+    assert client.get("/speech/announce/xtts").status_code == 409
+    assert client.put("/speech/announce/xtts", json={"voice": "Anton", "speed": "1.0x", "pitch": "1.0"}).status_code == 409

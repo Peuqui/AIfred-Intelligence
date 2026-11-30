@@ -19,7 +19,7 @@ from ._shared import (
     _DEFAULT_PORT,
     _REJECT_LOG_INTERVAL_SEC,
     _devices,
-    _pending_wake_agent,
+    _pending_wake,
     _pipeline_tasks,
     _reject_log_last,
     _required_auth_token,
@@ -272,7 +272,7 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
                         worker.cancel()
                     alert_queue._alert_queues.pop(room, None)
                     alert_queue._playback_done.pop(room, None)
-                    _pending_wake_agent.pop(room, None)
+                    _pending_wake.pop(room, None)
             self.channel_log(
                 f"FreeEcho.2 disconnected: room={room if room is not None else '(unregistered)'}"
             )

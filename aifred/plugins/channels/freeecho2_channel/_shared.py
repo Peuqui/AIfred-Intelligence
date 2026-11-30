@@ -8,6 +8,7 @@ Reply-Pfad greifen auf dieselben Dict-Objekte zu.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ....lib.formatting import format_number
@@ -62,11 +63,21 @@ def device_metadata() -> dict[str, bool]:
     return {AUTHENTICATED_DEVICE_KEY: bool(_required_auth_token())}
 
 
-# Wake-Word → Agent-Hint: room_name → agent_id
+@dataclass(frozen=True)
+class PendingWake:
+    """What a wake frame says about the utterance that follows: the agent and the phrase the user spoke.
+    The phrase is None when the frame carried none; a voice route needs it (the target names it in its
+    spoken lines), so the pipeline treats a routed wake without it as an error."""
+
+    agent: str
+    phrase: str | None
+
+
+# Wake word → hint for the utterance: room_name → PendingWake
 # Populated by wake events, consumed by the next audio event from the same room.
 # A stale entry (wake without audio) is harmless: the FreeEcho.2 only sends audio
 # directly after wake detection, and a new wake overwrites or clears this.
-_pending_wake_agent: dict[str, str] = {}
+_pending_wake: dict[str, PendingWake] = {}
 
 # Offene server-initiierte Pausen pro Room: der Puck bestätigt ein {"wake","_pause"} mit
 # demselben Frame; commands.py löst das Future auf, sobald die Pause serverseitig

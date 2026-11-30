@@ -1,5 +1,5 @@
-"""The speech page: AIfred's list of speech engines, each agent's voice per engine, the narrator's voice and
-whether speech recognition answers. Thin over ``lib/tts_settings.py``; the catalog of engines and voices
+"""The speech page: AIfred's list of speech engines, each agent's voice per engine, the narrator's voice, the voice
+of announcements from outside and whether speech recognition answers. Thin over ``lib/tts_settings.py``; the catalog of engines and voices
 is the TTS service's, its being unreachable is shown, not hidden (``service_error``)."""
 
 import asyncio
@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..agent_config import AgentConfig
 from ..logging_utils import log_message
+from ..plugin_registry import require_channel_on
 from ..tts_client import TTSSuiteError
 from ..user_error import Invalid, Missing, NotDone, Unavailable
 from .app import api_app, narrator_api
@@ -91,6 +92,22 @@ class NarratorVoice(BaseModel):
     engine: str
     voice: str
     voices: list[str]
+
+
+class AnnounceVoice(BaseModel):
+    engine: str
+    own: bool = Field(description="An entry of its own is saved; false = the default, AIfred's voice on this engine")
+    voice: str
+    speed: str
+    pitch: str
+    voices: list[str] = Field(description="The voices to choose from on this engine")
+
+
+class AnnounceVoiceChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    voice: str = Field(description="Empty = back to the default (AIfred's voice); speed and pitch are then ignored")
+    speed: str
+    pitch: str
 
 
 class NarratorChange(BaseModel):
@@ -244,14 +261,19 @@ async def speech_agent_change(agent: str, change: AgentSpeechChange, engine: str
     return await asyncio.to_thread(_agent_speech, agent, engine)
 
 
+def _check_speed_pitch(speed: str, pitch: str) -> None:
+    from ..config import TTS_PITCH_CHOICES, TTS_SPEED_CHOICES
+
+    if speed not in TTS_SPEED_CHOICES or pitch not in TTS_PITCH_CHOICES:
+        raise Invalid("speed_pitch_choices", speed=speed, pitch=pitch)
+
+
 @api_app.put("/speech/agents/{agent}/voices/{engine}", response_model=AgentSpeech, tags=["Speech"])
 async def speech_agent_voice(agent: str, engine: str, change: AgentVoiceChange) -> AgentSpeech:
-    from ..config import TTS_PITCH_CHOICES, TTS_SPEED_CHOICES
     from ..tts_settings import save_agent_voice
 
     _chat_agent(agent)
-    if change.speed not in TTS_SPEED_CHOICES or change.pitch not in TTS_PITCH_CHOICES:
-        raise Invalid("speed_pitch_choices", speed=change.speed, pitch=change.pitch)
+    _check_speed_pitch(change.speed, change.pitch)
     if not save_agent_voice(agent, engine, change.model_dump()):
         raise NotDone("settings_not_saved")
     log_message(f"🔊 Voice of {agent} on {engine}: {change.voice} {change.speed} {change.pitch}")
@@ -287,6 +309,39 @@ async def speech_narrator_change(engine: str, change: NarratorChange) -> Narrato
         raise NotDone("settings_not_saved")
     log_message(f"🔊 Narrator voice on {engine}: {change.voice}")
     return await asyncio.to_thread(_narrator, engine)
+
+
+def _announce(engine: str) -> AnnounceVoice:
+    from ..tts_settings import announce_voice_view
+
+    return AnnounceVoice(engine=engine, **asdict(announce_voice_view(engine)))
+
+
+@api_app.get("/speech/announce/{engine}", response_model=AnnounceVoice, tags=["Speech"])
+async def speech_announce(engine: str) -> AnnounceVoice:
+    """The voice announcements from outside (the announce API) speak with on ``engine``; 409 while the Echo channel is off."""
+    require_channel_on("freeecho2")
+    return await asyncio.to_thread(_announce, engine)
+
+
+@api_app.put("/speech/announce/{engine}", response_model=AnnounceVoice, tags=["Speech"])
+async def speech_announce_change(engine: str, change: AnnounceVoiceChange) -> AnnounceVoice:
+    """Set the voice of announcements on ``engine``; an empty ``voice`` returns to the default, AIfred's voice."""
+    from ..tts_settings import reset_announce_voice, set_announce_voice
+
+    require_channel_on("freeecho2")
+    if not change.voice:
+        saved = reset_announce_voice(engine)
+    else:
+        _check_speed_pitch(change.speed, change.pitch)
+        offered = await asyncio.to_thread(_announce, engine)
+        if change.voice not in offered.voices:
+            raise Invalid("no_voice", engine=engine, voice=change.voice)
+        saved = set_announce_voice(engine, change.model_dump())
+    if not saved:
+        raise NotDone("settings_not_saved")
+    log_message(f"🔊 Announcement voice on {engine}: {change.voice or 'AIfred'} {change.speed} {change.pitch}")
+    return await asyncio.to_thread(_announce, engine)
 
 
 @api_app.get("/speech/recognition", response_model=SpeechRecognition, tags=["Speech"])

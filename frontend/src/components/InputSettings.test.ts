@@ -1,18 +1,20 @@
-// The dictation switch names the STT-Suite without a machine: the suite hands a recording on to other machines itself.
+// The keyboard section of the settings page holds only what is the keyboard's: Enter sends. Who recognizes a dictation
+// and whether it goes into the field first moved to the audio page (DictationSettings, AudioView.test.ts).
 import { mount } from "@vue/test-utils";
 import { expect, test, vi } from "vitest";
-import type { Settings } from "../api/types";
 
 // jsdom has no matchMedia; the device preferences read it at import.
 window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
 
-vi.mock("../i18n", () => ({ t: (key: string, params?: Record<string, string>) => (params ? `${key} ${JSON.stringify(params)}` : key) }));
+vi.mock("../i18n", () => ({ t: (key: string) => key }));
 
 const { default: InputSettings } = await import("./InputSettings.vue");
-const settings = { dictation_engine: "stt_suite", show_transcription: false } as Settings;
 
-test("the STT-Suite is named without a machine", () => {
-  const wrapper = mount(InputSettings, { props: { settings } });
-  expect(wrapper.text()).toContain("dictation_engine_stt_suite");
-  expect(wrapper.text()).not.toContain("machine");
+test("the section shows Enter sends and no speech setting", () => {
+  const wrapper = mount(InputSettings);
+  expect(wrapper.find("h3").text()).toBe("keyboard_settings");
+  expect(wrapper.findAll("input")).toHaveLength(1);
+  expect(wrapper.find("input").attributes("type")).toBe("checkbox");
+  expect(wrapper.text()).toContain("enter_sends");
+  expect(wrapper.text()).not.toContain("dictation");
 });

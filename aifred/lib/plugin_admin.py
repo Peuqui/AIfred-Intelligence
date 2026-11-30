@@ -14,13 +14,14 @@ from typing import Any
 
 from .plugin_base import (
     CredentialField,
+    TableSetting,
     load_plugin_i18n,
     plugin_description,
     plugin_dir_of,
     plugin_display_name,
 )
 from .plugin_registry import CHANNEL_TOGGLES
-from .user_error import Conflict, Missing
+from .user_error import Conflict, Invalid, Missing
 
 CHANNEL_TIERS = "channel_security_tiers"
 NO_TIER_CHANNELS = ("browser",)     # the user in front of the screen: no tier to choose
@@ -180,7 +181,6 @@ async def set_channel(
     from .plugin_registry import get_channel
     from .security import TIER_I18N_KEYS
     from .settings import update_settings
-    from .user_error import Invalid
 
     plugin = get_channel(name)
     if plugin is None:
@@ -224,10 +224,30 @@ class FormField:
 
 
 @dataclass(frozen=True)
+class TableColumnView:
+    key: str
+    label: str
+    is_number: bool
+    placeholder: str
+
+
+@dataclass(frozen=True)
+class TableView:
+    """A plugin's table setting (``TableSetting``) as the form shows it: heading, visible explanation, columns, rows."""
+
+    key: str
+    label: str
+    hint: str
+    columns: list[TableColumnView]
+    rows: list[dict[str, str | int | float]]
+
+
+@dataclass(frozen=True)
 class Form:
     plugin: str
     title: str
     fields: list[FormField]
+    tables: list[TableView]
     oauth_provider: str
     connected: bool                   # connected with the rights the settings need
     rights_missing: bool              # connected, but a service switched on since needs a new consent
@@ -252,6 +272,23 @@ def _stored_settings(plugin: Any, is_channel: bool) -> dict[str, str]:
     return dict(loader()) if callable(loader) else {}
 
 
+def _table_settings(plugin: Any) -> list[TableSetting]:
+    return list(getattr(plugin, "table_settings", None) or [])
+
+
+def _table_views(plugin: Any, lang: str) -> list[TableView]:
+    return [
+        TableView(
+            key=table.key, label=translated_key(table.label_key, plugin, lang) or table.label_key,
+            hint=translated_key(f"{table.label_key}_hint", plugin, lang) or "",
+            columns=[TableColumnView(column.key, translated_key(column.label_key, plugin, lang) or column.label_key,
+                                     column.is_number, column.placeholder) for column in table.columns],
+            rows=table.load(),
+        )
+        for table in _table_settings(plugin)
+    ]
+
+
 def form(name: str, lang: str) -> Form:
     from .i18n import t
     from .oauth import oauth_broker
@@ -272,19 +309,33 @@ def form(name: str, lang: str) -> Form:
     connected = bool(provider) and _oauth_current(plugin)
     return Form(
         plugin=name, title=f"{plugin_display_name(plugin, lang)} — {t('cred_title_suffix', lang=lang)}",
-        fields=described, oauth_provider=provider, connected=connected,
+        fields=described, tables=_table_views(plugin, lang), oauth_provider=provider, connected=connected,
         rights_missing=bool(provider) and oauth_broker.is_connected(provider) and not connected,
     )
 
 
-async def save_form(name: str, values: dict[str, str]) -> None:
+def _save_tables(plugin: Any, tables: dict[str, list[dict[str, str | int | float]]]) -> None:
+    """The tables of the form, each through its plugin's own ``save`` (it validates and writes its place)."""
+    by_key = {table.key: table for table in _table_settings(plugin)}
+    unknown = set(tables) - set(by_key)
+    if unknown:
+        raise Invalid("unknown_fields", fields=", ".join(sorted(unknown)))
+    for key, rows in tables.items():
+        columns = {column.key for column in by_key[key].columns}
+        for row in rows:
+            if set(row) - columns:
+                raise Invalid("unknown_fields", fields=", ".join(sorted(set(row) - columns)))
+        by_key[key].save(rows)
+
+
+async def save_form(name: str, values: dict[str, str], tables: dict[str, list[dict[str, str | int | float]]] | None = None) -> None:
     """Store the form: secrets in .env (and the environment), the rest in the plugin's settings.json; an empty
-    password keeps the stored one. A channel takes the values and is switched on with its listener. ``Missing``
-    for no such form, ``Invalid`` for a field it does not have or an option it does not offer."""
+    password keeps the stored one. A channel takes the values and is switched on with its listener. The tables
+    come first: a row the plugin refuses stops the save before anything else is written. ``Missing`` for no such
+    form, ``Invalid`` for a field it does not have, an option it does not offer or a table row the plugin refuses."""
     from dotenv import set_key
 
     from .config import PROJECT_ROOT
-    from .user_error import Invalid
 
     plugin, fields, is_channel = _plugin(name)
     by_key = {field.env_key: field for field in fields}
@@ -295,6 +346,7 @@ async def save_form(name: str, values: dict[str, str]) -> None:
         offered = [option for option, _label in by_key[key].options or []]
         if offered and value not in offered:
             raise Invalid("unknown_option", field=key, value=value)
+    _save_tables(plugin, tables or {})
     env_path = str(PROJECT_ROOT / ".env")
     stored = _stored_settings(plugin, is_channel)
     applied: dict[str, str] = {}

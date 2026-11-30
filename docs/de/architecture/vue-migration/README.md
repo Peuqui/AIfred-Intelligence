@@ -584,7 +584,8 @@ beschrieben), Diktat und Audio-Dateien, Inkognito je Sitzung. Offen:
   `?t=` an der URL, ein zugeschnittenes PNG behielt seine Endung über JPEG-Inhalt).
 - **Browser-Erkennung** (Peuqui 07.11.2026): Im Diktat-Menü neben dem Mikrofon wählt man die
   Spracherkennung, STT-Suite (Standard) oder Browser (Web Speech API; Chrome und Edge schicken die
-  Sprache an Google bzw. Microsoft, Firefox kann es nicht), dazu „erst ins Eingabefeld“.
+  Sprache an Google bzw. Microsoft, Firefox kann es nicht), dazu „erst ins Eingabefeld“. Seit 30.11.2026 stehen beide auf der
+  Seite Audio (Abschnitt Spracheingabe, `DictationSettings.vue`), nicht mehr unter den Einstellungen.
   `dictation_engine` und `show_transcription` in settings.json (`GET/PATCH /api/settings`,
   schlüsselweise über `settings.update_settings`). Kein Ausweichen von selbst, nur für Diktate. Was
   der Browser hört, geht an `POST /api/sessions/{id}/dictation/text`; dieselbe Regel wie beim Diktat
@@ -668,7 +669,9 @@ beschrieben), Diktat und Audio-Dateien, Inkognito je Sitzung. Offen:
   Engine, Status frisch lesen; ohne TTS-Suite aus den Einstellungen mit Grund), die Stimmen aller
   Chat-Agenten auf einer gewählten Engine (Schalter, Sprache, Stimme, Tempo, Tonhöhe) mit dem Vorleser in
   derselben Tabelle, ob die Spracherkennung antwortet (Gerät, Engine und Modell stellt die STT-Suite selbst
-  ein). Die Regeln stehen jetzt in `lib/tts_settings.py`, auch für den Reflex-State (Zeilen, Änderung der
+  ein). Seit 30.11.2026 dazu die Zeile Ansagen (Stimme für Ansagen von außen, `ANNOUNCE_VOICE`) in der
+  Tabelle und die Spracheingabe (Spracherkennung, Diktat ins Eingabefeld, Hinweis auf die Plugin-Einstellungen
+  des Pucks). Die Regeln stehen jetzt in `lib/tts_settings.py`, auch für den Reflex-State (Zeilen, Änderung der
   Liste als eine Transaktion, Stimmenauswahl, Stimme laden und speichern, Vorleser-Stimme); geschrieben wird
   schlüsselweise (`update_settings`), nicht mehr die ganze Datei aus dem Speicher. Tempo- und
   Tonhöhenstufen kommen aus `config.py` (vorher fest in der Reflex-Oberfläche); Rendering der Reflex-Seiten

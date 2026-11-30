@@ -7,7 +7,7 @@ import json
 from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
@@ -15,7 +15,9 @@ from aiohttp import web
 
 import aifred.lib.message_processor as mp
 from aifred.lib.security import AUTHENTICATED_DEVICE_KEY
-from aifred.plugins.channels.freeecho2_channel import pipeline
+from aifred.plugins.channels.freeecho2_channel import _shared as shared
+from aifred.plugins.channels.freeecho2_channel import commands, pipeline
+from aifred.plugins.channels.freeecho2_channel._shared import PendingWake
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel
 from aifred.plugins.channels.freeecho2_channel.voice_routes import forward_voice, load_voice_routes
 
@@ -98,11 +100,13 @@ def recording(tmp_path: Path) -> str:
 
 def test_the_utterance_goes_to_the_route_with_the_bearer_token(orc_endpoint, recording):
     route, seen, _ = orc_endpoint
-    outcome = run_with_loop(forward_voice("orc", route, "Buero-Puck-2", "Whisper committe bitte äöü", recording))
+    outcome = run_with_loop(forward_voice("orc", route, "Buero-Puck-2", "Whisper committe bitte äöü", recording, "hallo agent ork"))
     assert outcome == {"action": "asked", "agent": "Whisper"}
     assert seen["auth"] == "Bearer geheim"
-    # "route": the name the target reports back with its announcements
-    assert seen["fields"] == {"room": "Buero-Puck-2", "text": "Whisper committe bitte äöü", "route": "orc"}
+    # "route": the name the target reports back with its announcements; "wake": the phrase it names in its spoken lines
+    assert seen["fields"] == {
+        "room": "Buero-Puck-2", "text": "Whisper committe bitte äöü", "route": "orc", "wake": "hallo agent ork",
+    }
     assert seen["audio_type"] == "audio/wav"
     assert seen["body"] == b"RIFF....WAVEdata"       # the recording, unchanged
 
@@ -111,21 +115,21 @@ def test_a_wrong_token_is_an_error(orc_endpoint, recording):
     route, _, token = orc_endpoint
     token.write_text("falsch")
     with pytest.raises(httpx.HTTPStatusError):
-        run_with_loop(forward_voice("orc", route, "buero", "x", recording))
+        run_with_loop(forward_voice("orc", route, "buero", "x", recording, "hallo agent ork"))
 
 
 def test_an_empty_token_file_is_an_error(orc_endpoint, recording):
     route, _, token = orc_endpoint
     token.write_text("  \n")
     with pytest.raises(ValueError, match="empty"):
-        run_with_loop(forward_voice("orc", route, "buero", "x", recording))
+        run_with_loop(forward_voice("orc", route, "buero", "x", recording, "hallo agent ork"))
 
 
 def test_an_unreachable_route_is_an_error(orc_endpoint, recording):
     route, _, _ = orc_endpoint
     route = {**route, "url": "http://127.0.0.1:1/api/voice"}
     with pytest.raises(httpx.HTTPError):
-        run_with_loop(forward_voice("orc", route, "buero", "x", recording))
+        run_with_loop(forward_voice("orc", route, "buero", "x", recording, "hallo agent ork"))
 
 
 # ── Die Weiche im Kanal ──────────────────────────────────────────────
@@ -147,8 +151,10 @@ def test_success_closes_the_round_and_documents_it(routed, monkeypatch):
     forward = AsyncMock(return_value={"action": "asked", "agent": "Whisper"})
     monkeypatch.setattr(pipeline, "forward_voice", forward)
     monkeypatch.setattr(pipeline, "device_metadata", lambda: {AUTHENTICATED_DEVICE_KEY: True})
-    run(channel._route_voice("buero", "orc", ROUTE, "Whisper, committe bitte", "/tmp/a.wav"))
-    forward.assert_awaited_once_with("orc", ROUTE, "buero", "Whisper, committe bitte", "/tmp/a.wav")  # the route names itself
+    run(channel._route_voice("buero", "orc", ROUTE, "Whisper, committe bitte", "/tmp/a.wav", "hallo agent ork"))
+    forward.assert_awaited_once_with(
+        "orc", ROUTE, "buero", "Whisper, committe bitte", "/tmp/a.wav", "hallo agent ork",
+    )  # the route names itself, the phrase travels with the request
     channel.send_done.assert_awaited_once_with("buero", reason="routed_to_orc")
     assert recorded == [{
         "sender": "buero", "text": "Whisper, committe bitte", "route_name": "orc",
@@ -164,9 +170,65 @@ def test_success_closes_the_round_and_documents_it(routed, monkeypatch):
 def test_failure_is_loud_closes_with_route_failed_and_does_not_fall_back(routed, monkeypatch, error):
     channel, recorded = routed
     monkeypatch.setattr(pipeline, "forward_voice", AsyncMock(side_effect=error))
-    run(channel._route_voice("buero", "orc", ROUTE, "hallo", "/tmp/a.wav"))
+    run(channel._route_voice("buero", "orc", ROUTE, "hallo", "/tmp/a.wav", "hallo agent ork"))
     channel.send_done.assert_awaited_once_with("buero", reason="route_failed")
     assert recorded[0]["outcome"].startswith("failed (")
+
+
+@pytest.mark.parametrize("missing_phrase", [None, ""])
+def test_a_wake_frame_without_a_phrase_is_loud_closes_with_route_failed_and_sends_nothing(
+    routed, monkeypatch, missing_phrase,
+):
+    """The target names the phrase in its spoken lines and has no other source for it: no phrase, no request."""
+    channel, recorded = routed
+    forward = AsyncMock()
+    monkeypatch.setattr(pipeline, "forward_voice", forward)
+    run(channel._route_voice("buero", "orc", ROUTE, "hallo", "/tmp/a.wav", missing_phrase))
+    forward.assert_not_awaited()
+    channel.send_done.assert_awaited_once_with("buero", reason="route_failed")
+    assert recorded[0]["outcome"].startswith("failed (ValueError: the wake frame carried no phrase")
+
+
+# ── Der Wake-Frame des Pucks ─────────────────────────────────────────
+
+@pytest.fixture
+def wake_frames(monkeypatch):
+    """The channel's text-frame handler with the position and stop handling faked away, and a clean
+    registry of pending wakes."""
+    pending: dict[str, PendingWake] = {}
+    monkeypatch.setattr(shared, "_pending_wake", pending)
+    monkeypatch.setattr(commands, "_pending_wake", pending)
+    channel = FreeEchoChannel()
+    channel._handle_command_token = AsyncMock()  # type: ignore[method-assign]
+    channel._override_position_with_consumed_ms = MagicMock()  # type: ignore[method-assign]
+    ws = MagicMock()
+    ws.send_str = AsyncMock()
+
+    def send(frame: dict) -> None:
+        run(channel._handle_text(ws, frame, "buero"))
+
+    return send, pending, channel
+
+
+def test_a_wake_frame_keeps_agent_and_phrase_together_for_the_next_audio(wake_frames):
+    send, pending, _ = wake_frames
+    send({"type": "wake", "room": "buero", "agent": "orc", "phrase": "hallo agent ork", "consumed_ms": 0})
+    assert pending == {"buero": PendingWake(agent="orc", phrase="hallo agent ork")}
+
+
+def test_a_wake_frame_without_a_phrase_is_kept_without_one(wake_frames):
+    send, pending, _ = wake_frames
+    send({"type": "wake", "room": "buero", "agent": "orc", "consumed_ms": 0})
+    assert pending == {"buero": PendingWake(agent="orc", phrase=None)}
+
+
+@pytest.mark.parametrize("token", ["_stop", "_pause"])
+def test_command_tokens_are_handled_at_once_and_leave_no_pending_wake(wake_frames, token):
+    send, pending, channel = wake_frames
+    pending["buero"] = PendingWake(agent="orc", phrase="hallo agent ork")  # from an earlier wake without audio
+    send({"type": "wake", "room": "buero", "agent": token, "consumed_ms": 0})
+    channel._handle_command_token.assert_awaited_once_with(token, "buero")
+    assert pending == {}
 
 
 # ── Dokumentation in der Sitzung (Chat- UND LLM-History) ─────────────

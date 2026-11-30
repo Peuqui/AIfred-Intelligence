@@ -200,6 +200,11 @@ laufen nacheinander, eine laufende Ansage wird nicht unterbrochen.
   Hörbuch oder Sprache, hält der Server sie vor der Ansage am Puck an.
 - Welche Engine spricht, entscheiden die Liste und der Dienst; die Einheit ist
   `speech_unit_for()` der sprechenden Engine.
+- **Stimme:** die Ansagen-Stimme der Seite *Audio* (`tts_voices.ANNOUNCE_VOICE`, je Engine in
+  `tts_agent_voices_per_engine`, `GET/PUT /api/speech/announce/{engine}`). Ohne eigene Wahl (der Standard)
+  spricht AIfreds Stimme auf dieser Engine. `announce_into_rooms` / `announce_to_channel` nehmen die Stimme als
+  Parameter `voice` (Vorgabe AIfred): nur die Ansage-API gibt `ANNOUNCE_VOICE` mit; das Agenten-Werkzeug
+  `freeecho2_announce`, Aufträge (Horarium) und Alarme sprechen mit AIfreds Stimme.
 
 ### `announce_into_rooms`
 

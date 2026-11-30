@@ -53,6 +53,7 @@ export type SpeechList = Schemas["SpeechList"];
 export type SpeechChoices = Schemas["SpeechChoices"];
 export type AgentSpeech = Schemas["AgentSpeech"];
 export type NarratorVoice = Schemas["NarratorVoice"];
+export type AnnounceVoice = Schemas["AnnounceVoice"];
 export type SpeechRecognition = Schemas["SpeechRecognition"];
 export type LiveView = Schemas["LiveView"];
 export type LiveAnalysisRow = Schemas["LiveAnalysisRow"];

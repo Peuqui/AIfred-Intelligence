@@ -244,10 +244,10 @@ aber für den Message Hub ist erstmal nur der Hauptnutzer relevant.
 Ein Wake-Wort kann statt zur LLM-Pipeline zu einem externen Dienst führen (z. B. „Hallo Orc“ →
 Agent-Orc). `voice_routes.json` im FreeEcho.2-Plugin (maschinenlokal, Vorlage
 `voice_routes.example.json`) ordnet den Agentennamen aus dem Wake-Frame einem Ziel zu
-(`url`, `token_file`, `timeout_seconds`). Nach der Spracherkennung schickt `_route_voice`
-`room`, `text` (der Text NACH dem Wake-Wort), `route` (der Name der Weiche, damit das Ziel ihn bei seinen Ansagen zurückmeldet) und die Aufnahme des Pucks unverändert
+(`url`, `token_file`, `timeout_seconds`); bearbeitet wird sie in den Einstellungen des FreeEcho.2-Plugins als Tabelle (Name, Adresse, Token-Datei, Zeitlimit), `voice_routes.save_voice_routes` prüft wie `load_voice_routes` und schreibt die Datei atomar, die Änderung gilt ab der nächsten Äußerung. Nach der Spracherkennung schickt `_route_voice`
+`room`, `text` (der Text NACH dem Wake-Wort), `route` (der Name der Weiche, damit das Ziel ihn bei seinen Ansagen zurückmeldet), `wake` (die Wake-Phrase aus dem Feld `phrase` des Wake-Frames; nur dort ist sie eingestellt, das Ziel nennt sie in seinen Ansagen) und die Aufnahme des Pucks unverändert
 (`audio`, WAV, 16 kHz, mono, 16 Bit) als multipart/form-data per `POST` mit Bearer-Token aus der Token-Datei und schließt
-die Runde am Puck mit `done` (`reason=routed_to_<name>`). Bei jedem Fehler: laut loggen,
+die Runde am Puck mit `done` (`reason=routed_to_<name>`). Bei jedem Fehler, auch einem Wake-Frame ohne `phrase`: laut loggen,
 `reason=route_failed`, KEIN Rückfall in die LLM-Pipeline.
 
 Der Austausch wird wie bei den anderen Kanälen dokumentiert, aber in einer eigenen Sitzung je Raum und Weiche

@@ -1,15 +1,19 @@
 <script setup lang="ts">
-// The audio page: speech output on or off, AIfred's list of speech engines (order, switch, unit; the first
-// that can speaks), each chat agent's voice on an engine and the narrator's, whether speech recognition
-// answers, from how many entries a list in a reply is not read aloud, and the audio player's sources (AudioSources.vue; there
+// The audio page, the one place for everything spoken: speech output on or off, AIfred's list of speech engines
+// (order, switch, unit; the first that can speaks), each chat agent's voice on an engine, the narrator's and the
+// announcements' (a row each, there only while the narrator plugin resp. the Echo channel is on), the speech input
+// (who recognizes a dictation, whether it goes into the field first, whether recognition answers, where the puck's wake words
+// are set), from how many entries a list in a reply is not read aloud, and the audio player's sources (AudioSources.vue; there
 // only while its plugin is on, like the narrator's row). What exists (engines, places, voices) is the TTS service's catalog; when it does not answer the
 // list shows from the settings and says why.
-import { BookOpen, ChevronDown, ChevronUp, CircleCheck, FolderOpen, Mic, RefreshCw, TriangleAlert } from "lucide-vue-next";
+import { BookOpen, ChevronDown, ChevronUp, CircleCheck, FolderOpen, Megaphone, Mic, RefreshCw, TriangleAlert } from "lucide-vue-next";
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
 import { ApiError, api } from "../api/client";
-import type { AgentSpeech, NarratorVoice, SpeechChoices, SpeechList, SpeechRecognition } from "../api/types";
+import type { AgentSpeech, AnnounceVoice, NarratorVoice, SpeechChoices, SpeechList, SpeechRecognition } from "../api/types";
 import { t } from "../i18n";
 import AudioSources from "../components/AudioSources.vue";
+import DictationSettings from "../components/DictationSettings.vue";
 import TtsIcon from "../components/TtsIcon.vue";
 import { usePlugins } from "../stores/plugins";
 import { useSettings } from "../stores/settings";
@@ -21,12 +25,14 @@ const voicesOpen = ref(false);
 const settings = useSettings();
 const plugins = usePlugins();
 const narratorOn = computed(() => plugins.toolOn("narrator"));
+const announceOn = computed(() => plugins.channelOn("freeecho2"));
 const list = ref<SpeechList | null>(null);
 const choices = ref<SpeechChoices | null>(null);
 const recognition = ref<SpeechRecognition | null>(null);
 const engine = ref("");   // the engine whose voices are shown
 const agents = ref<AgentSpeech[]>([]);
 const narrator = ref<NarratorVoice | null>(null);
+const announce = ref<AnnounceVoice | null>(null);
 const notice = ref("");
 const checking = ref(false);
 
@@ -82,6 +88,15 @@ watch(
   { immediate: true },
 );
 
+// The announcements' voice, like the narrator's, only while its channel is on (the endpoints refuse with 409 otherwise).
+watch(
+  [engine, announceOn],
+  async ([chosen, on]) => {
+    announce.value = chosen && on ? await call(() => api<AnnounceVoice>(`speech/announce/${encodeURIComponent(chosen)}`)) : null;
+  },
+  { immediate: true },
+);
+
 function replace(updated: AgentSpeech | null): void {
   if (updated) agents.value = agents.value.map((agent) => (agent.agent === updated.agent ? updated : agent));
 }
@@ -97,6 +112,11 @@ async function voice(agent: AgentSpeech, change: { voice?: string; speed?: strin
 
 async function narrate(chosen: string): Promise<void> {
   narrator.value = (await call(() => send<NarratorVoice>(`speech/narrator/${encodeURIComponent(engine.value)}`, "PUT", { voice: chosen }))) ?? narrator.value;
+}
+
+// An empty voice returns to the default, AIfred's voice.
+async function announceVoice(chosen: { voice: string; speed: string; pitch: string }): Promise<void> {
+  announce.value = (await call(() => send<AnnounceVoice>(`speech/announce/${encodeURIComponent(engine.value)}`, "PUT", chosen))) ?? announce.value;
 }
 
 // A number below 1 is refused by the server (its words appear as the notice); the field then shows the saved one again.
@@ -212,18 +232,47 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
             <td></td>
             <td></td>
           </tr>
+          <tr v-if="announceOn && announce" class="announce">
+            <td class="who"><Megaphone :size="16" /> {{ t("speech_announce") }}</td>
+            <td></td>
+            <td></td>
+            <td>
+              <select :value="announce.own ? announce.voice : ''" @change="announceVoice({ voice: picked($event), speed: announce.speed, pitch: announce.pitch })">
+                <option value="">{{ t("speech_announce_default") }}</option>
+                <option v-for="name in announce.voices" :key="name" :value="name">{{ name }}</option>
+              </select>
+            </td>
+            <td>
+              <select :value="announce.speed" :disabled="!announce.own" @change="announceVoice({ voice: announce.voice, speed: picked($event), pitch: announce.pitch })">
+                <option v-for="speed in choices.speeds" :key="speed" :value="speed">{{ speed }}</option>
+              </select>
+            </td>
+            <td>
+              <select :value="announce.pitch" :disabled="!announce.own" @change="announceVoice({ voice: announce.voice, speed: announce.speed, pitch: picked($event) })">
+                <option v-for="pitch in choices.pitches" :key="pitch" :value="pitch">{{ pitch }}</option>
+              </select>
+            </td>
+          </tr>
         </tbody>
       </table>
       </div>
+      <p v-if="announceOn && announce" class="hint">{{ t("speech_announce_hint") }}</p>
     </section>
 
-    <section v-if="recognition">
-      <div class="line">
+    <section v-if="settings.current">
+      <strong>{{ t("speech_input_heading") }}</strong>
+      <DictationSettings :settings="settings.current" @change="settings.change" />
+      <div v-if="recognition" class="line">
         <span class="name"><Mic :size="16" /> {{ t("service_status_stt") }}</span>
         <span v-if="recognition.available" class="ok"><CircleCheck :size="16" /> {{ t("speech_recognition_answers") }}</span>
         <span v-else class="error">{{ t("stt_unavailable") }}</span>
       </div>
       <p class="hint">{{ t("stt_suite_hint") }}</p>
+      <p class="hint puck">
+        {{ t("speech_input_puck_pointer") }}
+        <RouterLink to="/settings">{{ t("speech_input_puck_link") }}</RouterLink>
+        {{ t("speech_input_puck_where") }}
+      </p>
     </section>
 
     <AudioSources />
@@ -255,7 +304,7 @@ table { border-collapse: collapse; width: 100%; }
 th { text-align: left; font-size: 0.78rem; font-weight: 600; color: var(--aifred-text-secondary); padding: 4px 6px; }
 td { padding: 4px 6px; border-top: 1px solid var(--aifred-border); }
 td.who { white-space: nowrap; }
-tr.narrator td { border-top: 2px solid var(--aifred-border); }
+tr.narrator td, tr.announce td { border-top: 2px solid var(--aifred-border); }
 .error { margin: 0; color: var(--aifred-danger); font-size: 0.85rem; }
 .ok { color: var(--aifred-text-secondary); }
 .hint { margin: 0; font-size: 0.8rem; color: var(--aifred-text-muted); }

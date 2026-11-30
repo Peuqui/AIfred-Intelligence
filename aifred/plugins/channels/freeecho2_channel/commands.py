@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from ....lib.formatting import format_clock, format_number
 from ....lib.plugin_base import BaseChannel
-from ._shared import _pending_wake_agent, _pipeline_tasks, signal_pause_ack
+from ._shared import PendingWake, _pending_wake, _pipeline_tasks, signal_pause_ack
 from .alert_queue import signal_playback_done
 
 if TYPE_CHECKING:
@@ -89,7 +89,7 @@ class CommandsMixin(BaseChannel):
                 # expected to follow. The FreeEcho.2 just sent us a
                 # control signal, not the start of a query.
                 if wake_agent and wake_agent.startswith("_"):
-                    _pending_wake_agent.pop(room, None)
+                    _pending_wake.pop(room, None)
                     self._log_command_wake(room, wake_agent, consumed_ms)
                     # 1. Stream stoppen (cleanup schreibt mpv-time-pos in
                     #    audio_state als Backup-Position)
@@ -114,13 +114,14 @@ class CommandsMixin(BaseChannel):
 
                 pos_str = self._fmt_consumed(consumed_ms)
                 if wake_agent:
-                    _pending_wake_agent[room] = str(wake_agent)
+                    wake_phrase = msg.get("phrase")
+                    _pending_wake[room] = PendingWake(str(wake_agent), wake_phrase)
                     self.channel_log(
-                        f"🎤 [FreeEcho.2 {room}] wake (agent={wake_agent}) "
+                        f"🎤 [FreeEcho.2 {room}] wake (agent={wake_agent}, phrase={wake_phrase!r}) "
                         f"@ {pos_str} — recording started"
                     )
                 else:
-                    _pending_wake_agent.pop(room, None)
+                    _pending_wake.pop(room, None)
                     self.channel_log(
                         f"🎤 [FreeEcho.2 {room}] wake @ {pos_str} "
                         f"— recording started"

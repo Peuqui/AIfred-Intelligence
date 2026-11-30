@@ -1,0 +1,87 @@
+// A plugin's table setting in its settings form: the explanation is visible text, rows can be added, edited and
+// deleted, Save sends them with the values, and a row the plugin refuses shows its reason and keeps the form open.
+import { flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, expect, test, vi } from "vitest";
+
+const api = vi.fn();
+vi.mock("../api/client", () => ({
+  ApiError: class extends Error { constructor(readonly status: number, readonly detail: string) { super(detail); } },
+  api: (path: string, init?: RequestInit) => api(path, init),
+}));
+vi.mock("../i18n", () => ({ t: (key: string) => key }));
+
+const { default: PluginForm } = await import("./PluginForm.vue");
+const { ApiError } = await import("../api/client");
+
+const form = (rows: Record<string, string | number>[]) => ({
+  plugin: "freeecho2", title: "FreeEcho.2", fields: [], oauth_provider: "", connected: false, rights_missing: false,
+  tables: [{
+    key: "voice_routes", label: "Sprach-Weichen", hint: "Was eine Weiche ist.", rows,
+    columns: [
+      { key: "name", label: "Name", is_number: false, placeholder: "orc" },
+      { key: "timeout_seconds", label: "Zeitlimit", is_number: true, placeholder: "10" },
+    ],
+  }],
+});
+const orc = { name: "orc", timeout_seconds: 10 };
+
+async function opened(rows = [orc]) {
+  api.mockResolvedValueOnce(form(rows));
+  const wrapper = mount(PluginForm, { props: { plugin: "freeecho2" } });
+  await flushPromises();
+  return wrapper;
+}
+const rowsOf = (wrapper: Awaited<ReturnType<typeof opened>>) => wrapper.findAll(".grid:not(.head-row)");
+const button = (wrapper: Awaited<ReturnType<typeof opened>>, key: string) => wrapper.findAll("button").find((found) => found.text() === key)!;
+const sentTables = () => JSON.parse(api.mock.calls.at(-1)![1].body).tables.voice_routes;
+
+beforeEach(() => api.mockReset());
+
+test("the explanation, the headings and the rows are visible text", async () => {
+  const wrapper = await opened();
+  expect(wrapper.text()).toContain("Sprach-Weichen");
+  expect(wrapper.text()).toContain("Was eine Weiche ist.");
+  expect(wrapper.find(".head-row").text()).toContain("Zeitlimit");
+  expect((rowsOf(wrapper)[0]!.findAll("input")[0]!.element as HTMLInputElement).value).toBe("orc");
+});
+
+test("no rows: the empty hint instead of the headings", async () => {
+  const wrapper = await opened([]);
+  expect(wrapper.text()).toContain("plugin_table_empty");
+  expect(wrapper.find(".head-row").exists()).toBe(false);
+});
+
+test("add and edit: Save sends the rows, the number as a number", async () => {
+  const wrapper = await opened();
+  await button(wrapper, "plugin_table_add").trigger("click");
+  const added = rowsOf(wrapper)[1]!.findAll("input");
+  await added[0]!.setValue("hermes");
+  await added[1]!.setValue("2.5");
+  await rowsOf(wrapper)[0]!.findAll("input")[1]!.setValue("20");
+  api.mockResolvedValueOnce(form([]));
+  await button(wrapper, "cred_save").trigger("click");
+  await flushPromises();
+  expect(api.mock.calls.at(-1)![0]).toBe("plugins/freeecho2/form");
+  expect(sentTables()).toEqual([{ name: "orc", timeout_seconds: 20 }, { name: "hermes", timeout_seconds: 2.5 }]);
+  expect(wrapper.emitted("saved")).toHaveLength(1);
+});
+
+test("delete: the row is gone from what Save sends", async () => {
+  const wrapper = await opened([orc, { name: "hermes", timeout_seconds: 5 }]);
+  await rowsOf(wrapper)[0]!.find("button").trigger("click");
+  expect(rowsOf(wrapper)).toHaveLength(1);
+  api.mockResolvedValueOnce(form([]));
+  await button(wrapper, "cred_save").trigger("click");
+  await flushPromises();
+  expect(sentTables()).toEqual([{ name: "hermes", timeout_seconds: 5 }]);
+});
+
+test("a refused row: the reason shows and the form stays open", async () => {
+  const wrapper = await opened();
+  api.mockRejectedValueOnce(new ApiError(422, "Sprach-Weiche „orc“: Das Zeitlimit muss eine Zahl größer als 0 sein."));
+  await button(wrapper, "cred_save").trigger("click");
+  await flushPromises();
+  expect(wrapper.find(".notice").text()).toContain("Das Zeitlimit muss eine Zahl größer als 0 sein.");
+  expect(wrapper.emitted("saved")).toBeUndefined();
+  expect(rowsOf(wrapper)).toHaveLength(1);
+});

@@ -314,6 +314,8 @@ In `send_reply()`, call `self.format_outbound(outbound.text)` and pass the appro
 
 **Tool plugins** read their `settings.json` directly via `load_plugin_settings(__file__)` from `aifred/lib/plugin_base.py` (counterpart: `save_plugin_settings(__file__, settings)`).
 
+**Tables:** a plugin that keeps a list of rows in a file of its own (not in `settings.json`) offers it as a table in its settings form through a `table_settings` property (`TableSetting` with `TableColumn`s from `plugin_base`). `load` returns the rows (one dict per row, by column key), `save` validates them, raises `Invalid` with the reason and writes the file; the form sends the tables with Save, and a refused row shows its reason and writes nothing else. `<label_key>` heads the table and `<label_key>_hint` explains it as visible text; both and the column headings come from the plugin's `i18n.json`. Example: the voice routes of the FreeEcho.2 channel (`voice_routes.py`).
+
 ## Plugin i18n
 
 Every plugin, tool and channel alike, carries its own user-facing texts in its own `i18n.json`. Two keys are **required**, each in DE and EN:

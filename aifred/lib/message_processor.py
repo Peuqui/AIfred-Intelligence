@@ -650,6 +650,7 @@ async def announce_to_channel(
     session_id: str | None,
     bubble: str | None = None,
     media: str | None = None, metadata: dict | None = None,
+    voice: str = BASE_AGENT,
 ) -> bool:
     """SSoT for sending an autonomous (non-reply) message to a channel.
     Resolves the recipient, builds an OutboundMessage (+ media) and a minimal
@@ -663,7 +664,10 @@ async def announce_to_channel(
 
     ``bubble``: the timestamp of the announcement's bubble in that session (``record_autonomous_turn``
     or the turn's reply). A speaking channel keeps what it spoke on exactly that bubble and, when the
-    listener heard it to the end, marks it read. ``None`` = no bubble known: nothing is kept or marked."""
+    listener heard it to the end, marks it read. ``None`` = no bubble known: nothing is kept or marked.
+
+    ``voice``: whose voice a speaking channel reads it in (an agent id or ``tts_voices.ANNOUNCE_VOICE``);
+    AIfred's unless the caller says otherwise."""
     from datetime import datetime
 
     from .plugin_registry import get_channel, require_channel_on
@@ -677,11 +681,11 @@ async def announce_to_channel(
     if not target:
         log_message(f"announce: no recipient/allowlist for '{channel}'", "warning")
         return False
-    # An announcement speaks in AIfred's voice; ``bubble`` is where what was spoken is kept.
+    # ``voice`` speaks it; ``bubble`` is where what was spoken is kept.
     outbound = OutboundMessage(
         channel=channel, channel_id=target, recipient=target,
         text=text, media=media, metadata={**(metadata or {}), "session_id": session_id},
-        parts=[ReplyPart(BASE_AGENT, text, bubble)],
+        parts=[ReplyPart(voice, text, bubble)],
     )
     dummy = InboundMessage(
         channel=channel, channel_id=target, sender="system",
@@ -871,6 +875,7 @@ def record_chat_only_bubble(
 
 async def announce_into_rooms(
     channel: str, rooms: list[str], text: str, speaker: str, metadata: dict, voice_route: str | None = None,
+    voice: str = BASE_AGENT,
 ) -> list[str]:
     """SSoT for an announcement someone makes out loud in rooms (an agent's
     ``freeecho2_announce``, the announce API): per room the bubble first —
@@ -882,7 +887,10 @@ async def announce_into_rooms(
     short announcement would be spoken before its bubble existed.
 
     Returns the rooms reached. A room not reached keeps its bubble unspoken;
-    that is logged, not hidden. A channel that is switched off reaches nobody (Conflict, before any bubble is made)."""
+    that is logged, not hidden. A channel that is switched off reaches nobody (Conflict, before any bubble is made).
+
+    ``voice`` is whose voice reads the announcement (see ``announce_to_channel``): AIfred's for an agent's own
+    announcement and a job's, the announcement voice for one from outside (the announce API)."""
     from .plugin_registry import require_channel_on
 
     require_channel_on(channel)
@@ -890,7 +898,7 @@ async def announce_into_rooms(
     for room in rooms:
         bubble = record_autonomous_turn(channel, room, speaker, text, speaker=speaker, voice_route=voice_route)
         if await announce_to_channel(
-            channel, room, text, session_id=bubble.session_id, bubble=bubble.timestamp, metadata=metadata,
+            channel, room, text, session_id=bubble.session_id, bubble=bubble.timestamp, metadata=metadata, voice=voice,
         ):
             reached.append(room)
         else:

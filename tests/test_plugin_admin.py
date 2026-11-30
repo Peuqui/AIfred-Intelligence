@@ -18,7 +18,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from aifred.lib import browser_push, config, plugin_admin, plugin_background, plugin_registry, settings
-from aifred.lib.plugin_base import CredentialField
+from aifred.lib.plugin_base import CredentialField, TableColumn, TableSetting
 from aifred.lib.user_error import Conflict, Invalid, Missing
 
 
@@ -53,6 +53,19 @@ class _Mail:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.applied: dict[str, str] = {}
+        self.rows: list[dict[str, str | int | float]] = [{"name": "a", "limit": 1}]
+
+    @property
+    def table_settings(self) -> list[TableSetting]:
+        return [TableSetting(
+            key="things", label_key="Dinge", columns=[TableColumn("name", "Name"), TableColumn("limit", "Grenze", is_number=True)],
+            load=lambda: list(self.rows), save=self._save_rows,
+        )]
+
+    def _save_rows(self, rows: list[dict[str, str | int | float]]) -> None:
+        if any(not row["name"] for row in rows):      # the plugin's own rule: a row without a name
+            raise Invalid("voice_route_name_invalid")
+        self.rows = rows
 
     def is_configured(self) -> bool:
         return bool(os.environ.get("MAIL_PASSWORD"))
@@ -201,3 +214,36 @@ def test_every_switch_tells_the_open_pages_the_plugins_changed(world: dict[str, 
     os.environ["MAIL_PASSWORD"] = "geheim"
     asyncio.run(plugin_admin.set_channel("mail", monitor=True))
     assert told == ["plugins", "plugins"]
+
+
+def test_the_form_shows_a_plugin_table_with_its_rows(world: dict[str, Any]) -> None:
+    (table,) = plugin_admin.form("mail", "de").tables
+    assert (table.key, table.label, [(c.key, c.label, c.is_number) for c in table.columns], table.rows) == (
+        "things", "Dinge", [("name", "Name", False), ("limit", "Grenze", True)], [{"name": "a", "limit": 1}])
+
+
+def test_the_tables_are_saved_with_the_form_and_a_refused_row_stops_everything(world: dict[str, Any]) -> None:
+    values = {"MAIL_USER": "aifred", "MAIL_PASSWORD": "geheim", "MAIL_MODE": "pop"}
+    asyncio.run(plugin_admin.save_form("mail", values, {"things": [{"name": "b", "limit": 2.5}]}))
+    assert world["channels"]["mail"].rows == [{"name": "b", "limit": 2.5}]
+    with pytest.raises(Invalid):
+        asyncio.run(plugin_admin.save_form("mail", {**values, "MAIL_USER": "anders"}, {"things": [{"name": "", "limit": 1}]}))
+    assert world["channels"]["mail"].rows == [{"name": "b", "limit": 2.5}] and os.environ["MAIL_USER"] == "aifred"      # nothing else was written
+    with pytest.raises(Invalid):
+        asyncio.run(plugin_admin.save_form("mail", values, {"fremd": []}))
+    with pytest.raises(Invalid):
+        asyncio.run(plugin_admin.save_form("mail", values, {"things": [{"name": "c", "fremd": 1}]}))
+
+
+def test_the_page_saves_a_table_and_says_why_a_row_is_refused(world: dict[str, Any]) -> None:
+    from aifred.lib.api.app import api_app
+    from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
+
+    with TestClient(api_app) as client:
+        client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
+        values = {"MAIL_USER": "a", "MAIL_PASSWORD": "b", "MAIL_MODE": "imap"}
+        saved = client.put("/plugins/mail/form", json={"values": values, "tables": {"things": [{"name": "x", "limit": 3}]}}).json()
+        assert saved["tables"][0]["rows"] == [{"name": "x", "limit": 3}] and saved["tables"][0]["columns"][1]["is_number"] is True
+        assert client.get("/plugins/mail/form").json()["tables"][0]["rows"] == [{"name": "x", "limit": 3}]
+        refused = client.put("/plugins/mail/form", json={"values": values, "tables": {"things": [{"name": "", "limit": 3}]}})
+        assert refused.status_code == 422 and "Name" in refused.json()["detail"]

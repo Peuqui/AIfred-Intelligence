@@ -1,11 +1,14 @@
-// The narrator's row on the audio page follows the narrator plugin's switch live: off, no row and no request for its voice.
+// The audio page, the one place for everything spoken. The narrator's row follows the narrator plugin's switch live:
+// off, no row and no request for its voice; the announcements' row follows the Echo channel's. Speech input (who
+// recognizes a dictation, whether it goes into the field first) is shown here and changes the same settings as before.
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { PluginOverview } from "../api/types";
 
 const api = vi.fn();
-vi.mock("../api/client", () => ({ ApiError: class extends Error {}, api: (path: string) => api(path) }));
+// A call without options is a read; the test asserts those by their path alone.
+vi.mock("../api/client", () => ({ ApiError: class extends Error {}, api: (path: string, init?: object) => (init ? api(path, init) : api(path)) }));
 vi.mock("../i18n", () => ({ t: (key: string) => key, tCount: (key: string) => key, formatNumber: (value: number) => String(value) }));
 vi.mock("../components/AudioSources.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("../components/TtsIcon.vue", () => ({ default: { template: "<i />" } }));
@@ -15,27 +18,32 @@ const { default: AudioView } = await import("./AudioView.vue");
 const { usePlugins } = await import("../stores/plugins");
 const { useSettings } = await import("../stores/settings");
 
-const overview = (enabled: boolean): PluginOverview =>
-  ({ tools: [{ name: "narrator", label: "Narrator", enabled }], channels: [], tiers: [] }) as unknown as PluginOverview;
+const overview = (narrator: boolean, echo = false): PluginOverview =>
+  ({ tools: [{ name: "narrator", label: "Narrator", enabled: narrator }], channels: [{ name: "freeecho2", monitor: echo }], tiers: [] }) as unknown as PluginOverview;
+const announced = (own: boolean) => ({ engine: "edge", own, voice: own ? "Conrad" : "Katja", speed: "1.0x", pitch: "1.0", voices: ["Katja", "Conrad"] });
 const answers: Record<string, unknown> = {
   "speech/list": { rows: [], service_error: "" },
-  "speech/choices": { engines: [{ id: "edge", label: "Edge" }], units: [], languages: [], speeds: [], pitches: [], service_error: "" },
+  "speech/choices": { engines: [{ id: "edge", label: "Edge" }], units: [], languages: [], speeds: ["1.0x", "1.25x"], pitches: ["1.0"], service_error: "" },
   "speech/recognition": { available: true },
   "speech/agents?engine=edge": [{ agent: "aifred", display_name: "AIfred", emoji: "", enabled: true, language: "de", voice: "", voices: [], speed: "", pitch: "" }],
   "speech/narrator/edge": { engine: "edge", voice: "Katja", voices: ["Katja"] },
+  "speech/announce/edge": announced(false),
 };
+// RouterLink needs the app's router; the page only places it.
+const stubs = { RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' } };
+const mountPage = () => mount(AudioView, { global: { stubs } });
 
 beforeEach(() => {
   setActivePinia(createPinia());
   api.mockReset();
   api.mockImplementation((path: string) => Promise.resolve(answers[path]));
-  useSettings().current = { enable_tts: true, tts_autoplay: false, tts_list_max: 5 } as never;
+  useSettings().current = { enable_tts: true, tts_autoplay: false, tts_list_max: 5, dictation_engine: "stt_suite", show_transcription: false } as never;
 });
 
 test("narrator off: no row, its voice is not asked for; on: the row appears, off again: it is gone", async () => {
   const plugins = usePlugins();
   plugins.overview = overview(false);
-  const wrapper = mount(AudioView);
+  const wrapper = mountPage();
   await flushPromises();
   expect(wrapper.find("tr.narrator").exists()).toBe(false);
   expect(api).not.toHaveBeenCalledWith("speech/narrator/edge");
@@ -52,7 +60,71 @@ test("narrator off: no row, its voice is not asked for; on: the row appears, off
 
 test("the cut of lists in the spoken reply is a speech setting, there while no plugin is on", async () => {
   usePlugins().overview = overview(false);
-  const wrapper = mount(AudioView);
+  const wrapper = mountPage();
   await flushPromises();
   expect((wrapper.find("input.number").element as HTMLInputElement).value).toBe("5");
+});
+
+test("speech input: the recognition choice and edit-first are here and change the same settings as before", async () => {
+  usePlugins().overview = overview(false);
+  const settings = useSettings();
+  settings.change = vi.fn();
+  const wrapper = mountPage();
+  await flushPromises();
+  expect(wrapper.text()).toContain("speech_input_heading");
+  expect(wrapper.text()).toContain("dictation_engine_stt_suite");
+  expect(wrapper.text()).toContain("dictation_engine_browser_hint");   // visible text, not only a tooltip
+  expect(wrapper.text()).toContain("speech_recognition_answers");      // the status row beside them
+
+  await wrapper.findAll("input[type=radio]")[1]!.trigger("change");
+  expect(settings.change).toHaveBeenLastCalledWith({ dictation_engine: "browser" });
+  const editFirst = wrapper.findAll("input[type=checkbox]").find((box) => box.element.parentElement?.textContent?.includes("dictation_edit_first"));
+  await editFirst!.setValue(true);
+  expect(settings.change).toHaveBeenLastCalledWith({ show_transcription: true });
+});
+
+test("a visible pointer sends to the plugin settings for the puck's wake words and voice routes", async () => {
+  usePlugins().overview = overview(false);
+  const wrapper = mountPage();
+  await flushPromises();
+  const pointer = wrapper.find("p.puck");
+  expect(pointer.text()).toContain("speech_input_puck_pointer");
+  expect(pointer.text()).toContain("speech_input_puck_where");
+  expect(pointer.find("a").attributes("href")).toBe("/settings");   // the plugin list is on the settings page; there is no deeper target
+});
+
+test("announcements: no row and no request while the Echo channel is off; on: the row with AIfred's voice as the default", async () => {
+  const plugins = usePlugins();
+  plugins.overview = overview(false, false);
+  const wrapper = mountPage();
+  await flushPromises();
+  expect(wrapper.find("tr.announce").exists()).toBe(false);
+  expect(api).not.toHaveBeenCalledWith("speech/announce/edge");
+
+  plugins.overview = overview(false, true);
+  await flushPromises();
+  const row = wrapper.find("tr.announce");
+  expect(row.exists()).toBe(true);
+  const [voice, speed, pitch] = row.findAll("select");
+  expect((voice!.element as HTMLSelectElement).value).toBe("");          // the default, shown as such
+  expect(voice!.find("option").text()).toBe("speech_announce_default");
+  expect(speed!.attributes("disabled")).toBeDefined();                   // speed and pitch belong to a voice of its own
+  expect(pitch!.attributes("disabled")).toBeDefined();
+  expect(wrapper.text()).toContain("speech_announce_hint");
+});
+
+test("announcements: choosing a voice saves it with its speed and pitch, the default option takes it back", async () => {
+  usePlugins().overview = overview(false, true);
+  const wrapper = mountPage();
+  await flushPromises();
+  const voice = wrapper.find("tr.announce select");
+  api.mockImplementation((path: string, init?: { body?: string }) => Promise.resolve(init?.body && JSON.parse(init.body).voice ? announced(true) : answers[path]));
+  await voice.setValue("Conrad");
+  expect(api).toHaveBeenCalledWith("speech/announce/edge", { method: "PUT", body: JSON.stringify({ voice: "Conrad", speed: "1.0x", pitch: "1.0" }) });
+  await flushPromises();
+  expect((wrapper.findAll("tr.announce select")[1]!.element as HTMLSelectElement).disabled).toBe(false);
+
+  api.mockImplementation((path: string) => Promise.resolve(answers[path]));
+  await wrapper.find("tr.announce select").setValue("");
+  expect(api).toHaveBeenLastCalledWith("speech/announce/edge", { method: "PUT", body: JSON.stringify({ voice: "", speed: "1.0x", pitch: "1.0" }) });
 });

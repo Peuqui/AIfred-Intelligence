@@ -1,7 +1,7 @@
 """The settings of the spoken output, for every interface (the speech page of Vue): the rows of AIfred's list, a change of the list as one transaction, each agent's switch, language
-and voice per engine, the narrator's voice per engine.
+and voice per engine, the narrator's voice per engine, the voice of announcements from outside per engine.
 
-The list, the unit per engine, the agents' voices and the narrator's live in settings.json; what exists
+The list, the unit per engine, the agents' voices, the narrator's and the announcements' live in settings.json; what exists
 (engines, machines, voices, status) is the TTS service's catalog (``tts_service``).
 """
 
@@ -209,3 +209,47 @@ def narrator_voice(engine: str, choices: list[str]) -> str:
 def set_narrator_voice(engine: str, voice: str) -> bool:
     voices = {**persisted_settings().get("narrator_voices", {}), engine: voice}
     return update_settings({"narrator_voices": voices})
+
+
+# ── The announcements ────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class AnnounceVoiceView:
+    """The voice announcements from outside speak with on one engine."""
+
+    own: bool           # an entry of its own is saved; False = the default, AIfred's voice
+    voice: str
+    speed: str
+    pitch: str
+    voices: list[str]
+
+
+def announce_voice_view(engine: str) -> AnnounceVoiceView:
+    """What announcements speak with on ``engine``: the saved voice, else (the default) AIfred's own there."""
+    from .agent_config import BASE_AGENT
+    from .tts_voices import ANNOUNCE_VOICE
+
+    own = bool(persisted_settings().get("tts_agent_voices_per_engine", {}).get(engine, {}).get(ANNOUNCE_VOICE))
+    voice = agent_voice(ANNOUNCE_VOICE if own else BASE_AGENT, engine)
+    current = str(voice.get("voice", ""))
+    return AnnounceVoiceView(
+        own=own, voice=current, speed=str(voice.get("speed", "1.0x")), pitch=str(voice.get("pitch", "1.0")),
+        voices=voice_choices(engine, current),
+    )
+
+
+def set_announce_voice(engine: str, voice: dict[str, Any]) -> bool:
+    """Keep the voice of announcements on ``engine``."""
+    from .tts_voices import ANNOUNCE_VOICE
+
+    return save_agent_voice(ANNOUNCE_VOICE, engine, voice)
+
+
+def reset_announce_voice(engine: str) -> bool:
+    """Back to the default on ``engine``: AIfred's voice (the entry of its own goes)."""
+    from .tts_voices import ANNOUNCE_VOICE
+
+    per_engine = copy.deepcopy(persisted_settings().get("tts_agent_voices_per_engine", {}))
+    per_engine.get(engine, {}).pop(ANNOUNCE_VOICE, None)
+    return update_settings({"tts_agent_voices_per_engine": per_engine})

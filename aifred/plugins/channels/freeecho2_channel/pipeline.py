@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 from ....lib.formatting import format_number
 from ....lib.logging_utils import log_exception
-from ._shared import _pending_wake_agent, device_metadata
+from ._shared import _pending_wake, device_metadata
 from .tts_reply import TtsReplyMixin
 from .voice_routes import forward_voice, load_voice_routes
 from .ws_bridge import WsBridgeMixin
@@ -55,7 +55,9 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         # tokens ("_"-prefix, e.g. "_stop") never reach this point — they are
         # fully handled (and popped) in commands._handle_command_token before
         # any audio frame arrives.
-        wake_agent = _pending_wake_agent.pop(room, None)
+        pending_wake = _pending_wake.pop(room, None)
+        wake_agent = pending_wake.agent if pending_wake else None
+        wake_phrase = pending_wake.phrase if pending_wake else None
 
         # Convert raw PCM to WAV for STT
         wav_buffer = io.BytesIO()
@@ -166,7 +168,9 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                         session_opened = True
 
                     if route_name is not None:
-                        await self._route_voice(room, route_name, voice_routes[route_name], text, wav_path)
+                        await self._route_voice(
+                            room, route_name, voice_routes[route_name], text, wav_path, wake_phrase,
+                        )
                         return
 
                     hub.update("processing")
@@ -245,16 +249,20 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                 Path(wav_path).unlink(missing_ok=True)
 
     async def _route_voice(
-        self, room: str, route_name: str, route: dict, text: str, wav_path: str,
+        self, room: str, route_name: str, route: dict, text: str, wav_path: str, wake_phrase: str | None,
     ) -> None:
         """Die erkannte Äußerung samt Aufnahme an die Route schicken, den Austausch in die Session
         schreiben (Chat- UND LLM-History) und die Runde am Puck schließen. Bei Fehler laut
         loggen und mit ``route_failed`` schließen — KEIN Rückfall in die LLM-Pipeline (sie
-        würde eine Frage beantworten, die für jemand anderen gedacht war)."""
+        würde eine Frage beantworten, die für jemand anderen gedacht war). Auch ein Wake-Frame
+        ohne Wake-Phrase ist so ein Fehler: das Ziel nennt die Phrase in seinen Ansagen und
+        hat sonst keine Quelle dafür."""
         from ....lib.message_processor import record_routed_voice_turn
 
         try:
-            outcome = await forward_voice(route_name, route, room, text, wav_path)
+            if not wake_phrase:
+                raise ValueError("the wake frame carried no phrase (puck firmware too old?)")
+            outcome = await forward_voice(route_name, route, room, text, wav_path, wake_phrase)
         except Exception as exc:  # noqa: BLE001 — jeder Fehler endet im Log + route_failed
             self.channel_log(
                 f"[FreeEcho.2 {room}] voice route '{route_name}' failed: {exc!r}", "error",

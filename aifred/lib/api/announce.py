@@ -19,6 +19,7 @@ from ..config import (
 from ..logging_utils import log_message
 from ..message_processor import announce_into_rooms, resolve_announce_targets
 from ..plugin_registry import require_channel_on
+from ..tts_voices import ANNOUNCE_VOICE
 from ..user_error import Missing, UpstreamFailed
 from .app import api_app
 from .schemas import CallerName
@@ -104,7 +105,10 @@ async def announce(request: AnnounceRequest, authorization: str | None = Header(
     # ONE text, the paragraphs divided by blank lines: the TTS service cuts it there and puts the pause between
     # them; the bubble shows them as paragraphs.
     spoken = "\n\n".join(paragraphs)
-    reached = await announce_into_rooms("freeecho2", rooms, spoken, request.speaker, metadata, request.route)
+    # From outside: the announcement voice of the audio page speaks it, not AIfred's (unless that is its default).
+    reached = await announce_into_rooms(
+        "freeecho2", rooms, spoken, request.speaker, metadata, request.route, voice=ANNOUNCE_VOICE,
+    )
     if not reached:
         raise UpstreamFailed("announcement_not_delivered")
     log_message(f"Announce API: {len(paragraphs)} paragraph(s), {sum(map(len, paragraphs))} characters to {reached}")

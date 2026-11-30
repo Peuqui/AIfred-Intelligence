@@ -107,6 +107,11 @@ main page.
 - **Fresh install:** Qwen3-TTS local → XTTS local → Qwen-Audio 3 → Piper → Edge → browser.
 - **Voice, speed, pitch** are per agent and engine (`tts_agent_voices_per_engine`; defaults from
   `agents.json`).
+- **Announcements from outside** (`POST /api/audio/announce`) have a voice of their own per engine, in the
+  voices table of the *Audio* page as the row *Announcements* (only while the Echo channel is on; saved as
+  `announce-voice` in `tts_agent_voices_per_engine`). Without a choice of its own (the default, "like AIfred")
+  AIfred's voice speaks on that engine. Announcements by an agent (`freeecho2_announce`) and by a job still
+  speak in AIfred's voice.
 - **Speech unit** — `sentence`, `paragraph` or `whole` — is one setting per engine, valid for all
   agents and channels (`tts_toggles_per_engine`).
 - **VRAM:** the calibrated profile `<model>-tts-<engine>` leaves room for the engine; before a model
@@ -130,7 +135,7 @@ and quality per device, the order of the automatic mode and the memory margin ar
 own page (`/stt-suite/ui/` behind the proxy).
 
 **Dictation in the browser** (button *Recording*): the switch **Dictation into the input field first (to edit)**
-in the settings (section *Input settings*, `show_transcription` in `settings.json`) decides where the
+on the *Audio* page (section *Speech input*, `show_transcription` in `settings.json`) decides where the
 recognised text goes.
 
 - **On:** the text lands in the input field (appended to text already there); you correct it and send

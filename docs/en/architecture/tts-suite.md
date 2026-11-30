@@ -196,6 +196,11 @@ after the other and a running announcement is not interrupted.
   audiobook or speech is playing, the server pauses it at the puck before the announcement.
 - Which engine speaks is decided by the list and the service; the unit is `speech_unit_for()` of
   the speaking engine.
+- **Voice:** the announcement voice of the *Audio* page (`tts_voices.ANNOUNCE_VOICE`, per engine in
+  `tts_agent_voices_per_engine`, `GET/PUT /api/speech/announce/{engine}`). Without a choice of its own (the
+  default) AIfred's voice speaks on that engine. `announce_into_rooms` / `announce_to_channel` take the voice as
+  parameter `voice` (default AIfred): only the announce API passes `ANNOUNCE_VOICE`; the agent tool
+  `freeecho2_announce`, jobs (Horarium) and alerts speak in AIfred's voice.
 
 ### `announce_into_rooms`
 
