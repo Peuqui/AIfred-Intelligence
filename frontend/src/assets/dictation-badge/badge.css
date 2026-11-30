@@ -146,13 +146,15 @@
 
 /* The GPU mark at the badge's upper right, its top edge level with the field's (the exception, so only the GPU is
    shown, not the CPU). The box ends at the capitals, not at the font's room for descenders: the same rim above
-   and below the letters. */
+   and below the letters. The font is named here, not inherited: a page without a font of its own (Mundwerk's badge
+   window) would otherwise draw it in the browser's serif default. */
 .dictation-gpu {
   position: absolute;
   top: 0;
   right: 0;
   padding: 2px 4px;
   pointer-events: none;
+  font-family: system-ui, sans-serif;
   font-size: 0.5rem;
   line-height: 1;
   font-weight: 600;
