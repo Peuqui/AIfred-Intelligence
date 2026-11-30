@@ -23,11 +23,12 @@ from ....lib.formatting import format_number
 from ....lib.i18n import t
 from ....lib.logging_utils import log_exception
 from ._shared import (
-    _devices,
+    _known_rooms,
     _pending_wake,
     channel_language,
     device_metadata,
     intercom_room_similarity,
+    probe_room,
 )
 from .intercom import (
     INTERCOM_AGENT,
@@ -299,12 +300,20 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         language = channel_language()
         now = time.monotonic()
         address = parse_address(
-            text, [other for other in _devices if other != room], language, intercom_room_similarity(),
+            text, sorted(_known_rooms - {room}), language, intercom_room_similarity(),
         )
-        recipients = recipients_for(address, room, now) if address.target is not None else []
+        candidates = recipients_for(address, room, now) if address.target is not None else []
+        recipients = [
+            candidate for candidate, reachable in zip(
+                candidates, await asyncio.gather(*(probe_room(candidate) for candidate in candidates)), strict=True,
+            ) if reachable
+        ]
+        unreachable = [candidate for candidate in candidates if candidate not in recipients]
+        if unreachable:
+            self.channel_log(f"[FreeEcho.2 {room}] intercom: not reachable: {', '.join(unreachable)}", "warning")
         if not recipients:
-            feedback_key, reason = self._intercom_refusal(address)
-            feedback = t(feedback_key, lang=language, heard=address.heard)
+            feedback_key, reason = self._intercom_refusal(address, unreachable)
+            feedback = t(feedback_key, lang=language, heard=address.heard, rooms=", ".join(unreachable))
             self.channel_log(f"[FreeEcho.2 {room}] intercom not sent ({reason}): {text!r}", "warning")
         else:
             label = f"FreeEcho.2 {room}"
@@ -317,10 +326,12 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                 t("intercom_word_all", lang=language) if address.target is Target.ALL else ", ".join(recipients)
             )
             await record_intercom_message(session_id, room, target_label, address.message, wav_path, label)
-            feedback = (
-                t("intercom_sent_to_all", lang=language) if address.target is Target.ALL
-                else t("intercom_sent_to", lang=language, room=target_label)
-            )
+            if address.target is not Target.ALL:
+                feedback = t("intercom_sent_to", lang=language, room=target_label)
+            elif unreachable:
+                feedback = t("intercom_sent_to_all_except", lang=language, rooms=", ".join(unreachable))
+            else:
+                feedback = t("intercom_sent_to_all", lang=language)
             reason = "intercom_sent"
             self.channel_log(f"[FreeEcho.2 {room}] intercom → {', '.join(recipients)}")
         from ....lib.message_processor import announce_to_channel
@@ -330,8 +341,10 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         await self.send_done(room, reason=reason)
 
     @staticmethod
-    def _intercom_refusal(address: Address) -> tuple[str, str]:
+    def _intercom_refusal(address: Address, unreachable: list[str]) -> tuple[str, str]:
         """Warum nichts gesendet wurde: der i18n-Schlüssel der gesprochenen Rückmeldung und der Grund für ``done``."""
+        if unreachable:
+            return "intercom_unreachable", "intercom_unreachable"
         if address.target is None or address.target is Target.ROOM:
             return "intercom_room_not_found", "intercom_room_not_found"
         if address.target is Target.REPLY:

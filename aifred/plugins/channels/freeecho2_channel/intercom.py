@@ -19,7 +19,7 @@ from pathlib import Path
 from ....lib.i18n import t
 from ....lib.name_matching import name_similarity, squash
 from ._shared import (
-    _devices,
+    _known_rooms,
     _last_intercom_caller,
     intercom_reply_window_seconds,
     notification_tone_enabled,
@@ -83,18 +83,19 @@ def parse_address(text: str, rooms: list[str], language: str, threshold: float) 
 
 
 def recipients_for(address: Address, caller: str, now: float) -> list[str]:
-    """Die verbundenen Räume, in denen die Durchsage läuft; leer, wenn es keinen gibt. Nie der Absender selbst.
+    """Die Räume, an die die Durchsage geht, ob ihr Puck gerade verbunden ist oder nicht (das entscheidet danach
+    die Erreichbarkeitsprobe); leer, wenn es keinen gibt. Nie der Absender selbst. „alle“: jeder bekannte Raum.
     „Antwort“ geht an den Raum, der dem Absender zuletzt eine Durchsage geschickt hat, wenn das nicht länger her
-    ist als das Antwortfenster und er noch verbunden ist."""
+    ist als das Antwortfenster."""
     if address.target is Target.ALL:
-        return [room for room in _devices if room != caller]
+        return [room for room in sorted(_known_rooms) if room != caller]
     if address.target is Target.ROOM:
         return [address.room] if address.room else []
     last = _last_intercom_caller.get(caller)
     if last is None:
         return []
     last_caller, sent_at = last
-    if now - sent_at > intercom_reply_window_seconds() or last_caller not in _devices:
+    if now - sent_at > intercom_reply_window_seconds():
         return []
     return [last_caller]
 

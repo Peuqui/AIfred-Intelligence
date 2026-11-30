@@ -13,6 +13,7 @@ import json
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from ....lib.config import FREEECHO2_SILENT_DISCONNECT_S
 from ....lib.logging_utils import log_exception
 from . import alert_queue
 from ._shared import (
@@ -22,10 +23,12 @@ from ._shared import (
     DeviceConnection,
     _device_connections,
     _devices,
+    _known_rooms,
     _pending_wake,
     _pipeline_tasks,
     _reject_log_last,
     _required_auth_token,
+    signal_pong,
 )
 from .commands import CommandsMixin
 from .pipeline import AudioPipelineMixin
@@ -126,7 +129,9 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
         """Handle a single FreeEcho.2 WebSocket connection."""
         from aiohttp import WSMsgType, web
 
-        ws = web.WebSocketResponse()
+        # autoping=False: PING/PONG kommen im Lese-Loop an (PONG löst die Erreichbarkeitsprobe, ``probe_room``);
+        # receive_timeout: ein Puck, von dem 30 s lang nichts kommt, ist tot (er pingt alle 10 s).
+        ws = web.WebSocketResponse(autoping=False, receive_timeout=FREEECHO2_SILENT_DISCONNECT_S)
         await ws.prepare(request)
 
         # Kein Frame-Processing vor dem Register-Frame: Der Puck registriert
@@ -140,6 +145,7 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
         # cancelt nur die eigene Task, nie den Dict-Eintrag: nach einem
         # Room-Takeover steht dort schon die Pipeline der NEUEN Verbindung.
         my_pipeline: asyncio.Task | None = None
+        silent = False
         self.channel_log(f"FreeEcho.2 connection from {request.remote}")
 
         try:
@@ -207,6 +213,7 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
                                     "warning",
                                 )
                         _devices[room] = ws
+                        _known_rooms.add(room)
                         _device_connections[room] = DeviceConnection(str(request.remote), datetime.now().astimezone())
                         self.channel_log(f"FreeEcho.2 registered: room={room}")
                     if room is None:
@@ -250,9 +257,21 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
 
                     task.add_done_callback(_cleanup_pipeline)
 
+                elif msg.type == WSMsgType.PING:
+                    await ws.pong(msg.data)
+
+                elif msg.type == WSMsgType.PONG:
+                    if room is not None:
+                        signal_pong(room)
+
                 elif msg.type in (WSMsgType.CLOSE, WSMsgType.ERROR):
                     break
 
+        except TimeoutError:
+            silent = True
+            self.channel_log(
+                f"FreeEcho.2 ({room}): no frame for {FREEECHO2_SILENT_DISCONNECT_S:.0f} s — connection dead", "warning",
+            )
         except Exception as e:  # noqa: BLE001 — boundary of one device connection; the finally cleans up
             log_exception(f"FreeEcho.2 WebSocket error ({room})", e)
             self.channel_log(f"WebSocket error ({room}): {e}", "error")
@@ -282,5 +301,11 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
             self.channel_log(
                 f"FreeEcho.2 disconnected: room={room if room is not None else '(unregistered)'}"
             )
+            if silent:
+                # Erst nach dem Aufräumen: Das Close eines halb offenen Sockets wartet bis zu 10 s auf den Peer.
+                try:
+                    await ws.close()
+                except TimeoutError:  # aiohttp's close swallows every other error itself
+                    self.channel_log(f"FreeEcho.2 ({room}): dead socket did not close in time", "warning")
 
         return ws

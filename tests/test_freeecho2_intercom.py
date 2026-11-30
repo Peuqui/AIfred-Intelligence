@@ -87,6 +87,19 @@ class World:
         self.forwarded = AsyncMock()
 
 
+def connect(monkeypatch: pytest.MonkeyPatch, room: str, *, answers: bool = True) -> None:
+    """A puck of ``room`` registered: connected and known; its PONG follows every PING when ``answers``."""
+    ws = MagicMock()
+    ws.ping = AsyncMock(side_effect=(lambda: _shared.signal_pong(room)) if answers else None)
+    monkeypatch.setitem(_shared._devices, room, ws)
+    _shared._known_rooms.add(room)
+
+
+def disconnect(monkeypatch: pytest.MonkeyPatch, room: str) -> None:
+    """The puck is off: gone from ``_devices``, still a known room."""
+    monkeypatch.delitem(_shared._devices, room)
+
+
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[World]:
     table = RoutingTable(tmp_path / "routing.db")
@@ -112,8 +125,11 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[World]:
 
     monkeypatch.setattr(intercom, "enqueue_alert", fake_enqueue)
     monkeypatch.setattr(speech_synthesis, "convert_to_pcm", fake_convert)
+    known: set[str] = set()
+    for module in (_shared, intercom, pipeline):
+        monkeypatch.setattr(module, "_known_rooms", known)
     for room in (CALLER, "Küche"):
-        monkeypatch.setitem(_shared._devices, room, MagicMock())
+        connect(monkeypatch, room)
     monkeypatch.setattr(_shared, "_last_intercom_caller", {})
     monkeypatch.setattr(intercom, "_last_intercom_caller", _shared._last_intercom_caller)
     yield w
@@ -167,7 +183,7 @@ def test_the_message_is_played_with_the_start_and_end_tone_of_an_announcement(wo
 
 
 def test_alle_reaches_every_other_room(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(_shared._devices, "Bad", MagicMock())
+    connect(monkeypatch, "Bad")
     send_done = speak("an alle, Essen ist fertig")
     assert sorted(room for room, *_ in world.played) == ["Bad", "Küche"]   # not the caller itself
     assert spoken_feedback(world) == (CALLER, "an alle gesendet")
@@ -175,10 +191,10 @@ def test_alle_reaches_every_other_room(world: World, monkeypatch: pytest.MonkeyP
 
 
 def test_alle_without_another_room_says_so(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delitem(_shared._devices, "Küche")
+    _shared._known_rooms.discard("Küche")
     send_done = speak("alle Essen")
     assert world.played == []
-    assert spoken_feedback(world) == (CALLER, "Kein anderer Raum verbunden")
+    assert spoken_feedback(world) == (CALLER, "Kein anderer Raum bekannt")
     send_done.assert_awaited_once_with(CALLER, reason="intercom_no_other_room")
 
 
@@ -221,6 +237,59 @@ def test_an_unknown_room_is_said_with_what_was_heard_and_nothing_is_played(world
     world.process_inbound.assert_not_awaited()
     session = intercom_session()
     assert session is None or session["data"]["chat_history"] == []   # nothing documented
+
+
+def test_a_known_room_whose_puck_is_off_is_not_reachable(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    disconnect(monkeypatch, "Küche")
+    send_done = speak("Küche das Essen ist fertig")
+    assert world.played == []
+    assert spoken_feedback(world) == (CALLER, "Küche nicht erreichbar")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_unreachable")
+    assert _shared._last_intercom_caller == {}   # nobody to answer to
+    session = intercom_session()
+    assert session is None or session["data"]["chat_history"] == []
+
+
+def test_a_connected_puck_that_does_not_answer_is_not_reachable(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("aifred.lib.config.FREEECHO2_PROBE_TIMEOUT_S", 0.05)
+    connect(monkeypatch, "Küche", answers=False)   # the half open socket
+    send_done = speak("Küche das Essen ist fertig")
+    assert world.played == []
+    assert spoken_feedback(world) == (CALLER, "Küche nicht erreichbar")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_unreachable")
+
+
+def test_alle_plays_only_where_a_puck_answers_and_names_the_rest(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    connect(monkeypatch, "Bad")
+    disconnect(monkeypatch, "Bad")
+    send_done = speak("alle Essen ist fertig")
+    assert [room for room, *_ in world.played] == ["Küche"]
+    assert spoken_feedback(world) == (CALLER, "an alle gesendet, Bad nicht erreichbar")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")
+    session = intercom_session()
+    assert session is not None and "Büro → alle" in session["data"]["chat_history"][0]["agent_display_name"]
+    assert "Bad" not in _shared._last_intercom_caller
+
+
+def test_alle_with_no_puck_answering_names_all_rooms(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    connect(monkeypatch, "Bad")
+    disconnect(monkeypatch, "Bad")
+    disconnect(monkeypatch, "Küche")
+    send_done = speak("alle Essen")
+    assert world.played == []
+    assert spoken_feedback(world) == (CALLER, "Bad, Küche nicht erreichbar")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_unreachable")
+
+
+def test_antwort_to_a_caller_who_has_disconnected_is_not_reachable(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    speak("Küche Essen ist fertig")                  # Büro → Küche
+    world.played.clear()
+    world.spoken.reset_mock()
+    disconnect(monkeypatch, CALLER)
+    send_done = speak("Antwort ich komme gleich", room="Küche")
+    assert world.played == []
+    assert spoken_feedback(world) == ("Küche", "Büro nicht erreichbar")
+    send_done.assert_awaited_once_with("Küche", reason="intercom_unreachable")
 
 
 def test_the_caller_cannot_address_its_own_room(world: World) -> None:

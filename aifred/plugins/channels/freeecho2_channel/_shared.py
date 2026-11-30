@@ -35,6 +35,49 @@ class DeviceConnection:
     connected_at: datetime  # with the local time zone
 
 
+# Jeder Raum, der sich seit dem Start von AIfred registriert hat. Wird beim Trennen und beim Herunterfahren des
+# Servers NICHT geleert (er beschreibt den Prozess): Eine Durchsage an einen Raum, dessen Puck aus ist, soll
+# „nicht erreichbar“ melden statt „nicht gefunden“.
+_known_rooms: set[str] = set()
+
+# Offene Erreichbarkeitsproben: Raum → Event, das das PONG des Pucks setzt (``probe_room``).
+_probe_pongs: dict[str, asyncio.Event] = {}
+
+
+def signal_pong(room: str) -> None:
+    """Der Puck des Raums hat ein PONG geschickt: eine wartende Erreichbarkeitsprobe ist beantwortet."""
+    event = _probe_pongs.get(room)
+    if event is not None:
+        event.set()
+
+
+async def probe_room(room: str) -> bool:
+    """Ob der Puck des Raums gerade antwortet: ein PING und das PONG abwarten, höchstens
+    ``FREEECHO2_PROBE_TIMEOUT_S``. Ein Raum ohne Verbindung ist nicht erreichbar. Gleichzeitige Proben desselben
+    Raums warten auf dasselbe Event. Die Probe trennt nie selbst: Tote Verbindungen räumt der Lese-Loop ab."""
+    from ....lib.config import FREEECHO2_PROBE_TIMEOUT_S
+    from ....lib.logging_utils import log_message
+
+    ws = _devices.get(room)
+    if ws is None:
+        return False
+    pong = _probe_pongs.setdefault(room, asyncio.Event())
+    try:
+        await ws.ping()
+        await asyncio.wait_for(pong.wait(), FREEECHO2_PROBE_TIMEOUT_S)
+    except OSError as error:  # ConnectionResetError of a socket that is gone
+        log_message(f"[FreeEcho.2 {room}] probe: ping failed ({error})", "warning")
+        return False
+    except TimeoutError:
+        log_message(f"[FreeEcho.2 {room}] probe: no pong within {FREEECHO2_PROBE_TIMEOUT_S}s", "warning")
+        return False
+    finally:
+        # Nur den eigenen Eintrag abräumen; eine andere Probe hält das Event selbst weiter.
+        if _probe_pongs.get(room) is pong:
+            del _probe_pongs[room]
+    return True
+
+
 # Set with ``_devices[room]`` at register, removed with it (connection.py); the same rooms as ``_devices``.
 _device_connections: dict[str, DeviceConnection] = {}
 # A6 reject-log rate limit: remote-IP → monotonic timestamp of the last

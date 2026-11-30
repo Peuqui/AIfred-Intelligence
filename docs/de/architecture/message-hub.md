@@ -270,16 +270,25 @@ anderen Raum. Einrichtung am Puck: ein eigenes Wake-Wort („Hallo Durchsage“)
 Nach der Spracherkennung nennen die ersten Wörter das Ziel, ein führendes „an“ wird übergangen („an Küche, das Essen
 ist fertig“; die Füllwörter je Sprache stehen in `intercom_filler_words` der i18n):
 
-- ein Raumname eines verbundenen Pucks (Räume kommen aus dem Register-Frame, `_devices`), nie der eigene Raum;
-- „alle“: jeder andere verbundene Raum;
+- ein Raumname eines bekannten Pucks (Räume kommen aus dem Register-Frame; `_known_rooms` hält jeden Raum, der sich seit
+  dem Start von AIfred registriert hat, auch wenn sein Puck gerade aus ist), nie der eigene Raum;
+- „alle“: jeder andere bekannte Raum;
 - „Antwort“: der Raum, der diesem Raum zuletzt eine Durchsage geschickt hat, wenn das nicht länger her ist als das
-  Antwortfenster (Einstellung „Durchsage: Antwort gilt so lange“, Standard 10 min) und er noch verbunden ist;
+  Antwortfenster (Einstellung „Durchsage: Antwort gilt so lange“, Standard 10 min);
   sonst spricht der Absender-Puck „Es gibt nichts zu beantworten“.
 
 Der Name wird nach Buchstaben und Klang verglichen (`lib/name_matching.py`: Kölner Phonetik, dieselbe Methode wie die
 Agentenansprache in Agent-Orc, nicht importiert); die ersten ein bis drei Wörter zählen als Name („Buero Puck 2“),
 ab der Einstellung „Mindest-Ähnlichkeit des Raumnamens“ (Standard 0,75) ist es ein Treffer. Ein unbekannter Raum
 wird mit dem gehörten Wort gemeldet („Raum Keller nicht gefunden“), gespielt wird dann nichts.
+
+Erreichbarkeit: Vor dem Senden probt `_shared.probe_room` jeden Zielraum parallel (ein WebSocket-PING, das PONG des Pucks
+löst die Probe auf, höchstens `FREEECHO2_PROBE_TIMEOUT_S`). Gespielt, gemerkt und im Chat dokumentiert wird nur in den
+erreichbaren Räumen; die anderen meldet die Rückmeldung („Küche nicht erreichbar“, bei „alle“: „an alle gesendet, Bad
+nicht erreichbar“). Dazu trennt der Server tote Verbindungen selbst: Der Puck pingt alle 10 s; kommt
+`FREEECHO2_SILENT_DISCONNECT_S` (30 s) lang kein Frame, räumt `_handle_ws` den Raum ab (`_devices` usw., `_known_rooms`
+bleibt) und schließt erst danach den halb offenen Socket. PINGs des Pucks beantwortet der Lese-Loop selbst
+(`autoping=False`).
 
 Gespielt wird die Aufnahme des Nutzers selbst (seine Stimme, der Raumname am Anfang bleibt drin). Vorher schneidet
 `intercom.trim_to_speech` sie in place auf die Sprache zu: Die STT-Suite meldet auf Wunsch (`speech_span`, nur für
@@ -291,7 +300,7 @@ und legt sie in die Alarm-Queue des Zielraums (`enqueue_alert`, Art „notificat
 Plugin-Einstellung): dieselbe Warteschlange wie jede Ansage, sie wartet auf eine laufende Antwort oder Musik. Der
 Absender hört eine kurze Rückmeldung über `announce_to_channel` (gesendet an <Raum> / an alle, Raum nicht gefunden,
 nichts zu beantworten; Texte `intercom_*` in der Sprache des Kanals) und die Runde am Puck schließt mit `done`
-(`reason=intercom_sent`, `intercom_room_not_found`, `intercom_nothing_to_answer`, `intercom_no_other_room`).
+(`reason=intercom_sent`, `intercom_unreachable`, `intercom_room_not_found`, `intercom_nothing_to_answer`, `intercom_no_other_room`).
 
 Dokumentiert wird jede gesendete Durchsage in EINEM Chat „Durchsagen“ für alle Räume (Kanal `intercom`, Emoji 📣 in
 `NON_PLUGIN_CHANNEL_EMOJIS`, Routing-Schlüssel `intercom/rooms`): ein Eintrag „<von> → <nach>“ mit dem erkannten Text

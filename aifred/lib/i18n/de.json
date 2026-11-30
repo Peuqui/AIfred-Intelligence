@@ -1539,7 +1539,9 @@
   "intercom_filler_words": "an",
   "intercom_sent_to": "an {room} gesendet",
   "intercom_sent_to_all": "an alle gesendet",
+  "intercom_sent_to_all_except": "an alle gesendet, {rooms} nicht erreichbar",
+  "intercom_unreachable": "{rooms} nicht erreichbar",
   "intercom_room_not_found": "Raum {heard} nicht gefunden",
   "intercom_nothing_to_answer": "Es gibt nichts zu beantworten",
-  "intercom_no_other_room": "Kein anderer Raum verbunden"
+  "intercom_no_other_room": "Kein anderer Raum bekannt"
 }

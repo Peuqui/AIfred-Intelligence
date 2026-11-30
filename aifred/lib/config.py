@@ -1876,6 +1876,13 @@ FREEECHO2_INTERCOM_ROOM_SIMILARITY = 0.75
 # der größere Nachlauf; der Vorlauf ist klein, damit das eigene „Ping“ des Pucks davor wegfällt.
 FREEECHO2_INTERCOM_SPEECH_LEAD_S = 0.1
 FREEECHO2_INTERCOM_SPEECH_TRAIL_S = 0.4
+# Tote Pucks: Der Puck pingt den Server in jedem Zustand alle 10 s und trennt selbst nach drei unbeantworteten.
+# Kommt 30 s lang gar kein Frame, sind drei Pings ausgeblieben: die Verbindung ist tot (Strom weg, Socket halb offen)
+# und der Raum wird abgemeldet.
+FREEECHO2_SILENT_DISCONNECT_S = 30.0
+# Erreichbarkeitsprobe vor einer Durchsage: so lange wartet der Server auf das PONG des Pucks (er antwortet in seiner
+# Hauptschleife sofort).
+FREEECHO2_PROBE_TIMEOUT_S = 2.0
 # POST /api/audio/announce mit mehreren Absätzen (texts): Standardpause dazwischen in ms.
 ANNOUNCE_PAUSE_MS = int(os.environ.get("ANNOUNCE_PAUSE_MS", "1000"))
 
