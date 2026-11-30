@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -30,11 +31,35 @@ from ._shared import (
     signal_pong,
 )
 from .commands import CommandsMixin
-from .config import FREEECHO2_SILENT_DISCONNECT_S
+from .config import FREEECHO2_QUIET_PING_S, FREEECHO2_SILENT_DISCONNECT_S
 from .pipeline import AudioPipelineMixin
 
 if TYPE_CHECKING:
+    from aiohttp import WSMessage
     from aiohttp.web import Request, WebSocketResponse
+
+
+async def _frames(ws: WebSocketResponse) -> AsyncIterator[WSMessage]:
+    """The frames of one puck until it closes. After FREEECHO2_QUIET_PING_S without a frame the server pings it: the
+    puck pings by itself only while idle, but answers a ping in every state at once (also while it waits for an
+    answer that takes minutes). Nothing at all for FREEECHO2_SILENT_DISCONNECT_S: TimeoutError, the connection is
+    dead (power gone, socket half open)."""
+    from aiohttp import WSMsgType
+
+    loop = asyncio.get_running_loop()
+    last_frame = loop.time()
+    while True:
+        try:
+            msg = await ws.receive(timeout=FREEECHO2_QUIET_PING_S)
+        except TimeoutError:
+            if loop.time() - last_frame >= FREEECHO2_SILENT_DISCONNECT_S:
+                raise
+            await ws.ping()
+            continue
+        last_frame = loop.time()
+        if msg.type in (WSMsgType.CLOSE, WSMsgType.CLOSING, WSMsgType.CLOSED):
+            return
+        yield msg
 
 
 class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
@@ -130,8 +155,8 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
         from aiohttp import WSMsgType, web
 
         # autoping=False: PING/PONG kommen im Lese-Loop an (PONG löst die Erreichbarkeitsprobe, ``probe_room``);
-        # receive_timeout: ein Puck, von dem 30 s lang nichts kommt, ist tot (er pingt alle 10 s).
-        ws = web.WebSocketResponse(autoping=False, receive_timeout=FREEECHO2_SILENT_DISCONNECT_S)
+        # wann eine Verbindung tot ist, entscheidet _frames.
+        ws = web.WebSocketResponse(autoping=False)
         await ws.prepare(request)
 
         # Kein Frame-Processing vor dem Register-Frame: Der Puck registriert
@@ -149,7 +174,7 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
         self.channel_log(f"FreeEcho.2 connection from {request.remote}")
 
         try:
-            async for msg in ws:
+            async for msg in _frames(ws):
                 if msg.type == WSMsgType.TEXT:
                     # Register-Frame zuerst auswerten, damit room gesetzt ist.
                     try:

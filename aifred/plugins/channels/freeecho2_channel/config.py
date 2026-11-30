@@ -27,6 +27,10 @@ FREEECHO2_INTERCOM_SPEECH_TRAIL_S = 0.4
 # Kommt 30 s lang gar kein Frame, sind drei Pings ausgeblieben: die Verbindung ist tot (Strom weg, Socket halb offen)
 # und der Raum wird abgemeldet.
 FREEECHO2_SILENT_DISCONNECT_S = 30.0
+# Nach so langer Stille fragt der Server selbst mit einem PING nach: Der Puck pingt nur im Leerlauf; wartet er auf eine
+# Antwort (das Modell lädt, die Antwort dauert), schickt er nichts, beantwortet ein PING aber in jedem Zustand sofort.
+# Ohne das trennte der Server jede Runde, die länger als FREEECHO2_SILENT_DISCONNECT_S dauerte (30.11.2026).
+FREEECHO2_QUIET_PING_S = 10.0
 # Erreichbarkeitsprobe vor einer Durchsage: so lange wartet der Server auf das PONG des Pucks (er antwortet in seiner
 # Hauptschleife sofort).
 FREEECHO2_PROBE_TIMEOUT_S = 2.0

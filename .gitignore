@@ -60,6 +60,7 @@ logs
 /tmp/
 *.tmp
 *.bak
+*.bak-*
 
 # Test output files
 test_output/
