@@ -38,6 +38,7 @@ from .intercom import (
     Address,
     Target,
     intercom_sender,
+    keep_recording,
     open_intercom_session,
     parse_address,
     play_in_rooms,
@@ -297,8 +298,9 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         Absender hört eine kurze Rückmeldung (auch wenn nichts gesendet wurde) und die Runde am Puck schließt mit
         ``done``; KEIN Sprachmodell, die Durchsage steht in keinem Modellverlauf. Ein Fehler (Umwandlung der
         Aufnahme) endet wie jeder andere der Pipeline: laut im Log, ``done`` mit ``error``. Gesendet wird die auf
-        die Sprache zugeschnittene Aufnahme (ohne das „Ping“ des Pucks und die Stille an den Rändern), auch im Chat
-        „Durchsagen“."""
+        die Sprache zugeschnittene Aufnahme (ohne das „Ping“ des Pucks und die Stille an den Rändern), sie steht
+        auch am Eintrag im Chat „Durchsagen“; im Modus ``voice`` liest die Stimme „Ansagen“ den Text, und der
+        Eintrag trägt diese gesprochene Fassung."""
         text = transcription.text
         label = f"FreeEcho.2 {room}"
         language = channel_language()
@@ -317,11 +319,26 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             if transcription.speech is None:
                 raise RuntimeError(f"[{label}] the service named no speech span for the recognized text {text!r}")
             trim_to_speech(wav_path, transcription.speech, label)
+            target_label = (
+                t("intercom_word_all", lang=language) if address.target is Target.ALL else ", ".join(recipients)
+            )
             if intercom_playback_mode() == "voice":
-                reached = await speak_in_rooms(recipients, room, address.message, language)
+                # The entry first: what the target room speaks is kept on it when the reading is over (as with
+                # announce_into_rooms; recorded after, a short text could be spoken before its entry existed). A room
+                # the text does not reach is named in the feedback; reached by none, the entry keeps no audio.
+                bubble = record_intercom_message(session_id, room, target_label, address.message, intercom_sender().voice)
+                reached = await speak_in_rooms(recipients, room, address.message, language, bubble)
+                if not reached:
+                    self.channel_log(
+                        f"[FreeEcho.2 {room}] intercom entry {bubble.timestamp} keeps no audio: no room was reached",
+                        "warning",
+                    )
             else:
                 await play_in_rooms(recipients, wav_path, label)
                 reached = recipients
+                await keep_recording(
+                    record_intercom_message(session_id, room, target_label, address.message, None), wav_path, label,
+                )
             # Sent counts only where it was delivered.
             unreachable += [candidate for candidate in recipients if candidate not in reached]
             recipients = reached
@@ -333,10 +350,6 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             self.channel_log(f"[FreeEcho.2 {room}] intercom not sent ({reason}): {text!r}", "warning")
         else:
             remember_callers(room, recipients, now)
-            target_label = (
-                t("intercom_word_all", lang=language) if address.target is Target.ALL else ", ".join(recipients)
-            )
-            await record_intercom_message(session_id, room, target_label, address.message, wav_path, label)
             if address.target is not Target.ALL:
                 feedback = t("intercom_sent_to", lang=language, room=target_label)
             elif unreachable:

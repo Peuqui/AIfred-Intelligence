@@ -18,7 +18,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 import aifred.lib.message_processor as mp
-from aifred.lib import routing_table, session_events, speech_synthesis
+from aifred.lib import audio_processing, routing_table, session_events, speech_synthesis
 from aifred.lib.api.sessions import _summary_of
 from aifred.lib.audio_processing import Transcription
 from aifred.lib.config import (
@@ -30,6 +30,7 @@ from aifred.lib.plugin_base import BaseChannel
 from aifred.lib.name_matching import cologne, name_similarity
 from aifred.lib.routing_table import RoutingTable
 from aifred.lib.session_storage import list_sessions, load_session
+from aifred.lib.speech_synthesis import SpokenReading
 from aifred.lib.tts_voices import ANNOUNCE_VOICE
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, _shared, intercom, pipeline
 from aifred.plugins.channels.freeecho2_channel._shared import PendingWake
@@ -417,21 +418,74 @@ def test_in_voice_mode_the_target_room_speaks_the_text_in_the_announcement_voice
     assert world.played == [] and world.converted_seconds == []   # no recording played, not even converted
     to_room, feedback = spoken_calls(world)
     assert to_room.args[:3] == ("freeecho2", "Küche", "Durchsage aus Büro: das Essen ist fertig")
-    assert to_room.kwargs["sender"].voice == ANNOUNCE_VOICE and to_room.kwargs["session_id"] is None
+    assert to_room.kwargs["sender"].voice == ANNOUNCE_VOICE
+    # what the room speaks is kept on the entry of the chat "Durchsagen"
+    session = intercom_session()
+    assert session is not None
+    (entry,) = session["data"]["chat_history"]
+    assert (to_room.kwargs["session_id"], to_room.kwargs["bubble"]) == (session["session_id"], entry["timestamp"])
     # like every announcement into a room: a notification with the tones of the plugin setting, via the alert queue
     assert to_room.kwargs["metadata"] == {"audio_type": "notification", "proactive": True}
     assert feedback.args[:3] == ("freeecho2", CALLER, "an Küche gesendet")
     send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")
 
 
-def test_in_voice_mode_the_chat_still_keeps_the_original_recording(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+def rooms_that_speak(w: World) -> list[str]:
+    """``announce_to_channel`` as the puck channel acts: a room that is given the entry keeps what it spoke there
+    (``speech_synthesis.keep_spoken_audio``, as ``send_reply`` does after its reading); returns those rooms."""
+    keeping: list[str] = []
+
+    async def deliver(channel: str, room: str, text: str, *, sender: Any, session_id: str | None,
+                      bubble: str | None = None, metadata: dict | None = None) -> bool:
+        if bubble is not None:
+            keeping.append(room)
+            url = audio_processing.store_tts_audio(f"TTS {room}".encode(), "audio/wav", sender.voice, "edge")
+            await speech_synthesis.keep_spoken_audio(SpokenReading(audio_urls=[url]), bubble, "de", "test", session_id)
+        return True
+
+    w.spoken.side_effect = deliver
+    return keeping
+
+
+def kept_audio(entry: dict[str, Any]) -> bytes:
+    url: str
+    (url,) = entry["metadata"]["audio_urls"]
+    return (audio_processing.SESSION_AUDIO_DIR / url.removeprefix("/_upload/audio/")).read_bytes()
+
+
+def test_in_voice_mode_the_entry_carries_the_spoken_version_not_the_recording(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Live 30.11.2026, 21:34: the speaker button of the entry played the recording, not what the room heard."""
     monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+    rooms_that_speak(world)
     speak("Küche das Essen ist fertig")
     session = intercom_session()
     assert session is not None
     (entry,) = session["data"]["chat_history"]
-    assert entry["content"] == "das Essen ist fertig" and len(entry["metadata"]["audio_urls"]) == 1
+    assert kept_audio(entry) == "TTS Küche".encode()         # the spoken version, not the puck's recording (RIFF …)
+    assert entry["content"] == "das Essen ist fertig" and entry["voice"] == ANNOUNCE_VOICE
     assert _shared._last_intercom_caller["Küche"][0] == CALLER   # "Antwort" still works
+
+
+def test_in_voice_mode_alle_keeps_one_spoken_version_on_the_entry(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every room reads the text for itself; only one of them keeps it on the entry."""
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+    connect(monkeypatch, "Bad")
+    keeping = rooms_that_speak(world)
+    speak("an alle, Essen ist fertig")
+    session = intercom_session()
+    assert session is not None
+    (entry,) = session["data"]["chat_history"]
+    assert keeping == ["Bad"]                          # the first room reached, alone
+    assert kept_audio(entry) == b"TTS Bad"
+
+
+def test_in_recording_mode_the_entry_keeps_the_recording_and_names_no_voice(world: World) -> None:
+    speak("Küche das Essen ist fertig")
+    session = intercom_session()
+    assert session is not None
+    (entry,) = session["data"]["chat_history"]
+    assert kept_audio(entry).startswith(b"RIFF") and "voice" not in entry
+    assert all(call.kwargs["session_id"] is None for call in spoken_calls(world))   # only the feedback speaks, without entry
 
 
 def test_in_voice_mode_the_recording_is_still_trimmed_to_the_speech(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -482,8 +536,11 @@ def test_in_voice_mode_a_text_that_arrives_nowhere_is_not_sent(world: World, mon
     send_done = speak("Küche das Essen ist fertig")
     assert spoken_calls(world)[-1].args[1:3] == (CALLER, "Küche nicht erreichbar")
     send_done.assert_awaited_once_with(CALLER, reason="intercom_unreachable")
+    # The entry was made before the text went out (its spoken version is kept on it): it stays, without audio.
     session = intercom_session()
-    assert session is None or session["data"]["chat_history"] == []
+    assert session is not None
+    (entry,) = session["data"]["chat_history"]
+    assert not entry["metadata"].get("audio_urls")
     assert _shared._last_intercom_caller == {}
 
 

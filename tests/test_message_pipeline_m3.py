@@ -44,7 +44,7 @@ class TestM3WrappedHistory:
         sid = "a" * 32
         session_storage.create_empty_session(sid, owner="mp")
 
-        save_inbound_to_session(sid, _make_message("hallo"), from_user=True)
+        save_inbound_to_session(sid, _make_message("hallo"), from_user=True, voice=None)
 
         data = _session_data(sid)
         assert len(data["chat_history"]) == 1
@@ -59,7 +59,7 @@ class TestM3WrappedHistory:
         sid = "e" * 32
         session_storage.create_empty_session(sid, owner="mp")
 
-        save_inbound_to_session(sid, _make_message("hallo"), from_user=True)
+        save_inbound_to_session(sid, _make_message("hallo"), from_user=True, voice=None)
 
         entry = _session_data(sid)["chat_history"][0]
         typed = build_user_chat_entry("x")
@@ -77,7 +77,7 @@ class TestM3WrappedHistory:
             channel="ai_connect", channel_id="Mini:Peer", sender="Mini:Peer",
             text="Verbindungstest", timestamp=datetime.now(UTC),
         )
-        save_inbound_to_session(sid, peer, from_user=False)
+        save_inbound_to_session(sid, peer, from_user=False, voice=None)
 
         entry = _session_data(sid)["chat_history"][0]
         assert entry["role"] == "user"

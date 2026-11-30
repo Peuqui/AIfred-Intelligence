@@ -302,11 +302,9 @@ Wie die Durchsage im Zielraum läuft, ist eine Plugin-Einstellung (`FREEECHO2_IN
   die Zustellung nicht scheiterte; ein Raum, in dem sie scheiterte, steht in der Rückmeldung bei den nicht erreichbaren.
   Einen Ausfall der Sprachausgabe erfährt die Durchsage dabei nicht (`send_reply` meldet ihn nur im Log).
 
-Der Zuschnitt und der Chat „Durchsagen“ sind in beiden Arten gleich: `intercom.trim_to_speech` schneidet die Aufnahme
-in place auf die Sprache zu. Die STT-Suite meldet auf Wunsch (`speech_span`, nur für Durchsagen) Beginn des ersten und
+Der Zuschnitt ist in beiden Arten gleich: `intercom.trim_to_speech` schneidet die Aufnahme in place auf die Sprache zu. Die STT-Suite meldet auf Wunsch (`speech_span`, nur für Durchsagen) Beginn des ersten und
 Ende des letzten Wortes (`Transcription.speech`), die Aufnahme behält davon `FREEECHO2_INTERCOM_SPEECH_LEAD_S` davor und
-`FREEECHO2_INTERCOM_SPEECH_TRAIL_S` danach (config.py); das „Ping“ des Pucks und die Stille an den Rändern fallen weg,
-auch in der Aufnahme am Eintrag im Chat „Durchsagen“.
+`FREEECHO2_INTERCOM_SPEECH_TRAIL_S` danach (config.py); das „Ping“ des Pucks und die Stille an den Rändern fallen weg.
 Im Modus `recording` bringt `intercom.play_in_rooms` die 16-kHz-WAV des Pucks mit `speech_synthesis.convert_to_pcm` auf das PCM der Pucks
 und legt sie in die Alarm-Queue des Zielraums (`enqueue_alert`, Art „notification“, Beginn- und Ende-Ton laut
 Plugin-Einstellung): dieselbe Warteschlange wie jede Ansage, sie wartet auf eine laufende Antwort oder Musik. Der
@@ -317,7 +315,13 @@ ohne Agent: die Stimme gehört dem Absender) und die Runde am Puck schließt mit
 
 Dokumentiert wird jede gesendete Durchsage in EINEM Chat „Durchsagen“ für alle Räume (Kanal `intercom`, Emoji 📣 in
 `NON_PLUGIN_CHANNEL_EMOJIS`, Routing-Schlüssel `intercom/rooms`): ein Eintrag „<von> → <nach>“ mit dem erkannten Text
-und der Aufnahme zum Nachhören. Nur Chat-Verlauf: weder `llm_history` dieses Chats noch die eines Raums bekommt etwas,
+und zum Nachhören dem, was im Zielraum lief. Im Modus `recording` ist das die zugeschnittene Aufnahme, an den Eintrag
+gelegt, nachdem sie in die Alarm-Queue ging (`intercom.keep_recording`). Im Modus `voice` die gesprochene Fassung: Der
+Eintrag entsteht zuerst (Feld `voice` = die Ansagen-Stimme), und `speak_in_rooms` gibt ihn der ersten Zustellung mit, die
+nicht scheitert (`session_id` und `bubble` an `announce_to_channel`); deren Lesung legt das Gesprochene am Ende dort ab
+(`speech_synthesis.keep_spoken_audio`). Die übrigen Räume sprechen ohne Eintrag, so trägt er auch bei „alle“ genau eine
+Fassung. Erreicht der Text keinen Raum, bleibt der Eintrag ohne Ton (geloggt), wie eine Ansage, die nicht ankam
+(`announce_into_rooms`). Nur Chat-Verlauf: weder `llm_history` dieses Chats noch die eines Raums bekommt etwas,
 es gibt keinen Zug des Sprachmodells. Die Kanal-Kennung der Sitzung entscheidet nichts über die Zustellung; sie
 bestimmt nur Emoji und Namen in der Liste.
 

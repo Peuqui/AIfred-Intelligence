@@ -468,11 +468,14 @@ def build_inbound_chat_entry(message: InboundMessage, from_user: bool) -> dict:
     return build_channel_chat_entry(content, message.channel, message.sender, "user")
 
 
-def save_inbound_to_session(session_id: str, message: InboundMessage, from_user: bool) -> str:
+def save_inbound_to_session(session_id: str, message: InboundMessage, from_user: bool, *, voice: str | None) -> str:
     """Save an inbound message to the session's CHAT history only (UI): a spoken exchange AIfred
     only routed on (record_routed_voice_turn), which writes its llm_history entry itself, wrapped in
     the external-message fence, or an intercom message that no model ever sees. A message an agent
     answers is saved by its turn (turn_service). Returns the timestamp of the bubble it made.
+
+    ``voice``: the voice owner of the audio the bubble will carry when that is synthesized speech (an intercom
+    message read in the announcement voice, ``Sender.voice``); None for words in the speaker's own voice.
     """
     from .session_storage import load_session, session_rmw_lock
 
@@ -484,6 +487,8 @@ def save_inbound_to_session(session_id: str, message: InboundMessage, from_user:
         existing_chat = data.get("chat_history", [])
 
         entry = build_inbound_chat_entry(message, from_user)
+        if voice is not None:
+            entry["voice"] = voice
         existing_chat.append(entry)
 
         # Browser detects via session file mtime-watch (SSOT)
@@ -763,7 +768,7 @@ def record_routed_voice_turn(
         timestamp=datetime.now(), metadata={**metadata, "subject": f"→ {label}"},
     )
     save_inbound_to_session(
-        session_id, message, message_from_user(channel, channel_id, sender),
+        session_id, message, message_from_user(channel, channel_id, sender), voice=None,
     )
 
     trust = resolve_trust_label(channel, sender, message.metadata)

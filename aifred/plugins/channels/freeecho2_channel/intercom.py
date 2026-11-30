@@ -18,6 +18,7 @@ from pathlib import Path
 
 from ....lib.i18n import t
 from ....lib.name_matching import name_similarity, squash
+from ....lib.read_mark import BubbleRef
 from ....lib.tts_voices import Sender
 from ._shared import (
     _known_rooms,
@@ -138,19 +139,28 @@ def intercom_sender() -> Sender:
     return Sender(channel_display_label(INTERCOM_CHANNEL), None)
 
 
-async def speak_in_rooms(rooms: list[str], caller: str, message: str, language: str) -> list[str]:
+async def speak_in_rooms(rooms: list[str], caller: str, message: str, language: str, bubble: BubbleRef) -> list[str]:
     """Die Durchsage als Text in den Räumen sprechen lassen, mit der Stimme „Ansagen“: wie jede Ansage in einen
     Raum (Art notification, Beginn- und Ende-Ton laut Plugin-Einstellung, Alarm-Queue des Raums, die auf eine
     laufende Antwort oder Musik wartet). Gibt die Räume zurück, in denen die Zustellung nicht scheiterte; dass dort
-    auch Ton ankam, weiß es nicht: ``send_reply`` meldet einen Ausfall der Sprachausgabe nur im Log."""
+    auch Ton ankam, weiß es nicht: ``send_reply`` meldet einen Ausfall der Sprachausgabe nur im Log.
+
+    ``bubble``: der Eintrag im Chat „Durchsagen“. Jeder Raum liest den Text für sich; nur die erste Zustellung, die
+    nicht scheitert, trägt die Blase, damit das Gesprochene genau einmal an ihr landet
+    (``speech_synthesis.keep_spoken_audio``), die übrigen Räume sprechen ohne Blase."""
     from ....lib.message_processor import announce_to_channel
 
     spoken = t("intercom_spoken", lang=language, room=caller, message=message)
     metadata = {"audio_type": "notification", "proactive": True}
-    return [
-        room for room in rooms
-        if await announce_to_channel("freeecho2", room, spoken, sender=intercom_sender(), session_id=None, metadata=metadata)
-    ]
+    reached: list[str] = []
+    for room in rooms:
+        keeps = not reached
+        if await announce_to_channel(
+            "freeecho2", room, spoken, sender=intercom_sender(), metadata=metadata,
+            session_id=bubble.session_id if keeps else None, bubble=bubble.timestamp if keeps else None,
+        ):
+            reached.append(room)
+    return reached
 
 
 async def play_in_rooms(rooms: list[str], wav_path: str, label: str) -> None:
@@ -184,25 +194,32 @@ def open_intercom_session(session_id: str) -> None:
     routing_table.set_route(INTERCOM_CHANNEL, INTERCOM_ROUTE_KEY, session_id)
 
 
-async def record_intercom_message(
-    session_id: str, caller: str, target_label: str, message: str, wav_path: str, label: str,
-) -> None:
-    """Die Durchsage als Eintrag im Chat „Durchsagen“: „<Absender> → <Ziel>“ und der Text, die Aufnahme am Eintrag
-    zum Nachhören. Nur Chat-Verlauf: das Modell sieht sie nie, in keiner Sitzung."""
-    from ....lib.audio_processing import store_tts_audio
+def record_intercom_message(
+    session_id: str, caller: str, target_label: str, message: str, voice: str | None,
+) -> BubbleRef:
+    """Die Durchsage als Eintrag im Chat „Durchsagen“: „<Absender> → <Ziel>“ und der Text; ihr Ton kommt danach an
+    den Eintrag (die Aufnahme: ``keep_recording``, die gesprochene Fassung: ``speak_in_rooms``). ``voice``: die Stimme
+    der gesprochenen Fassung (``intercom_sender().voice``), None für die Aufnahme mit der eigenen Stimme. Nur
+    Chat-Verlauf: das Modell sieht sie nie, in keiner Sitzung."""
     from ....lib.envelope import InboundMessage
-    from ....lib.logging_utils import log_message
     from ....lib.message_processor import save_inbound_to_session
-    from ....lib.reply_speech import put_on_bubble
 
     inbound = InboundMessage(
         channel=INTERCOM_CHANNEL, channel_id=caller, sender=f"{caller} → {target_label}", text=message,
         timestamp=datetime.now(),
     )
     # Von jemand anderem als dem Nutzer gezeigt (links): nur dort steht der Knopf zum Nachhören.
-    timestamp = save_inbound_to_session(session_id, inbound, from_user=False)
+    return BubbleRef(session_id, save_inbound_to_session(session_id, inbound, from_user=False, voice=voice))
+
+
+async def keep_recording(bubble: BubbleRef, wav_path: str, label: str) -> None:
+    """Die Aufnahme an den Eintrag der Durchsage, zum Nachhören (Modus ``recording``)."""
+    from ....lib.audio_processing import store_tts_audio
+    from ....lib.logging_utils import log_message
+    from ....lib.reply_speech import put_on_bubble
+
     url = await asyncio.to_thread(
         store_tts_audio, Path(wav_path).read_bytes(), "audio/wav", INTERCOM_CHANNEL, INTERCOM_CHANNEL,
     )
-    if not await put_on_bubble(session_id, timestamp, [url], [], ""):
-        log_message(f"[{label}] intercom recording not kept on bubble {timestamp}", "warning")
+    if not await put_on_bubble(bubble.session_id, bubble.timestamp, [url], [], ""):
+        log_message(f"[{label}] intercom recording not kept on bubble {bubble.timestamp}", "warning")

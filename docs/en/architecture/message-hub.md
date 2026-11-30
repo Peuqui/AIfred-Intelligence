@@ -305,11 +305,9 @@ How the message plays in the target room is a plugin setting (`FREEECHO2_INTERCO
   alert queue). It counts as sent only where the delivery did not fail; a room where it failed is listed among the
   unreachable ones in the feedback. A failure of the speech output is not reported back (`send_reply` only logs it).
 
-Trimming and the chat "Intercom" are the same in both modes: `intercom.trim_to_speech` trims the recording in place
-to the speech. The STT-Suite reports on request (`speech_span`, for the intercom only) the start of the first and the
+Trimming is the same in both modes: `intercom.trim_to_speech` trims the recording in place to the speech. The STT-Suite reports on request (`speech_span`, for the intercom only) the start of the first and the
 end of the last word (`Transcription.speech`); the recording keeps `FREEECHO2_INTERCOM_SPEECH_LEAD_S` before and
-`FREEECHO2_INTERCOM_SPEECH_TRAIL_S` after it (config.py); the puck's own "ping" and the silence at the edges are gone,
-also in the recording on the entry of the chat "Intercom".
+`FREEECHO2_INTERCOM_SPEECH_TRAIL_S` after it (config.py); the puck's own "ping" and the silence at the edges are gone.
 In mode `recording` `intercom.play_in_rooms` converts the puck's 16 kHz WAV with `speech_synthesis.convert_to_pcm`
 to the pucks' PCM and puts it into the target room's alert queue (`enqueue_alert`, kind "notification", start and end
 tone per plugin setting): the same queue as every announcement, it waits for a running answer or music. The caller
@@ -319,8 +317,14 @@ voice belongs to the sender), and the round at the puck closes with `done` (`rea
 `intercom_unreachable`, `intercom_room_not_found`, `intercom_nothing_to_answer`, `intercom_no_other_room`).
 
 Every message sent is documented in ONE chat "Intercom" for all rooms (channel `intercom`, emoji 📣 in
-`NON_PLUGIN_CHANNEL_EMOJIS`, routing key `intercom/rooms`): an entry "<from> → <to>" with the recognised text and the
-recording to listen to. Chat history only: neither this chat's `llm_history` nor a room's gets anything, there is no
+`NON_PLUGIN_CHANNEL_EMOJIS`, routing key `intercom/rooms`): an entry "<from> → <to>" with the recognised text and, to
+listen to, what played in the target room. In mode `recording` that is the trimmed recording, put on the entry after it
+went into the alert queue (`intercom.keep_recording`). In mode `voice` it is the spoken version: the entry is made first
+(field `voice` = the announcement voice), and `speak_in_rooms` gives it to the first delivery that does not fail
+(`session_id` and `bubble` to `announce_to_channel`); that reading keeps what it spoke there at its end
+(`speech_synthesis.keep_spoken_audio`). The other rooms speak without the entry, so with "all" too it carries exactly one
+version. If the text reaches no room, the entry stays without audio (logged), like an announcement that did not arrive
+(`announce_into_rooms`). Chat history only: neither this chat's `llm_history` nor a room's gets anything, there is no
 turn of a language model. The session's channel id decides nothing about delivery; it only sets the emoji and the
 name in the list.
 

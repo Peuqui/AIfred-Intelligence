@@ -59,7 +59,7 @@ class TestConcurrentSessionWrites:
 
         def worker(worker_id: int):
             for i in range(self.N_ITER):
-                save_inbound_to_session(sid, _make_message(f"w{worker_id}-{i}"), from_user=True)
+                save_inbound_to_session(sid, _make_message(f"w{worker_id}-{i}"), from_user=True, voice=None)
 
         _run_threads([lambda w=w: worker(w) for w in range(self.N_THREADS)])
 
