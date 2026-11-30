@@ -11,6 +11,12 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
 
 - **Plugin → Plugin: VERBOTEN** — kein Import und keine Code-Abhängigkeit
   zwischen Plugins. Wird ein Plugin abgeschaltet, darf keine Kette brechen.
+- **Kern → Plugin: VERBOTEN** (Peuqui 30.11.2026) — der Kern (`aifred/lib`, die Seiten des Frontends,
+  die Kern-Texte in `aifred/lib/i18n`) importiert kein Plugin und nennt keins beim Namen: kein Import,
+  kein Querverweis, kein Link, auch kein Hinweistext („…in den Einstellungen des FreeEcho.2-Plugins“).
+  Ein Plugin kann aus sein oder fehlen, der Kern ist immer da. Was ein Plugin zu einer Kernstelle
+  beitragen will (Text, Liste, Name), meldet es selbst über einen Hook (Muster: `status_tables`,
+  `table_settings`). Plugin → Kern-Verweise sind erlaubt („…die Stimme ‚Ansagen‘ auf der Seite Audio“).
 - **Abschalten = Markierung, nie Verschieben** (seit 06.11.2026): Der Plugin-Manager
   legt `.disabled` in den Ordner des Plugins (gitignoriert, gilt nur auf diesem
   Rechner); die Registry lädt es dann nicht. Der Code bleibt unter `plugins/tools/`
