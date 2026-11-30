@@ -32,19 +32,14 @@ logger = logging.getLogger(__name__)
 # TIER CONSTANTS
 # ============================================================
 TIER_READONLY = 0       # calculator, web_search, epim_search, list/search_documents
-TIER_COMMUNICATE = 1    # email, discord_send, telegram_send
+TIER_COMMUNICATE = 1    # sending a message on a channel
 TIER_WRITE_DATA = 2     # epim_create, epim_update, store_memory, execute_code(_write), write/delete_file
-TIER_WRITE_SYSTEM = 3   # epim_delete, email_manage, chromadb_clear, Drive/Tasks deletes
+TIER_WRITE_SYSTEM = 3   # epim_delete, managing a mailbox, chromadb_clear, Drive/Tasks deletes
 TIER_ADMIN = 4          # Shell, unrestricted code execution (future)
 
-# Default max tier per source context
-DEFAULT_TIER_BY_SOURCE: dict[str, int] = {
+# Default max tier of the core's own sources. A channel reports its own (BaseChannel.default_tier).
+DEFAULT_TIER_BY_CORE_SOURCE: dict[str, int] = {
     "browser": TIER_ADMIN,          # User sits in front of the screen
-    "freeecho2": TIER_COMMUNICATE,  # Voice terminal — configurable via Plugin Manager
-    "email": TIER_COMMUNICATE,      # External message
-    "discord": TIER_COMMUNICATE,    # External message
-    "telegram": TIER_COMMUNICATE,   # External message
-    "ai_connect": TIER_READONLY,     # Other assistants: may look things up, not act
     "scheduler": TIER_READONLY,     # Internal cron trigger (per-job override via metadata["max_tier"])
     "webhook": TIER_READONLY,       # Externally triggered
 }
@@ -68,13 +63,25 @@ OWNER_TIER = TIER_WRITE_DATA  # Owner can create/update data, but not delete sys
 JOB_DEFAULT_TIER = OWNER_TIER
 
 
+def default_tier(source: str) -> int:
+    """The max tier of a source unless the user set one in the Plugin Manager: a core source's from
+    DEFAULT_TIER_BY_CORE_SOURCE, a channel's what the channel reports (BaseChannel.default_tier). A source that is
+    neither (no plugin of that name) gets what a channel gets that reports nothing, TIER_COMMUNICATE."""
+    if source in DEFAULT_TIER_BY_CORE_SOURCE:
+        return DEFAULT_TIER_BY_CORE_SOURCE[source]
+    from .plugin_registry import get_channel
+
+    channel = get_channel(source)
+    return channel.default_tier if channel is not None else TIER_COMMUNICATE
+
+
 def resolve_tier_for_sender(
     channel: str, sender: str, metadata: dict | None = None,
 ) -> int:
     """Determine the max tier for a sender on a channel.
 
     Priority: internal-trigger override (metadata.max_tier on scheduler/
-    webhook) > user-configured tier (settings.json) > DEFAULT_TIER_BY_SOURCE.
+    webhook) > user-configured tier (settings.json) > default_tier.
     Owner gets max(channel_tier, OWNER_TIER).
     """
     metadata = metadata or {}
@@ -96,7 +103,7 @@ def resolve_tier_for_sender(
     if channel in configured_tiers:
         channel_default = int(configured_tiers[channel])
     else:
-        channel_default = DEFAULT_TIER_BY_SOURCE.get(channel, TIER_COMMUNICATE)
+        channel_default = default_tier(channel)
 
     if _is_owner(channel, sender, metadata):
         return max(channel_default, OWNER_TIER)
@@ -119,9 +126,9 @@ def extract_sender_email(sender: str) -> str:
 
 
 def is_sender_allowed(service: str, key: str, sender_id: int) -> bool:
-    """Numerische Sender-Allowlist der Message-Channels — SSOT für
-    telegram und discord (existierte vorher als ~20-Zeilen-Kopie in
-    beiden Plugins).
+    """Numerische Sender-Allowlist der Message-Channels — SSOT für jeden
+    Kanal, dessen Absender eine Zahl ist (vorher als ~20-Zeilen-Kopie in
+    zwei Plugins).
 
     Semantik: Komma-Liste aus dem Broker; leer = NIEMAND (fail-closed);
     ``*`` wird seit TD8 hart geblockt (ein weltoffener Bot lässt jeden
@@ -158,9 +165,10 @@ def is_sender_allowed(service: str, key: str, sender_id: int) -> bool:
 def first_allowlist_entry(service: str, key: str) -> str:
     """Erster Eintrag der Allowlist = Owner — SSOT der Konvention.
 
-    Genutzt von ``_is_owner`` (Elevation-Check) und den Channel-Plugins
-    (z.B. telegram_send-Owner-Default). Leerer String, wenn die Liste
-    leer/unbrauchbar ist ('*' ist seit TD8 kein gültiger Wert).
+    Genutzt von den Channel-Plugins für ihre Eigentümer-Prüfung
+    (``BaseChannel.is_owner``) und als Vorgabe-Ziel ihrer Sende-Werkzeuge.
+    Leerer String, wenn die Liste leer/unbrauchbar ist ('*' ist seit TD8
+    kein gültiger Wert).
     """
     from .credential_broker import broker
     raw = broker.get(service, key).strip()
@@ -169,60 +177,24 @@ def first_allowlist_entry(service: str, key: str) -> str:
     return raw.split(",")[0].strip()
 
 
-# A channel's message from a device that signed in with the channel's token (FreeEcho.2 pucks): the device is the
-# owner's (_is_owner). Set by the channel plugin, which alone knows whether its devices authenticate.
-AUTHENTICATED_DEVICE_KEY = "authenticated_device"
+def first_listed_recipient(service: str, key: str) -> str:
+    """The first entry of a channel's list as the recipient of an autonomous send (``BaseChannel.fallback_recipient``),
+    empty for an empty list or a bare ``*``. Unlike :func:`first_allowlist_entry` the list is checked for ``*`` before
+    it is stripped: the rule the autonomous send has always had."""
+    from .credential_broker import broker
+    allowlist = broker.get(service, key)
+    if allowlist and allowlist != "*":
+        return allowlist.split(",")[0].strip()
+    return ""
 
 
 def _is_owner(channel: str, sender: str, metadata: dict) -> bool:
-    """Check if a sender is the owner for a given channel.
+    """Whether the sender is the owner on this channel: the channel decides (``BaseChannel.is_owner``), only it knows
+    which of its senders can be verified and how. A source without a channel plugin has no owner."""
+    from .plugin_registry import get_channel
 
-    Uses the channel's allowed_users/allowed_senders list from the broker.
-    The FIRST entry in the whitelist is considered the owner.
-    """
-    if channel == "telegram":
-        first_id = first_allowlist_entry("telegram", "allowed_users")
-        if not first_id:
-            return False
-        # Use user_id from metadata (more reliable than display name)
-        user_id = str(metadata.get("user_id", ""))
-        return user_id == first_id
-
-    if channel == "email":
-        # A9: owner elevation grants WRITE_DATA — require the receiving
-        # provider's explicit SPF/DKIM/DMARC "pass" verdict (stamped into
-        # Authentication-Results, parsed by the email channel into
-        # metadata["auth_results"]). "none" (provider without AR headers)
-        # and "fail" never elevate: the From header alone is forgeable.
-        if metadata.get("auth_results") != "pass":
-            return False
-        first_entry = first_allowlist_entry("email", "allowed_senders").lower()
-        if not first_entry:
-            return False
-        # Extract the real address from '"Name" <user@mail.de>' — parseaddr so
-        # a spoofed display name cannot masquerade as the owner address.
-        sender_email = extract_sender_email(sender)
-        if sender_email == first_entry:
-            return True
-        # Domain whitelist: an entry written as "@example.com" matches any
-        # address on that domain. A bare suffix is NOT accepted — otherwise
-        # "attacker@evil-e.mail.de" would match a "e.mail.de" entry and an
-        # attacker could spoof owner privileges (owner addresses are forgeable).
-        return bool(first_entry.startswith("@") and sender_email.endswith(first_entry))
-
-    if channel == "discord":
-        # As Telegram: Discord sets the author id itself, it cannot be forged in a message; the first entry of
-        # the allowlist is the owner (Peuqui 14.11.2026).
-        first_id = first_allowlist_entry("discord", "allowed_users")
-        return bool(first_id) and str(metadata.get("author_id", "")) == first_id
-
-    if channel == "freeecho2":
-        # The pucks stand in the owner's home and only he speaks to them (Peuqui 14.11.2026) — but only a puck
-        # that signed in with the token: without it any host in the network could register as one. Speaker
-        # recognition is to take this over later (several people at one puck).
-        return metadata.get(AUTHENTICATED_DEVICE_KEY) is True
-
-    return False
+    plugin = get_channel(channel)
+    return plugin is not None and plugin.is_owner(sender, metadata)
 
 
 def resolve_trust_label(channel: str, sender: str, metadata: dict | None = None) -> str:
@@ -231,9 +203,8 @@ def resolve_trust_label(channel: str, sender: str, metadata: dict | None = None)
     Returns "owner" or "external". This is an LLM-visible signal only —
     tool permissions are enforced by the tier (resolve_tier_for_sender),
     never by this label. It uses the SAME owner verdict as the tier
-    decision (_is_owner: telegram and discord user-id, email SPF/DKIM/DMARC per A9,
-    a puck signed in with its token),
-    so a forged From header cannot buy the "owner" label.
+    decision (_is_owner, which the channel answers with what it can verify),
+    so a forged sender name cannot buy the "owner" label.
 
     scheduler/webhook are internal triggers: our own code (webhook behind
     require_service_token) starts them, there is no channel identity to verify.
@@ -505,7 +476,7 @@ def needs_confirmation(source: str, tool_tier: int, max_tier: int = -1) -> bool:
     that was NOT explicitly allowed by the tier resolution (owner override).
 
     If max_tier is provided and tool_tier <= max_tier, the tool was
-    explicitly allowed (e.g. owner sending via Telegram) — no confirmation.
+    explicitly allowed (e.g. the owner writing on a channel) — no confirmation.
     """
     if source == "browser":
         return False
@@ -519,6 +490,23 @@ class CircuitBreakerTripped(Exception):
     """Raised when a channel's circuit breaker is open."""
 
 
+def rate_limit(source: str) -> int:
+    """Tool calls a source may make per window (0 = unlimited): a core source's from SECURITY_RATE_LIMIT_DEFAULTS, a
+    channel's what the channel reports (BaseChannel.default_rate_limit). Either can be set in .env as
+    SECURITY_RATE_LIMIT_<SOURCE>. A source that is neither has no limit."""
+    from .config import SECURITY_RATE_LIMIT_DEFAULTS, env_int
+    from .plugin_registry import get_channel
+
+    if source in SECURITY_RATE_LIMIT_DEFAULTS:
+        default = SECURITY_RATE_LIMIT_DEFAULTS[source]
+    else:
+        channel = get_channel(source)
+        if channel is None:
+            return 0
+        default = channel.default_rate_limit
+    return env_int(f"SECURITY_RATE_LIMIT_{source.upper()}", default)
+
+
 class _RateTracker:
     """Track tool call counts per source within a sliding time window.
 
@@ -526,7 +514,7 @@ class _RateTracker:
     within a window, the channel is temporarily blocked.
 
     Thread-safe: a single threading.Lock guards every mutation because
-    plugin channels (Discord/Telegram) run on their own threads and
+    plugin channels may run on their own threads and
     racing prune+append on _calls would let calls slip past the limit.
     """
 
@@ -538,9 +526,9 @@ class _RateTracker:
 
     def record_and_check(self, source: str, now: float) -> bool:
         """Record a call and return True if within limit, False if exceeded."""
-        from .config import SECURITY_RATE_LIMIT_WINDOW_SEC, SECURITY_RATE_LIMITS
+        from .config import SECURITY_RATE_LIMIT_WINDOW_SEC
 
-        limit = SECURITY_RATE_LIMITS.get(source, 0)
+        limit = rate_limit(source)
         if limit <= 0:
             return True  # Unlimited
 

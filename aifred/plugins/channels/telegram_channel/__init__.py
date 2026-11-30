@@ -21,6 +21,7 @@ from ....lib.plugin_base import (
 )
 from ....lib.credential_broker import broker
 from ....lib.logging_utils import log_message
+from ....lib.security import TIER_COMMUNICATE
 from ....lib.text_chunking import split_message
 from ....lib.video_split import SplitError, split_video
 
@@ -158,6 +159,25 @@ class TelegramChannel(BaseChannel):
     @property
     def always_reply(self) -> bool:
         return True
+
+    # ── Security ──────────────────────────────────────────────
+
+    default_tier = TIER_COMMUNICATE     # an outside sender: may get an answer, not more
+    default_rate_limit = 10
+
+    def is_owner(self, sender: str, metadata: dict) -> bool:
+        # The first allowlist entry is the owner. Telegram sets the user id itself, a message cannot forge it
+        # (more reliable than the display name).
+        from ....lib.security import first_allowlist_entry
+        first_id = first_allowlist_entry("telegram", "allowed_users")
+        if not first_id:
+            return False
+        user_id = str(metadata.get("user_id", ""))
+        return user_id == first_id
+
+    def fallback_recipient(self) -> str:
+        from ....lib.security import first_listed_recipient
+        return first_listed_recipient("telegram", "allowed_users")
 
     # ── Credentials ───────────────────────────────────────────
 

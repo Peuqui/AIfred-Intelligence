@@ -172,11 +172,14 @@ def _required_auth_token() -> str:
     return broker.get("freeecho2", "auth_token") or ""
 
 
-def device_metadata() -> dict[str, bool]:
-    """What a puck's message says about its device: signed in with the token (security._is_owner reads it).
-    With authentication on, only a device with the token is connected at all (connection.py)."""
-    from ....lib.security import AUTHENTICATED_DEVICE_KEY
+# A puck's message from a device that signed in with the channel's token: the device is the owner's
+# (FreeEchoChannel.is_owner).
+AUTHENTICATED_DEVICE_KEY = "authenticated_device"
 
+
+def device_metadata() -> dict[str, bool]:
+    """What a puck's message says about its device: signed in with the token (FreeEchoChannel.is_owner reads it).
+    With authentication on, only a device with the token is connected at all (connection.py)."""
     return {AUTHENTICATED_DEVICE_KEY: bool(_required_auth_token())}
 
 

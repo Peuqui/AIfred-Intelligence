@@ -19,6 +19,7 @@ from collections.abc import Awaitable
 
 from ....lib.credential_broker import broker
 from ....lib.logging_utils import log_message
+from ....lib.security import TIER_READONLY
 from ....lib.plugin_base import (
     PORT_NUMBER,
     BaseChannel,
@@ -118,6 +119,11 @@ class AIConnectChannel(BaseChannel):
     @property
     def always_reply(self) -> bool:
         return True
+
+    # ── Security ──────────────────────────────────────────────
+
+    default_tier = TIER_READONLY    # other assistants: may look things up, not act
+    default_rate_limit = 10
 
     # ── Credentials ───────────────────────────────────────────
 

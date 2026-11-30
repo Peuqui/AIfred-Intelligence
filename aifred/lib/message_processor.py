@@ -156,7 +156,7 @@ def hub_notification_scope(
 def _mapped_user_name(channel: str, channel_id: str, sender: str) -> str | None:
     """AIfred user name for an external identity (user_mapping.json), None if unmapped.
 
-    Checks if the channel_id (e.g. telegram user ID, email address)
+    Checks if the channel_id (a user id, an address)
     is mapped to a known AIfred user.
     """
     import json
@@ -202,7 +202,7 @@ def message_from_user(channel: str, channel_id: str, sender: str) -> bool:
 async def dispatch_inbound(message: InboundMessage, channel_label: str) -> None:
     """Standard-Dispatch für Channel-Listener: ``process_inbound`` plus
     einheitliches Ergebnis-Log (SSOT — existierte vorher als Kopie in
-    discord/email und verkürzt in telegram, das den Ausgang verschluckte).
+    mehreren Kanal-Plugins, in einem verkürzt, das den Ausgang verschluckte).
     """
     outbound = await process_inbound(message)
     if outbound:
@@ -323,7 +323,7 @@ async def process_inbound(message: InboundMessage) -> OutboundMessage | None:
         if any(reply.silent for reply in outcome.replies):
             reply_metadata["silent_reply"] = True
         # The session this reply belongs to: internal triggers (scheduler,
-        # webhook) hand it to their delivery layer, threading channels (email)
+        # webhook) hand it to their delivery layer, channels that thread replies
         # register it so the next answer returns to this session.
         reply_metadata["session_id"] = session_id
         outbound = OutboundMessage(
@@ -362,7 +362,7 @@ def _turn_origin(
         header = load_prompt("shared/channel_header", channel_label=channel_label, sender_info=sender_info).strip()
         llm_context = f"{header}\n\n{message.text}"
     # Trust label from the authenticated owner verdict (N5) — the raw sender string is forgeable
-    # (email From), the mapped name is derived from it.
+    # (a mail's From), the mapped name is derived from it.
     trust = resolve_trust_label(message.channel, original_sender, message.metadata)
     # A wake word or a job names the agent; one not configured leaves the choice to the turn.
     wake_agent = message.metadata.get("wake_agent")
@@ -548,12 +548,19 @@ def _is_auto_reply_enabled(channel: str) -> bool:
 def _resolve_channel_recipient(channel: str, recipient: str) -> str:
     """Resolve a recipient for an autonomous channel send.
 
-    A given name → channel-specific ID via user_mapping.json; a raw ID passes
-    through. Empty → auto-resolve (first user's channel id / email_out), then
-    fall back to the channel allowlist (owner = first entry)."""
+    A given name → the channel's address of that user in user_mapping.json; a raw ID passes
+    through. Empty → the first user's address on this channel, then the channel's own fallback
+    (owner = first entry of its list). The channel reads the mapping entry and names the fallback
+    (``BaseChannel.recipient_from_mapping``, ``BaseChannel.fallback_recipient``). A channel that is not
+    there has nobody to send to."""
     import json as _json
 
     from .config import DATA_DIR
+    from .plugin_registry import get_channel
+
+    plugin = get_channel(channel)
+    if plugin is None:
+        return ""
 
     mapping_path = DATA_DIR / "user_mapping.json"
     mappings: dict = {}
@@ -563,44 +570,21 @@ def _resolve_channel_recipient(channel: str, recipient: str) -> str:
         except (ValueError, OSError):
             mappings = {}
 
-    def _from_mapping(name: str) -> str:
-        for user_name, channels in mappings.items():
-            if user_name.lower() == name.lower():
-                if channel == "email" and channels.get("email_out"):
-                    out = channels["email_out"]
-                    return out[0] if isinstance(out, list) else str(out)
-                ids = channels.get(channel, [])
-                if ids:
-                    return ids[0] if isinstance(ids, list) else str(ids)
-        return ""
-
     if recipient:
-        resolved = _from_mapping(recipient)
-        return resolved or recipient
+        for user_name, entry in mappings.items():
+            if user_name.lower() == recipient.lower():
+                resolved = plugin.recipient_from_mapping(entry)
+                if resolved:
+                    return resolved
+        return recipient
 
     # Auto: first user's address for this channel
-    for channels in mappings.values():
-        if channel == "email" and channels.get("email_out"):
-            out = channels["email_out"]
-            return out[0] if isinstance(out, list) else str(out)
-        ids = channels.get(channel, [])
-        if ids:
-            return ids[0] if isinstance(ids, list) else str(ids)
+    for entry in mappings.values():
+        address = plugin.recipient_from_mapping(entry)
+        if address:
+            return address
 
-    # Fallback: channel allowlist (owner = first entry)
-    from .credential_broker import broker
-    allowlist_keys = {
-        "telegram": ("telegram", "allowed_users"),
-        "email": ("email", "allowed_senders"),
-        "discord": ("discord", "channel_ids"),
-    }
-    key = allowlist_keys.get(channel)
-    if key:
-        allowlist = broker.get(*key)
-        if allowlist and allowlist != "*":
-            return allowlist.split(",")[0].strip()
-
-    return ""
+    return plugin.fallback_recipient()
 
 
 def announces_in_rooms(channel: str) -> bool:
@@ -639,7 +623,7 @@ async def announce_to_channel(
 
     ``session_id`` is the session the message belongs to (the scheduler job's
     or the alert's), carried in the outbound metadata exactly like a reply's:
-    a channel that threads replies (email) registers it, so an answer to the
+    a channel that threads replies registers it, so an answer to the
     announcement lands in that same session instead of opening a new one.
     ``None`` when the message belongs to no session.
 
@@ -778,7 +762,7 @@ def record_autonomous_turn(
     without the LLM. Returns the session and the timestamp of the bubble it appended.
 
     ``media_gallery``: die Bilder der Meldung als URLs (Weitwinkel, Zoom, Ausschnitte), als Markdown-Bilder in
-    die Bubble eingebettet, damit die Browser-Sitzung zeigt, was ein Kanal wie Telegram bekam. Leer oder ``None``
+    die Bubble eingebettet, damit die Browser-Sitzung zeigt, was ein Chat-Kanal bekam. Leer oder ``None``
     = reiner Text (Meldungen eines Bursts, Ansagen).
 
     ``speaker``: ein anderer Agent spricht (Name) — das Modell sieht dann eine

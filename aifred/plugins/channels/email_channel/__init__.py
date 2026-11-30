@@ -26,6 +26,7 @@ from .config import (
 )
 from ....lib.plugin_base import PORT_NUMBER, BaseChannel, CredentialField
 from ....lib.logging_utils import log_message
+from ....lib.security import TIER_COMMUNICATE
 
 if TYPE_CHECKING:
     from ....lib.envelope import InboundMessage, OutboundMessage
@@ -121,6 +122,46 @@ class EmailChannel(BaseChannel):
     @property
     def emoji(self) -> str:
         return "📧"
+
+    # ── Security ──────────────────────────────────────────────
+
+    default_tier = TIER_COMMUNICATE     # an outside sender: may get an answer, not more
+    default_rate_limit = 5
+
+    def is_owner(self, sender: str, metadata: dict) -> bool:
+        # A9: owner elevation grants WRITE_DATA — require the receiving
+        # provider's explicit SPF/DKIM/DMARC "pass" verdict (stamped into
+        # Authentication-Results, parsed by _parse_auth_results into
+        # metadata["auth_results"]). "none" (provider without AR headers)
+        # and "fail" never elevate: the From header alone is forgeable.
+        from ....lib.security import extract_sender_email, first_allowlist_entry
+
+        if metadata.get("auth_results") != "pass":
+            return False
+        first_entry = first_allowlist_entry("email", "allowed_senders").lower()
+        if not first_entry:
+            return False
+        # Extract the real address from '"Name" <user@mail.de>' — parseaddr so
+        # a spoofed display name cannot masquerade as the owner address.
+        sender_email = extract_sender_email(sender)
+        if sender_email == first_entry:
+            return True
+        # Domain whitelist: an entry written as "@example.com" matches any
+        # address on that domain. A bare suffix is NOT accepted — otherwise
+        # "attacker@evil-e.mail.de" would match a "e.mail.de" entry and an
+        # attacker could spoof owner privileges (owner addresses are forgeable).
+        return bool(first_entry.startswith("@") and sender_email.endswith(first_entry))
+
+    def recipient_from_mapping(self, entry: dict) -> str:
+        # "email_out" in user_mapping.json: where results go when it is not the address the user writes from.
+        out = entry.get("email_out")
+        if out:
+            return out[0] if isinstance(out, list) else str(out)
+        return super().recipient_from_mapping(entry)
+
+    def fallback_recipient(self) -> str:
+        from ....lib.security import first_listed_recipient
+        return first_listed_recipient("email", "allowed_senders")
 
     # ── Credentials ───────────────────────────────────────────
 
@@ -783,7 +824,7 @@ def _fetch_email_as_inbound(imap: imaplib.IMAP4_SSL, uid: bytes) -> InboundMessa
             "uid": uid.decode(),
             "auto_response_marker": _auto_response_marker(msg),
             # A9: provider-stamped SPF/DKIM/DMARC verdict — consumed by the
-            # allowlist gate (fail → drop) and _is_owner (pass required).
+            # allowlist gate (fail → drop) and is_owner (pass required).
             "auth_results": _parse_auth_results(msg),
             "auth_stamp": _auth_stamp(msg),
         },

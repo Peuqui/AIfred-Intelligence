@@ -29,6 +29,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ....lib.envelope import AUDIO_TYPES
+from ....lib.security import TIER_COMMUNICATE
 from ....lib.plugin_base import (
     PORT_NUMBER,
     CredentialField,
@@ -45,6 +46,7 @@ from ....lib.plugin_base import (
 
 from ._shared import (
     _DEFAULT_PORT,
+    AUTHENTICATED_DEVICE_KEY,
     _devices,
     announce_rooms,
     connected_device_rows,
@@ -103,6 +105,17 @@ class FreeEchoChannel(ConnectionMixin):
     speaker_is_user = True
     markdown_output = False   # the answer is spoken: no formatting rules in the prompt
     speaks_in_rooms = True    # an announcement is spoken in the rooms of the pucks
+
+    # ── Security ──────────────────────────────────────────────
+
+    default_tier = TIER_COMMUNICATE     # the user can set a higher one in the Plugin Manager
+    default_rate_limit = 0              # unlimited
+
+    def is_owner(self, sender: str, metadata: dict) -> bool:
+        # The pucks stand in the owner's home and only he speaks to them (Peuqui 14.11.2026) — but only a puck
+        # that signed in with the token: without it any host in the network could register as one. Speaker
+        # recognition is to take this over later (several people at one puck).
+        return metadata.get(AUTHENTICATED_DEVICE_KEY) is True
 
     def announce_rooms(self, target: str) -> list[str]:
         return announce_rooms(target)

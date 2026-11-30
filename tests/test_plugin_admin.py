@@ -19,6 +19,7 @@ from starlette.testclient import TestClient
 
 from aifred.lib import browser_push, config, plugin_admin, plugin_background, plugin_registry, settings
 from aifred.lib.plugin_base import CredentialField, NumberRange, StatusColumn, StatusTable, TableColumn, TableSetting
+from aifred.lib.security import TIER_COMMUNICATE
 from aifred.lib.user_error import Conflict, Invalid, Missing
 
 
@@ -44,6 +45,7 @@ class _Mail:
 
     name = "mail"
     always_reply = False
+    default_tier = TIER_COMMUNICATE     # what a channel reports that sets none (BaseChannel)
     credential_fields = [
         CredentialField(env_key="MAIL_USER", label_key="Benutzer", is_secret=True),
         CredentialField(env_key="MAIL_PASSWORD", label_key="Passwort", is_password=True),

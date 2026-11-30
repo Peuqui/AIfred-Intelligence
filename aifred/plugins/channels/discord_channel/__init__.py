@@ -13,6 +13,7 @@ import discord
 
 from ....lib.plugin_base import BaseChannel, CredentialField, load_tool_description, load_tool_parameters
 from ....lib.logging_utils import log_message
+from ....lib.security import TIER_COMMUNICATE
 
 if TYPE_CHECKING:
     from ....lib.envelope import InboundMessage, OutboundMessage
@@ -83,6 +84,23 @@ class DiscordChannel(BaseChannel):
     @property
     def always_reply(self) -> bool:
         return True
+
+    # ── Security ──────────────────────────────────────────────
+
+    default_tier = TIER_COMMUNICATE     # an outside sender: may get an answer, not more
+    default_rate_limit = 10
+
+    def is_owner(self, sender: str, metadata: dict) -> bool:
+        # Discord sets the author id itself, it cannot be forged in a message; the first entry of the allowlist is
+        # the owner (Peuqui 14.11.2026).
+        from ....lib.security import first_allowlist_entry
+        first_id = first_allowlist_entry("discord", "allowed_users")
+        return bool(first_id) and str(metadata.get("author_id", "")) == first_id
+
+    def fallback_recipient(self) -> str:
+        # Not a user: an autonomous send goes to the first channel the bot watches.
+        from ....lib.security import first_listed_recipient
+        return first_listed_recipient("discord", "channel_ids")
 
     # ── Credentials ───────────────────────────────────────────
 

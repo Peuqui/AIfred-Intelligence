@@ -15,7 +15,7 @@ from aiohttp import web
 
 import aifred.lib.message_processor as mp
 from aifred.lib.routing_table import VoiceRoute
-from aifred.lib.security import AUTHENTICATED_DEVICE_KEY
+from aifred.plugins.channels.freeecho2_channel._shared import AUTHENTICATED_DEVICE_KEY
 from aifred.plugins.channels.freeecho2_channel import _shared as shared
 from aifred.plugins.channels.freeecho2_channel import commands, pipeline
 from aifred.plugins.channels.freeecho2_channel._shared import PendingWake

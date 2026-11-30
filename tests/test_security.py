@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 from aifred.lib.function_calling import Tool
 from aifred.lib.security import (
-    DEFAULT_TIER_BY_SOURCE,
     OWNER_TIER,
     TIER_ADMIN,
     TIER_COMMUNICATE,
@@ -18,6 +17,7 @@ from aifred.lib.security import (
     filter_tools_by_tier,
     needs_confirmation,
     resolve_tier_for_sender,
+    default_tier,
     resolve_trust_label,
     sanitize_inbound,
     sanitize_outbound,
@@ -79,10 +79,10 @@ class TestFilterToolsByTier:
 
     def test_default_tiers_by_source(self):
         """Browser should allow everything, external channels should restrict."""
-        assert DEFAULT_TIER_BY_SOURCE["browser"] == TIER_ADMIN
-        assert DEFAULT_TIER_BY_SOURCE["email"] == TIER_COMMUNICATE
-        assert DEFAULT_TIER_BY_SOURCE["discord"] == TIER_COMMUNICATE
-        assert DEFAULT_TIER_BY_SOURCE["webhook"] == TIER_READONLY
+        assert default_tier("browser") == TIER_ADMIN
+        assert default_tier("email") == TIER_COMMUNICATE
+        assert default_tier("discord") == TIER_COMMUNICATE
+        assert default_tier("webhook") == TIER_READONLY
 
 
 # ── Inbound Sanitization ─────────────────────────────────────
@@ -341,7 +341,7 @@ class TestResolveTrustLabel:
 
     def test_a_puck_is_the_owners_only_when_it_signed_in_with_the_token(self):
         # Peuqui 14.11.2026: only he speaks to the pucks — but without the token any host could register as one.
-        from aifred.lib.security import AUTHENTICATED_DEVICE_KEY
+        from aifred.plugins.channels.freeecho2_channel._shared import AUTHENTICATED_DEVICE_KEY
 
         assert resolve_trust_label("freeecho2", "wohnzimmer", {AUTHENTICATED_DEVICE_KEY: True}) == "owner"
         assert resolve_trust_label("freeecho2", "wohnzimmer", {AUTHENTICATED_DEVICE_KEY: False}) == "external"

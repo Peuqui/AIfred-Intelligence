@@ -2,7 +2,7 @@
 
 Two plugin types:
 - ToolPlugin: Provides tools the LLM can call (search, EPIM, sandbox, ...)
-- BaseChannel: Receives/sends messages via external services (email, Discord, ...)
+- BaseChannel: Receives/sends messages via external services (mail, chat services, ...)
 
 Both are discovered automatically from aifred/plugins/tools/ and
 aifred/plugins/channels/ by the unified registry.
@@ -14,6 +14,8 @@ import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+from .security import TIER_COMMUNICATE
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -300,7 +302,7 @@ class PluginContext:
     session_id: str
     user_query: str = ""
     max_tier: int = 4        # Max allowed tool tier in this context
-    source: str = "browser"  # Origin: browser/email/discord/cron/webhook
+    source: str = "browser"  # Origin: browser, scheduler, webhook or a channel's name
     trust: str = "external"  # Owner verdict of the sender (security.resolve_trust_label)
     llm_history: list = field(default_factory=list)  # Conversation history for tools
     # Channel-spezifische Metadaten (z.B. {"room": "wohnzimmer"} für einen Kanal, der in Räumen spricht,
@@ -500,12 +502,42 @@ class BaseChannel(ABC):
 
     # True: der Kanal zeigt Markdown an oder setzt es um (Browser-artig: Tabellen, Überschriften); der
     # Prompt bekommt dann die Formatregeln (shared/formatting). False: die Antwort wird gesprochen
-    # (Sprachgerät) oder als reiner Text gezeigt (Telegram), Formatregeln wären dort falsch.
+    # (Sprachgerät) oder als reiner Text gezeigt (Chat ohne Markdown), Formatregeln wären dort falsch.
     markdown_output: bool = True
 
     # True: eine Ansage auf diesem Kanal wird in Räumen gesprochen (``announce_rooms`` nennt sie), nicht an jemanden
     # geschickt; Horarium und Meldungen gehen dann über ``message_processor.announce_into_rooms``.
     speaks_in_rooms: bool = False
+
+    # ── Security (security.py asks; the channel alone knows its senders) ────
+
+    # The highest tool tier a message on this channel may reach unless the user sets one in the Plugin Manager
+    # (security.default_tier). TIER_COMMUNICATE: a sender outside the house may get an answer, not more.
+    default_tier: int = TIER_COMMUNICATE
+
+    # Tool calls this channel may make per window (security.rate_limit; 0 = unlimited), overridable in .env as
+    # SECURITY_RATE_LIMIT_<NAME>.
+    default_rate_limit: int = 0
+
+    def is_owner(self, sender: str, metadata: dict) -> bool:
+        """Whether this message comes from the owner (security._is_owner): it lifts the tier to OWNER_TIER and gives
+        the "owner" trust label. Only what the channel can verify counts, never a name a sender can choose.
+        Default: nobody."""
+        return False
+
+    def recipient_from_mapping(self, entry: dict) -> str:
+        """Where an autonomous send (a job's result, an alert) to a user goes, from their entry in
+        user_mapping.json (``{"<channel>": [ids …], …}``); empty when the entry names none on this channel.
+        Default: the first id under the channel's name."""
+        ids = entry.get(self.name, [])
+        if ids:
+            return ids[0] if isinstance(ids, list) else str(ids)
+        return ""
+
+    def fallback_recipient(self) -> str:
+        """Where an autonomous send goes when nobody is named and user_mapping.json knows nobody on this channel;
+        empty for none (the default), the send then does not happen."""
+        return ""
 
     # ── Plugin Settings (settings.json in plugin directory) ────
 
@@ -592,7 +624,7 @@ class BaseChannel(ABC):
 
     def situation(self, lang: str) -> str | None:
         """The situation of an agent answering this channel's message when it is not the user's conversation
-        (AI-Connect: another assistant asks); the agent then gets no layers addressed to the user
+        (another assistant asks); the agent then gets no layers addressed to the user
         (prompt_loader.agent_system_prompt, answers_user). None: the user's conversation
         (shared/conversation_roles)."""
         return None
@@ -602,7 +634,7 @@ class BaseChannel(ABC):
         """If True, auto-reply is always on (no toggle shown in UI).
 
         Override to return True for channels where a reply is always
-        expected (e.g. Discord, Telegram). Default: False (toggle shown).
+        expected (e.g. chat services). Default: False (toggle shown).
         """
         return False
 
@@ -641,14 +673,14 @@ class BaseChannel(ABC):
         """Convert agent Markdown output into channel-specific format(s).
 
         Default: passthrough — channels that natively render Markdown
-        (e.g. Discord) need no conversion. Override for channels whose
-        recipients cannot render Markdown (Email, Telegram, EPIM …).
+        need no conversion. Override for channels whose
+        recipients cannot render Markdown (mail, plain-text chats …).
         See :mod:`aifred.lib.markdown_render` for shared converters.
 
         Returns a dict — keys are channel-defined. Convention:
             ``{"text": "..."}``           plain/rendered representation
-            ``{"text": "...", "html": ...}``  email-style multipart
-            ``{"text": "...", "parse_mode": "..."}``  Telegram-style hint
+            ``{"text": "...", "html": ...}``  mail-style multipart
+            ``{"text": "...", "parse_mode": "..."}``  a chat service's format hint
         """
         return {"text": text}
 
@@ -684,7 +716,7 @@ class BaseChannel(ABC):
     def get_tools(self, ctx: PluginContext) -> list[Tool]:
         """Optional: Return tools this channel provides for LLM function calling.
 
-        Override to expose channel-specific tools (e.g. discord_send).
+        Override to expose channel-specific tools (e.g. a send tool).
         Default: no tools.
         """
         return []

@@ -110,7 +110,6 @@ def _channel_settings() -> tuple[dict[str, Any], dict[str, Any]]:
 
 def channels(lang: str) -> list[ChannelRow]:
     from .plugin_registry import all_channels
-    from .security import DEFAULT_TIER_BY_SOURCE, TIER_COMMUNICATE
 
     toggles, tiers = _channel_settings()
     rows = []
@@ -121,7 +120,7 @@ def channels(lang: str) -> list[ChannelRow]:
             configured=plugin.is_configured(), monitor=bool(switches.get("monitor")),
             listener=bool(switches.get("listener")), auto_reply=bool(switches.get("auto_reply")),
             always_reply=bool(plugin.always_reply),
-            tier=None if name in NO_TIER_CHANNELS else int(tiers.get(name, DEFAULT_TIER_BY_SOURCE.get(name, TIER_COMMUNICATE))),
+            tier=None if name in NO_TIER_CHANNELS else int(tiers.get(name, plugin.default_tier)),
         ))
     return sorted(rows, key=lambda row: row.label.casefold())
 

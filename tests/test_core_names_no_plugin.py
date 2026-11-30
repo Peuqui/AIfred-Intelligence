@@ -10,13 +10,12 @@ import json
 from pathlib import Path
 
 LIB = Path(__file__).resolve().parent.parent / "aifred" / "lib"
+CHANNEL_PLUGINS = Path(__file__).resolve().parent.parent / "aifred" / "plugins" / "channels"
 
 # Noch nicht abgebaut, je mit ihrem Paket (Umbau „Kern nennt kein Plugin“):
-#   Paket 3: die Sicherheitsstufe des Kanals (security.py, DEFAULT_TIER_BY_SOURCE, Sonderfall bei der Vertrauensstufe)
 #   Paket 4: die Audio-Kanäle des Pucks (lib/audio_channels/: Stream, Orchestrator, Zugriff auf die Geräte des Plugins)
 PLUGIN_IMPORTS_STILL_ALLOWED = {"audio_channels/freeecho2.py"}
 CHANNEL_ID_STILL_ALLOWED = {
-    "security.py",
     "audio_channels/freeecho2.py",
     "audio_channels/_freeecho2_stream.py",
     "audio_channels/_audio_orchestrator.py",
@@ -63,6 +62,24 @@ def test_no_core_module_has_a_special_case_for_the_echo_channel() -> None:
         relative for relative, tree in _lib_modules()
         if any(isinstance(node, ast.Constant) and isinstance(node.value, str) and CHANNEL_ID in node.value
                for node in ast.walk(tree))
+    )
+    assert set(naming) <= CHANNEL_ID_STILL_ALLOWED, naming
+
+
+def _channel_names() -> set[str]:
+    """Every channel plugin's name: its folder is ``<name>_channel`` (``BaseChannel._settings_path``)."""
+    return {path.name.removesuffix("_channel") for path in CHANNEL_PLUGINS.glob("*_channel") if path.is_dir()}
+
+
+def test_no_core_module_has_a_special_case_for_any_channel() -> None:
+    """No string in the core's code is a channel's name: a channel's tier, owner check, rate limit and recipients
+    are the channel's to report (``BaseChannel.default_tier``, ``is_owner``, ``default_rate_limit``,
+    ``recipient_from_mapping``, ``fallback_recipient``), the core keeps no table keyed by channel."""
+    names = _channel_names()
+    assert {"email", "telegram", "discord", "ai_connect", "freeecho2"} <= names
+    naming = sorted(
+        relative for relative, tree in _lib_modules()
+        if any(isinstance(node, ast.Constant) and node.value in names for node in ast.walk(tree))
     )
     assert set(naming) <= CHANNEL_ID_STILL_ALLOWED, naming
 
