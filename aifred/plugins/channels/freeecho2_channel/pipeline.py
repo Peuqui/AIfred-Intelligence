@@ -20,15 +20,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ....lib.formatting import format_number
-from ....lib.i18n import t
 from ....lib.logging_utils import log_exception
+from ....lib.plugin_base import load_plugin_i18n
 from ._shared import (
+    PLUGIN_DIR,
     _known_rooms,
     _pending_wake,
     channel_language,
     device_metadata,
     intercom_playback_mode,
     intercom_room_similarity,
+    plugin_text,
     probe_room,
 )
 from .intercom import (
@@ -49,13 +51,14 @@ from .intercom import (
     trim_to_speech,
 )
 from .tts_reply import TtsReplyMixin
-from .voice_routes import forward_voice, load_voice_routes
+from .voice_routes import forward_voice, load_voice_routes, voice_route
 from .ws_bridge import WsBridgeMixin
 
 if TYPE_CHECKING:
     from aiohttp.web import WebSocketResponse
 
     from ....lib.audio_processing import Transcription
+    from ....lib.routing_table import VoiceRoute
 
 
 class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
@@ -143,7 +146,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             # LLM-Pipeline. Die Aufnahme gehört dann in die Sitzung der Weiche in diesem Raum, nicht in die
             # des Raums: AIfreds eigenes Gespräch bleibt ohne den Dialog mit dem Dienst.
             voice_routes = load_voice_routes()
-            route_name = wake_agent if wake_agent in voice_routes else None
+            route = voice_route(wake_agent, voice_routes) if wake_agent in voice_routes else None
 
             # The session id is fixed IMMEDIATELY so all debug messages (STT, TTS loading, model
             # switching) reach the browser UI via session_scope. The chat itself exists only when the
@@ -151,12 +154,12 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             # not leave an empty chat behind.
             # Die Durchsagen aller Räume sind ein einziger Chat, nicht der des Raums.
             is_intercom = wake_agent == INTERCOM_AGENT
-            route = (
+            existing = (
                 routing_table.get_route(INTERCOM_CHANNEL, INTERCOM_ROUTE_KEY) if is_intercom
-                else routing_table.get_route("freeecho2", channel_route_key(room, route_name))
+                else routing_table.get_route("freeecho2", channel_route_key(room, route))
             )
-            session_id = route.session_id if route else _secrets.token_hex(16)
-            session_opened = route is not None
+            session_id = existing.session_id if existing else _secrets.token_hex(16)
+            session_opened = existing is not None
 
             # session_scope routes debug() messages to this session's UI.
             # hub_notification_scope owns the toast lifecycle: writes "received"
@@ -203,16 +206,16 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                         if is_intercom:
                             open_intercom_session(session_id)
                         else:
-                            open_routed_session("freeecho2", room, session_id, voice_route=route_name)
+                            open_routed_session("freeecho2", room, session_id, voice_route=route)
                         session_opened = True
 
                     if is_intercom:
                         await self._route_intercom(room, session_id, transcription, wav_path)
                         return
 
-                    if route_name is not None:
+                    if route is not None:
                         await self._route_voice(
-                            room, route_name, voice_routes[route_name], text, wav_path, wake_phrase,
+                            room, route, voice_routes[route.name], text, wav_path, wake_phrase,
                         )
                         return
 
@@ -253,23 +256,8 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
 
             # process_inbound calls send_reply automatically (via auto_reply); its turn saves the
             # question first thing, so the browser shows it before the model answers.
-            outbound = await process_inbound(inbound)
-
-            # Kalibrier-Gate: process_inbound hat abgelehnt (GPUs gehören der
-            # Messung). Kein TTS möglich/erwünscht — stattdessen den LOKALEN
-            # Notification-Sound des Pucks triggern (audio_flag ohne TTS),
-            # damit der User hört, dass der Service gerade nicht kann,
-            # statt vor einem stummen Puck zu stehen.
-            if outbound is not None and outbound.metadata.get("calibration_gate"):
-                from ....lib import audio_channels
-                ch = audio_channels.resolve(f"freeecho2:{room}")
-                orc = (
-                    ch.get_orchestrator(room)
-                    if ch is not None and hasattr(ch, "get_orchestrator")
-                    else None
-                )
-                if orc is not None:
-                    await orc.play_notification(None, start_tone=True, end_tone=False)
+            # A refusal of the calibration gate arrives through send_reply as well (tts_reply: the local tone).
+            await process_inbound(inbound)
 
             total_time = _fe2_time.monotonic() - _fe2_t0
             self.channel_log(f"[FreeEcho.2 {room}] ← Pipeline complete ({total_time:.1f}s)")
@@ -320,7 +308,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                 raise RuntimeError(f"[{label}] the service named no speech span for the recognized text {text!r}")
             trim_to_speech(wav_path, transcription.speech, label)
             target_label = (
-                t("intercom_word_all", lang=language) if address.target is Target.ALL else ", ".join(recipients)
+                plugin_text("intercom_word_all", language) if address.target is Target.ALL else ", ".join(recipients)
             )
             if intercom_playback_mode() == "voice":
                 # The entry first: what the target room speaks is kept on it when the reading is over (as with
@@ -346,16 +334,16 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             self.channel_log(f"[FreeEcho.2 {room}] intercom: not reachable: {', '.join(unreachable)}", "warning")
         if not recipients:
             feedback_key, reason = self._intercom_refusal(address, unreachable)
-            feedback = t(feedback_key, lang=language, heard=address.heard, rooms=", ".join(unreachable))
+            feedback = plugin_text(feedback_key, language, heard=address.heard, rooms=", ".join(unreachable))
             self.channel_log(f"[FreeEcho.2 {room}] intercom not sent ({reason}): {text!r}", "warning")
         else:
             remember_callers(room, recipients, now)
             if address.target is not Target.ALL:
-                feedback = t("intercom_sent_to", lang=language, room=target_label)
+                feedback = plugin_text("intercom_sent_to", language, room=target_label)
             elif unreachable:
-                feedback = t("intercom_sent_to_all_except", lang=language, rooms=", ".join(unreachable))
+                feedback = plugin_text("intercom_sent_to_all_except", language, rooms=", ".join(unreachable))
             else:
-                feedback = t("intercom_sent_to_all", lang=language)
+                feedback = plugin_text("intercom_sent_to_all", language)
             reason = "intercom_sent"
             self.channel_log(f"[FreeEcho.2 {room}] intercom → {', '.join(recipients)}")
         from ....lib.message_processor import announce_to_channel
@@ -376,7 +364,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         return "intercom_no_other_room", "intercom_no_other_room"
 
     async def _route_voice(
-        self, room: str, route_name: str, route: dict, text: str, wav_path: str, wake_phrase: str | None,
+        self, room: str, route: VoiceRoute, target: dict, text: str, wav_path: str, wake_phrase: str | None,
     ) -> None:
         """Die erkannte Äußerung samt Aufnahme an die Route schicken, den Austausch in die Session
         schreiben (Chat- UND LLM-History) und die Runde am Puck schließen. Bei Fehler laut
@@ -389,26 +377,26 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         try:
             if not wake_phrase:
                 raise ValueError("the wake frame carried no phrase (puck firmware too old?)")
-            outcome = await forward_voice(route_name, route, room, text, wav_path, wake_phrase)
+            outcome = await forward_voice(route.name, target, room, text, wav_path, wake_phrase)
         except Exception as exc:  # noqa: BLE001 — jeder Fehler endet im Log + route_failed
             self.channel_log(
-                f"[FreeEcho.2 {room}] voice route '{route_name}' failed: {exc!r}", "error",
+                f"[FreeEcho.2 {room}] voice route '{route.name}' failed: {exc!r}", "error",
             )
             # Ein Fehler ohne Text (ReadTimeout) soll nicht als „Typ: “ enden.
             reason = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
             record_routed_voice_turn(
-                "freeecho2", room, sender=room, text=text, route_name=route_name,
-                outcome=t("voice_route_outcome_failed", lang=channel_language(), reason=reason),
+                "freeecho2", room, sender=room, text=text, route=route,
+                outcome=plugin_text("voice_route_outcome_failed", channel_language(), reason=reason),
                 metadata=device_metadata(),
             )
             await self.send_done(room, reason="route_failed")
             return
-        self.channel_log(f"[FreeEcho.2 {room}] voice routed to '{route_name}': {outcome}")
+        self.channel_log(f"[FreeEcho.2 {room}] voice routed to '{route.name}': {outcome}")
         record_routed_voice_turn(
-            "freeecho2", room, sender=room, text=text, route_name=route_name,
+            "freeecho2", room, sender=room, text=text, route=route,
             outcome=self._routed_outcome_text(room, outcome), metadata=device_metadata(),
         )
-        await self.send_done(room, reason=f"routed_to_{route_name}")
+        await self.send_done(room, reason=f"routed_to_{route.name}")
 
     def _routed_outcome_text(self, room: str, outcome: dict[str, Any]) -> str:
         """Die Antwort des Ziels (``action``, ``agent``) als Satz in der Sprache des Kanals. Eine Aktion
@@ -416,9 +404,8 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         Dokumentation nichts verschluckt: kein stiller Standardtext, der das Ziel falsch wiedergäbe."""
         action = outcome.get("action")
         key = f"voice_route_outcome_{action}"
-        text = t(key, lang=channel_language(), agent=outcome.get("agent"))
-        if text != key:  # ``t`` liefert für einen fehlenden Schlüssel den Schlüssel selbst
-            return text
+        if key in load_plugin_i18n(PLUGIN_DIR):
+            return plugin_text(key, channel_language(), agent=outcome.get("agent"))
         self.channel_log(
             f"[FreeEcho.2 {room}] voice route answered with an unknown action {action!r}: {outcome}", "warning",
         )

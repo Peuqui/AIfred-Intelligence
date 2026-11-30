@@ -106,5 +106,117 @@
   "freeecho2_device_busy": {
     "de": "Runde läuft",
     "en": "Round running"
+  },
+  "error_no_echo_room": {
+    "de": "Einen verbundenen FreeEcho.2-Raum „{room}“ gibt es nicht.",
+    "en": "There is no connected FreeEcho.2 room “{room}”."
+  },
+  "error_unknown_voice_route": {
+    "de": "Eine Sprach-Weiche „{route}“ gibt es nicht.",
+    "en": "There is no voice route “{route}”."
+  },
+  "error_voice_route_name_invalid": {
+    "de": "Der Name einer Sprach-Weiche darf nicht leer sein und keine Leerzeichen am Anfang oder Ende haben.",
+    "en": "A voice route's name must not be empty or start or end with a space."
+  },
+  "error_voice_route_name_reserved": {
+    "de": "„{route}“ ist der Agentenname der Durchsagen und kann keine Sprach-Weiche sein.",
+    "en": "“{route}” is the agent name of intercom messages and cannot be a voice route."
+  },
+  "error_voice_route_name_duplicate": {
+    "de": "Der Name „{route}“ kommt bei den Sprach-Weichen mehrfach vor.",
+    "en": "The name “{route}” appears more than once among the voice routes."
+  },
+  "error_voice_route_missing_keys": {
+    "de": "Sprach-Weiche „{route}“: Es fehlen {keys}.",
+    "en": "Voice route “{route}”: {keys} missing."
+  },
+  "error_voice_route_label": {
+    "de": "Sprach-Weiche „{route}“: Der Dienst muss einen Namen haben, ohne Leerzeichen am Anfang oder Ende.",
+    "en": "Voice route “{route}”: the service needs a name, without a space at its start or end."
+  },
+  "error_voice_route_url": {
+    "de": "Sprach-Weiche „{route}“: Die Adresse muss mit http:// oder https:// beginnen und einen Rechner nennen.",
+    "en": "Voice route “{route}”: the address must start with http:// or https:// and name a host."
+  },
+  "error_voice_route_token_file": {
+    "de": "Sprach-Weiche „{route}“: Die Token-Datei fehlt.",
+    "en": "Voice route “{route}”: the token file is missing."
+  },
+  "error_voice_route_timeout": {
+    "de": "Sprach-Weiche „{route}“: Das Zeitlimit muss eine Zahl größer als 0 sein.",
+    "en": "Voice route “{route}”: the timeout must be a number greater than 0."
+  },
+  "channel_label_intercom": {
+    "de": "Durchsagen",
+    "en": "Intercom"
+  },
+  "voice_route_outcome_asked": {
+    "de": "Rückfrage: an {agent}?",
+    "en": "asking back: to {agent}?"
+  },
+  "voice_route_outcome_sent": {
+    "de": "gesendet an {agent}",
+    "en": "sent to {agent}"
+  },
+  "voice_route_outcome_discarded": {
+    "de": "verworfen",
+    "en": "discarded"
+  },
+  "voice_route_outcome_which_agent": {
+    "de": "fragt, an welchen Agenten",
+    "en": "asking which agent"
+  },
+  "voice_route_outcome_no_agent": {
+    "de": "kein Agent erkannt",
+    "en": "no agent recognized"
+  },
+  "voice_route_outcome_failed": {
+    "de": "Weiterleitung fehlgeschlagen: {reason}",
+    "en": "forwarding failed: {reason}"
+  },
+  "intercom_word_all": {
+    "de": "alle",
+    "en": "all"
+  },
+  "intercom_word_reply": {
+    "de": "Antwort",
+    "en": "reply"
+  },
+  "intercom_filler_words": {
+    "de": "an",
+    "en": "to"
+  },
+  "intercom_sent_to": {
+    "de": "an {room} gesendet",
+    "en": "sent to {room}"
+  },
+  "intercom_sent_to_all": {
+    "de": "an alle gesendet",
+    "en": "sent to all"
+  },
+  "intercom_sent_to_all_except": {
+    "de": "an alle gesendet, {rooms} nicht erreichbar",
+    "en": "sent to all, {rooms} not reachable"
+  },
+  "intercom_spoken": {
+    "de": "Durchsage aus {room}: {message}",
+    "en": "Announcement from {room}: {message}"
+  },
+  "intercom_unreachable": {
+    "de": "{rooms} nicht erreichbar",
+    "en": "{rooms} not reachable"
+  },
+  "intercom_room_not_found": {
+    "de": "Raum {heard} nicht gefunden",
+    "en": "Room {heard} not found"
+  },
+  "intercom_nothing_to_answer": {
+    "de": "Es gibt nichts zu beantworten",
+    "en": "There is nothing to answer"
+  },
+  "intercom_no_other_room": {
+    "de": "Kein anderer Raum bekannt",
+    "en": "No other room known"
   }
 }

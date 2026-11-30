@@ -16,12 +16,15 @@ import json
 import shutil
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ....lib.function_calling import Tool
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, in_owner_context
 from ....lib.plugin_base import PluginContext, load_tool_description, load_tool_parameters
 from ....lib.tts_client import EngineRef, TTSSuiteError, new_run_id
+
+if TYPE_CHECKING:
+    from fastapi import APIRouter
 
 
 async def _choose_engine_and_voice(engine: str = "", voice: str = "") -> tuple[EngineRef, str, list[str]]:
@@ -75,6 +78,14 @@ class NarratorPlugin:
     # Gear icon in the Agent-Editor plugin tab dispatches this state event
     # (same mechanism as audio_player → open_audio_settings).
     settings_event_name: str = "open_narrator_settings"
+
+    @property
+    def api_router(self) -> APIRouter:
+        # Its endpoints still live in the core (lib/api) until its code moves here; the core mounts them through this
+        # report like any plugin's, behind its switch (see ToolPlugin.api_router: imported here, not at load).
+        from ....lib.api.app import narrator_api
+
+        return narrator_api
 
     def is_available(self) -> bool:
         # The TTS service is part of the deployment; it starts the concrete

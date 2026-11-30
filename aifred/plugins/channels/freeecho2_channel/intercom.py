@@ -16,7 +16,6 @@ from datetime import datetime
 from enum import Enum
 from pathlib import Path
 
-from ....lib.i18n import t
 from ....lib.name_matching import name_similarity, squash
 from ....lib.read_mark import BubbleRef
 from ....lib.tts_voices import Sender
@@ -25,14 +24,17 @@ from ._shared import (
     _last_intercom_caller,
     intercom_reply_window_seconds,
     notification_tone_enabled,
+    plugin_text,
 )
 from .alert_queue import enqueue_alert
 
 # Der Agentenname, den der Puck beim Wake-Wort meldet (am Puck eingestellt, z. B. „Hallo Durchsage“ = intercom).
 INTERCOM_AGENT = "intercom"
-# Kanal-Kennung des Chats „Durchsagen“ (eigene Liste-Zeile mit Emoji und Namen, config.NON_PLUGIN_CHANNEL_EMOJIS)
-# und sein Routing-Schlüssel: ein einziger Chat für alle Räume.
+# Kanal-Kennung des Chats „Durchsagen“ (eigene Liste-Zeile mit Emoji und Namen: ein Nebenkanal des Plugins,
+# FreeEchoChannel.side_channels) und sein Routing-Schlüssel: ein einziger Chat für alle Räume.
 INTERCOM_CHANNEL = "intercom"
+INTERCOM_EMOJI = "📣"
+INTERCOM_LABEL_KEY = "channel_label_intercom"
 INTERCOM_ROUTE_KEY = "rooms"
 # Wie viele Wörter der Name eines Raums höchstens hat („Buero Puck 2“).
 MAX_NAME_WORDS = 3
@@ -61,12 +63,12 @@ def parse_address(text: str, rooms: list[str], language: str, threshold: float) 
     die ersten ein bis drei Wörter als Name. Räume, „alle“ und „Antwort“ konkurrieren nach Buchstaben und Klang
     (``name_similarity``); den besten Treffer ab ``threshold`` nimmt es, bei Gleichstand das kürzere Ziel."""
     words = text.split()
-    fillers = {squash(word) for word in t("intercom_filler_words", lang=language).split(",")}
+    fillers = {squash(word) for word in plugin_text("intercom_filler_words", language).split(",")}
     if words and squash(words[0]) in fillers:
         words = words[1:]
     candidates: list[tuple[str, Target, str | None]] = [
-        (t("intercom_word_all", lang=language), Target.ALL, None),
-        (t("intercom_word_reply", lang=language), Target.REPLY, None),
+        (plugin_text("intercom_word_all", language), Target.ALL, None),
+        (plugin_text("intercom_word_reply", language), Target.REPLY, None),
         *((room, Target.ROOM, room) for room in rooms),
     ]
     best_score, best, best_count = 0.0, None, 0
@@ -150,7 +152,7 @@ async def speak_in_rooms(rooms: list[str], caller: str, message: str, language: 
     (``speech_synthesis.keep_spoken_audio``), die übrigen Räume sprechen ohne Blase."""
     from ....lib.message_processor import announce_to_channel
 
-    spoken = t("intercom_spoken", lang=language, room=caller, message=message)
+    spoken = plugin_text("intercom_spoken", language, room=caller, message=message)
     metadata = {"audio_type": "notification", "proactive": True}
     reached: list[str] = []
     for room in rooms:

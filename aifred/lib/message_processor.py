@@ -18,9 +18,9 @@ from .config import MESSAGE_HUB_OWNER
 from .envelope import InboundMessage, OutboundMessage, ReplyPart
 from .formatting import build_channel_chat_entry, build_user_chat_entry
 from .logging_utils import log_exception, log_message
-from .plugin_base import BaseChannel
+from .plugin_base import BaseChannel, SideChannel
 from .read_mark import BubbleRef
-from .routing_table import channel_route_key, routing_table
+from .routing_table import VoiceRoute, channel_route_key, routing_table
 from .session_storage import create_empty_session, update_chat_data
 from .tts_voices import Sender
 from .turn_service import TurnOrigin, TurnReply, TurnRequest, run_turn
@@ -225,9 +225,10 @@ async def process_inbound(message: InboundMessage) -> OutboundMessage | None:
     # und die Messwerte verderben. Die Hub-Kanäle laufen in eigenen Event-Loops,
     # deshalb das prozessweite Flag (calibration_gate) statt eines Session-Zustands.
     # Höfliche Text-Absage statt stillem Verschlucken (der Rückgabewert
-    # wird von den Aufrufern nur geloggt — gesendet wird hier). Ausnahme
-    # freeecho2: eine Voice-Reply würde die TTS-Synthese anwerfen — genau
-    # die GPU-Kollision, die das Gate verhindert; dort bleibt es beim Log.
+    # wird von den Aufrufern nur geloggt — gesendet wird hier). Ein Kanal, der
+    # die Antwort sprechen würde, erkennt die Absage an ``calibration_gate`` und
+    # gibt sein eigenes Zeichen statt einer Sprachausgabe: die würde genau die
+    # GPU-Kollision auslösen, die das Gate verhindert.
     from .calibration_gate import is_calibration_active
     from .debug_bus import debug, session_scope
     from .plugin_registry import get_channel
@@ -244,15 +245,13 @@ async def process_inbound(message: InboundMessage) -> OutboundMessage | None:
                 "AIfred is currently calibrating GPU profiles and cannot "
                 "process requests. Please try again in a few minutes."
             ),
-            # Marker für Kanäle mit eigenem Absage-Signal: der Puck spielt
-            # darauf seinen LOKALEN Notification-Sound (kein TTS nötig).
+            # Marker für Kanäle mit eigenem Absage-Signal (ein lokaler Ton statt des Textes, siehe oben).
             # No session: the gate answers before any session is resolved.
             metadata={"calibration_gate": True, "session_id": None},
         )
         gate_plugin = get_channel(message.channel)
-        if gate_plugin is not None and message.channel != "freeecho2":
-            if hasattr(gate_plugin, "build_reply_metadata"):
-                gate_reply.metadata.update(gate_plugin.build_reply_metadata(message))
+        if gate_plugin is not None:
+            gate_reply.metadata.update(gate_plugin.build_reply_metadata(message))
             try:
                 await gate_plugin.send_reply(gate_reply, message)
                 gate_reply.metadata["sent"] = True
@@ -306,14 +305,14 @@ async def process_inbound(message: InboundMessage) -> OutboundMessage | None:
         if subject and subject != "?":
             debug(f"📧 Subject: {subject}")
         hub.update("processing")
-        # The turn registers itself as the session's pipeline: a stop (FreeEcho.2's _stop, the
+        # The turn registers itself as the session's pipeline: a stop (a speaking channel's stop word, the
         # browser's button) cancels this task.
         outcome = await run_turn(TurnRequest(
             session_id, message.text, source=message.channel,
             origin=_turn_origin(message, plugin, channel_label, original_sender, from_user, max_tier),
         ))
         if outcome.agent is not None:
-            message.target_agent = outcome.agent   # the channel speaks with its voice (FreeEcho.2)
+            message.target_agent = outcome.agent   # a speaking channel speaks with its voice
         if outcome.status != "done" or not any(reply.text.strip() for reply in outcome.replies):
             log_message(f"{channel_label}: no reply (turn {outcome.status})", "warning")
             hub.fail()  # scope writes "error" on exit
@@ -410,35 +409,53 @@ def outbound_parts(replies: Sequence[TurnReply], voice: str) -> list[ReplyPart]:
     ]
 
 
+def _side_channel(channel: str) -> tuple[BaseChannel, SideChannel] | None:
+    """The plugin that keeps ``channel`` as one of its side channels (``BaseChannel.side_channels``), with it."""
+    from .plugin_registry import all_channels
+
+    for owner in all_channels().values():
+        for side in owner.side_channels:
+            if side.name == channel:
+                return owner, side
+    return None
+
+
 def channel_display_label(channel: str) -> str:
     """User-facing channel name in the UI language — push title, LLM context
     and the persisted "[Channel] Sender" chat header all use this."""
     from .i18n import t
-    from .plugin_base import plugin_display_name
+    from .plugin_base import plugin_dir_of, plugin_display_name, plugin_i18n_text
     from .plugin_registry import get_channel as _get_ch
     from .settings import load_settings
     lang = (load_settings() or {}).get("ui_language", "de")
     plugin = _get_ch(channel)
-    if plugin is None:
-        # A channel without a plugin (NON_PLUGIN_CHANNEL_EMOJIS) has its name in the UI texts: the scheduler's is
-        # "Horarium" (until 25.11.2026 the channel's code name showed, "Scheduler").
-        return t(f"channel_label_{channel}", lang=lang)
-    return plugin_display_name(plugin, lang)
+    if plugin is not None:
+        return plugin_display_name(plugin, lang)
+    side = _side_channel(channel)
+    if side is not None:
+        owner, side_channel = side
+        return plugin_i18n_text(plugin_dir_of(owner), side_channel.label_key, lang)
+    # A channel without a plugin (NON_PLUGIN_CHANNEL_EMOJIS) has its name in the UI texts: the scheduler's is
+    # "Horarium" (until 25.11.2026 the channel's code name showed, "Scheduler").
+    return t(f"channel_label_{channel}", lang=lang)
 
 
 def channel_emoji(channel: str) -> str:
-    """Bubble emoji of a channel: the plugin's own, else NON_PLUGIN_CHANNEL_EMOJIS."""
+    """Bubble emoji of a channel: the plugin's own, a plugin's side channel's, else NON_PLUGIN_CHANNEL_EMOJIS."""
     from .config import NON_PLUGIN_CHANNEL_EMOJIS
     from .plugin_registry import get_channel as _get_ch
     plugin = _get_ch(channel)
-    return plugin.emoji if plugin is not None else NON_PLUGIN_CHANNEL_EMOJIS[channel]
+    if plugin is not None:
+        return plugin.emoji
+    side = _side_channel(channel)
+    return side[1].emoji if side is not None else NON_PLUGIN_CHANNEL_EMOJIS[channel]
 
 
 def build_user_chat_content(message: InboundMessage) -> str:
     """Build the chat_history content string for a user message.
 
     Single source of truth for the "[Channel] Sender → Agent" header format.
-    Used by both the normal save path and FreeEcho.2's early flush. The arrow
+    Used by both the normal save path and a channel's early flush (before the turn). The arrow
     names the agent the channel addressed (wake word), if it is configured.
     """
     from .agent_config import get_agent_config, get_agent_label
@@ -460,7 +477,7 @@ def build_inbound_chat_entry(message: InboundMessage, from_user: bool) -> dict:
     their own name."""
     if from_user:
         # The same bubble as a message typed in the browser (timestamp, time, fields): a bubble without a timestamp
-        # cannot be told apart in the chat and broke the read mark (21.11.2026, the puck's questions).
+        # cannot be told apart in the chat and broke the read mark (21.11.2026, the spoken questions).
         return build_user_chat_entry(build_user_chat_content(message))
     subject = message.metadata.get("subject", "")
     # Shown as plain text, like every request: the subject as its own first line.
@@ -471,11 +488,11 @@ def build_inbound_chat_entry(message: InboundMessage, from_user: bool) -> dict:
 def save_inbound_to_session(session_id: str, message: InboundMessage, from_user: bool, *, voice: str | None) -> str:
     """Save an inbound message to the session's CHAT history only (UI): a spoken exchange AIfred
     only routed on (record_routed_voice_turn), which writes its llm_history entry itself, wrapped in
-    the external-message fence, or an intercom message that no model ever sees. A message an agent
+    the external-message fence, or a message between rooms that no model ever sees. A message an agent
     answers is saved by its turn (turn_service). Returns the timestamp of the bubble it made.
 
-    ``voice``: the voice owner of the audio the bubble will carry when that is synthesized speech (an intercom
-    message read in the announcement voice, ``Sender.voice``); None for words in the speaker's own voice.
+    ``voice``: the voice owner of the audio the bubble will carry when that is synthesized speech (a message
+    between rooms read in the announcement voice, ``Sender.voice``); None for words in the speaker's own voice.
     """
     from .session_storage import load_session, session_rmw_lock
 
@@ -577,78 +594,28 @@ def _resolve_channel_recipient(channel: str, recipient: str) -> str:
         if allowlist and allowlist != "*":
             return allowlist.split(",")[0].strip()
 
-    # FreeEcho.2 hat keine Allowlist (lokale Hardware, kein Sender-
-    # Filter — siehe has_allowlist=False im Plugin). Stattdessen
-    # aufloesen auf den ersten gerade verbundenen Geraete-Room.
-    # Push-Targets bleiben damit ohne Konfig "der einzige Puck im LAN"
-    # oder bei Multi-Puck "der zuerst verbundene". Wer gezielter pushen
-    # will, setzt recipient explizit auf den Room-Namen.
-    if channel == "freeecho2":
-        try:
-            from ..plugins.channels.freeecho2_channel import _devices
-        except ImportError:
-            return ""
-        if _devices:
-            return next(iter(_devices.keys()))
     return ""
-
-
-def _freeecho2_groups() -> dict[str, list[str]]:
-    """Lädt Puck-Gruppen aus ``data/freeecho2_groups.json`` (group_name →
-    [room, …]). Fehlt/ungültig → keine Gruppen. Rein serverseitig; die
-    Firmware kennt nur ``room``."""
-    import json as _json
-
-    from .config import DATA_DIR
-
-    path = DATA_DIR / "freeecho2_groups.json"
-    if not path.exists():
-        return {}
-    try:
-        raw = _json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-    return {
-        str(k): [str(r) for r in v]
-        for k, v in raw.items()
-        if isinstance(v, list)
-    }
 
 
 def announces_in_rooms(channel: str) -> bool:
     """Whether an announcement on a channel is spoken in rooms rather than sent to
-    someone: it then needs ``resolve_announce_targets`` and ``announce_into_rooms``."""
-    return channel == "freeecho2"
+    someone (``BaseChannel.speaks_in_rooms``): it then needs ``resolve_announce_targets`` and ``announce_into_rooms``."""
+    from .plugin_registry import get_channel
+
+    plugin = get_channel(channel)
+    return plugin is not None and plugin.speaks_in_rooms
 
 
 def resolve_announce_targets(channel: str, target: str) -> list[str]:
     """Expandiert ein Sink-Ziel in konkrete Empfänger.
 
-    Für ``freeecho2``: ``"*"`` → alle gerade verbundenen Rooms, ``"@gruppe"``
-    → konfigurierte Rooms der Gruppe, sonst der einzelne (aufgelöste) Room.
-    Andere Kanäle: immer genau ein aufgelöster Empfänger. So bleibt das
-    Broadcast/Gruppen-Wissen serverseitig — die Firmware bleibt room-only."""
-    if announces_in_rooms(channel):
-        try:
-            from ..plugins.channels.freeecho2_channel import _devices
-        except ImportError:
-            _devices = {}
-        t = (target or "").strip()
-        # Manche LLMs packen den Kanal-Präfix mit in den target-Param
-        # ("freeecho2:wohnzimmer") — defensiv abstreifen.
-        t = t.removeprefix("freeecho2:")
-        # Broadcast / leer → alle gerade verbundenen Pucks.
-        if t in ("", "*"):
-            return list(_devices.keys())
-        # Gruppe → konfigurierte Rooms, gefiltert auf gerade verbundene.
-        if t.startswith("@"):
-            return [r for r in _freeecho2_groups().get(t[1:], []) if r in _devices]
-        # Expliziter Room: NUR wenn auch verbunden. Ein halluzinierter/
-        # unbekannter Room ergibt [] → der Caller meldet sauberen Fehlschlag
-        # statt ins Leere zu senden und fälschlich "success" zu melden.
-        return [t] if t in _devices else []
+    Ein Kanal, der in Räumen spricht, kennt seine Räume selbst (``BaseChannel.announce_rooms``: alle, Gruppen,
+    nur gerade erreichbare). Andere Kanäle: immer genau ein aufgelöster Empfänger."""
+    from .plugin_registry import get_channel
+
+    plugin = get_channel(channel)
+    if plugin is not None and plugin.speaks_in_rooms:
+        return plugin.announce_rooms(target)
     single = _resolve_channel_recipient(channel, target)
     return [single] if single else []
 
@@ -708,7 +675,7 @@ async def announce_to_channel(
 
 
 def open_routed_session(
-    channel: str, channel_id: str, session_id: str, owner: str = MESSAGE_HUB_OWNER, voice_route: str | None = None,
+    channel: str, channel_id: str, session_id: str, owner: str = MESSAGE_HUB_OWNER, voice_route: VoiceRoute | None = None,
 ) -> None:
     """SSoT that creates a channel conversation's session and routes it. ``voice_route``: the session of that voice
     route in the room ``channel_id`` (a wake word routed to an external service) instead of the room's own; it
@@ -716,8 +683,7 @@ def open_routed_session(
     title (no LLM turn happens in it); the title is written here once, a later change of the label does not touch it."""
     title = ""
     if voice_route is not None:
-        from ..plugins.channels.freeecho2_channel.voice_routes import voice_route_label
-        title = f"{channel_display_label(channel)} {channel_id} · {voice_route_label(voice_route)}"
+        title = f"{channel_display_label(channel)} {channel_id} · {voice_route.label}"
     # Tag with the origin channel so the session's provenance stays
     # visible. Same contract as process_inbound: the browser's auto-load
     # picks up a fresh alert when it is the most recent session — that is
@@ -727,7 +693,7 @@ def open_routed_session(
 
 
 def session_for_channel(
-    channel: str, channel_id: str, owner: str = MESSAGE_HUB_OWNER, voice_route: str | None = None,
+    channel: str, channel_id: str, owner: str = MESSAGE_HUB_OWNER, voice_route: VoiceRoute | None = None,
 ) -> str:
     """The session of a channel conversation: the routed one, or a fresh one that gets a
     route (``voice_route``: see ``open_routed_session``). SSoT for every autonomous or routed write
@@ -741,27 +707,26 @@ def session_for_channel(
 
 
 def record_routed_voice_turn(
-    channel: str, channel_id: str, *, sender: str, text: str, route_name: str, outcome: str,
+    channel: str, channel_id: str, *, sender: str, text: str, route: VoiceRoute, outcome: str,
     metadata: dict[str, Any],
 ) -> str:
     """Documents a spoken exchange that AIfred only routed on (no LLM answer): the user's
-    words and the outcome go into the route's session in that room (``route_name``, see ``open_routed_session``), not
+    words and the outcome go into the route's session in that room (``route``, see ``open_routed_session``), not
     into the room's own: chat history AND llm_history, the
     same shapes as every other channel (user message wrapped in the external-message fence,
-    the outcome as an autonomous event). ``metadata``: the channel's about the sender (a puck's device sign-in),
+    the outcome as an autonomous event). ``metadata``: the channel's about the sender (e.g. a device's sign-in),
     for the trust of the fence. Returns the session_id.
     """
     from datetime import datetime
 
-    from ..plugins.channels.freeecho2_channel.voice_routes import voice_route_label
     from .message_builder import stamp_user_turn, user_turn_stamp
     from .prompt_loader import load_prompt
     from .security import resolve_trust_label, wrap_external_message
     from .session_storage import load_session, session_rmw_lock
 
-    session_id = session_for_channel(channel, channel_id, voice_route=route_name)
-    # Shown by the readable name of its service, not by the route's key (the agent name on the puck).
-    label = voice_route_label(route_name)
+    session_id = session_for_channel(channel, channel_id, voice_route=route)
+    # Shown by the readable name of its service, not by the route's key (the wake word's agent name).
+    label = route.label
     # "[channel] sender — → service": the subject carries where the words went
     message = InboundMessage(
         channel=channel, channel_id=channel_id, sender=sender, text=text,
@@ -789,7 +754,7 @@ def record_routed_voice_turn(
             llm_history=llm_history, owner=MESSAGE_HUB_OWNER,
         )
     # The outcome comes from no agent of AIfred's: read again, it speaks with the announcement voice.
-    record_autonomous_turn(channel, channel_id, label, outcome, sender=Sender(label, None), voice_route=route_name)
+    record_autonomous_turn(channel, channel_id, label, outcome, sender=Sender(label, None), voice_route=route)
     return session_id
 
 
@@ -799,7 +764,7 @@ def record_autonomous_turn(
     media_gallery: list[str] | None = None,
     owner: str = MESSAGE_HUB_OWNER,
     speaker: str | None = None,
-    voice_route: str | None = None,
+    voice_route: VoiceRoute | None = None,
 ) -> BubbleRef:
     """SSoT for surfacing an autonomous event as a normal browser session.
     Routes to a (stable) session, appends an assistant chat turn, and writes a
@@ -896,15 +861,15 @@ def record_chat_only_bubble(
 
 
 async def announce_into_rooms(
-    channel: str, rooms: list[str], text: str, sender: Sender, metadata: dict, voice_route: str | None = None,
+    channel: str, rooms: list[str], text: str, sender: Sender, metadata: dict, voice_route: VoiceRoute | None = None,
 ) -> list[str]:
-    """SSoT for an announcement someone makes out loud in rooms (an agent's
-    ``freeecho2_announce``, the announce API): per room the bubble first —
+    """SSoT for an announcement someone makes out loud in rooms (an agent's announcement tool, a job, the
+    channel's announce endpoint): per room the bubble first —
     ``record_autonomous_turn`` in the room's session (``voice_route``: in that voice route's session of the
     room), ``sender`` as sender —
-    then the announcement into that session, so what the puck speaks is kept
-    on that bubble (speech_synthesis.keep_spoken_audio) and, once the puck has played it to the end,
-    marks it read (the alert queue). Recorded after, a
+    then the announcement into that session, so what the room's device speaks is kept
+    on that bubble (speech_synthesis.keep_spoken_audio) and, once the device has played it to the end,
+    marks it read (the channel's playback). Recorded after, a
     short announcement would be spoken before its bubble existed.
 
     Returns the rooms reached. A room not reached keeps its bubble unspoken;

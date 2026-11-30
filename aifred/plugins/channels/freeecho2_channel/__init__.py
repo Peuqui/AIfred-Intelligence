@@ -32,6 +32,7 @@ from ....lib.plugin_base import (
     PORT_NUMBER,
     CredentialField,
     NumberRange,
+    SideChannel,
     StatusColumn,
     StatusTable,
     TableColumn,
@@ -43,6 +44,7 @@ from ....lib.plugin_base import (
 from ._shared import (
     _DEFAULT_PORT,
     _devices,
+    announce_rooms,
     connected_device_rows,
 )
 from .alert_queue import (
@@ -54,9 +56,12 @@ from .alert_queue import (
     signal_playback_done,
 )
 from .connection import ConnectionMixin
+from .intercom import INTERCOM_CHANNEL, INTERCOM_EMOJI, INTERCOM_LABEL_KEY
 from .voice_routes import save_voice_route_rows, voice_route_rows
 
 if TYPE_CHECKING:
+    from fastapi import APIRouter
+
     from ....lib.envelope import InboundMessage
     from ....lib.function_calling import Tool
     from ....lib.plugin_base import PluginContext
@@ -95,6 +100,17 @@ class FreeEchoChannel(ConnectionMixin):
 
     speaker_is_user = True
     markdown_output = False   # the answer is spoken: no formatting rules in the prompt
+    speaks_in_rooms = True    # an announcement is spoken in the rooms of the pucks
+
+    def announce_rooms(self, target: str) -> list[str]:
+        return announce_rooms(target)
+
+    @property
+    def api_router(self) -> APIRouter:
+        # The announce endpoints (Agent-Orc reads out through them); imported here, see BaseChannel.api_router.
+        from .announce_api import router
+
+        return router
 
     @property
     def always_reply(self) -> bool:
@@ -103,6 +119,11 @@ class FreeEchoChannel(ConnectionMixin):
     @property
     def has_allowlist(self) -> bool:
         return False
+
+    @property
+    def side_channels(self) -> list[SideChannel]:
+        # The chat of the messages between the rooms: one for all of them, no room's own.
+        return [SideChannel(INTERCOM_CHANNEL, INTERCOM_EMOJI, INTERCOM_LABEL_KEY)]
 
     # ── Credentials ───────────────────────────────────────────
 

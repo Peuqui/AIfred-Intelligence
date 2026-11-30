@@ -22,6 +22,7 @@ from aifred.lib.user_error import Conflict
 
 class _Channel:
     always_reply = False
+    speaks_in_rooms = False
 
     def __init__(self, name: str) -> None:
         self.name = name

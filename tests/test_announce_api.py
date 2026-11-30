@@ -5,11 +5,11 @@ from collections.abc import Callable
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib.api import announce
 from aifred.lib.api.app import api_app
 from aifred.lib.read_mark import BubbleRef
+from aifred.lib.routing_table import VoiceRoute
 from aifred.lib.tts_voices import ANNOUNCE_VOICE
-from aifred.plugins.channels.freeecho2_channel import voice_routes
+from aifred.plugins.channels.freeecho2_channel import announce_api
 
 TOKEN = "test-announce-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -19,8 +19,8 @@ AUTH = {"Authorization": f"Bearer {TOKEN}"}
 def client(monkeypatch: pytest.MonkeyPatch, channels_on: Callable[..., None]) -> TestClient:
     channels_on("freeecho2")
     monkeypatch.setenv("ANNOUNCE_API_TOKEN", TOKEN)
-    monkeypatch.setattr(announce, "resolve_announce_targets",
-                        lambda channel, target: ["wohnzimmer"] if target in ("*", "wohnzimmer") else [])
+    monkeypatch.setattr(announce_api, "announce_rooms",
+                        lambda target: ["wohnzimmer"] if target in ("*", "wohnzimmer") else [])
     delivered: list[tuple] = []
     recorded: list[tuple] = []
     order: list[str] = []
@@ -42,7 +42,7 @@ def client(monkeypatch: pytest.MonkeyPatch, channels_on: Callable[..., None]) ->
     from aifred.lib import message_processor
     monkeypatch.setattr(message_processor, "announce_to_channel", fake_announce)
     monkeypatch.setattr(message_processor, "record_autonomous_turn", fake_record)
-    monkeypatch.setattr(voice_routes, "load_voice_routes", lambda: {"orc": {"url": "http://x"}})
+    monkeypatch.setattr(announce_api, "load_voice_routes", lambda: {"orc": {"label": "Agent-Orc", "url": "http://x"}})
     test_client = TestClient(api_app)
     test_client.delivered = delivered  # type: ignore[attr-defined]
     test_client.recorded = recorded  # type: ignore[attr-defined]
@@ -74,7 +74,7 @@ def test_announce_leaves_the_tones_to_the_plugin_setting(client: TestClient) -> 
     # the room's session: the puck's audio is kept on the bubble recorded there
     assert (channel, room, text, session_id) == ("freeecho2", "wohnzimmer", "Hallo", "session-wohnzimmer")
     # no tone flags from the caller: the Echo plugin's setting decides
-    assert metadata == {"audio_type": "notification", "proactive": True, "paragraph_pause_ms": announce.ANNOUNCE_PAUSE_MS}
+    assert metadata == {"audio_type": "notification", "proactive": True, "paragraph_pause_ms": announce_api.ANNOUNCE_PAUSE_MS}
 
 
 def test_the_announcement_is_read_in_the_announcement_voice(client: TestClient) -> None:
@@ -107,7 +107,8 @@ def test_the_announcement_is_documented_in_the_rooms_session(client: TestClient)
 def test_an_announcement_with_a_route_is_documented_in_that_routes_session(client: TestClient) -> None:
     response = _post(client, text="Hallo", route="orc", speaker="Hal")
     assert response.status_code == 200
-    assert client.recorded == [("freeecho2", "wohnzimmer", "Hal", "Hallo", "Hal", "orc")]  # type: ignore[attr-defined]
+    # the route with the name of its service, from the plugin's table: the core reads no route table
+    assert client.recorded == [("freeecho2", "wohnzimmer", "Hal", "Hallo", "Hal", VoiceRoute("orc", "Agent-Orc"))]  # type: ignore[attr-defined]
     assert len(client.delivered) == 1  # type: ignore[attr-defined]
 
 

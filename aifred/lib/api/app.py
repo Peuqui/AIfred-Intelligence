@@ -1,6 +1,8 @@
 """FastAPI app core: app instance, login-cookie middleware, global state access."""
 
 
+from collections.abc import Callable
+
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -55,21 +57,43 @@ async def _unreadable_request(_request: Request, error: RequestValidationError) 
 # Endpoints that belong to one plugin
 # ============================================================
 # Off means off: what only a plugin uses answers with its refusal (409, in the UI language) while it is switched off.
-# A module takes the router of its plugin instead of ``api_app``; ``include_plugin_routers`` (api/__init__.py) mounts them.
+# A plugin reports its endpoints itself (``api_router``: a property of every channel, an optional attribute of a tool
+# plugin); ``mount_plugin_routers`` (called by api/__init__.py once every core module has its routes) mounts each
+# behind the check of its plugin's switch. The routers below are the endpoints of tool plugins whose code still lives
+# in the core; their plugins report them as their ``api_router``.
+
+vision_api = APIRouter()
+audio_player_api = APIRouter()
+narrator_api = APIRouter()
 
 
-def _router_of_plugin(name: str) -> APIRouter:
+def _switch_check(require_on: Callable[[str], None], name: str) -> Callable[[], None]:
     def check() -> None:
-        from ..plugin_registry import require_plugin_enabled
+        require_on(name)
 
-        require_plugin_enabled(name)
-
-    return APIRouter(dependencies=[Depends(check)])
+    return check
 
 
-vision_api = _router_of_plugin("vision")
-audio_player_api = _router_of_plugin("audio_player")
-narrator_api = _router_of_plugin("narrator")
+def mount_plugin_routers(app: FastAPI) -> None:
+    """Mount on ``app`` the router every plugin reports (on or off: switched on later, it serves at once), each
+    behind the check that its plugin is on: a channel's main switch (``require_channel_on``), a tool plugin's marker
+    (``require_plugin_enabled``). The check runs before anything of the endpoint, its own token check included."""
+    from ..plugin_registry import (
+        all_channels,
+        require_channel_on,
+        require_plugin_enabled,
+        tool_plugins_on_or_off,
+    )
+
+    for name, channel in all_channels().items():
+        router = channel.api_router
+        if router is not None:
+            app.include_router(router, dependencies=[Depends(_switch_check(require_channel_on, name))])
+    for plugin in tool_plugins_on_or_off():
+        router = getattr(plugin, "api_router", None)
+        if router is not None:
+            app.include_router(router, dependencies=[Depends(_switch_check(require_plugin_enabled, plugin.name))])
+
 
 # NOTE: CORS middleware is NOT added here (the page and the API share one origin).
 
@@ -84,7 +108,7 @@ narrator_api = _router_of_plugin("narrator")
 # cookie the web login sets (see AuthenticatedStaticFiles for the static
 # twin) — browser calls are same-origin and carry it automatically.
 #
-# Exempt: inject + webhook + announce + tts + gpu (enforce their own service token
+# Exempt: inject + webhook + announce (a plugin's) + tts + gpu (enforce their own service token
 # via require_service_token), the OAuth callback (arrives as a redirect
 # from the provider, cookie not guaranteed), the Vue login and registration (they set the cookie; /auth/me
 # answers null without one) and the

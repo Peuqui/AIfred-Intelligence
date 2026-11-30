@@ -39,11 +39,21 @@ def message_route_key(chat_id: str | int, message_id: str | int) -> str:
     return f"msg:{chat_id}:{message_id}"
 
 
-def channel_route_key(channel_id: str, voice_route: str | None) -> str:
+@dataclass(frozen=True)
+class VoiceRoute:
+    """A wake word whose words a speaking channel hands on to an outside service instead of AIfred's turn: the
+    exchange goes into a session of its own per room. ``name`` is its key (in the route key); ``label`` the readable
+    name of the service, which only the channel knows: the title of that session and the sender of its outcomes."""
+
+    name: str
+    label: str
+
+
+def channel_route_key(channel_id: str, voice_route: VoiceRoute | None) -> str:
     """Route key of a channel conversation: the room itself, or, for the session of one voice route in that
-    room (a FreeEcho.2 wake word routed to an external service), the route's name in front of the room: the
-    room is free text, so it goes last and the key stays unambiguous."""
-    return channel_id if voice_route is None else f"voice:{voice_route}:{channel_id}"
+    room, the route's name in front of the room: the room is free text, so it goes last and the key stays
+    unambiguous."""
+    return channel_id if voice_route is None else f"voice:{voice_route.name}:{channel_id}"
 
 
 class RoutingTable:

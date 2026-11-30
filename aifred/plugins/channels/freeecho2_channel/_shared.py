@@ -10,13 +10,23 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from ....lib.formatting import format_number
-from ....lib.plugin_base import StatusRow
+from ....lib.plugin_base import StatusRow, plugin_i18n_text
 
 if TYPE_CHECKING:
     from aiohttp.web import WebSocketResponse
+
+
+# The plugin's folder: its i18n.json holds its texts, also those of its refusals (UserError ``catalog``).
+PLUGIN_DIR = Path(__file__).parent
+
+
+def plugin_text(key: str, lang: str, **values: Any) -> str:
+    """One of the plugin's texts (its i18n.json) in ``lang``, filled with ``values``."""
+    return plugin_i18n_text(PLUGIN_DIR, key, lang).format(**values)
 
 
 def _fmt_mib(num_bytes: int) -> str:
@@ -87,6 +97,43 @@ _device_connections: dict[str, DeviceConnection] = {}
 # log line — flooding the debug log is itself a DoS vector.
 _reject_log_last: dict[str, float] = {}
 _REJECT_LOG_INTERVAL_SEC = 60.0
+
+
+# Raumgruppen der Ansagen (Gruppenname → Räume), maschinenlokal im Datenordner; die Firmware kennt nur ihren Raum.
+GROUPS_FILE_NAME = "freeecho2_groups.json"
+# Ein Ziel, das ein Modell mit dem Kanalnamen davor schreibt („freeecho2:wohnzimmer“).
+TARGET_PREFIX = "freeecho2:"
+
+
+def room_groups() -> dict[str, list[str]]:
+    """Die Raumgruppen aus ``data/freeecho2_groups.json`` (group_name → [room, …]). Fehlt/ungültig → keine Gruppen."""
+    import json
+
+    from ....lib.config import DATA_DIR
+
+    path = DATA_DIR / GROUPS_FILE_NAME
+    if not path.exists():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    return {str(name): [str(room) for room in rooms] for name, rooms in raw.items() if isinstance(rooms, list)}
+
+
+def announce_rooms(target: str) -> list[str]:
+    """Die gerade verbundenen Räume einer Ansage an ``target``: ``"*"`` oder leer → alle, ``"@gruppe"`` → die
+    verbundenen Räume der Gruppe, sonst der eine Raum, nur wenn er verbunden ist. Ein erfundener oder getrennter
+    Raum ergibt [], der Aufrufer meldet dann einen sauberen Fehlschlag statt ins Leere zu senden. So bleibt das
+    Wissen um Gruppen und „alle“ beim Server, die Firmware kennt nur ihren Raum."""
+    wanted = (target or "").strip().removeprefix(TARGET_PREFIX)
+    if wanted in ("", "*"):
+        return list(_devices)
+    if wanted.startswith("@"):
+        return [room for room in room_groups().get(wanted[1:], []) if room in _devices]
+    return [wanted] if wanted in _devices else []
 
 
 def connected_device_rows() -> list[StatusRow]:

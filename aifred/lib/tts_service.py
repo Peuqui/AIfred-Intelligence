@@ -113,7 +113,7 @@ def reading_failure_text(error: TTSSuiteError, lang: str | None = None) -> str:
 
 
 def _pick(names: Mapping[str, str], lang: str | None) -> str:
-    return names[TranslationManager._resolve_lang(lang)]
+    return names[TranslationManager.resolve_lang(lang)]
 
 
 def _catalog_row_of_engine(engine_key: str) -> EngineInfo:

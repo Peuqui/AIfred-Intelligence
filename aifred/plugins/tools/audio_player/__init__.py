@@ -17,7 +17,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ....lib.audio_player_settings import (
     build_configured_resolver,
@@ -28,6 +28,9 @@ from ....lib.function_calling import Tool
 from ....lib.logging_utils import log_exception, log_message
 from ....lib.plugin_base import BackgroundPart, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA
+
+if TYPE_CHECKING:
+    from fastapi import APIRouter
 
 
 def _finite_seconds(value: Any, field_name: str) -> tuple[float, str | None]:
@@ -105,6 +108,14 @@ class AudioPlayerPlugin:
     # Triggers a custom settings modal (vs. credential_fields-based):
     # the Plugin-Tab gear icon dispatches this state event name.
     settings_event_name: str = "open_audio_settings"
+
+    @property
+    def api_router(self) -> APIRouter:
+        # Its endpoints still live in the core (lib/api) until its code moves here; the core mounts them through this
+        # report like any plugin's, behind its switch (see ToolPlugin.api_router: imported here, not at load).
+        from ....lib.api.app import audio_player_api
+
+        return audio_player_api
 
     def is_available(self) -> bool:
         return True

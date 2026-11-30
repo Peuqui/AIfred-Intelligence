@@ -23,7 +23,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ....lib.frame_sources import (
     get as get_source,
@@ -68,6 +68,9 @@ from ....lib.vision_utils import (
 )
 from ....lib.vision_watch_types import WatchConfig
 from ....lib.vision_watcher import VisionWatcher, get_default_watcher
+
+if TYPE_CHECKING:
+    from fastapi import APIRouter
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +147,14 @@ class VisionPlugin:
     # Triggers the /vision-settings page (analog to audio_player). The
     # Plugin-Tab gear icon dispatches this state event.
     settings_event_name: str = "open_vision_settings"
+
+    @property
+    def api_router(self) -> APIRouter:
+        # Its endpoints still live in the core (lib/api) until its code moves here; the core mounts them through this
+        # report like any plugin's, behind its switch (see ToolPlugin.api_router: imported here, not at load).
+        from ....lib.api.app import vision_api
+
+        return vision_api
 
     def is_available(self) -> bool:
         # Plugin is always loadable — individual tools fail gracefully

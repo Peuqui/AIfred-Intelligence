@@ -4,9 +4,8 @@ Architektur (siehe docs/de/architecture/proactive-alerts.md):
 - ``announce_to_channel`` ist die SSoT fuer autonome Sends (Alerts +
   Scheduler). Sie loest den Recipient auf, baut OutboundMessage +
   dummy InboundMessage (sender="system"), und ruft ``plugin.send_reply``.
-- FreeEcho.2 hat keine Allowlist. Der Resolver muss daher auf den
-  ersten gerade verbundenen Geraete-Room fallen, sonst landet
-  ``recipient=""`` und der Push schlaegt silent fehl.
+- FreeEcho.2 hat keine Allowlist; seine Räume nennt der Kanal selbst
+  (``announce_rooms``), jeder Push geht an einen ausdrücklich genannten Raum.
 - ``send_reply`` erkennt den autonomen Aufruf an ``sender == "system"``
   und routet ueber ``play_notification(with_tts=True)`` statt
   ``play_tts`` — das gibt dem User einen lokalen Chime vor der
@@ -34,9 +33,9 @@ def run(coro):
 # ── Recipient-Resolution ────────────────────────────────────────────
 
 class TestResolveFreeechoRecipient:
-    """``_resolve_channel_recipient`` darf fuer freeecho2 nicht "" liefern,
-    solange ein Geraet verbunden ist — sonst stoppt ``announce_to_channel``
-    den Push silent mit "no recipient/allowlist for 'freeecho2'"."""
+    """``_resolve_channel_recipient`` kennt keinen Kanal beim Namen: Ein Kanal, der in Räumen spricht, bekommt
+    seine Räume vorher aus ``resolve_announce_targets`` (``announce_rooms`` des Kanals), jeder Aufrufer nennt
+    den Raum ausdrücklich. Ohne Raum gibt es keinen Empfänger, auch wenn ein Gerät verbunden ist."""
 
     def setup_method(self):
         _devices.clear()
@@ -54,24 +53,12 @@ class TestResolveFreeechoRecipient:
         # connected. Sender kann sich auf eine known-room verlassen.
         assert _resolve_channel_recipient("freeecho2", "wohnzimmer") == "wohnzimmer"
 
-    def test_auto_resolves_to_first_connected_room(self):
+    def test_no_room_named_is_no_recipient_even_with_a_device_connected(self):
         from aifred.lib.message_processor import _resolve_channel_recipient
         ws = MagicMock()
         ws.closed = False
         _devices["wohnzimmer"] = ws
-        assert _resolve_channel_recipient("freeecho2", "") == "wohnzimmer"
-
-    def test_multiple_devices_first_wins(self):
-        # Wer gezielter pushen will, gibt recipient explizit an.
-        # Sonst nehmen wir den first-connected — dict-Insertion-Order.
-        from aifred.lib.message_processor import _resolve_channel_recipient
-        ws1 = MagicMock()
-        ws1.closed = False
-        ws2 = MagicMock()
-        ws2.closed = False
-        _devices["wohnzimmer"] = ws1
-        _devices["kueche"] = ws2
-        assert _resolve_channel_recipient("freeecho2", "") == "wohnzimmer"
+        assert _resolve_channel_recipient("freeecho2", "") == ""
 
 
 # ── send_reply proaktiv-Pfad ─────────────────────────────────────────

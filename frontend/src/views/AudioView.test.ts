@@ -1,5 +1,5 @@
 // The audio page, the one place for everything spoken. The narrator's row follows the narrator plugin's switch live:
-// off, no row and no request for its voice; the announcements' row follows the Echo channel's. Speech input (who
+// off, no row and no request for its voice; the announcements' row is always there (no plugin of its own). Speech input (who
 // recognizes a dictation, whether it goes into the field first) is shown here and changes the same settings as before.
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
@@ -18,8 +18,8 @@ const { default: AudioView } = await import("./AudioView.vue");
 const { usePlugins } = await import("../stores/plugins");
 const { useSettings } = await import("../stores/settings");
 
-const overview = (narrator: boolean, echo = false): PluginOverview =>
-  ({ tools: [{ name: "narrator", label: "Narrator", enabled: narrator }], channels: [{ name: "freeecho2", monitor: echo }], tiers: [] }) as unknown as PluginOverview;
+const overview = (narrator: boolean): PluginOverview =>
+  ({ tools: [{ name: "narrator", label: "Narrator", enabled: narrator }], channels: [], tiers: [] }) as unknown as PluginOverview;
 const announced = (own: boolean) => ({ engine: "edge", own, voice: own ? "Conrad" : "Katja", speed: "1.0x", pitch: "1.0", voices: ["Katja", "Conrad"] });
 const answers: Record<string, unknown> = {
   "speech/list": { rows: [], service_error: "" },
@@ -91,16 +91,11 @@ test("the core page points to no plugin: no text and no link about the puck's se
   expect(wrapper.find('a[href="/settings"]').exists()).toBe(false);
 });
 
-test("announcements: no row and no request while the Echo channel is off; on: the row with AIfred's voice as the default", async () => {
-  const plugins = usePlugins();
-  plugins.overview = overview(false, false);
+test("announcements: the row is there with no channel at all, AIfred's voice as the default", async () => {
+  usePlugins().overview = overview(false);
   const wrapper = mountPage();
   await flushPromises();
-  expect(wrapper.find("tr.announce").exists()).toBe(false);
-  expect(api).not.toHaveBeenCalledWith("speech/announce/edge");
-
-  plugins.overview = overview(false, true);
-  await flushPromises();
+  expect(api).toHaveBeenCalledWith("speech/announce/edge");
   const row = wrapper.find("tr.announce");
   expect(row.exists()).toBe(true);
   const [voice, speed, pitch] = row.findAll("select");
@@ -112,7 +107,7 @@ test("announcements: no row and no request while the Echo channel is off; on: th
 });
 
 test("announcements: choosing a voice saves it with its speed and pitch, the default option takes it back", async () => {
-  usePlugins().overview = overview(false, true);
+  usePlugins().overview = overview(false);
   const wrapper = mountPage();
   await flushPromises();
   const voice = wrapper.find("tr.announce select");
@@ -129,7 +124,7 @@ test("announcements: choosing a voice saves it with its speed and pitch, the def
 
 test("announcements: no explanation of a row that is not shown (no agent rows, so no table)", async () => {
   api.mockImplementation((path: string) => Promise.resolve(path === "speech/agents?engine=edge" ? [] : answers[path]));
-  usePlugins().overview = overview(false, true);
+  usePlugins().overview = overview(false);
   const wrapper = mountPage();
   await flushPromises();
   expect(wrapper.find("tr.announce").exists()).toBe(false);

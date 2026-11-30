@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..agent_config import AgentConfig
 from ..logging_utils import log_message
-from ..plugin_registry import require_channel_on
 from ..tts_client import TTSSuiteError
 from ..user_error import Invalid, Missing, NotDone, Unavailable
 from .app import api_app, narrator_api
@@ -319,9 +318,8 @@ def _announce(engine: str) -> AnnounceVoice:
 
 @api_app.get("/speech/announce/{engine}", response_model=AnnounceVoice, tags=["Speech"])
 async def speech_announce(engine: str) -> AnnounceVoice:
-    """The voice announcements no agent sends speak with on ``engine`` (the announce API, intercom, alerts); 409 while
-    the Echo channel is off."""
-    require_channel_on("freeecho2")
+    """The voice announcements and messages no agent sends speak with on ``engine`` (an announcement from outside,
+    camera and system alerts, on every channel that speaks)."""
     return await asyncio.to_thread(_announce, engine)
 
 
@@ -330,7 +328,6 @@ async def speech_announce_change(engine: str, change: AnnounceVoiceChange) -> An
     """Set the voice of announcements on ``engine``; an empty ``voice`` returns to the default, AIfred's voice."""
     from ..tts_settings import reset_announce_voice, set_announce_voice
 
-    require_channel_on("freeecho2")
     if not change.voice:
         saved = reset_announce_voice(engine)
     else:

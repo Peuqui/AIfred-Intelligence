@@ -1073,7 +1073,7 @@ VISION_PERSON_CROP_TOP_RATIO = 0.35
 # Wie der Alert-Text erzeugt wird, wenn eine Regel nichts anderes vorgibt:
 #   "template" — fester Formatstring, deterministisch, kein LLM (Default)
 #   "llm"      — AIfred formuliert via process_inbound (ein LLM-Call pro
-#                Alert; sinnvoll z.B. für gesprochene Puck-Ausgabe), sieht
+#                Alert; sinnvoll z.B. für gesprochene Ausgabe), sieht
 #                aber NUR Titel+Body, nicht das Bild
 #   "vlm"      — das aktive VLM beschreibt den Alert-Frame (ein VLM-Call,
 #                Einzelbild über VISION_VLM_MAX_PIXELS), die Beschreibung
@@ -1387,7 +1387,7 @@ TTS_BROWSER_DEFAULT_UNIT: Unit = "sentence"
 BROWSER_PARAGRAPH_PAUSE_MS = int(os.environ.get("BROWSER_PARAGRAPH_PAUSE_MS", "0"))
 # A bubble's replay is ONE audio file (the segments joined): no pause markers are asked for.
 REPLAY_PARAGRAPH_PAUSE_MS = 0
-# A device that speaks several agents in a row (a debate on the Echo): silence between two speakers in ms.
+# A device that speaks several agents in a row (a debate spoken in a room): silence between two speakers in ms.
 SPEAKER_CHANGE_PAUSE_MS = int(os.environ.get("SPEAKER_CHANGE_PAUSE_MS", "700"))
 # AIfred's own text filter works on the stream: a bracket that is still open holds the text
 # behind it back (the closing part may turn it into a timing remark or footer). Only until
@@ -1609,8 +1609,8 @@ SANDBOX_WORK_DIR = "/tmp/aifred_sandbox"
 # (channel launch, no bundled browser) to render sandbox HTML, perform
 # interactions (click/fill/drag) and capture console messages + screenshots
 # so agents can verify their HTML/JS output actually works.
-# Chat-Bubble-Emoji der Kanäle ohne Plugin (Plugins liefern es selbst: BaseChannel.emoji)
-NON_PLUGIN_CHANNEL_EMOJIS = {"scheduler": "⏰", "webhook": "🪝", "vision": "📷", "inject": "📥", "intercom": "📣"}
+# Chat-Bubble-Emoji der Kanäle ohne Plugin (Plugins liefern es selbst: BaseChannel.emoji, BaseChannel.side_channels)
+NON_PLUGIN_CHANNEL_EMOJIS = {"scheduler": "⏰", "webhook": "🪝", "vision": "📷", "inject": "📥"}
 
 BROWSER_RENDER_CHANNEL = "chrome"            # Playwright browser channel (system Chrome)
 BROWSER_RENDER_TIMEOUT_SECONDS = 60          # hard cap for the whole render session
@@ -1843,8 +1843,6 @@ SANDBOX_OUTPUT_DIR = DATA_DIR / "sandbox_output"
 # huge sandbox/upload file stalling the send or hitting provider limits
 # (bot APIs: 50 MB, most SMTP: ~25 MB). env-overridable.
 OUTBOUND_ATTACHMENT_MAX_BYTES = int(os.environ.get("OUTBOUND_ATTACHMENT_MAX_BYTES", str(20 * 1024 * 1024)))
-# POST /api/audio/announce mit mehreren Absätzen (texts): Standardpause dazwischen in ms.
-ANNOUNCE_PAUSE_MS = int(os.environ.get("ANNOUNCE_PAUSE_MS", "1000"))
 
 # ============================================================
 # XML TAG FORMATTING CONFIGURATION

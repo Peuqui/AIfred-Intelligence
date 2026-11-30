@@ -40,6 +40,14 @@ def _no_debug_log_file():
     lu.FILE_DEBUG_ENABLED = saved
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _api_built_like_the_server():
+    """Die API wird gebaut wie im Server: beim Import hängt sie die Router der Plugins ein, die die echte Registry
+    meldet (``api/app.mount_plugin_routers``). Ein Test, der ``api_app`` erst in seiner Funktion importiert, während
+    er die Registry durch Stellvertreter ersetzt hat, bekäme sonst deren Router oder gar keine."""
+    import aifred.lib.api  # noqa: F401
+
+
 @pytest.fixture(autouse=True)
 def _own_settings_file(monkeypatch, tmp_path):
     """Jeder Test hat seine eigene settings.json: was ein Test global festhält (zuletzt gewählte Besetzung je

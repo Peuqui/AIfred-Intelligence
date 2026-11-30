@@ -10,10 +10,11 @@ from typing import Any
 import pytest
 
 from aifred.lib import audio_channels
-from aifred.plugins.channels.freeecho2_channel import alert_queue, voice_routes
+from aifred.plugins.channels.freeecho2_channel import alert_queue
 from aifred.lib import message_processor, plugin_registry, session_events, session_storage, session_trash
 from aifred.lib.envelope import OutboundMessage, ReplyPart
 from aifred.lib.read_mark import BubbleRef, mark_read
+from aifred.lib.routing_table import VoiceRoute
 from aifred.lib.tts_voices import Sender
 from aifred.plugins.channels.freeecho2_channel.tts_reply import _announced_bubble
 
@@ -248,13 +249,13 @@ def test_mark_read_tells_the_open_tabs_only_when_the_mark_moved(storage: _Record
 
 
 def test_an_announcement_for_a_voice_route_is_kept_in_the_routes_session_not_the_rooms(
-    storage: _RecordingChannel, monkeypatch: pytest.MonkeyPatch,
+    storage: _RecordingChannel,
 ) -> None:
-    monkeypatch.setattr(voice_routes, "load_voice_routes", lambda: {"orc": {"label": "Agent-Orc"}})
+    orc = VoiceRoute("orc", "Agent-Orc")   # the channel names its route and the service's name
     room = "flur-route-test"
     asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Eigene Ansage", Sender("Codine", None), {}))
-    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Frage von Hal", Sender("Hal", None), {}, "orc"))
-    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Antwort von Hal", Sender("Hal", None), {}, "orc"))
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Frage von Hal", Sender("Hal", None), {}, orc))
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Antwort von Hal", Sender("Hal", None), {}, orc))
     room_session, route_session, route_session_again = (outbound.metadata["session_id"] for outbound in storage.sent)
 
     assert route_session == route_session_again != room_session  # one session per route, kept across announcements

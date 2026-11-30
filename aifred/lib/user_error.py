@@ -1,5 +1,6 @@
 """A refusal the user reads, in the language the UI is set to: an i18n key with its values (``error_<key>`` in
-``i18n/de.json`` and ``en.json``). It is raised where the rule lives (lib, or an endpoint); the API's handler answers
+``i18n/de.json`` and ``en.json``, or, for a plugin's own refusal, in the plugin's ``i18n.json``: ``catalog``). It is
+raised where the rule lives (lib, a plugin, or an endpoint); the API's handler answers
 with its status and the text in the UI language (``api/app.py``); elsewhere ``message(lang)`` words it. In
 logs and ``str()`` it reads in English (debug output is English).
 
@@ -9,23 +10,29 @@ Each kind also is the built-in exception the callers caught so far (``Missing`` 
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 
 class UserError(Exception):
-    """Base: the status the API answers with and the text's key."""
+    """Base: the status the API answers with and the text's key. ``catalog``: the folder of the plugin whose
+    ``i18n.json`` holds the text (a plugin's own refusal: the core's texts name no plugin); None for the core's."""
 
     status = 422
 
-    def __init__(self, key: str, **values: Any) -> None:
+    def __init__(self, key: str, *, catalog: Path | None = None, **values: Any) -> None:
         super().__init__(key)
         self.key = key
+        self.catalog = catalog
         self.values = values
 
     def message(self, lang: str | None = None) -> str:
-        from .i18n import t
+        from .i18n import TranslationManager, t
+        from .plugin_base import plugin_i18n_text
 
         values: dict[str, Any] = {name: value.message(lang) if isinstance(value, UserError) else value for name, value in self.values.items()}
+        if self.catalog is not None:
+            return plugin_i18n_text(self.catalog, f"error_{self.key}", TranslationManager.resolve_lang(lang)).format(**values)
         return t(f"error_{self.key}", lang=lang, **values)
 
     def __str__(self) -> str:

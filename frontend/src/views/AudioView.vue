@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The audio page, the one place for everything spoken: speech output on or off, AIfred's list of speech engines
 // (order, switch, unit; the first that can speaks), each chat agent's voice on an engine, the narrator's and the
-// announcements' (a row each, there only while the narrator plugin resp. the Echo channel is on), the speech input
-// (who recognizes a dictation, whether it goes into the field first, whether recognition answers, where the puck's wake words
-// are set), from how many entries a list in a reply is not read aloud, and the audio player's sources (AudioSources.vue; there
+// announcements' (a row each; the narrator's there only while its plugin is on, the announcements' always: every
+// channel that speaks reads messages from outside with it), the speech input
+// (who recognizes a dictation, whether it goes into the field first, whether recognition answers), from how many entries a list in a reply is not read aloud, and the audio player's sources (AudioSources.vue; there
 // only while its plugin is on, like the narrator's row). What exists (engines, places, voices) is the TTS service's catalog; when it does not answer the
 // list shows from the settings and says why.
 import { BookOpen, ChevronDown, ChevronUp, CircleCheck, FolderOpen, Megaphone, Mic, RefreshCw, TriangleAlert } from "lucide-vue-next";
@@ -24,7 +24,6 @@ const voicesOpen = ref(false);
 const settings = useSettings();
 const plugins = usePlugins();
 const narratorOn = computed(() => plugins.toolOn("narrator"));
-const announceOn = computed(() => plugins.channelOn("freeecho2"));
 const list = ref<SpeechList | null>(null);
 const choices = ref<SpeechChoices | null>(null);
 const recognition = ref<SpeechRecognition | null>(null);
@@ -87,11 +86,11 @@ watch(
   { immediate: true },
 );
 
-// The announcements' voice, like the narrator's, only while its channel is on (the endpoints refuse with 409 otherwise).
+// The announcements' voice on the engine shown: no plugin of its own, it is there whatever is switched on.
 watch(
-  [engine, announceOn],
-  async ([chosen, on]) => {
-    announce.value = chosen && on ? await call(() => api<AnnounceVoice>(`speech/announce/${encodeURIComponent(chosen)}`)) : null;
+  engine,
+  async (chosen) => {
+    announce.value = chosen ? await call(() => api<AnnounceVoice>(`speech/announce/${encodeURIComponent(chosen)}`)) : null;
   },
   { immediate: true },
 );
@@ -235,7 +234,7 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
             <td></td>
             <td></td>
           </tr>
-          <tr v-if="announceOn && announce" class="announce">
+          <tr v-if="announce" class="announce">
             <td class="who"><Megaphone :size="16" /> {{ t("speech_announce") }}</td>
             <td></td>
             <td></td>
@@ -260,7 +259,7 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
       </table>
       </div>
       <p v-if="agents.length && narratorOn && narrator" class="hint">{{ t("speech_narrator") }}: {{ t("narrator_settings_subtitle") }}</p>
-      <p v-if="agents.length && announceOn && announce" class="hint">{{ t("speech_announce_hint") }}</p>
+      <p v-if="agents.length && announce" class="hint">{{ t("speech_announce_hint") }}</p>
     </section>
 
     <section v-if="settings.current">

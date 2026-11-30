@@ -45,7 +45,9 @@ if TYPE_CHECKING:
 # (the SQLite CHECK in _ensure_schema stays as the database's own limit).
 SCHEDULE_TYPES = ("cron", "interval", "once")
 DELIVERY_MODES = ("review", "announce", "webhook")
-AUDIO_TYPES = ("notification", "alarm")   # the chime of an announcement in rooms (FreeEcho.2)
+# How urgent an announcement in rooms sounds (the tone before it): the core's words, as the alerts map their severity
+# onto them (alert_bus); a channel that speaks in rooms plays its tone for each, every other channel ignores them.
+AUDIO_TYPES = ("notification", "alarm")
 # Cron templates: (i18n key, minute, hour, day of month, month, day of week).
 CRON_PRESETS: tuple[tuple[str, str, str, str, str, str], ...] = (
     ("sched_preset_hourly", "0", "*", "*", "*", "*"),
@@ -1047,8 +1049,8 @@ def _delivery_channel(job: Job) -> str:
 
 async def _send_announcement(job: Job, text: str, session_id: str | None) -> bool:
     """Send a job's text on its channel, through the paths everything else uses:
-    in rooms like an agent's announcement or the announce API (all connected
-    pucks without a room), to a recipient like an alert (recipient resolution and
+    in rooms like an agent's announcement (all rooms the channel reaches when none is
+    named), to a recipient like an alert (recipient resolution and
     allowlist fallback live in ``announce_to_channel``). Returns whether it arrived."""
     from .message_processor import (
         announce_into_rooms,

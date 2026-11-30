@@ -15,8 +15,6 @@ Endpoints (all prefixed with /api):
                                speed), PATCH /agents/{id}/choices changes one row
 - POST /chat/inject         - A message into a session as the user's input (token)
 - GET  /chat/status         - Get chat/generation status
-- GET  /audio/announce/rooms - Rooms an announcement can go to (Bearer token)
-- POST /audio/announce      - Spoken announcement to FreeEcho.2, no LLM (Bearer token)
 - GET  /tts/entries         - The TTS escalation list in order, with live status (Bearer token)
 - GET  /gpu/holders         - What AIfred holds on the GPUs (the face worker), for GPU-Orc (Bearer token)
 - POST /gpu/release         - Release it: end the face worker, proven by nvidia-smi (Bearer token)
@@ -30,10 +28,11 @@ Endpoints (all prefixed with /api):
 
 Package layout: app.py holds the FastAPI app + middleware; the router
 modules below register their endpoints on import (same registration
-order as the former single-file api.py).
+order as the former single-file api.py). The endpoints of a plugin are the
+plugin's (``api_router``), mounted after them by ``mount_plugin_routers``.
 """
 
-from .app import API_VERSION, api_app, audio_player_api, narrator_api, vision_api
+from .app import API_VERSION, api_app, mount_plugin_routers
 
 # Router modules — importing them registers their routes on api_app.
 # Order matters: it mirrors the original single-file section order.
@@ -43,7 +42,6 @@ from . import system
 from . import about
 from . import agents
 from . import audio
-from . import announce
 from . import vision
 from . import tts
 from . import documents
@@ -66,10 +64,9 @@ from . import backend
 from . import files
 from . import gpu
 
-# The endpoints of a plugin answer only while it is on (app.py): mounted once every module has put its routes on them.
-api_app.include_router(vision_api)
-api_app.include_router(audio_player_api)
-api_app.include_router(narrator_api)
+# The endpoints of a plugin answer only while it is on (app.py): mounted once every module has put its routes on the
+# routers of the tool plugins whose code still lives here.
+mount_plugin_routers(api_app)
 
 from . import app_shell  # last: its /app mount must follow every /app route
 
@@ -77,7 +74,6 @@ from . import app_shell  # last: its /app mount must follow every /app route
 __all__ = [
     "API_VERSION",
     "agents",
-    "announce",
     "api_app",
     "audio",
     "chat",

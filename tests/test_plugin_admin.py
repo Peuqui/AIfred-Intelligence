@@ -75,8 +75,8 @@ class _Mail:
         )]
 
     def _save_rows(self, rows: list[dict[str, str | int | float]]) -> None:
-        if any(not row["name"] for row in rows):      # the plugin's own rule: a row without a name
-            raise Invalid("voice_route_name_invalid")
+        if any(not row["name"] for row in rows):      # the plugin's own rule, worded in its own i18n.json (catalog)
+            raise Invalid("row_without_name", catalog=self.folder)
         self.rows = rows
 
     def is_configured(self) -> bool:
@@ -110,6 +110,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
     monkeypatch.setattr(settings, "SETTINGS_FILE", settings_file)
     monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
     (tmp_path / ".env").write_text("")
+    (tmp_path / "i18n.json").write_text(json.dumps({"error_row_without_name": {"de": "Eine Zeile braucht einen Namen.", "en": "A row needs a name."}}))
     hub = _Hub()
     channels = {"mail": _Mail(tmp_path), "chat": _Chat(tmp_path)}
     monkeypatch.setattr(plugin_background, "message_hub", hub)

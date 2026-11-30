@@ -160,6 +160,24 @@ def get_tool_plugin_on_or_off(name: str) -> ToolPlugin | None:
     return plugin if isinstance(plugin, ToolPlugin) else None
 
 
+def tool_plugins_on_or_off() -> list[ToolPlugin]:
+    """Every tool plugin, switched on or off (``get_tool_plugin_on_or_off``): for what has to exist while a plugin is
+    off, e.g. its endpoints, which then answer with its refusal. One that fails to import is logged and left out,
+    as in ``discover_tools``."""
+    from .logging_utils import log_exception
+
+    plugins: list[ToolPlugin] = []
+    for plugin_dir in _plugin_dirs("tool"):
+        try:
+            plugin = get_tool_plugin_on_or_off(plugin_dir.name)
+        except Exception as exc:  # noqa: BLE001 — one broken plugin must not stop the others (plugin atomicity)
+            log_exception(f"Plugin Registry: failed to load tool '{plugin_dir.name}'", exc)
+            continue
+        if plugin is not None:
+            plugins.append(plugin)
+    return plugins
+
+
 def discover_tools() -> list[ToolPlugin]:
     """All ToolPlugin instances that are not switched off. Cached."""
     global _tools
@@ -254,8 +272,8 @@ def _reload_tools() -> None:
 
     Tool plugins only: the channels stay as they are, their listeners keep running. Until
     06.11.2026 this reloaded the channels too and cancelled their hub workers, which nothing
-    started again — every switch in the Plugin Manager took mail, Telegram, Discord, the Echo
-    and AI-Connect off the air until the next restart. Channels go on and off through their own
+    started again — every switch in the Plugin Manager took every channel (mail, Telegram, Discord,
+    the speaking ones, AI-Connect) off the air until the next restart. Channels go on and off through their own
     toggles (``channel_toggles``), which start and stop their workers.
     """
     global _tools

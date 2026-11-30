@@ -15,7 +15,9 @@ from urllib.parse import urlparse
 import httpx
 
 from ....lib.atomic_write import write_text_atomic
+from ....lib.routing_table import VoiceRoute
 from ....lib.user_error import Invalid
+from ._shared import PLUGIN_DIR
 from .intercom import INTERCOM_AGENT
 
 ROUTES_FILE = Path(__file__).parent / "voice_routes.json"
@@ -30,24 +32,24 @@ def validate_voice_route(name: object, route: dict[str, Any]) -> str:
     (der Name bleibt deren Schlüssel). Der Agentenname der Durchsagen gehört keiner Weiche: Die Pipeline nimmt ihn
     vor den Weichen, eine solche Weiche träfe nie. Liefert den geprüften Namen."""
     if not isinstance(name, str) or not name or name != name.strip():
-        raise Invalid("voice_route_name_invalid")
+        raise Invalid("voice_route_name_invalid", catalog=PLUGIN_DIR)
     if name == INTERCOM_AGENT:
-        raise Invalid("voice_route_name_reserved", route=name)
+        raise Invalid("voice_route_name_reserved", catalog=PLUGIN_DIR, route=name)
     missing = [key for key in REQUIRED_ROUTE_KEYS if key not in route]
     if missing:
-        raise Invalid("voice_route_missing_keys", route=name, keys=", ".join(missing))
+        raise Invalid("voice_route_missing_keys", catalog=PLUGIN_DIR, route=name, keys=", ".join(missing))
     label = route["label"]
     if not isinstance(label, str) or not label or label != label.strip():
-        raise Invalid("voice_route_label", route=name)
+        raise Invalid("voice_route_label", catalog=PLUGIN_DIR, route=name)
     url = route["url"]
     if not isinstance(url, str) or urlparse(url).scheme not in URL_SCHEMES or not urlparse(url).netloc:
-        raise Invalid("voice_route_url", route=name)
+        raise Invalid("voice_route_url", catalog=PLUGIN_DIR, route=name)
     token_file = route["token_file"]
     if not isinstance(token_file, str) or not token_file.strip():
-        raise Invalid("voice_route_token_file", route=name)
+        raise Invalid("voice_route_token_file", catalog=PLUGIN_DIR, route=name)
     timeout = route["timeout_seconds"]
     if isinstance(timeout, bool) or not isinstance(timeout, int | float) or timeout <= 0:
-        raise Invalid("voice_route_timeout", route=name)
+        raise Invalid("voice_route_timeout", catalog=PLUGIN_DIR, route=name)
     return name
 
 
@@ -62,11 +64,11 @@ def load_voice_routes(path: Path = ROUTES_FILE) -> dict[str, dict[str, Any]]:
     return routes
 
 
-def voice_route_label(route_name: str) -> str:
-    """Der lesbare Name des Dienstes einer Weiche (Spalte „Dienst“): so heißt sie überall, wo der Nutzer sie
-    sieht (Chat-Titel, Absender, Betreff); ``route_name`` bleibt der Schlüssel (der Agentenname am Puck)."""
-    label: str = load_voice_routes()[route_name]["label"]
-    return label
+def voice_route(route_name: str, routes: dict[str, dict[str, Any]]) -> VoiceRoute:
+    """Die Weiche ``route_name`` der Tabelle ``routes`` (``load_voice_routes``) für den Kern: ihr Schlüssel (der
+    Agentenname am Puck) und der lesbare Name ihres Dienstes (Spalte „Dienst“), unter dem der Nutzer sie überall
+    sieht (Chat-Titel, Absender, Betreff)."""
+    return VoiceRoute(route_name, routes[route_name]["label"])
 
 
 def save_voice_routes(rows: list[dict[str, Any]], path: Path = ROUTES_FILE) -> None:
@@ -77,7 +79,7 @@ def save_voice_routes(rows: list[dict[str, Any]], path: Path = ROUTES_FILE) -> N
         route = {key: row[key] for key in REQUIRED_ROUTE_KEYS if key in row}
         name = validate_voice_route(row.get("name"), route)
         if name in routes:
-            raise Invalid("voice_route_name_duplicate", route=name)
+            raise Invalid("voice_route_name_duplicate", catalog=PLUGIN_DIR, route=name)
         routes[name] = route
     write_text_atomic(path, json.dumps(routes, indent=2, ensure_ascii=False) + "\n")
 

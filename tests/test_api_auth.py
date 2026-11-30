@@ -117,5 +117,6 @@ class TestCallerNameIsMandatory:
         ("/api/agent/trigger", {"message": "y", "token": "z"}),
         ("/api/audio/announce", {"room": "r", "text": "y"}),
     ])
-    def test_missing_sender_is_422(self, client, path, body):
+    def test_missing_sender_is_422(self, client, channels_on, path, body):
+        channels_on("freeecho2")    # announce is the Echo channel's: while it is off, its switch answers first (409)
         assert client.post(path, json=body).status_code == 422

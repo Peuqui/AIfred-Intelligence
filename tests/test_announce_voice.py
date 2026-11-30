@@ -15,11 +15,11 @@ from fake_tts_service import FakeTTSService, audio_frame, catalog_row, install_f
 from starlette.testclient import TestClient
 
 from aifred.lib import message_processor, plugin_registry, session_storage, session_trash, speech_synthesis
-from aifred.lib.api import announce
 from aifred.lib.api.app import api_app
 from aifred.lib.envelope import OutboundMessage
 from aifred.lib.agent_config import agent_display_name
 from aifred.lib.tts_voices import ANNOUNCE_VOICE, Sender
+from aifred.plugins.channels.freeecho2_channel import announce_api
 
 TOKEN = "test-announce-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -40,7 +40,7 @@ class _SpeakingChannel:
 def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, channels_on: Callable[..., None]) -> tuple[TestClient, FakeTTSService, dict]:
     channels_on("freeecho2")
     monkeypatch.setenv("ANNOUNCE_API_TOKEN", TOKEN)
-    monkeypatch.setattr(announce, "resolve_announce_targets", lambda channel, target: ["buero"])
+    monkeypatch.setattr(announce_api, "announce_rooms", lambda target: ["buero"])
     monkeypatch.setattr(session_storage, "SESSION_DIR", tmp_path)
     monkeypatch.setattr(session_trash, "TRASH_DIR", tmp_path / "trash")
     session_storage._session_meta_cache.clear()

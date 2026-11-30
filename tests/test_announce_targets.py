@@ -1,95 +1,127 @@
 """Tests for sink-target resolution (groups / broadcast / single room).
 
-resolve_announce_targets expands a sink target into concrete recipients —
-freeecho2 supports "*" (all connected rooms) and "@group" (configured rooms);
-every other channel resolves to a single recipient. Broadcast/group knowledge
-stays server-side so the firmware stays room-only."""
+resolve_announce_targets expands a sink target into concrete recipients: a channel that speaks in rooms names its
+rooms itself (``BaseChannel.announce_rooms``; the FreeEcho.2 plugin: "*" for all connected rooms, "@group" for
+configured rooms); every other channel resolves to a single recipient. Broadcast/group knowledge stays server-side
+so the firmware stays room-only."""
 
 from __future__ import annotations
 
+import pytest
+
 import aifred.lib.message_processor as mp
+from aifred.lib import plugin_registry
+from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel_instance
+from aifred.plugins.channels.freeecho2_channel import _shared as shared
 
 
-def _set_devices(monkeypatch, rooms):
-    import aifred.plugins.channels.freeecho2_channel as fe
-    monkeypatch.setattr(fe, "_devices", {r: object() for r in rooms})
+def _set_devices(monkeypatch: pytest.MonkeyPatch, rooms: list[str]) -> None:
+    monkeypatch.setattr(shared, "_devices", {r: object() for r in rooms})
+
+
+class _RoomChannel:
+    """A channel that speaks in rooms, as the core sees it: the flag and the rooms it names."""
+
+    speaks_in_rooms = True
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    def announce_rooms(self, target: str) -> list[str]:
+        self.asked.append(target)
+        return ["halle"] if target == "@unten" else []
+
+
+class TestCoreAsksTheChannel:
+    def test_a_room_channel_names_its_rooms_itself(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        channel = _RoomChannel()
+        monkeypatch.setattr(plugin_registry, "get_channel", lambda name: channel if name == "rooms" else None)
+        assert mp.announces_in_rooms("rooms") is True
+        assert mp.resolve_announce_targets("rooms", "@unten") == ["halle"]
+        assert channel.asked == ["@unten"]
+
+    def test_a_missing_channel_does_not_speak_in_rooms(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(plugin_registry, "get_channel", lambda name: None)
+        assert mp.announces_in_rooms("rooms") is False
+
+    def test_the_echo_channel_reports_that_it_speaks_in_rooms(self) -> None:
+        assert mp.announces_in_rooms("freeecho2") is True
+        assert mp.announces_in_rooms("telegram") is False
 
 
 class TestFreeEcho2Targets:
-    def test_broadcast_all_connected_rooms(self, monkeypatch):
+    def test_broadcast_all_connected_rooms(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _set_devices(monkeypatch, ["wohnzimmer", "kueche"])
-        out = mp.resolve_announce_targets("freeecho2", "*")
+        out = FreeEchoChannel_instance.announce_rooms("*")
         assert set(out) == {"wohnzimmer", "kueche"}
 
-    def test_broadcast_empty_when_none_connected(self, monkeypatch):
+    def test_broadcast_empty_when_none_connected(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _set_devices(monkeypatch, [])
-        assert mp.resolve_announce_targets("freeecho2", "*") == []
+        assert FreeEchoChannel_instance.announce_rooms("*") == []
 
-    def test_group_resolves_to_connected_rooms(self, monkeypatch):
+    def test_group_resolves_to_connected_rooms(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _set_devices(monkeypatch, ["wohnzimmer", "kueche"])
-        monkeypatch.setattr(
-            mp, "_freeecho2_groups",
-            lambda: {"erdgeschoss": ["wohnzimmer", "kueche"]},
-        )
-        out = mp.resolve_announce_targets("freeecho2", "@erdgeschoss")
+        monkeypatch.setattr(shared, "room_groups", lambda: {"erdgeschoss": ["wohnzimmer", "kueche"]})
+        out = FreeEchoChannel_instance.announce_rooms("@erdgeschoss")
         assert out == ["wohnzimmer", "kueche"]
 
-    def test_group_filters_out_disconnected(self, monkeypatch):
+    def test_group_filters_out_disconnected(self, monkeypatch: pytest.MonkeyPatch) -> None:
         # Group lists kueche but only wohnzimmer is connected → only wohnzimmer.
         _set_devices(monkeypatch, ["wohnzimmer"])
-        monkeypatch.setattr(
-            mp, "_freeecho2_groups",
-            lambda: {"erdgeschoss": ["wohnzimmer", "kueche"]},
-        )
-        assert mp.resolve_announce_targets("freeecho2", "@erdgeschoss") == ["wohnzimmer"]
+        monkeypatch.setattr(shared, "room_groups", lambda: {"erdgeschoss": ["wohnzimmer", "kueche"]})
+        assert FreeEchoChannel_instance.announce_rooms("@erdgeschoss") == ["wohnzimmer"]
 
-    def test_unknown_group_is_empty(self, monkeypatch):
+    def test_unknown_group_is_empty(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _set_devices(monkeypatch, ["wohnzimmer"])
-        monkeypatch.setattr(mp, "_freeecho2_groups", dict)
-        assert mp.resolve_announce_targets("freeecho2", "@nope") == []
+        monkeypatch.setattr(shared, "room_groups", dict)
+        assert FreeEchoChannel_instance.announce_rooms("@nope") == []
 
-    def test_connected_room_returned(self, monkeypatch):
+    def test_connected_room_returned(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _set_devices(monkeypatch, ["Puck-2"])
-        assert mp.resolve_announce_targets("freeecho2", "Puck-2") == ["Puck-2"]
+        assert FreeEchoChannel_instance.announce_rooms("Puck-2") == ["Puck-2"]
 
-    def test_unknown_room_is_empty_not_false_success(self, monkeypatch):
+    def test_unknown_room_is_empty_not_false_success(self, monkeypatch: pytest.MonkeyPatch) -> None:
         # The LLM hallucinated "wohnzimmer"; only Puck-2 is connected → [].
         _set_devices(monkeypatch, ["Puck-2"])
-        assert mp.resolve_announce_targets("freeecho2", "wohnzimmer") == []
+        assert FreeEchoChannel_instance.announce_rooms("wohnzimmer") == []
 
-    def test_strips_channel_prefix(self, monkeypatch):
+    def test_strips_channel_prefix(self, monkeypatch: pytest.MonkeyPatch) -> None:
         # LLM passed "freeecho2:Puck-2" → prefix stripped, room is connected.
         _set_devices(monkeypatch, ["Puck-2"])
-        assert mp.resolve_announce_targets("freeecho2", "freeecho2:Puck-2") == ["Puck-2"]
+        assert FreeEchoChannel_instance.announce_rooms("freeecho2:Puck-2") == ["Puck-2"]
 
-    def test_empty_target_is_broadcast(self, monkeypatch):
+    def test_empty_target_is_broadcast(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _set_devices(monkeypatch, ["Puck-2", "kueche"])
-        assert set(mp.resolve_announce_targets("freeecho2", "")) == {"Puck-2", "kueche"}
+        assert set(FreeEchoChannel_instance.announce_rooms("")) == {"Puck-2", "kueche"}
+
+    def test_the_core_reaches_the_plugins_rooms(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _set_devices(monkeypatch, ["Puck-2"])
+        assert mp.resolve_announce_targets("freeecho2", "*") == ["Puck-2"]
 
 
 class TestOtherChannelTargets:
-    def test_single_resolved_recipient(self, monkeypatch):
+    def test_single_resolved_recipient(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(mp, "_resolve_channel_recipient",
                             lambda ch, r: "chat-42")
         assert mp.resolve_announce_targets("telegram", "") == ["chat-42"]
 
-    def test_empty_when_unresolvable(self, monkeypatch):
+    def test_empty_when_unresolvable(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(mp, "_resolve_channel_recipient", lambda ch, r: "")
         assert mp.resolve_announce_targets("telegram", "") == []
 
 
 class TestGroupsLoader:
-    def test_missing_file_no_groups(self, monkeypatch, tmp_path):
+    def test_missing_file_no_groups(self, monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
         import aifred.lib.config as cfg
         monkeypatch.setattr(cfg, "DATA_DIR", tmp_path)
-        assert mp._freeecho2_groups() == {}
+        assert shared.room_groups() == {}
 
-    def test_parses_groups_and_skips_non_lists(self, monkeypatch, tmp_path):
+    def test_parses_groups_and_skips_non_lists(self, monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
         import aifred.lib.config as cfg
         monkeypatch.setattr(cfg, "DATA_DIR", tmp_path)
         (tmp_path / "freeecho2_groups.json").write_text(
             '{"eg": ["wohnzimmer", "kueche"], "bad": "not-a-list"}',
             encoding="utf-8",
         )
-        groups = mp._freeecho2_groups()
+        groups = shared.room_groups()
         assert groups == {"eg": ["wohnzimmer", "kueche"]}

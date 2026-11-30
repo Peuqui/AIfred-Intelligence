@@ -19,6 +19,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
     from pathlib import Path
 
+    from fastapi import APIRouter
+
     from ..lib.envelope import InboundMessage, OutboundMessage
     from ..lib.function_calling import Tool
     from ..lib.logging_utils import LogCategory
@@ -301,8 +303,8 @@ class PluginContext:
     source: str = "browser"  # Origin: browser/email/discord/cron/webhook
     trust: str = "external"  # Owner verdict of the sender (security.resolve_trust_label)
     llm_history: list = field(default_factory=list)  # Conversation history for tools
-    # Channel-spezifische Metadaten (z.B. {"room": "wohnzimmer"} für freeecho2,
-    # {"chat_id": 123} für telegram). Wird vom Channel-Plugin beim Tool-Build
+    # Channel-spezifische Metadaten (z.B. {"room": "wohnzimmer"} für einen Kanal, der in Räumen spricht,
+    # {"chat_id": 123} für einen Chat-Kanal). Wird vom Channel-Plugin beim Tool-Build
     # befüllt und z.B. von audio_player für Auto-Target-Routing genutzt.
     metadata: dict = field(default_factory=dict)
 
@@ -328,6 +330,11 @@ class ToolPlugin(Protocol):
     switch); a plugin without background work omits the method. **Optional** ``on_switched_off()`` (async, called
     while the plugin is still loaded) and ``on_switched_on()``: what the plugin has to do at the switch itself,
     e.g. stop what runs for the moment or let missed appointments lapse.
+
+    **Optional** ``api_router: fastapi.APIRouter``: the HTTP endpoints only this plugin serves (paths under ``/api``).
+    The core mounts it whether the plugin is on or off, behind the check of its switch: while off, every endpoint
+    answers 409 (``api/app.mount_plugin_routers``). Import the module that defines the routes inside the property,
+    not at the plugin's import: that module imports the API package, whose import mounts the routers.
 
     **Optional class attribute** ``oauth_provider: str = "<provider_name>"``
     (e.g. ``"google"``) — when set on the plugin instance, the plugin manager
@@ -448,7 +455,7 @@ class StatusColumn:
 
 @dataclass(frozen=True)
 class StatusTable:
-    """A read-only list in the plugin's settings form: what the plugin knows only at run time (the pucks connected
+    """A read-only list in the plugin's settings form: what the plugin knows only at run time (the devices connected
     right now). The plugin lists it in its ``status_tables``; ``label_key`` heads it, ``<label_key>_hint`` explains it
     and ``<label_key>_empty`` is the text for no rows (visible text, not a tooltip). A cell is a string, or a bool
     (shown as yes or no)."""
@@ -459,18 +466,33 @@ class StatusTable:
     rows: Callable[[], list[StatusRow]]
 
 
+@dataclass(frozen=True)
+class SideChannel:
+    """A chat a channel plugin keeps under a channel name of its own that is no channel of its own (no listener, no
+    replies; e.g. one chat for the messages between all rooms). The plugin lists it in its ``side_channels``; the
+    session list and the bubbles show it with ``emoji`` and the text of ``label_key`` (plugin's own i18n.json)."""
+
+    name: str
+    emoji: str
+    label_key: str
+
+
 class BaseChannel(ABC):
     """Abstract base class for all message channel plugins."""
 
-    # True: wer über diesen Kanal spricht, ist immer der eingetragene User (Echo-Puck,
+    # True: wer über diesen Kanal spricht, ist immer der eingetragene User (ein Sprachgerät im Haus,
     # solange es keine Sprecher-Erkennung gibt). False: nur ein Treffer in
     # user_mapping.json macht eine Nachricht zur User-Nachricht.
     speaker_is_user: bool = False
 
     # True: der Kanal zeigt Markdown an oder setzt es um (Browser-artig: Tabellen, Überschriften); der
     # Prompt bekommt dann die Formatregeln (shared/formatting). False: die Antwort wird gesprochen
-    # (Echo-Puck) oder als reiner Text gezeigt (Telegram), Formatregeln wären dort falsch.
+    # (Sprachgerät) oder als reiner Text gezeigt (Telegram), Formatregeln wären dort falsch.
     markdown_output: bool = True
+
+    # True: eine Ansage auf diesem Kanal wird in Räumen gesprochen (``announce_rooms`` nennt sie), nicht an jemanden
+    # geschickt; Horarium und Meldungen gehen dann über ``message_processor.announce_into_rooms``.
+    speaks_in_rooms: bool = False
 
     # ── Plugin Settings (settings.json in plugin directory) ────
 
@@ -576,9 +598,28 @@ class BaseChannel(ABC):
         """If True, an allowlist row is shown in the UI.
 
         Override to return False for channels that don't need sender
-        filtering (e.g. FreeEcho.2 — local hardware, no external senders).
+        filtering (e.g. local hardware, no external senders).
         """
         return True
+
+    @property
+    def api_router(self) -> APIRouter | None:
+        """The HTTP endpoints only this channel serves (paths under ``/api``), None for none. The core mounts them
+        behind the channel's main switch: while it is off, every endpoint answers 409 (``api/app.mount_plugin_routers``).
+        Import the module that defines the routes inside the property, not at the plugin's import: that module imports
+        the API package, whose import mounts the routers."""
+        return None
+
+    def announce_rooms(self, target: str) -> list[str]:
+        """For a channel that ``speaks_in_rooms``: the rooms an announcement to ``target`` is spoken in right now (the
+        channel knows its rooms, its groups and its word for all of them); empty when it reaches none. A channel
+        that speaks in rooms must name them; any other is never asked."""
+        raise NotImplementedError(f"channel {self.name} speaks in rooms but names none")
+
+    @property
+    def side_channels(self) -> list[SideChannel]:
+        """The chats this plugin keeps under channel names of their own (``SideChannel``). Default: none."""
+        return []
 
     def build_reply_metadata(self, message: InboundMessage) -> dict:
         return {}

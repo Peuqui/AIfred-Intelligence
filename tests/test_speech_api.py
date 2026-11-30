@@ -176,9 +176,8 @@ def test_the_narrator_reads_with_a_voice_its_engine_offers(world: tuple[TestClie
 
 
 def test_announcements_speak_in_aifreds_voice_until_one_of_their_own_is_set(
-    world: tuple[TestClient, _Service, Path], channels_on: Callable[..., None],
+    world: tuple[TestClient, _Service, Path],
 ) -> None:
-    channels_on("freeecho2")
     client, _service, file = world
     default = client.get("/speech/announce/xtts").json()
     assert (default["own"], default["voice"], default["speed"]) == (False, "Bettina", "1.1x")   # AIfred's voice there
@@ -192,19 +191,20 @@ def test_announcements_speak_in_aifreds_voice_until_one_of_their_own_is_set(
 
 
 def test_an_announcement_voice_must_be_one_the_engine_offers_with_a_known_speed_and_pitch(
-    world: tuple[TestClient, _Service, Path], channels_on: Callable[..., None],
+    world: tuple[TestClient, _Service, Path],
 ) -> None:
-    channels_on("freeecho2")
     client, _service, file = world
     assert client.put("/speech/announce/xtts", json={"voice": "Nemo", "speed": "1.0x", "pitch": "1.0"}).status_code == 422
     assert client.put("/speech/announce/xtts", json={"voice": "Anton", "speed": "3x", "pitch": "1.0"}).status_code == 422
     assert "announce-voice" not in _saved(file)["tts_agent_voices_per_engine"]["xtts"]
 
 
-def test_the_announcement_voice_is_refused_while_the_echo_channel_is_off(
+def test_the_announcement_voice_is_there_with_every_channel_off(
     world: tuple[TestClient, _Service, Path], channels_on: Callable[..., None],
 ) -> None:
+    """The voice of announcements is the core's (every speaking channel, alerts and messages from outside use it):
+    no channel's switch takes it away."""
     channels_on()
     client, _service, _file = world
-    assert client.get("/speech/announce/xtts").status_code == 409
-    assert client.put("/speech/announce/xtts", json={"voice": "Anton", "speed": "1.0x", "pitch": "1.0"}).status_code == 409
+    assert client.get("/speech/announce/xtts").status_code == 200
+    assert client.put("/speech/announce/xtts", json={"voice": "Anton", "speed": "1.0x", "pitch": "1.0"}).status_code == 200

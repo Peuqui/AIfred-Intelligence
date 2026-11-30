@@ -27,7 +27,7 @@ class TranslationManager:
     _translations: dict[str, dict[str, str]] = _load_translations()
 
     @staticmethod
-    def _resolve_lang(lang: str | None) -> str:
+    def resolve_lang(lang: str | None) -> str:
         """Normalize a language argument to a key of ``_translations``."""
         if lang is None:
             lang = get_language()
@@ -50,7 +50,7 @@ class TranslationManager:
         Returns:
             Translated string
         """
-        lang = TranslationManager._resolve_lang(lang)
+        lang = TranslationManager.resolve_lang(lang)
         translation = TranslationManager._translations[lang]
 
         if key in translation:
