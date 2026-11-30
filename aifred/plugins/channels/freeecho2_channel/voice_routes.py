@@ -58,6 +58,13 @@ def load_voice_routes(path: Path = ROUTES_FILE) -> dict[str, dict[str, Any]]:
     return routes
 
 
+def voice_route_label(route_name: str) -> str:
+    """Der lesbare Name des Dienstes einer Weiche (Spalte „Dienst“): so heißt sie überall, wo der Nutzer sie
+    sieht (Chat-Titel, Absender, Betreff); ``route_name`` bleibt der Schlüssel (der Agentenname am Puck)."""
+    label: str = load_voice_routes()[route_name]["label"]
+    return label
+
+
 def save_voice_routes(rows: list[dict[str, Any]], path: Path = ROUTES_FILE) -> None:
     """Die Tabelle der Oberfläche (eine Zeile je Weiche: ``name`` plus die Felder der Weiche) prüfen und als
     Routendatei schreiben, atomar: ``load_voice_routes`` liest sie danach so, wie sie hier steht."""

@@ -708,8 +708,8 @@ def open_routed_session(
     title (no LLM turn happens in it); the title is written here once, a later change of the label does not touch it."""
     title = ""
     if voice_route is not None:
-        from ..plugins.channels.freeecho2_channel.voice_routes import load_voice_routes
-        title = f"{channel_display_label(channel)} {channel_id} · {load_voice_routes()[voice_route]['label']}"
+        from ..plugins.channels.freeecho2_channel.voice_routes import voice_route_label
+        title = f"{channel_display_label(channel)} {channel_id} · {voice_route_label(voice_route)}"
     # Tag with the origin channel so the session's provenance stays
     # visible. Same contract as process_inbound: the browser's auto-load
     # picks up a fresh alert when it is the most recent session — that is
@@ -745,16 +745,19 @@ def record_routed_voice_turn(
     """
     from datetime import datetime
 
+    from ..plugins.channels.freeecho2_channel.voice_routes import voice_route_label
     from .message_builder import stamp_user_turn, user_turn_stamp
     from .prompt_loader import load_prompt
     from .security import resolve_trust_label, wrap_external_message
     from .session_storage import load_session, session_rmw_lock
 
     session_id = session_for_channel(channel, channel_id, voice_route=route_name)
-    # "[channel] sender — → route": the subject carries where the words went
+    # Shown by the readable name of its service, not by the route's key (the agent name on the puck).
+    label = voice_route_label(route_name)
+    # "[channel] sender — → service": the subject carries where the words went
     message = InboundMessage(
         channel=channel, channel_id=channel_id, sender=sender, text=text,
-        timestamp=datetime.now(), metadata={**metadata, "subject": f"→ {route_name}"},
+        timestamp=datetime.now(), metadata={**metadata, "subject": f"→ {label}"},
     )
     save_inbound_to_session(
         session_id, message, message_from_user(channel, channel_id, sender),
@@ -763,7 +766,7 @@ def record_routed_voice_turn(
     trust = resolve_trust_label(channel, sender, message.metadata)
     wrapped = wrap_external_message(
         load_prompt("shared/channel_header_routed", channel_label=channel_display_label(channel), sender=sender,
-                    route_name=route_name).strip() + f"\n\n{text}",
+                    route_name=label).strip() + f"\n\n{text}",
         sender, channel, trust,
     )
     with session_rmw_lock:
@@ -777,7 +780,7 @@ def record_routed_voice_turn(
             session_id, list(data.get("chat_history", [])),
             llm_history=llm_history, owner=MESSAGE_HUB_OWNER,
         )
-    record_autonomous_turn(channel, channel_id, route_name, outcome, voice_route=route_name)
+    record_autonomous_turn(channel, channel_id, label, outcome, voice_route=route_name)
     return session_id
 
 

@@ -319,10 +319,11 @@ def test_the_routed_exchange_lands_in_chat_and_llm_history(session_store):
     chat = session_store["chat_history"]
     # chat: who said it (user via the puck), where it went, then what came back
     assert chat[0]["role"] == "user"
-    assert "Buero-Puck-2" in chat[0]["content"] and "→ orc" in chat[0]["content"]
+    # Shown by the service's readable name (the label), not by the route key "orc".
+    assert "Buero-Puck-2" in chat[0]["content"] and "→ Agent-Orc" in chat[0]["content"]
     assert "Whisper, committe bitte" in chat[0]["content"]
     assert chat[1]["role"] == "assistant" and chat[1]["content"] == "asked (Whisper)"
-    assert "orc" in chat[1]["agent_display_name"]
+    assert "Agent-Orc" in chat[1]["agent_display_name"]
 
     llm = session_store["llm_history"]
     assert llm[0]["role"] == "user"
