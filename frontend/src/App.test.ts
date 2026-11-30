@@ -42,11 +42,14 @@ test("the chat list's buttons change its size, and the reset takes it back", asy
   const wrapper = await openedMenu();
   const [smaller, larger] = wrapper.findAll(".size").filter((row) => row.text().includes("size_session_list"))[0]!.findAll("button");
   if (!smaller || !larger) throw new Error("the size's buttons are missing");
-  await smaller.trigger("click");
   expect(sessionListZoom.value).toBe(90);
+  await smaller.trigger("click");
+  await smaller.trigger("click");
+  expect(sessionListZoom.value).toBe(70);
+  // At its smallest the button is greyed: no further step.
+  expect(smaller.attributes("disabled")).toBeDefined();
   await larger.trigger("click");
-  await larger.trigger("click");
-  expect(sessionListZoom.value).toBe(110);
+  expect(sessionListZoom.value).toBe(80);
   await wrapper.find("button.reset").trigger("click");
-  expect(sessionListZoom.value).toBe(100);
+  expect(sessionListZoom.value).toBe(90);
 });

@@ -27,7 +27,13 @@ const isBoolean = (value: unknown): value is boolean => typeof value === "boolea
 
 // A size in percent, in steps between the bounds (as the Reflex page had it for the chat: 80 to 200, by 10).
 export const ZOOM = { min: 80, max: 200, step: 10, default: 100 } as const;
-const isZoom = (value: unknown): value is number => typeof value === "number" && value >= ZOOM.min && value <= ZOOM.max;
+// The list of saved chats reads well a step smaller and may go two steps further down: its titles are long, and
+// smaller text shows more of them in the same width (Peuqui 30.11.2026).
+export const SESSION_LIST_ZOOM = { ...ZOOM, min: 70, default: 90 } as const;
+type ZoomBounds = { min: number; max: number; step: number; default: number };
+const isZoomWithin = (bounds: ZoomBounds) => (value: unknown): value is number =>
+  typeof value === "number" && value >= bounds.min && value <= bounds.max;
+const isZoom = isZoomWithin(ZOOM);
 
 export const enterSends = stored("aifred-enter-sends", true, isBoolean);
 // A narrow screen as the interface's CSS counts it (@media (max-width: 760px)): some defaults differ on a phone.
@@ -46,7 +52,7 @@ export const documentsSplit = stored("aifred-documents-split", SPLIT.default, is
 export const chatZoom = stored("aifred-chat-zoom", ZOOM.default, isZoom);
 export const uiZoom = stored("aifred-ui-zoom", ZOOM.default, isZoom);
 export const consoleZoom = stored("aifred-console-zoom", ZOOM.default, isZoom);
-export const sessionListZoom = stored("aifred-session-list-zoom", ZOOM.default, isZoom);
+export const sessionListZoom = stored("aifred-session-list-zoom", SESSION_LIST_ZOOM.default, isZoomWithin(SESSION_LIST_ZOOM));
 
 // The heights the user dragged with the grips under the chat, the input field and the console (px in the box's own
 // units); none = the default height.
@@ -57,14 +63,21 @@ export const consoleHeight = stored<number | null>("aifred-console-height", null
 
 const zooms = { chat: chatZoom, ui: uiZoom, console: consoleZoom, sessionList: sessionListZoom };
 export type ZoomName = keyof typeof zooms;
+const BOUNDS: Record<ZoomName, ZoomBounds> = { chat: ZOOM, ui: ZOOM, console: ZOOM, sessionList: SESSION_LIST_ZOOM };
+
+/** The bounds and the default of one size (the buttons are greyed at its ends). */
+export function zoomBounds(name: ZoomName): ZoomBounds {
+  return BOUNDS[name];
+}
 
 /** Every size of this device back to the default (the chat's, the interface's, the console's, the list of chats', and the dragged heights). */
 export function resetZooms(): void {
-  for (const zoom of Object.values(zooms)) zoom.value = ZOOM.default;
+  for (const [name, zoom] of Object.entries(zooms)) zoom.value = BOUNDS[name as ZoomName].default;
   for (const height of [chatHeight, inputHeight, consoleHeight]) height.value = null;
 }
 
 export function zoomBy(name: ZoomName, steps: number): void {
   const zoom = zooms[name];
-  zoom.value = Math.min(ZOOM.max, Math.max(ZOOM.min, zoom.value + steps * ZOOM.step));
+  const bounds = BOUNDS[name];
+  zoom.value = Math.min(bounds.max, Math.max(bounds.min, zoom.value + steps * bounds.step));
 }

@@ -17,7 +17,7 @@ import { useAuth } from "./stores/auth";
 import { useChat } from "./stores/chat";
 import { usePlugins } from "./stores/plugins";
 import { useSettings } from "./stores/settings";
-import { ZOOM, type ZoomName, chatZoom, consoleZoom, pinQuestion, resetZooms, sessionListZoom, uiZoom, zoomBy } from "./lib/devicePrefs";
+import { type ZoomName, chatZoom, consoleZoom, pinQuestion, resetZooms, sessionListZoom, uiZoom, zoomBounds, zoomBy } from "./lib/devicePrefs";
 import { useSessionsColumn } from "./lib/sessionsColumn";
 import hatIcon from "../../assets/AIfred-Zylinder.png";
 
@@ -130,8 +130,8 @@ onMounted(async () => {
           <span>{{ t("display_sizes") }}</span>
           <div v-for="size in sizes" :key="size.name" class="size">
             <span>{{ t(size.label) }}</span>
-            <button :disabled="size.value <= ZOOM.min" :title="t('chat_font_smaller')" @click="zoomBy(size.name, -1)">−</button>
-            <button :disabled="size.value >= ZOOM.max" :title="t('chat_font_larger')" @click="zoomBy(size.name, 1)">+</button>
+            <button :disabled="size.value <= zoomBounds(size.name).min" :title="t('chat_font_smaller')" @click="zoomBy(size.name, -1)">−</button>
+            <button :disabled="size.value >= zoomBounds(size.name).max" :title="t('chat_font_larger')" @click="zoomBy(size.name, 1)">+</button>
           </div>
           <button class="reset" @click="resetZooms">{{ t("display_sizes_reset") }}</button>
           <!-- Also of this device: a phone starts with it off. -->
