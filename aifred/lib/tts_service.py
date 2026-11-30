@@ -42,8 +42,8 @@ from .config import (
 )
 from .i18n import TranslationManager, t
 from .settings import persisted_settings
+from .speech_splitting.vocabulary import SPEECH_UNITS, Unit, is_unit
 from .tts_client import (
-    SPEECH_UNITS,
     EngineInfo,
     EngineRef,
     ReadingAborted,
@@ -276,12 +276,14 @@ def check_stored_settings(settings: Mapping[str, Any]) -> None:
         seen.add(pair)
 
 
-def chosen_unit(engine_key: str) -> str | None:
+def chosen_unit(engine_key: str) -> Unit | None:
     """The unit the user chose for the engine (settings.json), ``None`` = no choice."""
     chosen = persisted_settings().get("tts_toggles_per_engine", {}).get(engine_key, {}).get("unit")
-    if chosen is not None and chosen not in SPEECH_UNITS:
+    if chosen is None:
+        return None
+    if not is_unit(chosen):
         raise ValueError(f"speech unit of {engine_key!r} must be one of {SPEECH_UNITS}, got {chosen!r}")
-    return str(chosen) if chosen is not None else None
+    return chosen
 
 
 def stored_entries() -> list[ListEntry]:
@@ -366,7 +368,7 @@ def _active_stored_engines() -> list[str]:
     return [str(raw["engine"]) for raw in stored_list() if raw["enabled"]]
 
 
-def browser_entry_unit() -> str | None:
+def browser_entry_unit() -> Unit | None:
     """Unit the browser entry reads in (the user's choice, else the default of the browser engine);
     ``None`` if the browser entry is not switched on in AIfred's list. Settings only, because it
     must be known when the service is down: then the browser speaks."""

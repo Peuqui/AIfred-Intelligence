@@ -14,7 +14,8 @@ from typing import Any
 
 from .i18n import t
 from .settings import persisted_settings, update_settings
-from .tts_client import SPEECH_UNITS, TTSSuiteError
+from .speech_splitting.vocabulary import SPEECH_UNITS
+from .tts_client import TTSSuiteError
 from .user_error import Invalid
 
 # ── The list ─────────────────────────────────────────────────────────────

@@ -173,7 +173,7 @@ async def speech_unit(engine: str, change: UnitChange) -> SpeechList:
 async def speech_choices() -> SpeechChoices:
     from ..config import TTS_LANGUAGE_OPTIONS, TTS_PITCH_CHOICES, TTS_SPEED_CHOICES
     from ..i18n import t
-    from ..tts_client import SPEECH_UNITS
+    from ..speech_splitting.vocabulary import SPEECH_UNITS
     from ..tts_service import engine_label, unreachable_text, usable_engine_keys
 
     lang = _lang()

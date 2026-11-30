@@ -31,14 +31,14 @@ from typing import Any
 from .agent_config import load_agents
 from .audio_processing import (
     clean_text_for_tts,
-    extract_complete_paragraphs,
-    extract_complete_sentences,
     reset_content_hint_flags,
     store_tts_audio,
 )
 from .config import BROWSER_PARAGRAPH_PAUSE_MS, TTS_BROWSER_ENGINE_KEY
 from .i18n import t
 from .logging_utils import log_message
+from .speech_splitting import CutUnit, UnitCutter
+from .speech_splitting.vocabulary import Unit
 from .tts_client import (
     ReadingAborted,
     TextStream,
@@ -57,31 +57,6 @@ from .tts_service import (
 )
 from .tts_text_filter import UiOnlyContentStream
 from .tts_voices import configured_voice, voices_for
-
-
-class BrowserSentences:
-    """Cuts the (filtered) text for the browser's own voice: by sentence or paragraph as the browser
-    entry's unit says, ``whole`` = one utterance at the end. The service does not do this for the
-    browser, so this is the one place that does."""
-
-    def __init__(self, unit: str, emit: Callable[[str], None]) -> None:
-        self._unit = unit
-        self._emit = emit
-        self._buffer = ""
-
-    def feed(self, text: str) -> None:
-        self._buffer += text
-        if self._unit == "whole":
-            return
-        extract = extract_complete_paragraphs if self._unit == "paragraph" else extract_complete_sentences
-        complete, self._buffer = extract(self._buffer)
-        for piece in complete:
-            self._emit(piece)
-
-    def finish(self) -> None:
-        rest, self._buffer = self._buffer.strip(), ""
-        if rest:
-            self._emit(rest)
 
 
 class BrowserReading:
@@ -259,25 +234,28 @@ class BrowserReading:
 
     # ---- through the browser's own voice ----
 
-    async def _read_with_browser(self, unit: str) -> None:
+    async def _read_with_browser(self, unit: Unit) -> None:
         reset_content_hint_flags()
         voice, speed, pitch = configured_voice(TTS_BROWSER_ENGINE_KEY, self.agent)
 
-        def speak(sentence: str) -> None:
-            text = clean_text_for_tts(sentence, self.language)
-            if text and text.strip():
-                utterance = {"text": text, "language": self.language, "voice": voice, "rate": speed, "pitch": pitch}
-                self.browser_speech.append(utterance)
-                self._playlist("tts_speak", utterance=utterance)
+        def speak(units: list[CutUnit]) -> None:
+            for cut in units:
+                text = clean_text_for_tts(cut.text, self.language)
+                if text and text.strip():
+                    utterance = {"text": text, "language": self.language, "voice": voice, "rate": speed, "pitch": pitch}
+                    self.browser_speech.append(utterance)
+                    self._playlist("tts_speak", utterance=utterance)
 
-        sentences = BrowserSentences(unit, speak)
-        sentences.feed("".join(self._sent))  # nothing if the service was never asked
+        # The service does not cut the text for the browser's voice, so this is the one place that does: the
+        # same cutter as in the service (the copy of the TTS-Suite's), by the unit of the browser entry.
+        cutter = UnitCutter(unit)
+        speak(cutter.feed("".join(self._sent)))  # nothing if the service was never asked
         while not self._ended:
             piece = await self._outbox.get()
             if piece is None:
                 break
-            sentences.feed(piece)
-        sentences.finish()
+            speak(cutter.feed(piece))
+        speak(cutter.flush())
         if self.browser_speech:
             self.note = browser_note(self._ui_language)
 

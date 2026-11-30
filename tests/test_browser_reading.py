@@ -167,16 +167,83 @@ class TestBrowserEntry:
         async def scenario() -> Page:
             async with served(monkeypatch, tmp_path, fake, stream, ["browser", "xtts"]):
                 page = Page()
-                await read(page, ["Das ist der erste Satz. Das ", "ist der zweite **fette** Satz. Rest"])
+                await read(page, ["Das ist der erste Satz. Das ", "ist der zweite **fette** Satz. Der Rest bleibt"])
                 return page
 
         page = asyncio.run(scenario())
         assert stream.started == {}  # no connection to the service
         assert kinds(page) == ["tts_speak"] * 3 + ["tts_end"]
         spoken = [fields["utterance"] for kind, fields in page.playlist if kind == "tts_speak"]
-        assert [u["text"] for u in spoken] == ["Das ist der erste Satz.", "Das ist der zweite fette Satz.", "Rest"]
+        assert [u["text"] for u in spoken] == [
+            "Das ist der erste Satz.", "Das ist der zweite fette Satz.", "Der Rest bleibt.",
+        ]
         assert spoken[0]["language"] == "de" and spoken[0]["rate"] == 1.0
         assert page.toasts == []
+
+    def test_a_date_with_a_month_is_no_sentence_end(self, monkeypatch, tmp_path, fake):
+        """The browser cuts with the TTS-Suite's cutter, whatever the pieces: "30. November" stays in one unit."""
+        stream = FakeStreamingService()
+
+        async def scenario() -> Page:
+            async with served(monkeypatch, tmp_path, fake, stream, ["browser"]):
+                page = Page()
+                await read(page, ["Es ist der 30. Nov", "ember 2026. Weiter geht es morgen."])
+                return page
+
+        page = asyncio.run(scenario())
+        assert [fields["utterance"]["text"] for kind, fields in page.playlist if kind == "tts_speak"] == [
+            "Es ist der 30. November 2026.", "Weiter geht es morgen.",
+        ]
+
+    def test_a_very_short_closing_sentence_goes_with_its_predecessor(self, monkeypatch, tmp_path, fake):
+        """As in the service: the engines hallucinate on one-word sentences, so a short ending is joined."""
+        stream = FakeStreamingService()
+
+        async def scenario() -> Page:
+            async with served(monkeypatch, tmp_path, fake, stream, ["browser"]):
+                page = Page()
+                await read(page, ["Das ist der erste Satz. Ja."])
+                return page
+
+        page = asyncio.run(scenario())
+        assert [fields["utterance"]["text"] for kind, fields in page.playlist if kind == "tts_speak"] == [
+            "Das ist der erste Satz. Ja.",
+        ]
+
+    def test_the_unit_paragraph_gives_one_utterance_per_paragraph(self, monkeypatch, tmp_path, fake):
+        stream = FakeStreamingService()
+
+        async def scenario() -> Page:
+            async with served(monkeypatch, tmp_path, fake, stream, ["browser"]) as settings:
+                settings["tts_toggles_per_engine"] = {"browser": {"unit": "paragraph"}}
+                page = Page()
+                await read(page, ["Eins hier.\r\n\r\nZwei hier\n\n", "Drei halb"])
+                return page
+
+        page = asyncio.run(scenario())
+        assert [fields["utterance"]["text"] for kind, fields in page.playlist if kind == "tts_speak"] == [
+            "Eins hier.", "Zwei hier", "Drei halb",
+        ]
+
+    def test_a_paragraph_is_spoken_only_when_its_blank_line_has_come(self, monkeypatch, tmp_path, fake):
+        stream = FakeStreamingService()
+
+        async def scenario() -> tuple[list[str], list[str]]:
+            async with served(monkeypatch, tmp_path, fake, stream, ["browser"]) as settings:
+                settings["tts_toggles_per_engine"] = {"browser": {"unit": "paragraph"}}
+                page = Page()
+                reading = page.reading()
+                reading.start()
+                reading.feed("Noch kein Absatzende hier")
+                await asyncio.sleep(0.3)
+                before = kinds(page)
+                reading.finish()
+                await asyncio.wait_for(reading.wait(), timeout=10)
+                return before, kinds(page)
+
+        before, after = asyncio.run(scenario())
+        assert before == []
+        assert after == ["tts_speak", "tts_end"]
 
     def test_the_unit_whole_gives_one_utterance_at_the_end(self, monkeypatch, tmp_path, fake):
         stream = FakeStreamingService()

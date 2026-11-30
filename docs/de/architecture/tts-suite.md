@@ -108,7 +108,10 @@ Wie viel Text auf einmal an die Engine geht, ist **eine Einstellung pro TTS-Engi
   `speech_unit_for(engine_key)` in `tts_service.py`.
 - Der **Dienst** zerlegt den Text nach der Einheit der sprechenden Engine (satzweise mit
   Vorausschau: der erste Satz geht sofort, ab dem zweiten wartet der Dienst auf den nächsten; sehr
-  kurze Stücke gehen mit dem nächsten zusammen); AIfred zerlegt nichts.
+  kurze Stücke gehen mit dem nächsten zusammen); AIfred zerlegt nicht selbst: Die eigene Stimme des
+  Browsers, die auch bei ausgeschaltetem Dienst sprechen muss, schneidet mit einer **erzeugten
+  Kopie** der Satzerkennung der TTS-Suite (`aifred/lib/speech_splitting/`, geschrieben von
+  `scripts/sync_splitting.py` der TTS-Suite, hier nie von Hand geändert), damit beide gleich schneiden.
 - **Browser-Streaming** ist die Einheit des obersten aktiven Eintrags; „Streaming“ heißt jede
   Einheit außer `whole`.
 

@@ -9,6 +9,8 @@ import os
 import platform
 from pathlib import Path
 
+from .speech_splitting.vocabulary import Unit
+
 
 def env_int(name: str, default: int) -> int:
     """A setting that ``.env`` can change without touching the code."""
@@ -1384,7 +1386,7 @@ NARRATE_PARAGRAPH_PAUSE_MS = 0
 # The entry of AIfred's TTS list that stands for the browser's own voice (Web Speech API on the
 # user's device; the service cannot speak with it) and the unit it reads in when the user chose none.
 TTS_BROWSER_ENGINE_KEY = "browser"
-TTS_BROWSER_DEFAULT_UNIT = "sentence"
+TTS_BROWSER_DEFAULT_UNIT: Unit = "sentence"
 # Spoken reply in a browser window: silence between two paragraphs in ms (the service
 # delivers a pause marker at each paragraph border; the page waits that long between two
 # audio files). 0 = no pause, as the browser path always behaved.

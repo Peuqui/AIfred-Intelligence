@@ -231,9 +231,6 @@ def _error_from_response(response: httpx.Response) -> TTSSuiteError:
 # ---- Types of the interface --------------------------------------------------
 
 
-SPEECH_UNITS = ("sentence", "paragraph", "whole")
-
-
 @dataclass(frozen=True)
 class EngineInfo:
     """One row of the service's catalog (``GET /engines``): an engine on this machine
