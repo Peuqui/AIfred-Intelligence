@@ -241,7 +241,7 @@ aber für den Message Hub ist erstmal nur der Hauptnutzer relevant.
 
 ## Sprach-Weichen (FreeEcho.2)
 
-Ein Wake-Wort kann statt zur LLM-Pipeline zu einem externen Dienst führen (z. B. „Hey Orc“ →
+Ein Wake-Wort kann statt zur LLM-Pipeline zu einem externen Dienst führen (z. B. „Hallo Orc“ →
 Agent-Orc). `voice_routes.json` im FreeEcho.2-Plugin (maschinenlokal, Vorlage
 `voice_routes.example.json`) ordnet den Agentennamen aus dem Wake-Frame einem Ziel zu
 (`url`, `token_file`, `timeout_seconds`). Nach der Spracherkennung schickt `_route_voice`
