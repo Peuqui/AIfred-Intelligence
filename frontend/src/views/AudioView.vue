@@ -256,7 +256,7 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
         </tbody>
       </table>
       </div>
-      <p v-if="announceOn && announce" class="hint">{{ t("speech_announce_hint") }}</p>
+      <p v-if="agents.length && announceOn && announce" class="hint">{{ t("speech_announce_hint") }}</p>
     </section>
 
     <section v-if="settings.current">

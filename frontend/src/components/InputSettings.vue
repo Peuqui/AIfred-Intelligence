@@ -9,7 +9,7 @@ import { enterSends } from "../lib/devicePrefs";
 <template>
   <section class="input-settings">
     <h3>{{ t("keyboard_settings") }}</h3>
-    <label :title="t('enter_sends_hint')">
+    <label>
       <input v-model="enterSends" type="checkbox" />
       <CornerDownLeft :size="16" /> {{ t("enter_sends") }}
     </label>

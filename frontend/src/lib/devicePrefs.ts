@@ -61,23 +61,27 @@ export const chatHeight = stored<number | null>("aifred-chat-height", null, isHe
 export const inputHeight = stored<number | null>("aifred-input-height", null, isHeight);
 export const consoleHeight = stored<number | null>("aifred-console-height", null, isHeight);
 
-const zooms = { chat: chatZoom, ui: uiZoom, console: consoleZoom, sessionList: sessionListZoom };
-export type ZoomName = keyof typeof zooms;
-const BOUNDS: Record<ZoomName, ZoomBounds> = { chat: ZOOM, ui: ZOOM, console: ZOOM, sessionList: SESSION_LIST_ZOOM };
+// Each size with the bounds it moves in: the one place that knows which size has which (zoomBy, zoomBounds, resetZooms).
+const sizes = {
+  chat: { zoom: chatZoom, bounds: ZOOM },
+  ui: { zoom: uiZoom, bounds: ZOOM },
+  console: { zoom: consoleZoom, bounds: ZOOM },
+  sessionList: { zoom: sessionListZoom, bounds: SESSION_LIST_ZOOM },
+};
+export type ZoomName = keyof typeof sizes;
 
 /** The bounds and the default of one size (the buttons are greyed at its ends). */
 export function zoomBounds(name: ZoomName): ZoomBounds {
-  return BOUNDS[name];
+  return sizes[name].bounds;
 }
 
 /** Every size of this device back to the default (the chat's, the interface's, the console's, the list of chats', and the dragged heights). */
 export function resetZooms(): void {
-  for (const [name, zoom] of Object.entries(zooms)) zoom.value = BOUNDS[name as ZoomName].default;
+  for (const { zoom, bounds } of Object.values(sizes)) zoom.value = bounds.default;
   for (const height of [chatHeight, inputHeight, consoleHeight]) height.value = null;
 }
 
 export function zoomBy(name: ZoomName, steps: number): void {
-  const zoom = zooms[name];
-  const bounds = BOUNDS[name];
+  const { zoom, bounds } = sizes[name];
   zoom.value = Math.min(bounds.max, Math.max(bounds.min, zoom.value + steps * bounds.step));
 }

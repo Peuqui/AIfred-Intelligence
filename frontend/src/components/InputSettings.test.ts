@@ -18,3 +18,9 @@ test("the section shows Enter sends and no speech setting", () => {
   expect(wrapper.text()).toContain("enter_sends");
   expect(wrapper.text()).not.toContain("dictation");
 });
+
+test("the Shift+Enter hint is visible text, not a tooltip (a phone has no mouse-over)", () => {
+  const wrapper = mount(InputSettings);
+  expect(wrapper.find("label").attributes("title")).toBeUndefined();
+  expect(wrapper.find("p.hint").text()).toContain("enter_sends_hint");
+});

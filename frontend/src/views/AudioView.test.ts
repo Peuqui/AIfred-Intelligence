@@ -128,3 +128,12 @@ test("announcements: choosing a voice saves it with its speed and pitch, the def
   await wrapper.find("tr.announce select").setValue("");
   expect(api).toHaveBeenLastCalledWith("speech/announce/edge", { method: "PUT", body: JSON.stringify({ voice: "", speed: "1.0x", pitch: "1.0" }) });
 });
+
+test("announcements: no explanation of a row that is not shown (no agent rows, so no table)", async () => {
+  api.mockImplementation((path: string) => Promise.resolve(path === "speech/agents?engine=edge" ? [] : answers[path]));
+  usePlugins().overview = overview(false, true);
+  const wrapper = mountPage();
+  await flushPromises();
+  expect(wrapper.find("tr.announce").exists()).toBe(false);
+  expect(wrapper.text()).not.toContain("speech_announce_hint");
+});

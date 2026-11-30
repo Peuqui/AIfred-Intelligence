@@ -158,12 +158,13 @@ async function disconnect(): Promise<void> {
             <input
               v-if="column.is_number"
               v-model.number="row[column.key]"
+              :aria-label="column.label"
               type="number"
               min="0"
               step="any"
               :placeholder="column.placeholder"
             />
-            <input v-else v-model="row[column.key]" type="text" :placeholder="column.placeholder" autocomplete="off" />
+            <input v-else v-model="row[column.key]" :aria-label="column.label" type="text" :placeholder="column.placeholder" autocomplete="off" />
           </label>
           <button class="delete" @click="tableRows[table.key]?.splice(index, 1)">{{ t("plugin_table_delete") }}</button>
         </div>
@@ -225,6 +226,7 @@ button.primary { font-weight: 600; }
 .head-row { align-items: start; }
 .head-row::after { content: ""; }     /* the width of the delete buttons below */
 .cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+/* Shown only where the column heads are not (a phone); the inputs carry their name as aria-label on every width. */
 .cell-label { display: none; }
 .delete { white-space: nowrap; }
 @media (max-width: 640px) {

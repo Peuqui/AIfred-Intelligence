@@ -85,3 +85,8 @@ test("a refused row: the reason shows and the form stays open", async () => {
   expect(wrapper.emitted("saved")).toBeUndefined();
   expect(rowsOf(wrapper)).toHaveLength(1);
 });
+
+test("every input of a table row is named for screen readers, on a wide screen too (the visible label is hidden there)", async () => {
+  const wrapper = await opened();
+  expect(rowsOf(wrapper)[0]!.findAll("input").map((input) => input.attributes("aria-label"))).toEqual(["Name", "Zeitlimit"]);
+});
