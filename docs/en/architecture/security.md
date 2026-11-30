@@ -60,24 +60,27 @@ Every tool declares a tier. The pipeline filters tools by context.
 
 ```python
 TIER_READONLY = 0       # calculator, web_search, epim_search, list/search_documents
-TIER_COMMUNICATE = 1    # email, discord_send, telegram_send
+TIER_COMMUNICATE = 1    # sending a message on a channel
 TIER_WRITE_DATA = 2     # epim_create, epim_update, store_memory, execute_code(_write), write/delete_file
-TIER_WRITE_SYSTEM = 3   # epim_delete, email_manage, chromadb_clear, Drive/Tasks deletes
+TIER_WRITE_SYSTEM = 3   # epim_delete, managing a mailbox, chromadb_clear, Drive/Tasks deletes
 TIER_ADMIN = 4          # Shell, unrestricted code execution (future)
 ```
 
 ### Context Defaults
 
-| Context | Max Tier | Rationale |
-|---------|----------|-----------|
-| Browser | 4 (Admin) | User is present |
-| Email/Discord/Telegram | 1 (Communicate) | External message, untrusted |
-| FreeEcho.2 | 1 (Communicate) | Voice terminal, configurable via Plugin Manager |
-| Scheduler | 0 (Read-only) | Internal cron trigger, per-job override via `metadata["max_tier"]` |
-| Webhook | 0 (Read-only) | Externally triggered |
-| Cron | 1 (Communicate) | **Legacy** — kept for compat only, replaced by `scheduler` |
+| Context | Max Tier | Rationale | Set by |
+|---------|----------|-----------|--------|
+| Browser | 4 (Admin) | User is present | core |
+| Scheduler | 0 (Read-only) | Internal cron trigger, per-job override via `metadata["max_tier"]` | core |
+| Webhook | 0 (Read-only) | Externally triggered | core |
+| E-mail, Discord, Telegram | 1 (Communicate) | External message, untrusted | channel plugin |
+| FreeEcho.2 | 1 (Communicate) | Voice terminal, configurable via Plugin Manager | channel plugin |
+| AI-Connect | 0 (Read-only) | Other assistants: may look things up, not act | channel plugin |
+| any other source | 1 (Communicate) | A channel that reports nothing or has no plugin | core (`TIER_COMMUNICATE`) |
 
-Defined in `security.py: DEFAULT_TIER_BY_SOURCE`.
+The core keeps the tiers of its own sources in `security.py: DEFAULT_TIER_BY_CORE_SOURCE`. Each channel reports its
+own (`BaseChannel.default_tier`); `security.default_tier(source)` asks either. The core names no channel
+(`tests/test_core_names_no_plugin.py`).
 
 ### Owner Elevation & User Override
 
@@ -88,18 +91,23 @@ resolved by `security.py: resolve_tier_for_sender()`. Priority:
    `metadata["max_tier"]` (the job/webhook config is authoritative).
 2. **User override** — configurable per channel via
    `settings.json → channel_security_tiers` (Plugin Manager).
-3. **Channel default** from `DEFAULT_TIER_BY_SOURCE`.
+3. **Channel default** from `default_tier()` (core source or the channel's report).
 
-If the sender is the **owner** (first entry in the channel whitelist, checked
-via `_is_owner()`), the tier is raised to `max(channel_default, OWNER_TIER)`.
+If the sender is the **owner**, the tier is raised to `max(channel_default, OWNER_TIER)`.
 `OWNER_TIER = TIER_WRITE_DATA (2)` — so the owner may create/update data over
 external channels, but not delete system files (no `WRITE_SYSTEM`/`ADMIN`).
+
+Whether the sender is the owner is the channel's decision (`BaseChannel.is_owner(sender, metadata)`, asked by
+`security._is_owner()`); the core knows no channel's check. Telegram and Discord: the user id the service sets
+(`metadata["user_id"]` or `metadata["author_id"]`) equals the first allowlist entry (`first_allowlist_entry`).
+FreeEcho.2: a puck signed in with the token (`AUTHENTICATED_DEVICE_KEY` in the plugin). AI-Connect: never. E-mail:
+see below.
 
 **Email special case (A9):** The From header is trivially forgeable, so owner
 elevation additionally requires the receiving mail provider to have verified
 authenticity: the email channel parses the topmost `Authentication-Results`
 header (SPF/DKIM/DMARC, RFC 8601) into `metadata["auth_results"]`
-(`"pass"`/`"fail"`/`"none"`). Only `"pass"` elevates in `_is_owner()`; mails
+(`"pass"`/`"fail"`/`"none"`). Only `"pass"` elevates in `EmailChannel.is_owner()`; mails
 with `"fail"` are dropped before they reach the pipeline. `"none"` (provider
 without AR headers) is processed normally but never gains owner rights.
 
@@ -268,16 +276,21 @@ Configurable: `config.py: SECURITY_MAX_TOOL_CHAIN_DEPTH`.
 
 Configurable limits per time window (default: 60 seconds):
 
-| Channel | Max Tool Calls/Min |
-|---------|-------------------|
-| Browser | Unlimited |
-| Email | 5 |
-| Discord | 10 |
-| Telegram | 10 |
-| Cron | 20 |
-| Webhook | 3 |
+| Source | Max tool calls per window | Set by |
+|--------|---------------------------|--------|
+| Browser | Unlimited | core |
+| Cron | 20 | core |
+| Webhook | 3 | core |
+| E-mail | 5 | channel plugin |
+| Discord | 10 | channel plugin |
+| Telegram | 10 | channel plugin |
+| AI-Connect | 10 | channel plugin |
+| FreeEcho.2 | Unlimited | channel plugin |
+| any other source | Unlimited | – |
 
-Configurable: `config.py: SECURITY_RATE_LIMITS`.
+The core sources' defaults are in `config.py: SECURITY_RATE_LIMIT_DEFAULTS`, each channel reports its own as
+`BaseChannel.default_rate_limit`. `security.rate_limit(source)` asks either; every number can be overridden in `.env`
+as `SECURITY_RATE_LIMIT_<SOURCE>` (e.g. `SECURITY_RATE_LIMIT_EMAIL=8`).
 
 ---
 

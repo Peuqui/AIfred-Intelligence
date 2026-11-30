@@ -60,24 +60,27 @@ Jedes Tool deklariert einen Tier. Die Pipeline filtert Tools nach Kontext.
 
 ```python
 TIER_READONLY = 0       # calculator, web_search, epim_search, list/search_documents
-TIER_COMMUNICATE = 1    # email, discord_send, telegram_send
+TIER_COMMUNICATE = 1    # sending a message on a channel
 TIER_WRITE_DATA = 2     # epim_create, epim_update, store_memory, execute_code(_write), write/delete_file
-TIER_WRITE_SYSTEM = 3   # epim_delete, email_manage, chromadb_clear, Drive/Tasks deletes
+TIER_WRITE_SYSTEM = 3   # epim_delete, managing a mailbox, chromadb_clear, Drive/Tasks deletes
 TIER_ADMIN = 4          # Shell, unrestricted code execution (Zukunft)
 ```
 
 ### Kontext-Defaults
 
-| Kontext | Max Tier | Begründung |
-|---------|----------|-------------|
-| Browser | 4 (Admin) | User sitzt davor |
-| Email/Discord/Telegram | 1 (Communicate) | Externe Nachricht, untrusted |
-| FreeEcho.2 | 1 (Communicate) | Voice-Terminal, über Plugin Manager konfigurierbar |
-| Scheduler | 0 (Read-only) | Interner Cron-Trigger, per-Job-Override via `metadata["max_tier"]` |
-| Webhook | 0 (Read-only) | Extern getriggert |
-| Cron | 1 (Communicate) | **Legacy** — nur noch für Alt-Kompatibilität, ersetzt durch `scheduler` |
+| Kontext | Max Tier | Begründung | Wo festgelegt |
+|---------|----------|------------|---------------|
+| Browser | 4 (Admin) | User sitzt davor | Kern |
+| Scheduler | 0 (Read-only) | Interner Cron-Trigger, per-Job-Override via `metadata["max_tier"]` | Kern |
+| Webhook | 0 (Read-only) | Extern getriggert | Kern |
+| E-Mail, Discord, Telegram | 1 (Communicate) | Externe Nachricht, untrusted | Kanal-Plugin |
+| FreeEcho.2 | 1 (Communicate) | Voice-Terminal, über Plugin Manager konfigurierbar | Kanal-Plugin |
+| AI-Connect | 0 (Read-only) | Andere Assistenten: dürfen nachschlagen, nicht handeln | Kanal-Plugin |
+| jede andere Quelle | 1 (Communicate) | Kanal ohne eigene Meldung oder ohne Plugin | Kern (`TIER_COMMUNICATE`) |
 
-Definiert in `security.py: DEFAULT_TIER_BY_SOURCE`.
+Die Stufen seiner eigenen Quellen hält der Kern in `security.py: DEFAULT_TIER_BY_CORE_SOURCE`. Jeder Kanal meldet
+seine selbst (`BaseChannel.default_tier`); `security.default_tier(source)` fragt beides ab. Der Kern nennt keinen
+Kanal beim Namen (`tests/test_core_names_no_plugin.py`).
 
 ### Owner-Anhebung & User-Override
 
@@ -89,20 +92,25 @@ Priorität:
    über `metadata["max_tier"]` (Job- bzw. Webhook-Config ist autoritativ).
 2. **User-Override** — pro Kanal konfigurierbar via
    `settings.json → channel_security_tiers` (Plugin Manager).
-3. **Kanal-Default** aus `DEFAULT_TIER_BY_SOURCE`.
+3. **Kanal-Default** aus `default_tier()` (Kern-Quelle oder Meldung des Kanals).
 
-Ist der Sender der **Owner** (erster Eintrag der Kanal-Whitelist, geprüft
-via `_is_owner()`), wird der Tier auf `max(kanal_default, OWNER_TIER)`
+Ist der Sender der **Owner**, wird der Tier auf `max(kanal_default, OWNER_TIER)`
 angehoben. `OWNER_TIER = TIER_WRITE_DATA (2)` — der Owner darf über externe
 Kanäle also Daten anlegen/ändern, aber keine System-Löschungen (kein
 `WRITE_SYSTEM`/`ADMIN`).
+
+Ob der Sender der Owner ist, entscheidet der Kanal selbst (`BaseChannel.is_owner(sender, metadata)`, abgefragt von
+`security._is_owner()`); der Kern kennt keine Prüfregel eines Kanals. Telegram und Discord: die vom Dienst gesetzte
+Nutzer-ID (`metadata["user_id"]` bzw. `metadata["author_id"]`) gleich dem ersten Eintrag der Allowlist
+(`first_allowlist_entry`). FreeEcho.2: ein Puck, der sich mit dem Token angemeldet hat (`AUTHENTICATED_DEVICE_KEY`
+im Plugin). AI-Connect: nie. E-Mail: siehe unten.
 
 **E-Mail-Sonderfall (A9):** Der From-Header ist trivial fälschbar. Die
 Owner-Anhebung setzt deshalb zusätzlich voraus, dass der empfangende
 Mail-Provider die Echtheit bestätigt hat: Der E-Mail-Channel wertet den
 obersten `Authentication-Results`-Header aus (SPF/DKIM/DMARC, RFC 8601)
 und legt das Verdict als `metadata["auth_results"]` ab
-(`"pass"`/`"fail"`/`"none"`). Nur bei `"pass"` elevatet `_is_owner()`;
+(`"pass"`/`"fail"`/`"none"`). Nur bei `"pass"` elevatet `EmailChannel.is_owner()`;
 Mails mit `"fail"` werden bereits vor der Pipeline verworfen. `"none"`
 (Provider ohne AR-Header) läuft normal, bekommt aber nie Owner-Rechte.
 
@@ -270,16 +278,21 @@ Konfigurierbar: `config.py: SECURITY_MAX_TOOL_CHAIN_DEPTH`.
 
 Konfigurierbare Limits pro Zeitfenster (Default: 60 Sekunden):
 
-| Channel | Max Tool-Calls/Min |
-|---------|-------------------|
-| Browser | Unbegrenzt |
-| Email | 5 |
-| Discord | 10 |
-| Telegram | 10 |
-| Cron | 20 |
-| Webhook | 3 |
+| Quelle | Max Tool-Calls je Fenster | Wo festgelegt |
+|--------|---------------------------|---------------|
+| Browser | Unbegrenzt | Kern |
+| Cron | 20 | Kern |
+| Webhook | 3 | Kern |
+| E-Mail | 5 | Kanal-Plugin |
+| Discord | 10 | Kanal-Plugin |
+| Telegram | 10 | Kanal-Plugin |
+| AI-Connect | 10 | Kanal-Plugin |
+| FreeEcho.2 | Unbegrenzt | Kanal-Plugin |
+| jede andere Quelle | Unbegrenzt | – |
 
-Konfigurierbar: `config.py: SECURITY_RATE_LIMITS`.
+Die Vorgaben der Kern-Quellen stehen in `config.py: SECURITY_RATE_LIMIT_DEFAULTS`, jeder Kanal meldet seine als
+`BaseChannel.default_rate_limit`. `security.rate_limit(source)` fragt beides ab; jede Zahl lässt sich in `.env` als
+`SECURITY_RATE_LIMIT_<QUELLE>` überschreiben (z. B. `SECURITY_RATE_LIMIT_EMAIL=8`).
 
 ---
 

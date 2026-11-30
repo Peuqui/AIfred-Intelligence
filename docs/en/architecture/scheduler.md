@@ -446,7 +446,7 @@ Token-based via credential broker (`WEBHOOK_API_TOKEN` in `.env`).
 ### Security
 
 - Token checked against `WEBHOOK_API_TOKEN` (via broker, never in LLM context)
-- `max_tier` capped at `DEFAULT_TIER_BY_SOURCE["webhook"]` (default: 0 = read-only)
+- `max_tier` capped at `DEFAULT_TIER_BY_CORE_SOURCE["webhook"]` (default: 0 = read-only)
 - `sender` is mandatory (422 without it) and display only: `🪝 Webhook · <sender>` in the bubble. Webhook and scheduler are always owner-level triggers, `max_tier` limits the rights
 - Each trigger gets an isolated session
 - Rate limiting applies (from security layer S6)
