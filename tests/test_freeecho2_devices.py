@@ -68,6 +68,13 @@ class _FakeWS:
             return self._messages.pop(0)
         raise StopAsyncIteration
 
+    async def receive(self, timeout: float | None = None) -> MagicMock:
+        if self._messages:
+            return self._messages.pop(0)
+        closed = MagicMock()
+        closed.type = WSMsgType.CLOSED
+        return closed
+
 
 def test_register_keeps_address_and_time_of_the_connection_and_the_disconnect_drops_them() -> None:
     register = MagicMock()
@@ -146,7 +153,7 @@ def test_two_probes_of_one_room_at_the_same_time_share_one_pong() -> None:
 
 
 class _SilentWS(_FakeWS):
-    """A puck that went quiet: after its messages the read runs into the receive timeout."""
+    """A puck that went quiet: after its messages every read runs into its timeout, and it answers no ping."""
 
     def __init__(self, messages: list[MagicMock]) -> None:
         super().__init__(messages)
@@ -154,9 +161,40 @@ class _SilentWS(_FakeWS):
         self.ping = AsyncMock()
 
     async def __anext__(self) -> MagicMock:
+        return await self.receive(QUIET)
+
+    async def receive(self, timeout: float | None = None) -> MagicMock:
         if self._messages:
             return self._messages.pop(0)
+        await asyncio.sleep(timeout or QUIET)
         raise TimeoutError
+
+
+class _WaitingWS(_SilentWS):
+    """A puck that waits for a long answer: it sends nothing of its own, but answers every ping of the server with a
+    pong. It closes after ``lasts`` seconds, far beyond the silence limit."""
+
+    def __init__(self, messages: list[MagicMock], lasts: float) -> None:
+        super().__init__(messages)
+        self._ends_at: float | None = None
+        self._lasts = lasts
+        self.ping = AsyncMock(side_effect=self._answer)
+
+    async def _answer(self, *_args: Any) -> None:
+        self._messages.append(_frame(WSMsgType.PONG, b""))
+
+    async def receive(self, timeout: float | None = None) -> MagicMock:
+        loop = asyncio.get_running_loop()
+        if self._ends_at is None:
+            self._ends_at = loop.time() + self._lasts
+        if loop.time() >= self._ends_at:
+            return _frame(WSMsgType.CLOSED, None)
+        return await super().receive(timeout)
+
+
+# The limits in seconds, made short for the tests (the plugin's are 10 s and 30 s).
+QUIET = 0.01
+SILENT = 0.05
 
 
 def _frame(kind: WSMsgType, data: Any) -> MagicMock:
@@ -173,10 +211,14 @@ def _run_connection(ws: _SilentWS, messages_seen: list[Any] | None = None) -> No
     with (
         patch("aiohttp.web.WebSocketResponse", return_value=ws) as factory,
         patch.object(connection, "_required_auth_token", return_value=""),
-        patch.object(channel, "channel_log"),
+        patch.object(connection, "FREEECHO2_QUIET_PING_S", QUIET),
+        patch.object(connection, "FREEECHO2_SILENT_DISCONNECT_S", SILENT),
+        patch.object(channel, "channel_log") as log,
     ):
         asyncio.run(channel._handle_ws(request))
-    factory.assert_called_once_with(autoping=False, receive_timeout=30.0)
+    factory.assert_called_once_with(autoping=False)
+    if messages_seen is not None:
+        messages_seen.extend(call.args[0] for call in log.call_args_list)
 
 
 _REGISTER = '{"type":"register","room":"buero"}'
@@ -206,6 +248,8 @@ def test_a_pong_of_the_puck_resolves_the_probe_of_its_room() -> None:
         with (
             patch("aiohttp.web.WebSocketResponse", return_value=ws),
             patch.object(connection, "_required_auth_token", return_value=""),
+            patch.object(connection, "FREEECHO2_QUIET_PING_S", QUIET),
+            patch.object(connection, "FREEECHO2_SILENT_DISCONNECT_S", SILENT),
             patch.object(channel, "_handle_text", look),
             patch.object(channel, "channel_log"),
         ):
@@ -231,6 +275,36 @@ def test_a_silent_puck_is_dropped_from_the_devices_but_stays_a_known_room_and_th
         assert _shared._known_rooms == {"buero"}
     ws.close.assert_awaited_once()
     assert seen["devices_at_close"] == {}   # cleaned up first, then closed
+
+
+def test_a_puck_waiting_for_a_long_answer_is_pinged_and_stays_connected_beyond_the_silence_limit() -> None:
+    # 30.11.2026: a question that took longer than 30 s (the model loading) cut the puck off, its answer was lost.
+    ws = _WaitingWS([_frame(WSMsgType.TEXT, _REGISTER)], lasts=SILENT * 6)
+    logged: list[Any] = []
+    known: set[str] = set()
+    with (
+        patch.dict(_devices, clear=True),
+        patch.object(_shared, "_known_rooms", known),
+        patch.object(connection, "_known_rooms", known),
+    ):
+        _run_connection(ws, logged)
+    assert ws.ping.await_count >= 2                       # the server asked again and again while it was quiet
+    assert not any("connection dead" in line for line in logged)
+    ws.close.assert_not_awaited()                          # it ended by its own close, not as a dead socket
+
+
+def test_a_puck_that_answers_no_ping_is_dead_after_the_silence_limit() -> None:
+    ws = _SilentWS([_frame(WSMsgType.TEXT, _REGISTER)])
+    logged: list[Any] = []
+    known: set[str] = set()
+    with (
+        patch.dict(_devices, clear=True),
+        patch.object(_shared, "_known_rooms", known),
+        patch.object(connection, "_known_rooms", known),
+    ):
+        _run_connection(ws, logged)
+    assert ws.ping.await_count >= 1                        # asked before it was given up
+    assert any("connection dead" in line for line in logged)
 
 
 # ── The settings form and the page's API (the real plugin) ────────────────────────────────────────────────────────
