@@ -10,6 +10,7 @@ from typing import Any
 
 from aifred.lib.alert_bus import AlertDispatcher, AlertEvent, AlertRule
 from aifred.lib.read_mark import BubbleRef
+from aifred.lib.tts_voices import ANNOUNCE_VOICE
 
 _T0 = datetime(2026, 6, 3, 14, 0, 0)
 
@@ -195,8 +196,8 @@ class TestSinkMedia:
 
         sent: dict[str, Any] = {}
 
-        async def fake_announce(channel, recipient, text, *, session_id=None, bubble=None, media=None, metadata=None):
-            sent.update(channel=channel, media=media, metadata=metadata or {})
+        async def fake_announce(channel, recipient, text, *, sender, session_id=None, bubble=None, media=None, metadata=None):
+            sent.update(channel=channel, media=media, metadata=metadata or {}, sender=sender)
             return True
 
         monkeypatch.setattr(mp, "announce_to_channel", fake_announce)
@@ -217,7 +218,7 @@ class TestSinkMedia:
 
         seen: dict[str, str | None] = {}
 
-        async def fake_announce(channel, recipient, text, *, session_id=None, bubble=None, media=None, metadata=None):
+        async def fake_announce(channel, recipient, text, *, sender, session_id=None, bubble=None, media=None, metadata=None):
             seen["bubble"] = bubble
             return True
 
@@ -246,6 +247,12 @@ class TestSinkMedia:
         sent = self._deliver_once(monkeypatch, ev)
         assert sent["media"] == "/x/zoom.jpg"
         assert sent["metadata"]["media_context"] == "/x/wide.jpg"
+
+    def test_an_alert_is_spoken_in_the_announcement_voice(self, monkeypatch):
+        """From camera or system, no agent is the sender: the voice of the row "Ansagen" reads it, named as its bubble."""
+        sender = self._deliver_once(monkeypatch, _ev())["sender"]
+        assert sender.agent is None and sender.voice == ANNOUNCE_VOICE
+        assert sender.name == _ev().title
 
     def test_burst_films_travel_as_album(self, monkeypatch):
         """Die Filme der Burst-Zusammenfassung gehen als Album mit."""

@@ -195,6 +195,27 @@ def intercom_reply_window_seconds() -> float:
     return (float(minutes) if minutes else FREEECHO2_INTERCOM_REPLY_MINUTES) * 60
 
 
+def intercom_playback_mode() -> str:
+    """Wie eine Durchsage im Zielraum läuft (Plugin-Einstellung FREEECHO2_INTERCOM_PLAYBACK, leer = Standard aus
+    der Konfiguration): ``"recording"`` die Aufnahme des Sprechers, ``"voice"`` der Text mit der Stimme „Ansagen“.
+
+    Raises:
+        ValueError: der gespeicherte Wert ist keine der beiden Arten.
+    """
+    from ....lib.config import (
+        FREEECHO2_INTERCOM_PLAYBACK_DEFAULT,
+        FREEECHO2_INTERCOM_PLAYBACK_MODES,
+    )
+    from ....lib.credential_broker import broker
+
+    mode = broker.get("freeecho2", "intercom_playback") or FREEECHO2_INTERCOM_PLAYBACK_DEFAULT
+    if mode not in FREEECHO2_INTERCOM_PLAYBACK_MODES:
+        raise ValueError(
+            f"FREEECHO2_INTERCOM_PLAYBACK is {mode!r}, expected one of {', '.join(FREEECHO2_INTERCOM_PLAYBACK_MODES)}"
+        )
+    return mode
+
+
 def intercom_room_similarity() -> float:
     """Wie ähnlich ein gesprochener Raumname dem Raum mindestens klingen muss (Plugin-Einstellung
     FREEECHO2_INTERCOM_ROOM_SIMILARITY, leer = Standard aus der Konfiguration)."""

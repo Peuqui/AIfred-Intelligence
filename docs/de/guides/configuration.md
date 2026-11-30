@@ -110,8 +110,9 @@ ein/aus und Autoplay stehen auf der Hauptseite.
 - **Ansagen von außen** (`POST /api/audio/announce`) haben eine eigene Stimme je Engine, in der Stimmentabelle
   der Seite *Audio* als Zeile *Ansagen* (nur bei eingeschaltetem Echo-Channel; gespeichert unter
   `announce-voice` in `tts_agent_voices_per_engine`). Ohne eigene Wahl (Standard, „wie AIfred“) spricht AIfreds
-  Stimme auf dieser Engine. Ansagen eines Agenten (`freeecho2_announce`) und eines Auftrags sprechen weiter mit
-  AIfreds Stimme.
+  Stimme auf dieser Engine. Die Stimme gehört dem Absender: Die Zeile *Ansagen* spricht, wenn in der Sprechblase kein
+  Agent als Absender steht (Ansage-Schnittstelle, Durchsagen und ihre Rückmeldungen, Meldungen von Kamera und
+  System); Ansagen eines Agenten (`freeecho2_announce`) und eines Auftrags sprechen mit der Stimme ihres Agenten.
 - **Sprecheinheit** — `sentence`, `paragraph` oder `whole` — ist eine Einstellung je Engine, gültig
   für alle Agenten und Kanäle (`tts_toggles_per_engine`).
 - **VRAM:** Das kalibrierte Profil `<Modell>-tts-<Engine>` lässt Platz für die Engine; vor dem

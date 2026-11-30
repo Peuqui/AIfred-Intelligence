@@ -35,6 +35,18 @@
     "de": "Durchsage: „Antwort“ gilt so lange (Minuten)",
     "en": "Intercom: \"reply\" works for this long (minutes)"
   },
+  "freeecho2_cred_intercom_playback": {
+    "de": "Durchsage im Zielraum abspielen als",
+    "en": "Play an intercom message in the target room as"
+  },
+  "freeecho2_intercom_playback_recording": {
+    "de": "Aufnahme (die eigene Stimme des Sprechers)",
+    "en": "Recording (the speaker's own voice)"
+  },
+  "freeecho2_intercom_playback_voice": {
+    "de": "Text, gelesen mit der Stimme „Ansagen“ (Seite Audio)",
+    "en": "Text, read in the \"Announcements\" voice (Audio page)"
+  },
   "freeecho2_cred_intercom_room_similarity": {
     "de": "Durchsage: Mindest-Ähnlichkeit des Raumnamens (0 bis 1)",
     "en": "Intercom: minimum similarity of the spoken room name (0 to 1)"
@@ -44,8 +56,8 @@
     "en": "Voice routes"
   },
   "freeecho2_voice_routes_hint": {
-    "de": "Eine Sprach-Weiche leitet ein Wake-Wort an einen anderen Dienst um: Steht der Agentenname, den der Puck beim Wake-Wort meldet, in der Spalte Name (Agent am Puck), geht die Äußerung an die Adresse der Zeile statt an AIfred, und der Austausch landet je Raum in einem eigenen Chat, der nach dem Dienst heißt (Spalte Dienst: der lesbare Name des Ziels, z. B. Agent-Orc). Das Wake-Wort selbst stellst du am Puck ein. Die Token-Datei enthält das Zugangs-Token des Dienstes, das Zeitlimit gilt in Sekunden. Gespeichert wird in der Datei voice_routes.json dieses Rechners; die Änderung gilt ab der nächsten Äußerung.",
-    "en": "A voice route sends a wake word to another service: when the agent name the puck reports with the wake word is in the Name (agent on the puck) column, the utterance goes to that row's address instead of to AIfred, and the exchange lands in its own chat per room, titled after the service (Service column: the readable name of the target, e.g. Agent-Orc). You set the wake word itself on the puck. The token file holds the service's access token, the timeout is in seconds. It is stored in this machine's voice_routes.json; a change applies from the next utterance."
+    "de": "Eine Sprach-Weiche leitet ein Wake-Wort an einen anderen Dienst um: Steht der Agentenname, den der Puck beim Wake-Wort meldet, in der Spalte Name (Agent am Puck), geht die Äußerung an die Adresse der Zeile statt an AIfred, und der Austausch landet je Raum in einem eigenen Chat, der nach dem Dienst heißt (Spalte Dienst: der lesbare Name des Ziels, z. B. Agent-Orc). Das Wake-Wort selbst stellst du am Puck ein. Die Token-Datei enthält das Zugangs-Token des Dienstes, das Zeitlimit gilt in Sekunden. Gespeichert wird in der Datei voice_routes.json dieses Rechners; die Änderung gilt ab der nächsten Äußerung. Was der Dienst zurückspricht, liest die Stimme „Ansagen“ auf der Seite Audio.",
+    "en": "A voice route sends a wake word to another service: when the agent name the puck reports with the wake word is in the Name (agent on the puck) column, the utterance goes to that row's address instead of to AIfred, and the exchange lands in its own chat per room, titled after the service (Service column: the readable name of the target, e.g. Agent-Orc). You set the wake word itself on the puck. The token file holds the service's access token, the timeout is in seconds. It is stored in this machine's voice_routes.json; a change applies from the next utterance. What the service speaks back is read by the voice \"Announcements\" on the Audio page."
   },
   "freeecho2_voice_route_label": {
     "de": "Dienst",

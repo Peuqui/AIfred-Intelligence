@@ -28,6 +28,7 @@ from aifred.lib.config import (
 from aifred.lib.name_matching import cologne, name_similarity
 from aifred.lib.routing_table import RoutingTable
 from aifred.lib.session_storage import list_sessions, load_session
+from aifred.lib.tts_voices import ANNOUNCE_VOICE
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, _shared, intercom, pipeline
 from aifred.plugins.channels.freeecho2_channel._shared import PendingWake
 from aifred.plugins.channels.freeecho2_channel.intercom import Target, parse_address, trim_to_speech
@@ -157,6 +158,8 @@ def spoken_feedback(w: World) -> tuple[str, str]:
     call = w.spoken.await_args
     assert call is not None
     assert call.args[0] == "freeecho2" and call.kwargs["session_id"] is None   # spoken only, no bubble in a room's chat
+    sender = call.kwargs["sender"]   # the feedback comes from no agent: the voice of the row "Ansagen" speaks it
+    assert sender.agent is None and sender.voice == ANNOUNCE_VOICE and sender.name == mp.channel_display_label("intercom")
     return call.args[1], call.args[2]
 
 
@@ -391,3 +394,112 @@ def test_text_without_a_speech_span_is_an_error(world: World) -> None:
     assert world.played == []
     send_done.assert_awaited_once()
     assert send_done.await_args is not None and send_done.await_args.kwargs["reason"] == "error"
+
+
+# ── Wie die Durchsage im Zielraum läuft ──────────────────────────────
+
+def spoken_calls(w: World) -> list[Any]:
+    return w.spoken.await_args_list
+
+
+def test_in_voice_mode_the_target_room_speaks_the_text_in_the_announcement_voice(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+    send_done = speak("Küche das Essen ist fertig")
+
+    assert world.played == [] and world.converted_seconds == []   # no recording played, not even converted
+    to_room, feedback = spoken_calls(world)
+    assert to_room.args[:3] == ("freeecho2", "Küche", "Durchsage aus Büro: das Essen ist fertig")
+    assert to_room.kwargs["sender"].voice == ANNOUNCE_VOICE and to_room.kwargs["session_id"] is None
+    # like every announcement into a room: a notification with the tones of the plugin setting, via the alert queue
+    assert to_room.kwargs["metadata"] == {"audio_type": "notification", "proactive": True}
+    assert feedback.args[:3] == ("freeecho2", CALLER, "an Küche gesendet")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")
+
+
+def test_in_voice_mode_the_chat_still_keeps_the_original_recording(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+    speak("Küche das Essen ist fertig")
+    session = intercom_session()
+    assert session is not None
+    (entry,) = session["data"]["chat_history"]
+    assert entry["content"] == "das Essen ist fertig" and len(entry["metadata"]["audio_urls"]) == 1
+    assert _shared._last_intercom_caller["Küche"][0] == CALLER   # "Antwort" still works
+
+
+def test_in_voice_mode_the_recording_is_still_trimmed_to_the_speech(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+    trimmed: list[float] = []
+
+    def trim_and_measure(wav_path: str, speech: tuple[float, float], label: str) -> None:
+        trim_to_speech(wav_path, speech, label)
+        trimmed.append(wav_seconds(Path(wav_path)))
+
+    monkeypatch.setattr(pipeline, "trim_to_speech", trim_and_measure)
+    speak("Küche Essen")
+    assert trimmed == [pytest.approx(SPEECH[1] - SPEECH[0] + LEAD + TRAIL)]   # what the chat keeps, as in recording mode
+
+
+def test_in_voice_mode_alle_speaks_in_every_other_room(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+    connect(monkeypatch, "Bad")
+    speak("an alle, Essen ist fertig")
+    *to_rooms, feedback = spoken_calls(world)
+    assert sorted(call.args[1] for call in to_rooms) == ["Bad", "Küche"]
+    assert {call.args[2] for call in to_rooms} == {"Durchsage aus Büro: Essen ist fertig"}
+    assert feedback.args[1:3] == (CALLER, "an alle gesendet")
+
+
+def test_in_voice_mode_sent_counts_only_where_it_was_delivered(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+    connect(monkeypatch, "Bad")
+
+    async def deliver(channel: str, room: str, text: str, **kwargs: Any) -> bool:
+        return room != "Bad"          # the speech of Bad does not arrive
+
+    world.spoken.side_effect = deliver
+    send_done = speak("alle Essen ist fertig")
+    feedback = spoken_calls(world)[-1]
+    assert feedback.args[1:3] == (CALLER, "an alle gesendet, Bad nicht erreichbar")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")
+    assert "Bad" not in _shared._last_intercom_caller
+
+
+def test_in_voice_mode_a_text_that_arrives_nowhere_is_not_sent(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+
+    async def deliver(channel: str, room: str, text: str, **kwargs: Any) -> bool:
+        return room == CALLER          # only the feedback arrives
+
+    world.spoken.side_effect = deliver
+    send_done = speak("Küche das Essen ist fertig")
+    assert spoken_calls(world)[-1].args[1:3] == (CALLER, "Küche nicht erreichbar")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_unreachable")
+    session = intercom_session()
+    assert session is None or session["data"]["chat_history"] == []
+    assert _shared._last_intercom_caller == {}
+
+
+def test_the_spoken_text_follows_the_household_language(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+    monkeypatch.setattr(pipeline, "channel_language", lambda: "en")
+    _shared._known_rooms.update({"kitchen"})
+    connect(monkeypatch, "kitchen")
+    speak("kitchen dinner is ready")
+    assert spoken_calls(world)[0].args[2] == "Announcement from Büro: dinner is ready"
+
+
+@pytest.mark.parametrize("setting", ["", "recording"])
+def test_recording_mode_is_the_default_and_plays_the_recording(world: World, monkeypatch: pytest.MonkeyPatch, setting: str) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", setting)
+    speak("Küche das Essen ist fertig")
+    assert [(room, pcm) for room, _, pcm, _, _ in world.played] == [("Küche", CONVERTED)]
+    assert len(spoken_calls(world)) == 1      # only the feedback speaks
+
+
+def test_an_unknown_playback_mode_is_a_loud_error(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "flüstern")
+    with pytest.raises(ValueError, match="FREEECHO2_INTERCOM_PLAYBACK"):
+        _shared.intercom_playback_mode()
+    send_done = speak("Küche das Essen ist fertig")
+    assert world.played == []
+    send_done.assert_awaited_once_with(CALLER, reason="error")    # like any error of the pipeline: loud, round closed

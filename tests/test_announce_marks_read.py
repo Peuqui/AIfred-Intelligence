@@ -14,6 +14,7 @@ from aifred.plugins.channels.freeecho2_channel import alert_queue, voice_routes
 from aifred.lib import message_processor, plugin_registry, session_events, session_storage, session_trash
 from aifred.lib.envelope import OutboundMessage, ReplyPart
 from aifred.lib.read_mark import BubbleRef, mark_read
+from aifred.lib.tts_voices import Sender
 from aifred.plugins.channels.freeecho2_channel.tts_reply import _announced_bubble
 
 SESSION = "c" * 32
@@ -209,8 +210,8 @@ def _bubbles(session_id: str) -> list[str]:
 
 
 def test_each_announcement_carries_its_own_bubble(storage: _RecordingChannel) -> None:
-    asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero"], "Eins", "Codine", {}))
-    asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero"], "Zwei", "Codine", {}))
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero"], "Eins", Sender("Codine", None), {}))
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero"], "Zwei", Sender("Codine", None), {}))
     session_id = storage.sent[0].metadata["session_id"]
     first, second = (outbound.parts[0].bubble for outbound in storage.sent)
     assert [first, second] == _bubbles(session_id) and first != second
@@ -220,7 +221,7 @@ def test_each_announcement_carries_its_own_bubble(storage: _RecordingChannel) ->
 def test_an_announcement_into_several_rooms_marks_each_room_session_for_itself(
     storage: _RecordingChannel, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    reached = asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero", "kueche"], "Hallo", "Codine", {}))
+    reached = asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero", "kueche"], "Hallo", Sender("Codine", None), {}))
     assert reached == ["buero", "kueche"]
     refs = [BubbleRef(outbound.metadata["session_id"], str(outbound.parts[0].bubble)) for outbound in storage.sent]
     assert refs[0].session_id != refs[1].session_id
@@ -236,7 +237,7 @@ def test_an_announcement_into_several_rooms_marks_each_room_session_for_itself(
 
 
 def test_mark_read_tells_the_open_tabs_only_when_the_mark_moved(storage: _RecordingChannel) -> None:
-    asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero"], "Hallo", "Codine", {}))
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero"], "Hallo", Sender("Codine", None), {}))
     session_id = storage.sent[0].metadata["session_id"]
     timestamp = _bubbles(session_id)[0]
     assert mark_read(session_id, timestamp) is True
@@ -251,9 +252,9 @@ def test_an_announcement_for_a_voice_route_is_kept_in_the_routes_session_not_the
 ) -> None:
     monkeypatch.setattr(voice_routes, "load_voice_routes", lambda: {"orc": {"label": "Agent-Orc"}})
     room = "flur-route-test"
-    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Eigene Ansage", "Codine", {}))
-    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Frage von Hal", "Hal", {}, "orc"))
-    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Antwort von Hal", "Hal", {}, "orc"))
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Eigene Ansage", Sender("Codine", None), {}))
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Frage von Hal", Sender("Hal", None), {}, "orc"))
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", [room], "Antwort von Hal", Sender("Hal", None), {}, "orc"))
     room_session, route_session, route_session_again = (outbound.metadata["session_id"] for outbound in storage.sent)
 
     assert route_session == route_session_again != room_session  # one session per route, kept across announcements

@@ -12,6 +12,7 @@ import pytest
 from aifred.lib.formatting import build_user_chat_entry
 from aifred.lib import session_storage
 from aifred.lib.envelope import InboundMessage
+from aifred.lib.tts_voices import Sender
 from aifred.lib.message_processor import save_inbound_to_session
 
 
@@ -103,7 +104,7 @@ def test_announcement_carries_its_session_for_threading(monkeypatch, channels_on
 
     monkeypatch.setattr("aifred.lib.plugin_registry.get_channel", lambda name: FakePlugin())
     monkeypatch.setattr(mp, "_resolve_channel_recipient", lambda channel, recipient: "peuqui@example.org")
-    ok = asyncio.run(mp.announce_to_channel("email", "", "Psalm 143", session_id="s" * 32))
+    ok = asyncio.run(mp.announce_to_channel("email", "", "Psalm 143", sender=Sender("Test", None), session_id="s" * 32))
     assert ok and sent["metadata"]["session_id"] == "s" * 32
 
 

@@ -290,7 +290,17 @@ nicht erreichbar“). Dazu trennt der Server tote Verbindungen selbst: Der Puck 
 bleibt) und schließt erst danach den halb offenen Socket. PINGs des Pucks beantwortet der Lese-Loop selbst
 (`autoping=False`).
 
-Gespielt wird die Aufnahme des Nutzers selbst (seine Stimme, der Raumname am Anfang bleibt drin). Vorher schneidet
+Wie die Durchsage im Zielraum läuft, ist eine Plugin-Einstellung (`FREEECHO2_INTERCOM_PLAYBACK`, gelesen von
+`_shared.intercom_playback_mode`, ein unbekannter Wert ist ein lauter Fehler):
+
+- `recording` (Standard): die Aufnahme des Nutzers selbst (seine Stimme, der Raumname am Anfang bleibt drin);
+- `voice`: der erkannte Text („Durchsage aus <Absenderraum>: <Text>“, Text `intercom_spoken`), gesprochen mit der Stimme
+  der Zeile „Ansagen“ (Seite Audio). `intercom.speak_in_rooms` schickt ihn je Raum über `announce_to_channel` (Absender
+  `intercom_sender()`: kein Agent, Name wie der Chat „Durchsagen“), also mit denselben Metadaten wie eine Ansage in Räume
+  (Art „notification“, Beginn- und Ende-Ton laut Plugin-Einstellung, Alarm-Queue des Raums). Gesendet gilt nur, wohin
+  es wirklich zugestellt wurde; ein Raum, in den es nicht ankam, steht in der Rückmeldung bei den nicht erreichbaren.
+
+Der Zuschnitt und der Chat „Durchsagen“ mit der Original-Aufnahme sind in beiden Arten gleich. Im Modus `recording` schneidet
 `intercom.trim_to_speech` sie in place auf die Sprache zu: Die STT-Suite meldet auf Wunsch (`speech_span`, nur für
 Durchsagen) Beginn des ersten und Ende des letzten Wortes (`Transcription.speech`), die Aufnahme behält davon
 `FREEECHO2_INTERCOM_SPEECH_LEAD_S` davor und `FREEECHO2_INTERCOM_SPEECH_TRAIL_S` danach (config.py); das „Ping“ des Pucks
@@ -299,7 +309,8 @@ und die Stille an den Rändern fallen weg, auch im Chat „Durchsagen“.
 und legt sie in die Alarm-Queue des Zielraums (`enqueue_alert`, Art „notification“, Beginn- und Ende-Ton laut
 Plugin-Einstellung): dieselbe Warteschlange wie jede Ansage, sie wartet auf eine laufende Antwort oder Musik. Der
 Absender hört eine kurze Rückmeldung über `announce_to_channel` (gesendet an <Raum> / an alle, Raum nicht gefunden,
-nichts zu beantworten; Texte `intercom_*` in der Sprache des Kanals) und die Runde am Puck schließt mit `done`
+nichts zu beantworten; Texte `intercom_*` in der Sprache des Kanals), gesprochen mit der Stimme „Ansagen“ (Absender
+ohne Agent: die Stimme gehört dem Absender) und die Runde am Puck schließt mit `done`
 (`reason=intercom_sent`, `intercom_unreachable`, `intercom_room_not_found`, `intercom_nothing_to_answer`, `intercom_no_other_room`).
 
 Dokumentiert wird jede gesendete Durchsage in EINEM Chat „Durchsagen“ für alle Räume (Kanal `intercom`, Emoji 📣 in

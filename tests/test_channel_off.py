@@ -16,6 +16,7 @@ from aifred.lib.alert_bus import AlertEvent, AlertRule, _deliver_in_session
 from aifred.lib.envelope import OutboundMessage
 from aifred.lib.plugin_base import PluginContext
 from aifred.lib.read_mark import BubbleRef
+from aifred.lib.tts_voices import Sender
 from aifred.lib.user_error import Conflict
 
 
@@ -63,9 +64,9 @@ def test_a_channel_that_is_off_offers_no_tools(channels: dict[str, _Channel]) ->
 
 def test_nothing_is_sent_through_a_channel_that_is_off(channels: dict[str, _Channel], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(message_processor, "_resolve_channel_recipient", lambda channel, recipient: recipient)
-    assert asyncio.run(message_processor.announce_to_channel("mail", "me", "hello", session_id=None)) is True
+    assert asyncio.run(message_processor.announce_to_channel("mail", "me", "hello", sender=Sender("Test", None), session_id=None)) is True
     with pytest.raises(Conflict) as refused:
-        asyncio.run(message_processor.announce_to_channel("chat", "me", "hello", session_id=None))
+        asyncio.run(message_processor.announce_to_channel("chat", "me", "hello", sender=Sender("Test", None), session_id=None))
     assert "Chat" in str(refused.value) and "off" in str(refused.value)
     assert channels["chat"].sent == [] and channels["mail"].sent == ["hello"]
 
@@ -79,7 +80,7 @@ def test_an_announcement_in_rooms_refuses_before_it_makes_a_bubble(channels: dic
 
     monkeypatch.setattr(message_processor, "record_autonomous_turn", record)
     with pytest.raises(Conflict):
-        asyncio.run(message_processor.announce_into_rooms("chat", ["kitchen"], "hello", "Codine", {}))
+        asyncio.run(message_processor.announce_into_rooms("chat", ["kitchen"], "hello", Sender("Codine", None), {}))
     assert recorded == []
 
 

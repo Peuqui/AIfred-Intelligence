@@ -200,17 +200,20 @@ laufen nacheinander, eine laufende Ansage wird nicht unterbrochen.
   Hörbuch oder Sprache, hält der Server sie vor der Ansage am Puck an.
 - Welche Engine spricht, entscheiden die Liste und der Dienst; die Einheit ist
   `speech_unit_for()` der sprechenden Engine.
-- **Stimme:** die Ansagen-Stimme der Seite *Audio* (`tts_voices.ANNOUNCE_VOICE`, je Engine in
-  `tts_agent_voices_per_engine`, `GET/PUT /api/speech/announce/{engine}`). Ohne eigene Wahl (der Standard)
-  spricht AIfreds Stimme auf dieser Engine. `announce_into_rooms` / `announce_to_channel` nehmen die Stimme als
-  Parameter `voice` (Vorgabe AIfred): nur die Ansage-API gibt `ANNOUNCE_VOICE` mit; das Agenten-Werkzeug
-  `freeecho2_announce`, Aufträge (Horarium) und Alarme sprechen mit AIfreds Stimme.
+- **Stimme:** Die Stimme gehört dem Absender (`tts_voices.Sender`, die einzige Stelle, an der aus einem Absender eine
+  Stimme wird). Steht in der Sprechblase ein Agent als Absender (das Agenten-Werkzeug `freeecho2_announce`, ein
+  Auftrag des Horariums, auch mit festem Text), spricht dessen Stimme aus der Stimmentabelle der Seite *Audio*.
+  Steht dort kein Agent (die Ansage-API, Durchsagen und ihre Rückmeldungen, Meldungen von Kamera und System),
+  spricht die Zeile *Ansagen* (`tts_voices.ANNOUNCE_VOICE`, je Engine in `tts_agent_voices_per_engine`,
+  `GET/PUT /api/speech/announce/{engine}`); ohne eigene Wahl (der Standard) spricht AIfreds Stimme auf dieser
+  Engine. `announce_into_rooms` / `announce_to_channel` nehmen den Absender als Parameter `sender` (ohne
+  Vorgabe, jeder Aufrufer nennt ihn): `Sender(name, agent)`, `Sender.of_agent(id)`, `Sender.voice`.
 
 ### `announce_into_rooms`
 
-`announce_into_rooms(channel, rooms, text, speaker, metadata)` in `message_processor.py` ist die
-**eine Stelle** für eine laut gemachte Ansage (das Agenten-Werkzeug `freeecho2_announce` und die
+`announce_into_rooms(channel, rooms, text, sender, metadata)` in `message_processor.py` ist die
+**eine Stelle** für eine laut gemachte Ansage (das Agenten-Werkzeug `freeecho2_announce`, das Horarium und die
 Ansage-API nutzen sie). Je Raum: erst die Blase (`record_autonomous_turn` legt einen Assistenten-
-Turn mit `speaker` als Absender an), dann die Ansage in diese Sitzung (`announce_to_channel`),
+Turn mit `sender.name` als Absender an), dann die Ansage in diese Sitzung (`announce_to_channel`),
 damit das Gesprochene an dieser Blase bleibt. Gibt die erreichten Räume zurück; ein nicht
 erreichter Raum behält seine ungesprochene Blase, das wird geloggt, nicht versteckt.

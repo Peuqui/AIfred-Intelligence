@@ -270,7 +270,8 @@ Raums laufen nacheinander). Aufrufer ist z. B. Agent-Orc.
   "pause_ms": 1000, "speaker": "Whisper"}`; `room` = Raumname, `@gruppe` oder `*`.
   `texts` = mehrere Absätze als EINE Ansage (`pause_ms` = Stille zwischen den Absätzen); gesprochen wird mit der
   Ansagen-Stimme (Seite Audio, `tts_voices.ANNOUNCE_VOICE` je Engine in `tts_agent_voices_per_engine`; ohne eigene
-  Wahl AIfreds Stimme, das Agenten-Werkzeug und Aufträge sprechen immer mit AIfreds); `speaker`
+  Wahl AIfreds Stimme; die Stimme gehört dem Absender: `tts_voices.Sender`, ein Agent als Absender spricht mit seiner
+  Stimme, das Agenten-Werkzeug und Aufträge also mit der ihres Agenten); `speaker`
   ist PFLICHT (Name des sprechenden Agenten, keine anonymen Ansagen, sonst 422): er steht in der Bubble-Kopfzeile, das Modell sieht „Nachricht von <speaker>“. Ob ein Ding vor und ein Dong nach der Ansage angefordert wird,
   ist eine Plugin-Einstellung (`FREEECHO2_NOTIFICATION_START_TONE` / `_END_TONE`, an/aus), nicht
   Sache des Aufrufers; welcher Ton das ist, legt der Puck fest (`notification_wav` / `_end_wav`).

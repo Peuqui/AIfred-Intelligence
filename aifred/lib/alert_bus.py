@@ -357,6 +357,7 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
         record_autonomous_turn,
         resolve_announce_targets,
     )
+    from .tts_voices import Sender
 
     mode = (rule.compose or ALERT_COMPOSE_DEFAULT).lower()
     text = _format(ev)
@@ -472,13 +473,16 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
     route = routing_table.get_route(ev.producer, ev.session_key or ev.source_id or ev.producer)
     alert_session_id = route.session_id if route else None
     channel_ok = False
+    # Camera and system alerts come from no agent: the announcement voice reads them. The name is the one the
+    # alert's own bubble shows (record_autonomous_turn above).
+    sender = Sender(ev.title or ev.category, None)
     for sink in rule.sinks:
         channel, _, target = sink.partition(":")
         recipients = resolve_announce_targets(channel, target) or [target]
         for recipient in recipients:
             try:
                 delivered = await announce_to_channel(
-                    channel, recipient, text, session_id=alert_session_id, bubble=bubble,
+                    channel, recipient, text, sender=sender, session_id=alert_session_id, bubble=bubble,
                     media=ev.media, metadata=sink_metadata,
                 )
             except Conflict as refused:     # a channel that is switched off sends nothing; the other sinks go on

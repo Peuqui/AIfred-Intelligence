@@ -1,7 +1,7 @@
-"""The voice of announcements from outside: the announce API reads in the announcement voice of the audio page
-(``tts_voices.ANNOUNCE_VOICE``), AIfred's own where none is set (the default); every other announcement path
-(an agent's ``freeecho2_announce``, a job) keeps AIfred's voice. The channel here is a recording one that reads
-the outbound parts through the real speech stream against a fake TTS service."""
+"""The voice belongs to the sender: an announcement whose bubble names an agent speaks in that agent's voice, one with
+no agent as sender (the announce API, an intercom feedback, an alert) in the announcement voice of the audio page
+(``tts_voices.ANNOUNCE_VOICE``), AIfred's own where none is set (the default). The channel here is a recording one that
+reads the outbound parts through the real speech stream against a fake TTS service."""
 
 from __future__ import annotations
 
@@ -18,7 +18,8 @@ from aifred.lib import message_processor, plugin_registry, session_storage, sess
 from aifred.lib.api import announce
 from aifred.lib.api.app import api_app
 from aifred.lib.envelope import OutboundMessage
-from aifred.lib.tts_voices import ANNOUNCE_VOICE
+from aifred.lib.agent_config import agent_display_name
+from aifred.lib.tts_voices import ANNOUNCE_VOICE, Sender
 
 TOKEN = "test-announce-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -79,8 +80,25 @@ def test_the_api_speaks_in_the_configured_announcement_voice(world: tuple[TestCl
     assert fake.speaks[0]["voices"] == {"edge": {"voice": "Conrad", "speed": 1.25, "pitch": 0.9}}
 
 
-def test_an_announcement_of_an_agent_or_a_job_keeps_aifreds_voice(world: tuple[TestClient, FakeTTSService, dict]) -> None:
+def test_an_announcement_of_an_agent_speaks_in_the_voice_of_that_agent(world: tuple[TestClient, FakeTTSService, dict]) -> None:
     _client, fake, saved = world
     saved["tts_agent_voices_per_engine"]["edge"][ANNOUNCE_VOICE] = {"voice": "Conrad"}
-    asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero"], "Von innen", "Codine", {}))
-    assert fake.speaks[0]["voices"]["edge"]["voice"] == "Alice"
+    saved["tts_agent_voices_per_engine"]["edge"]["sokrates"] = {"voice": "Guy"}
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero"], "Von innen", Sender.of_agent("sokrates"), {}))
+    assert fake.speaks[0]["voices"]["edge"]["voice"] == "Guy"
+
+
+def test_an_announcement_without_an_agent_as_sender_speaks_in_the_announcement_voice(
+    world: tuple[TestClient, FakeTTSService, dict],
+) -> None:
+    _client, fake, saved = world
+    saved["tts_agent_voices_per_engine"]["edge"][ANNOUNCE_VOICE] = {"voice": "Conrad"}
+    asyncio.run(message_processor.announce_into_rooms("freeecho2", ["buero"], "Von außen", Sender("Durchsagen", None), {}))
+    assert fake.speaks[0]["voices"]["edge"]["voice"] == "Conrad"
+
+
+def test_the_sender_names_the_voice_owner() -> None:
+    assert Sender("AIfred", "aifred").voice == "aifred"
+    assert Sender("Hal", "hal").voice == "hal"
+    assert Sender("Codine", None).voice == ANNOUNCE_VOICE      # no agent: the row "Ansagen"
+    assert Sender.of_agent("hal") == Sender(agent_display_name("hal"), "hal")

@@ -110,8 +110,10 @@ main page.
 - **Announcements from outside** (`POST /api/audio/announce`) have a voice of their own per engine, in the
   voices table of the *Audio* page as the row *Announcements* (only while the Echo channel is on; saved as
   `announce-voice` in `tts_agent_voices_per_engine`). Without a choice of its own (the default, "like AIfred")
-  AIfred's voice speaks on that engine. Announcements by an agent (`freeecho2_announce`) and by a job still
-  speak in AIfred's voice.
+  AIfred's voice speaks on that engine. The voice belongs to the sender: the row *Announcements* speaks when the
+  bubble shows no agent as its sender (announce interface, intercom messages and their feedback, alerts from
+  cameras and the system); announcements by an agent (`freeecho2_announce`) and by a job speak in the voice of
+  their agent.
 - **Speech unit** — `sentence`, `paragraph` or `whole` — is one setting per engine, valid for all
   agents and channels (`tts_toggles_per_engine`).
 - **VRAM:** the calibrated profile `<model>-tts-<engine>` leaves room for the engine; before a model

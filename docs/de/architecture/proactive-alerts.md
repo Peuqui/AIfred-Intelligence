@@ -67,11 +67,13 @@ Producer (Vision emittiert nur, wenn scharf) — der Kern bleibt agnostisch.
    (`aifred/lib/vision_alerts.py`) emittiert direkt.
 2. **Sink** — kein neuer Sende-Weg: die Zustellung läuft über die **bestehende
    `send_reply`-Methode** der Channel-Plugins (SSoT), gekapselt in
-   `message_processor.announce_to_channel(channel, recipient, text, *,
+   `message_processor.announce_to_channel(channel, recipient, text, *, sender,
    session_id, media, metadata)` — Empfänger-Auflösung (user_mapping →
    erster gemappter User → Allowlist-Fallback) inklusive. Genau
    diese Funktion nutzt auch der **Scheduler** (`_deliver_announce` delegiert
-   dorthin). `send_reply` sendet `media` (Foto) mit; Telegram schickt ein Album,
+   dorthin). Ein Alarm kommt von keinem Agenten (`Sender(title, None)`): ein sprechender
+   Sink liest ihn mit der Stimme „Ansagen“ vor (die Stimme gehört dem Absender).
+   `send_reply` sendet `media` (Foto) mit; Telegram schickt ein Album,
    wenn `metadata.media_context` gesetzt ist (Dual-Lens: Zoom + Weitwinkel).
    Ein Sink-Eintrag `"kanal:ziel"` wird von `resolve_announce_targets` in
    konkrete Empfänger expandiert.

@@ -22,6 +22,7 @@ from .plugin_base import BaseChannel
 from .read_mark import BubbleRef
 from .routing_table import channel_route_key, routing_table
 from .session_storage import create_empty_session, update_chat_data
+from .tts_voices import Sender
 from .turn_service import TurnOrigin, TurnReply, TurnRequest, run_turn
 
 # Global notification file for Message Hub events (read by UI timer)
@@ -650,9 +651,9 @@ def resolve_announce_targets(channel: str, target: str) -> list[str]:
 async def announce_to_channel(
     channel: str, recipient: str, text: str, *,
     session_id: str | None,
+    sender: Sender,
     bubble: str | None = None,
     media: str | None = None, metadata: dict | None = None,
-    voice: str = BASE_AGENT,
 ) -> bool:
     """SSoT for sending an autonomous (non-reply) message to a channel.
     Resolves the recipient, builds an OutboundMessage (+ media) and a minimal
@@ -668,8 +669,8 @@ async def announce_to_channel(
     or the turn's reply). A speaking channel keeps what it spoke on exactly that bubble and, when the
     listener heard it to the end, marks it read. ``None`` = no bubble known: nothing is kept or marked.
 
-    ``voice``: whose voice a speaking channel reads it in (an agent id or ``tts_voices.ANNOUNCE_VOICE``);
-    AIfred's unless the caller says otherwise."""
+    ``sender``: who it comes from; the voice belongs to the sender (``Sender.voice``: the agent's, or the announcement
+    voice for one from outside), a speaking channel reads it in that voice."""
     from datetime import datetime
 
     from .plugin_registry import get_channel, require_channel_on
@@ -683,11 +684,11 @@ async def announce_to_channel(
     if not target:
         log_message(f"announce: no recipient/allowlist for '{channel}'", "warning")
         return False
-    # ``voice`` speaks it; ``bubble`` is where what was spoken is kept.
+    # The sender's voice speaks it; ``bubble`` is where what was spoken is kept.
     outbound = OutboundMessage(
         channel=channel, channel_id=target, recipient=target,
         text=text, media=media, metadata={**(metadata or {}), "session_id": session_id},
-        parts=[ReplyPart(voice, text, bubble)],
+        parts=[ReplyPart(sender.voice, text, bubble)],
     )
     dummy = InboundMessage(
         channel=channel, channel_id=target, sender="system",
@@ -883,13 +884,12 @@ def record_chat_only_bubble(
 
 
 async def announce_into_rooms(
-    channel: str, rooms: list[str], text: str, speaker: str, metadata: dict, voice_route: str | None = None,
-    voice: str = BASE_AGENT,
+    channel: str, rooms: list[str], text: str, sender: Sender, metadata: dict, voice_route: str | None = None,
 ) -> list[str]:
     """SSoT for an announcement someone makes out loud in rooms (an agent's
     ``freeecho2_announce``, the announce API): per room the bubble first —
     ``record_autonomous_turn`` in the room's session (``voice_route``: in that voice route's session of the
-    room), ``speaker`` as sender —
+    room), ``sender`` as sender —
     then the announcement into that session, so what the puck speaks is kept
     on that bubble (speech_synthesis.keep_spoken_audio) and, once the puck has played it to the end,
     marks it read (the alert queue). Recorded after, a
@@ -898,18 +898,18 @@ async def announce_into_rooms(
     Returns the rooms reached. A room not reached keeps its bubble unspoken;
     that is logged, not hidden. A channel that is switched off reaches nobody (Conflict, before any bubble is made).
 
-    ``voice`` is whose voice reads the announcement (see ``announce_to_channel``): AIfred's for an agent's own
-    announcement and a job's, the announcement voice for one from outside (the announce API)."""
+    The voice belongs to the sender (see ``announce_to_channel``): an agent's own announcement and a job's speak
+    in the voice of their agent, one from outside (the announce API) in the announcement voice."""
     from .plugin_registry import require_channel_on
 
     require_channel_on(channel)
     reached: list[str] = []
     for room in rooms:
-        bubble = record_autonomous_turn(channel, room, speaker, text, speaker=speaker, voice_route=voice_route)
+        bubble = record_autonomous_turn(channel, room, sender.name, text, speaker=sender.name, voice_route=voice_route)
         if await announce_to_channel(
-            channel, room, text, session_id=bubble.session_id, bubble=bubble.timestamp, metadata=metadata, voice=voice,
+            channel, room, text, sender=sender, session_id=bubble.session_id, bubble=bubble.timestamp, metadata=metadata,
         ):
             reached.append(room)
         else:
-            log_message(f"Announcement by {speaker}: {channel}:{room} not reached — its bubble was not spoken", "warning")
+            log_message(f"Announcement by {sender.name}: {channel}:{room} not reached — its bubble was not spoken", "warning")
     return reached

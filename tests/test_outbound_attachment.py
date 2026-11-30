@@ -178,7 +178,7 @@ class TestScheduledMail:
 
         calls: list[dict] = []
 
-        async def announce(_channel, _recipient, _text, *, session_id, metadata):
+        async def announce(_channel, _recipient, _text, *, sender, session_id, metadata):
             calls.append(metadata)
             return True
 

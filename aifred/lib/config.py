@@ -1871,6 +1871,10 @@ FREEECHO2_PAUSE_ACK_TIMEOUT_SEC = float(os.environ.get("FREEECHO2_PAUSE_ACK_TIME
 # Plugin-Einstellungen des FreeEcho.2-Kanals; leer = diese Werte.
 FREEECHO2_INTERCOM_REPLY_MINUTES = 10.0
 FREEECHO2_INTERCOM_ROOM_SIMILARITY = 0.75
+# Wie eine Durchsage im Zielraum läuft (Plugin-Einstellung FREEECHO2_INTERCOM_PLAYBACK): "recording" = die
+# zugeschnittene Aufnahme des Sprechers, "voice" = der erkannte Text mit der Stimme „Ansagen“. Leer = Standard.
+FREEECHO2_INTERCOM_PLAYBACK_MODES = ("recording", "voice")
+FREEECHO2_INTERCOM_PLAYBACK_DEFAULT = "recording"
 # Zuschnitt der Aufnahme einer Durchsage auf die Sprache (Sekunden vor dem ersten und nach dem letzten erkannten
 # Wort): Das Ende der Spracherkennung ist bei Parakeet der Beginn des letzten Wortstücks, also zu früh, deshalb
 # der größere Nachlauf; der Vorlauf ist klein, damit das eigene „Ping“ des Pucks davor wegfällt.

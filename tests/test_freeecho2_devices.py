@@ -243,6 +243,13 @@ def test_the_port_and_the_intercom_numbers_are_number_fields() -> None:
     assert bounds["FREEECHO2_AUTH_TOKEN"] is None and bounds["FREEECHO2_LANGUAGE"] is None
 
 
+def test_the_intercom_playback_is_a_choice_whose_options_and_label_are_visible_text() -> None:
+    field = next(f for f in plugin_admin.form("freeecho2", "de").fields if f.key == "FREEECHO2_INTERCOM_PLAYBACK")
+    assert [value for value, _ in field.options] == ["recording", "voice"]
+    assert "Ansagen" in dict(field.options)["voice"] and "Aufnahme" in dict(field.options)["recording"]   # not a tooltip
+    assert field.label == "Durchsage im Zielraum abspielen als"
+
+
 @pytest.mark.parametrize(("field", "value"), [
     ("FREEECHO2_PORT", "peuqui"),
     ("FREEECHO2_PORT", "99999"),

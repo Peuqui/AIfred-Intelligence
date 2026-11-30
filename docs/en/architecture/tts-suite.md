@@ -196,17 +196,20 @@ after the other and a running announcement is not interrupted.
   audiobook or speech is playing, the server pauses it at the puck before the announcement.
 - Which engine speaks is decided by the list and the service; the unit is `speech_unit_for()` of
   the speaking engine.
-- **Voice:** the announcement voice of the *Audio* page (`tts_voices.ANNOUNCE_VOICE`, per engine in
-  `tts_agent_voices_per_engine`, `GET/PUT /api/speech/announce/{engine}`). Without a choice of its own (the
-  default) AIfred's voice speaks on that engine. `announce_into_rooms` / `announce_to_channel` take the voice as
-  parameter `voice` (default AIfred): only the announce API passes `ANNOUNCE_VOICE`; the agent tool
-  `freeecho2_announce`, jobs (Horarium) and alerts speak in AIfred's voice.
+- **Voice:** the voice belongs to the sender (`tts_voices.Sender`, the one place that turns a sender into a voice).
+  When the bubble shows an agent as its sender (the agent tool `freeecho2_announce`, a Horarium job, also with a
+  fixed text), that agent's voice from the voices table of the *Audio* page speaks. When it shows no agent (the
+  announce API, intercom messages and their feedback, alerts from cameras and the system), the row
+  *Announcements* speaks (`tts_voices.ANNOUNCE_VOICE`, per engine in `tts_agent_voices_per_engine`,
+  `GET/PUT /api/speech/announce/{engine}`); without a choice of its own (the default) AIfred's voice speaks on that
+  engine. `announce_into_rooms` / `announce_to_channel` take the sender as parameter `sender` (no default, every
+  caller names it): `Sender(name, agent)`, `Sender.of_agent(id)`, `Sender.voice`.
 
 ### `announce_into_rooms`
 
-`announce_into_rooms(channel, rooms, text, speaker, metadata)` in `message_processor.py` is the
-**one place** for an announcement made out loud (the agent tool `freeecho2_announce` and the
+`announce_into_rooms(channel, rooms, text, sender, metadata)` in `message_processor.py` is the
+**one place** for an announcement made out loud (the agent tool `freeecho2_announce`, Horarium and the
 announce API use it). Per room: first the bubble (`record_autonomous_turn` adds an assistant turn
-with `speaker` as sender), then the announcement into that session (`announce_to_channel`), so what
+with `sender.name` as sender), then the announcement into that session (`announce_to_channel`), so what
 is spoken stays on that bubble. Returns the rooms reached; a room not reached keeps its unspoken
 bubble, which is logged, not hidden.

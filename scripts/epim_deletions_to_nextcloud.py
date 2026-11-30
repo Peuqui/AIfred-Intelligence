@@ -252,10 +252,13 @@ def notify_stop(settings: Settings, state: dict[str, Any], remote: str, total: i
     if state.get("stop_notified") == remote:
         return
     from aifred.lib.message_processor import announce_to_channel
+    from aifred.lib.tts_voices import Sender
 
     text = settings.stop_text.format(total=total, limit=settings.max_deletions)
-    delivered = asyncio.run(announce_to_channel(settings.notify_channel, settings.notify_recipient, text,
-                                                session_id=None, metadata={"subject": settings.stop_subject}))
+    delivered = asyncio.run(announce_to_channel(
+        settings.notify_channel, settings.notify_recipient, text, sender=Sender(settings.stop_subject, None),
+        session_id=None, metadata={"subject": settings.stop_subject},
+    ))
     if delivered:
         STATE_FILE.write_text(json.dumps({**state, "stop_notified": remote}), encoding="utf-8")
     else:

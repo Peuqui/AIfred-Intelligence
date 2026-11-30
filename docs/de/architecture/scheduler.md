@@ -234,7 +234,7 @@ Auf `freeecho2` wird die Antwort in den Räumen vorgelesen, über denselben Weg 
 das Werkzeug `freeecho2_announce` und die Ansage-API (`resolve_announce_targets`,
 `announce_into_rooms`). `recipient` ist ein Raum, `@gruppe` oder `*`; ohne Angabe
 gehen alle verbundenen Pucks. `audio_type` wählt den Ton davor (`notification`,
-`alarm`), gesprochen wird als der Agent des Jobs. Der Job-Prompt sagt dem Agenten,
+`alarm`), gesprochen wird als der Agent des Jobs, mit dessen Stimme (die Stimme gehört dem Absender). Der Job-Prompt sagt dem Agenten,
 dass er zum Hören schreiben soll.
 
 **Fester Text:** Mit `"fixed_text": true` startet kein Modell, `message` geht

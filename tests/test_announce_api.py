@@ -26,9 +26,9 @@ def client(monkeypatch: pytest.MonkeyPatch, channels_on: Callable[..., None]) ->
     order: list[str] = []
     voices: list[str] = []
 
-    async def fake_announce(channel, room, text, *, session_id, bubble, metadata, voice):
+    async def fake_announce(channel, room, text, *, sender, session_id, bubble, metadata):
         delivered.append((channel, room, text, session_id, metadata))
-        voices.append(voice)
+        voices.append(sender.voice)
         order.append("announce")
         return True
 

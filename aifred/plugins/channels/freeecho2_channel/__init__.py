@@ -163,6 +163,17 @@ class FreeEchoChannel(ConnectionMixin):
                 number=NumberRange(0),
             ),
             CredentialField(
+                env_key="FREEECHO2_INTERCOM_PLAYBACK",
+                label_key="freeecho2_cred_intercom_playback",
+                placeholder="recording",
+                # Durchsage im Zielraum: die Aufnahme des Sprechers oder der erkannte Text mit der Stimme „Ansagen“.
+                # Die Optionen stehen sichtbar im Auswahlfeld (ein Tooltip wäre am Handy unsichtbar).
+                options=[
+                    ("recording", "freeecho2_intercom_playback_recording"),
+                    ("voice", "freeecho2_intercom_playback_voice"),
+                ],
+            ),
+            CredentialField(
                 env_key="FREEECHO2_INTERCOM_ROOM_SIMILARITY",
                 label_key="freeecho2_cred_intercom_room_similarity",
                 placeholder="0.75",
@@ -236,6 +247,7 @@ class FreeEchoChannel(ConnectionMixin):
             ("FREEECHO2_NOTIFICATION_START_TONE", "notification_start_tone"),
             ("FREEECHO2_NOTIFICATION_END_TONE", "notification_end_tone"),
             ("FREEECHO2_INTERCOM_REPLY_MINUTES", "intercom_reply_minutes"),
+            ("FREEECHO2_INTERCOM_PLAYBACK", "intercom_playback"),
             ("FREEECHO2_INTERCOM_ROOM_SIMILARITY", "intercom_room_similarity"),
         ):
             broker.set_runtime("freeecho2", broker_key, values.get(field_key, ""))
@@ -254,8 +266,8 @@ class FreeEchoChannel(ConnectionMixin):
         async def _execute_announce(
             message: str, target: str = "*", audio_type: str = "notification",
         ) -> str:
-            from ....lib.agent_config import agent_display_name
             from ....lib.message_processor import announce_into_rooms, resolve_announce_targets
+            from ....lib.tts_voices import Sender
 
             if audio_type not in ("alarm", "notification"):
                 # Geloggt statt still koerziert (Projekt-Regel) — tts_reply
@@ -274,9 +286,8 @@ class FreeEchoChannel(ConnectionMixin):
                 })
             meta = {"audio_type": audio_type, "proactive": True}
             # Like the announce API: a bubble in each room's session (the agent
-            # as sender) with what the puck speaks kept on it.
-            speaker = agent_display_name(ctx.agent_id)
-            reached = await announce_into_rooms("freeecho2", rooms, message, speaker, meta)
+            # as sender, speaking in its voice) with what the puck speaks kept on it.
+            reached = await announce_into_rooms("freeecho2", rooms, message, Sender.of_agent(ctx.agent_id), meta)
             return json.dumps({
                 "success": bool(reached),
                 "audio_type": audio_type,

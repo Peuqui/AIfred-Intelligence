@@ -1047,25 +1047,25 @@ async def _send_announcement(job: Job, text: str, session_id: str | None) -> boo
     in rooms like an agent's announcement or the announce API (all connected
     pucks without a room), to a recipient like an alert (recipient resolution and
     allowlist fallback live in ``announce_to_channel``). Returns whether it arrived."""
-    from .agent_config import agent_display_name
     from .message_processor import (
         announce_into_rooms,
         announce_to_channel,
         announces_in_rooms,
         resolve_announce_targets,
     )
+    from .tts_voices import Sender
 
     channel = _delivery_channel(job)
     recipient = job.payload.get("recipient", "")
     # The job name is the subject of channels that have one (email). The source
     # opens what a job may link, which a reply to an outside sender may not.
     metadata = {"subject": job.name, **job.payload.get("metadata", {}), "source": "scheduler"}
+    sender = Sender.of_agent(job.agent)   # the job's agent says it, in its voice
     if not announces_in_rooms(channel):
-        return await announce_to_channel(channel, recipient, text, session_id=session_id, metadata=metadata)
-    speaker = agent_display_name(job.agent)
+        return await announce_to_channel(channel, recipient, text, sender=sender, session_id=session_id, metadata=metadata)
     metadata |= {"audio_type": job.payload.get("audio_type", "notification"), "proactive": True}
     rooms = resolve_announce_targets(channel, recipient)
-    return bool(await announce_into_rooms(channel, rooms, text, speaker, metadata))
+    return bool(await announce_into_rooms(channel, rooms, text, sender, metadata))
 
 
 async def _deliver_fixed_text(job: Job, text: str, store: JobStore) -> None:

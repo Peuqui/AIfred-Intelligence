@@ -27,6 +27,7 @@ from ._shared import (
     _pending_wake,
     channel_language,
     device_metadata,
+    intercom_playback_mode,
     intercom_room_similarity,
     probe_room,
 )
@@ -36,12 +37,14 @@ from .intercom import (
     INTERCOM_ROUTE_KEY,
     Address,
     Target,
+    intercom_sender,
     open_intercom_session,
     parse_address,
     play_in_rooms,
     recipients_for,
     record_intercom_message,
     remember_callers,
+    speak_in_rooms,
     trim_to_speech,
 )
 from .tts_reply import TtsReplyMixin
@@ -309,6 +312,19 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             ) if reachable
         ]
         unreachable = [candidate for candidate in candidates if candidate not in recipients]
+        if recipients:
+            label = f"FreeEcho.2 {room}"
+            if transcription.speech is None:
+                raise RuntimeError(f"[{label}] the service named no speech span for the recognized text {text!r}")
+            trim_to_speech(wav_path, transcription.speech, label)
+            if intercom_playback_mode() == "voice":
+                reached = await speak_in_rooms(recipients, room, address.message, language)
+            else:
+                await play_in_rooms(recipients, wav_path, label)
+                reached = recipients
+            # Sent counts only where it was delivered.
+            unreachable += [candidate for candidate in recipients if candidate not in reached]
+            recipients = reached
         if unreachable:
             self.channel_log(f"[FreeEcho.2 {room}] intercom: not reachable: {', '.join(unreachable)}", "warning")
         if not recipients:
@@ -316,11 +332,6 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             feedback = t(feedback_key, lang=language, heard=address.heard, rooms=", ".join(unreachable))
             self.channel_log(f"[FreeEcho.2 {room}] intercom not sent ({reason}): {text!r}", "warning")
         else:
-            label = f"FreeEcho.2 {room}"
-            if transcription.speech is None:
-                raise RuntimeError(f"[{label}] the service named no speech span for the recognized text {text!r}")
-            trim_to_speech(wav_path, transcription.speech, label)
-            await play_in_rooms(recipients, wav_path, label)
             remember_callers(room, recipients, now)
             target_label = (
                 t("intercom_word_all", lang=language) if address.target is Target.ALL else ", ".join(recipients)
@@ -336,7 +347,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             self.channel_log(f"[FreeEcho.2 {room}] intercom → {', '.join(recipients)}")
         from ....lib.message_processor import announce_to_channel
 
-        if not await announce_to_channel("freeecho2", room, feedback, session_id=None):
+        if not await announce_to_channel("freeecho2", room, feedback, sender=intercom_sender(), session_id=None):
             self.channel_log(f"[FreeEcho.2 {room}] intercom feedback not spoken: {feedback!r}", "warning")
         await self.send_done(room, reason=reason)
 

@@ -231,7 +231,7 @@ On `freeecho2` the answer is read out loud in the rooms, on the same path as the
 `freeecho2_announce` tool and the announce API (`resolve_announce_targets`,
 `announce_into_rooms`). `recipient` is a room, `@group` or `*`; without one all
 connected pucks are reached. `audio_type` picks the sound before it
-(`notification`, `alarm`); it speaks as the job's agent. The job prompt tells the
+(`notification`, `alarm`); it speaks as the job's agent, in that agent's voice (the voice belongs to the sender). The job prompt tells the
 agent to write for listening.
 
 **Fixed text:** With `"fixed_text": true` no model starts, `message` goes out word

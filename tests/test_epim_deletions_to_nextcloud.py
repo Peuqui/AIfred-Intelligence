@@ -32,6 +32,7 @@ import pytest
 from epim_testdb import ALL_WRITE, copy_fixture, requires_fixture
 from script_module import load_script
 
+from aifred.lib.tts_voices import Sender
 from aifred.plugins.tools.epim.db import EpimDatabase
 
 if TYPE_CHECKING:
@@ -175,7 +176,7 @@ def _settings() -> Any:
 def _announce(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, delivered: bool = True) -> list[tuple]:
     sent: list[tuple] = []
 
-    async def announce(channel: str, recipient: str, text: str, *, session_id: str | None,
+    async def announce(channel: str, recipient: str, text: str, *, sender: Sender, session_id: str | None,
                        metadata: dict | None = None) -> bool:
         sent.append((channel, recipient, text, session_id, metadata))
         return delivered

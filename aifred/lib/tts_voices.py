@@ -12,6 +12,7 @@ the service's own tuning of that voice.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -22,6 +23,27 @@ if TYPE_CHECKING:
 # (``AGENT_ID_PATTERN``), so no agent can ever be this owner. Without an entry of its own on an engine
 # it speaks in AIfred's voice there: the documented default of the setting (``configured_voice``).
 ANNOUNCE_VOICE = "announce-voice"
+
+
+@dataclass(frozen=True)
+class Sender:
+    """Who an announcement comes from: ``name`` is what its bubble shows, ``agent`` the agent that is the
+    sender (None: it comes from outside, e.g. the announce API, an intercom feedback or a camera alert).
+    The voice belongs to the sender: this is the one place that turns a sender into a voice."""
+
+    name: str
+    agent: str | None
+
+    @classmethod
+    def of_agent(cls, agent_id: str) -> Sender:
+        from .agent_config import agent_display_name
+
+        return cls(agent_display_name(agent_id), agent_id)
+
+    @property
+    def voice(self) -> str:
+        """The voice owner that reads the announcement: the agent's id, else ``ANNOUNCE_VOICE``."""
+        return self.agent if self.agent is not None else ANNOUNCE_VOICE
 
 
 class NoVoiceConfigured(LookupError):

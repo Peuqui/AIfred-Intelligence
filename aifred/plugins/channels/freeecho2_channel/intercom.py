@@ -18,6 +18,7 @@ from pathlib import Path
 
 from ....lib.i18n import t
 from ....lib.name_matching import name_similarity, squash
+from ....lib.tts_voices import Sender
 from ._shared import (
     _known_rooms,
     _last_intercom_caller,
@@ -127,6 +128,28 @@ def trim_to_speech(wav_path: str, speech: tuple[float, float], label: str) -> No
         target.setparams(params)  # the frame count in the header is fixed up on close
         target.writeframes(frames)
     log_message(f"[{label}] intercom recording trimmed {params.nframes / rate:.1f}s → {(last - first) / rate:.1f}s")
+
+
+def intercom_sender() -> Sender:
+    """Wer spricht, wenn die Durchsage selbst etwas sagt (Rückmeldung an den Absender, Durchsage mit der Stimme
+    „Ansagen“): kein Agent, im Chat steht der Name des Chats „Durchsagen“."""
+    from ....lib.message_processor import channel_display_label
+
+    return Sender(channel_display_label(INTERCOM_CHANNEL), None)
+
+
+async def speak_in_rooms(rooms: list[str], caller: str, message: str, language: str) -> list[str]:
+    """Die Durchsage als Text in den Räumen sprechen lassen, mit der Stimme „Ansagen“: wie jede Ansage in einen
+    Raum (Art notification, Beginn- und Ende-Ton laut Plugin-Einstellung, Alarm-Queue des Raums, die auf eine
+    laufende Antwort oder Musik wartet). Gibt die Räume zurück, in die sie wirklich zugestellt wurde."""
+    from ....lib.message_processor import announce_to_channel
+
+    spoken = t("intercom_spoken", lang=language, room=caller, message=message)
+    metadata = {"audio_type": "notification", "proactive": True}
+    return [
+        room for room in rooms
+        if await announce_to_channel("freeecho2", room, spoken, sender=intercom_sender(), session_id=None, metadata=metadata)
+    ]
 
 
 async def play_in_rooms(rooms: list[str], wav_path: str, label: str) -> None:

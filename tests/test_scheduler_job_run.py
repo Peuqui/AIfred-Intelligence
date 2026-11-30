@@ -13,6 +13,7 @@ import pytest
 import aifred.lib.scheduler as sched
 from aifred.lib import file_manager, job_notes
 from aifred.lib.function_calling import Tool
+from aifred.lib.tts_voices import Sender
 from aifred.lib.security import (
     TIER_COMMUNICATE,
     TIER_READONLY,
@@ -358,12 +359,12 @@ def rooms(monkeypatch):
     """Two connected pucks; records what the announcement paths get."""
     calls: dict[str, list[tuple[Any, ...]]] = {"into_rooms": [], "to_channel": []}
 
-    async def into_rooms(channel, targets, text, speaker, metadata):
-        calls["into_rooms"].append((channel, targets, text, speaker, metadata))
+    async def into_rooms(channel, targets, text, sender, metadata):
+        calls["into_rooms"].append((channel, targets, text, sender, metadata))
         return list(targets)
 
-    async def to_channel(channel, recipient, text, *, session_id, metadata):
-        calls["to_channel"].append((channel, recipient, text, session_id, metadata))
+    async def to_channel(channel, recipient, text, *, sender, session_id, metadata):
+        calls["to_channel"].append((channel, recipient, text, session_id, metadata, sender))
         return True
 
     def targets(channel, target):
@@ -392,8 +393,9 @@ class TestRooms:
 
     def test_it_speaks_as_the_agent_with_a_tone_first(self, rooms):
         asyncio.run(sched._deliver_announce(_echo_job(agent="pater", audio_type="alarm"), "Text", "s"))
-        channel, _, text, speaker, metadata = rooms["into_rooms"][0]
-        assert (channel, text, speaker) == ("freeecho2", "Text", "Pater")
+        channel, _, text, sender, metadata = rooms["into_rooms"][0]
+        assert (channel, text, sender) == ("freeecho2", "Text", Sender("Pater", "pater"))
+        assert sender.voice == "pater"      # the job's agent speaks, not AIfred
         assert metadata["proactive"] is True and metadata["audio_type"] == "alarm"
 
     def test_the_gentle_tone_is_the_default(self, rooms):
@@ -413,6 +415,7 @@ class TestRooms:
         }, keeps_notes=True)
         asyncio.run(sched._deliver_announce(job, "Text", "sitzung"))
         assert rooms["to_channel"][0][3] == "sitzung" and rooms["into_rooms"] == []
+        assert rooms["to_channel"][0][5].voice == "aifred"    # no room, the job's agent still speaks
 
 
 class TestSpokenPrompt:
@@ -439,6 +442,7 @@ class TestFixedText:
         job = _echo_job(fixed_text=True, recipient="*")
         asyncio.run(sched._execute_job(job))
         assert rooms["into_rooms"][0][1:3] == (["Bad", "Flur"], "Guten Morgen")
+        assert rooms["into_rooms"][0][3].voice == job.agent      # a fixed text speaks with the job's agent too
         assert [text for _, text in sched.get_job_store().recent_runs(job.job_id, 5)] == ["Guten Morgen"]
 
     def test_it_works_on_any_channel(self, rooms, monkeypatch):
@@ -448,6 +452,7 @@ class TestFixedText:
         }, keeps_notes=True)
         asyncio.run(sched._execute_job(job))
         assert rooms["to_channel"][0][:4] == ("telegram", "", "Müll raus", None)
+        assert rooms["to_channel"][0][5].voice == job.agent
 
     def test_a_text_that_does_not_arrive_fails_the_job(self, rooms, monkeypatch):
         self._no_model(monkeypatch)
