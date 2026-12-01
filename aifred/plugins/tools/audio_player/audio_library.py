@@ -128,7 +128,7 @@ class Indexing:
     seconds: float = 0.0
     error: str = ""
 
-    def message(self, lang: str) -> str:
+    def message(self, lang: str | None = None) -> str:
         from ....lib.formatting import format_number
 
         if self.running:

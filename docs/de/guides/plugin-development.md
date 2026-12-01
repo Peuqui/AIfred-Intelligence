@@ -411,10 +411,11 @@ GPU-Elemente, Hooks), geloggt, während der Kern und die anderen Plugins weiterl
 | `metadata["calibration_gate"]` | `send_reply` | Während einer GPU-Kalibrierung schickt `process_inbound` jedem Kanal eine Absage mit diesem Marker. Ein Kanal, der die Antwort sprechen würde, gibt stattdessen sein eigenes Zeichen (der FreeEcho.2-Kanal einen lokalen Ton), denn eine Sprachausgabe belegte die GPU |
 | `UserError(key, catalog=<Plugin-Ordner>, …)` | `lib/user_error.py` | Eine Ablehnung des Plugins selbst (`Invalid`, `Missing` …): Der Text `error_<key>` steht in der `i18n.json` des Plugins, nicht in den Kern-Texten. Die API und `message(lang)` lesen ihn dort (`plugin_i18n_text`) |
 
-Eigene Texte liest ein Plugin mit `plugin_text(<Plugin-Ordner>, key, lang, count=None, **werte)` aus
+Eigene Texte liest ein Plugin mit `plugin_text(<Plugin-Ordner>, key, lang=None, count=None, **werte)` aus
 `plugin_base` aus seiner `i18n.json`, nicht mit dem `t()` des Kerns: Platzhalter werden gefüllt, mit `count` gilt die
-Plural-Regel von `t()` (`<key>_plural` für jede Zahl außer eins, `i18n.plural_key`). Keine eigenen Text-Helfer in
-Plugins.
+Plural-Regel von `t()` (`<key>_plural` für jede Zahl außer eins, `i18n.plural_key`). `lang` nimmt es wie `t()`
+(`TranslationManager.resolve_lang`): ohne Sprache die der Oberfläche, `auto` als Deutsch, eine unbekannte als die
+Standardsprache. Keine eigenen Text- oder Sprach-Helfer in Plugins.
 
 ## Meldungen an die Kanäle (Alarmbus)
 

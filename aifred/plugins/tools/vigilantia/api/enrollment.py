@@ -51,7 +51,6 @@ class EnrollFinished(BaseModel):
 
 
 def _session(session: Session) -> EnrollSession:
-    from .....lib.i18n import TranslationManager
     from .....lib.plugin_base import plugin_text
     from .....lib.prompt_loader import get_language
     from ..config import VISION_ENROLL_PREVIEW_MS
@@ -60,7 +59,7 @@ def _session(session: Session) -> EnrollSession:
     lang = get_language()
     return EnrollSession(
         token=session.token, face_id=session.face_id, name=session.name, step=session.step,
-        poses=[ChoiceOption(id=pose, label=plugin_text(PLUGIN_DIR, f"multipose_pose_{pose}", TranslationManager.resolve_lang(lang))) for pose in POSES],
+        poses=[ChoiceOption(id=pose, label=plugin_text(PLUGIN_DIR, f"multipose_pose_{pose}", lang)) for pose in POSES],
         captures=[EnrollCapture(pose=taken.pose, url=f"vigilantia/enroll/{session.token}/captures/{index}", score=taken.score)
                   for index, taken in enumerate(session.captures)],
         preview_interval_ms=VISION_ENROLL_PREVIEW_MS,
@@ -119,14 +118,12 @@ async def enroll_capture_crop(token: str, index: int) -> Response:
 async def enroll_finish(token: str, request: EnrollFinish) -> EnrollFinished:
     """Store the captures (the person made if new) and end the session; the recognition knows the poses at once. 409
     for a session no longer current, 422 without a capture or a new person without a name."""
-    from .....lib.i18n import TranslationManager
     from .....lib.plugin_base import plugin_text
-    from .....lib.prompt_loader import get_language
     from ..enrollment import finish
 
     face_id, name, count = await asyncio.to_thread(finish, token, request.name)
     log_message(f"👤 {count} poses of {name} learned")
-    return EnrollFinished(face_id=face_id, message=plugin_text(PLUGIN_DIR, "multipose_saved", TranslationManager.resolve_lang(get_language()), name=name, count=count))
+    return EnrollFinished(face_id=face_id, message=plugin_text(PLUGIN_DIR, "multipose_saved", name=name, count=count))
 
 
 @router.delete("/vigilantia/enroll/{token}", status_code=204, tags=["Vigilantia"])

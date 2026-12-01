@@ -298,11 +298,10 @@ class VigilantiaPlugin:
     })
 
     def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
-        from ....lib.i18n import TranslationManager
 
         if tool_name not in self._TOOLS:
             return ""
-        return plugin_text(plugin_dir_of(self), f"tool_{tool_name}", TranslationManager.resolve_lang(lang))
+        return plugin_text(plugin_dir_of(self), f"tool_{tool_name}", lang)
 
     def tool_bubble(self, tool_name: str, result: str) -> ToolBubble | None:
         """The pictures, films and VLM descriptions one of its tools' results adds to the bubble (``bubble.py``)."""

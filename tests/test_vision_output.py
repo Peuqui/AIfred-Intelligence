@@ -19,7 +19,6 @@ import pytest
 from _vision_fakes import blank_jpeg, noise_jpeg
 
 from aifred.plugins.tools.vigilantia import camera_utils
-from aifred.lib.i18n import TranslationManager
 from aifred.lib.plugin_base import plugin_text
 from aifred.plugins.tools.vigilantia.config import PLUGIN_DIR
 from aifred.lib.frame import Frame
@@ -139,7 +138,7 @@ class TestFinalizePair:
 
         monkeypatch.setattr(camera_utils, "annotate_frame", spy)
         run(OutputChain(tmp_path).finalize_pair(_frame(noise_jpeg(1)), _frame(noise_jpeg(2))))
-        assert labels == ["Testkamera", "Testkamera" + plugin_text(PLUGIN_DIR, "vision_overlay_zoom", TranslationManager.resolve_lang(None))]
+        assert labels == ["Testkamera", "Testkamera" + plugin_text(PLUGIN_DIR, "vision_overlay_zoom")]
 
     def test_save_false_saves_nothing(self, tmp_path):
         pair = run(OutputChain(tmp_path).finalize_pair(

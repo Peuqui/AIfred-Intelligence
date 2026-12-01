@@ -45,7 +45,6 @@ class ModelState(BaseModel):
 
 def _row() -> VigilantiaRow:
     from .....lib.formatting import format_number
-    from .....lib.i18n import TranslationManager
     from .....lib.plugin_base import plugin_text
     from .....lib.prompt_loader import get_language
     from .....lib.vision_prewarm import get_active_vlm_model
@@ -58,7 +57,7 @@ def _row() -> VigilantiaRow:
     fields["model"] = get_active_vlm_model() or ""
     return VigilantiaRow(
         **fields,
-        alert_types=[ChoiceOption(id=kind, label=plugin_text(PLUGIN_DIR, f"vision_settings_alert_type_{kind}", TranslationManager.resolve_lang(lang))) for kind in VISION_ALERT_TYPES],
+        alert_types=[ChoiceOption(id=kind, label=plugin_text(PLUGIN_DIR, f"vision_settings_alert_type_{kind}", lang)) for kind in VISION_ALERT_TYPES],
         event_intervals=[ChoiceOption(id=f"{seconds:g}", label=f"{format_number(seconds, 0)} s") for seconds in VISION_EVENT_INTERVAL_CHOICES],
     )
 
@@ -133,7 +132,6 @@ class AlertRuleChange(BaseModel):
 
 
 def _rules() -> AlertRules:
-    from .....lib.i18n import TranslationManager
     from .....lib.plugin_base import plugin_display_name, plugin_text
     from .....lib.plugin_registry import on_channels
     from .....lib.prompt_loader import get_language
@@ -142,7 +140,7 @@ def _rules() -> AlertRules:
     lang = get_language()
     return AlertRules(
         channels=[ChoiceOption(id=name, label=plugin_display_name(channel, lang)) for name, channel in sorted(on_channels().items())],
-        rules=[AlertRuleRow(category=category, label=plugin_text(PLUGIN_DIR, f"alert_cat_{category}", TranslationManager.resolve_lang(lang)), **rule)
+        rules=[AlertRuleRow(category=category, label=plugin_text(PLUGIN_DIR, f"alert_cat_{category}", lang), **rule)
                for category, rule in vision_rules().items()],
     )
 

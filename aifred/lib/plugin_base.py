@@ -263,15 +263,16 @@ def plugin_i18n_text(plugin_dir: Path, key: str, lang: str) -> str:
     return _required_text(plugin_dir, load_plugin_i18n(plugin_dir), key, lang)
 
 
-def plugin_text(plugin_dir: Path, key: str, lang: str, count: int | None = None, **values: Any) -> str:
+def plugin_text(plugin_dir: Path, key: str, lang: str | None = None, count: int | None = None, **values: Any) -> str:
     """One of a plugin's texts (its i18n.json) in ``lang``, filled with ``values``: the plugin's counterpart of the
-    core's ``t()``. With ``count`` the same plural rule (``i18n.plural_key``), ``{count}`` filled."""
-    from .i18n import plural_key
+    core's ``t()``. ``lang`` as ``t()`` takes it (``TranslationManager.resolve_lang``): None for the UI language, an
+    unknown one for the default. With ``count`` the same plural rule (``i18n.plural_key``), ``{count}`` filled."""
+    from .i18n import TranslationManager, plural_key
 
     if count is not None:
         key = plural_key(key, count)
         values["count"] = count
-    return plugin_i18n_text(plugin_dir, key, lang).format(**values)
+    return plugin_i18n_text(plugin_dir, key, TranslationManager.resolve_lang(lang)).format(**values)
 
 
 def plugin_i18n_texts(plugin_dir: Path, lang: str) -> dict[str, str]:

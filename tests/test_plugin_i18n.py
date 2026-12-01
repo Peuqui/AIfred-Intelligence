@@ -142,3 +142,20 @@ def test_plugin_text_fills_values_and_counts_like_the_core_t(tmp_path: Path) -> 
     assert plugin_text(tmp_path, "files", "de", count=0, where="X") == "0 Dateien in X"
     assert plugin_text(tmp_path, "files", "en", count=3, where="X") == "3 files in X"
     assert [plural_key("k", n) for n in (0, 1, 2)] == ["k_plural", "k", "k_plural"]
+
+
+@pytest.mark.parametrize(("ui_language", "expected"), [("en", "Hello Ada"), ("de", "Hallo Ada"), ("auto", "Hallo Ada")])
+def test_plugin_text_without_a_language_speaks_the_ui_language_like_t(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ui_language: str, expected: str,
+) -> None:
+    """``lang`` None is the UI language, resolved as ``t()`` does it (``TranslationManager.resolve_lang``: "auto"
+    reads as German): a plugin needs no language helper of its own (5c-4: the player had one, Vigilantia called
+    ``resolve_lang`` at every text)."""
+    from aifred.lib import i18n
+    from aifred.lib.plugin_base import plugin_text
+
+    (tmp_path / "i18n.json").write_text(json.dumps({"hello": {"de": "Hallo {name}", "en": "Hello {name}"}}),
+                                        encoding="utf-8")
+    monkeypatch.setattr(i18n, "get_language", lambda: ui_language)
+    assert plugin_text(tmp_path, "hello", name="Ada") == expected
+    assert plugin_text(tmp_path, "hello", None, name="Ada") == expected

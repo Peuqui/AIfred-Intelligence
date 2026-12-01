@@ -107,30 +107,27 @@ class PhotoTaken(BaseModel):
 
 def _fps_label(fps: float, lang: str) -> str:
     from .....lib.formatting import format_number
-    from .....lib.i18n import TranslationManager
     from .....lib.plugin_base import plugin_text
 
     if fps == 0:
-        return plugin_text(PLUGIN_DIR, "vision_fps_still", TranslationManager.resolve_lang(lang))
+        return plugin_text(PLUGIN_DIR, "vision_fps_still", lang)
     if fps < 1:
-        return plugin_text(PLUGIN_DIR, "vision_fps_slow", TranslationManager.resolve_lang(lang), fps=format_number(fps, 1), seconds=format_number(1 / fps, 0))
-    return plugin_text(PLUGIN_DIR, "vision_fps", TranslationManager.resolve_lang(lang), fps=format_number(fps, 0))
+        return plugin_text(PLUGIN_DIR, "vision_fps_slow", lang, fps=format_number(fps, 1), seconds=format_number(1 / fps, 0))
+    return plugin_text(PLUGIN_DIR, "vision_fps", lang, fps=format_number(fps, 0))
 
 
 def _interval_label(seconds: float, lang: str) -> str:
     """Seconds of a pause; below one second also how many a second."""
     from .....lib.formatting import format_number
-    from .....lib.i18n import TranslationManager
     from .....lib.plugin_base import plugin_text
 
     digits = 0 if seconds == int(seconds) else 1
     if seconds < 1:
-        return plugin_text(PLUGIN_DIR, "vision_interval_rate", TranslationManager.resolve_lang(lang), seconds=format_number(seconds, digits), rate=format_number(1 / seconds, 0))
-    return plugin_text(PLUGIN_DIR, "vision_interval", TranslationManager.resolve_lang(lang), seconds=format_number(seconds, digits))
+        return plugin_text(PLUGIN_DIR, "vision_interval_rate", lang, seconds=format_number(seconds, digits), rate=format_number(1 / seconds, 0))
+    return plugin_text(PLUGIN_DIR, "vision_interval", lang, seconds=format_number(seconds, digits))
 
 
 def _live() -> LiveView:
-    from .....lib.i18n import TranslationManager
     from .....lib.plugin_base import plugin_text
     from .....lib.prompt_loader import get_language
     from ..config import (
@@ -156,7 +153,7 @@ def _live() -> LiveView:
         cooldown_choices=[ChoiceOption(id=f"{value:g}", label=_interval_label(value, lang)) for value in VISION_PREVIEW_VLM_COOLDOWN_CHOICES],
         face_throttle_choices=[ChoiceOption(id=f"{value:g}", label=_interval_label(value, lang))
                                for value in VISION_PREVIEW_FACE_THROTTLE_CHOICES],
-        ptz_speeds=[ChoiceOption(id=speed, label=plugin_text(PLUGIN_DIR, f"vision_preview_ptz_speed_{speed}", TranslationManager.resolve_lang(lang))) for speed in VISION_PTZ_SPEEDS],
+        ptz_speeds=[ChoiceOption(id=speed, label=plugin_text(PLUGIN_DIR, f"vision_preview_ptz_speed_{speed}", lang)) for speed in VISION_PTZ_SPEEDS],
         ptz_default_speed=VISION_PTZ_DEFAULT_SPEED,
         ptz_heartbeat_ms=round(VISION_PTZ_HEARTBEAT_SEC * 1000),
     )
@@ -206,14 +203,13 @@ async def vision_cameras_rescan() -> LiveView:
 @router.get("/vigilantia/cameras/{source_id:path}/resolutions", response_model=list[ChoiceOption], tags=["Vigilantia"])
 async def vision_camera_resolutions(source_id: str) -> list[ChoiceOption]:
     """The modes the camera offers (a probe of the device): its driver's default first."""
-    from .....lib.i18n import TranslationManager
     from .....lib.plugin_base import plugin_text
     from .....lib.prompt_loader import get_language
     from ..vision_cameras import resolutions
 
     offered = await asyncio.to_thread(resolutions, source_id)
     lang = get_language()
-    return [ChoiceOption(id=value, label=label or plugin_text(PLUGIN_DIR, "vision_resolution_default", TranslationManager.resolve_lang(lang))) for value, label in offered]
+    return [ChoiceOption(id=value, label=label or plugin_text(PLUGIN_DIR, "vision_resolution_default", lang)) for value, label in offered]
 
 
 @router.patch("/vigilantia/cameras/{source_id:path}", response_model=CameraRow, tags=["Vigilantia"])

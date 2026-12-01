@@ -15,7 +15,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ....lib.i18n import TranslationManager
 from ....lib.plugin_base import plugin_text
 from .config import PLUGIN_DIR
 from .vision_filters.zone_mask import ZoneMask
@@ -92,7 +91,7 @@ class OutputChain:
         if zoom is wide:
             return PairOutput(wide_out, "", None)
         zoom_out = await self.finalize(
-            zoom, label_suffix=plugin_text(PLUGIN_DIR, "vision_overlay_zoom", TranslationManager.resolve_lang(None)), save=save,
+            zoom, label_suffix=plugin_text(PLUGIN_DIR, "vision_overlay_zoom"), save=save,
         )
         return PairOutput(wide_out, zoom_out.path, zoom_out.detect)
 

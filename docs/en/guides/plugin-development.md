@@ -411,9 +411,11 @@ core and the other plugins run on.
 | `metadata["calibration_gate"]` | `send_reply` | During a GPU calibration `process_inbound` sends every channel a refusal with this marker. A channel that would speak the answer gives its own sign instead (the FreeEcho.2 channel a local tone), since speech output would take the GPU |
 | `UserError(key, catalog=<plugin folder>, …)` | `lib/user_error.py` | A refusal of the plugin's own (`Invalid`, `Missing` …): the text `error_<key>` is in the plugin's `i18n.json`, not in the core's texts. The API and `message(lang)` read it there (`plugin_i18n_text`) |
 
-A plugin reads its own texts with `plugin_text(<plugin folder>, key, lang, count=None, **values)` of `plugin_base`
-from its `i18n.json`, not with the core's `t()`: placeholders are filled, with `count` the plural rule of `t()` holds
-(`<key>_plural` for any number but one, `i18n.plural_key`). No text helpers of their own in plugins.
+A plugin reads its own texts with `plugin_text(<plugin folder>, key, lang=None, count=None, **values)` of
+`plugin_base` from its `i18n.json`, not with the core's `t()`: placeholders are filled, with `count` the plural rule of
+`t()` holds (`<key>_plural` for any number but one, `i18n.plural_key`). `lang` is taken as `t()` takes it
+(`TranslationManager.resolve_lang`): without one the interface's language, `auto` as German, an unknown one as the
+default language. No text or language helpers of their own in plugins.
 
 ## Alerts to the channels (alert bus)
 

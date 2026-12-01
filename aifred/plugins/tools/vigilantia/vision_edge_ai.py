@@ -15,7 +15,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ....lib.i18n import TranslationManager
 from ....lib.plugin_base import plugin_text
 from . import vision_alerts
 from .config import (
@@ -267,7 +266,7 @@ class EdgeAiHandler:
                 continue
             self._preroll_saved_until[frame.source_id] = frame.timestamp
             finalized = await self._output.finalize(
-                frame, label_suffix=plugin_text(PLUGIN_DIR, "vision_overlay_preroll", TranslationManager.resolve_lang(None)),
+                frame, label_suffix=plugin_text(PLUGIN_DIR, "vision_overlay_preroll"),
                 save=config.save_event_frames,
             )
             self._store.add_event(

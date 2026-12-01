@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import Any
 
 from ....lib.envelope import Attachment
-from ....lib.i18n import TranslationManager
 from ....lib.plugin_base import plugin_text
 from ....lib.user_error import Invalid
 from .config import (
@@ -124,14 +123,14 @@ def _others_suffix(names: list[str], person_count: int) -> str:
     others = max(0, int(person_count) - len(names))
     if not names or others <= 0:
         return ""
-    return plugin_text(PLUGIN_DIR, "vision_alert_others", TranslationManager.resolve_lang(None), count=others)
+    return plugin_text(PLUGIN_DIR, "vision_alert_others", count=others)
 
 
 # Zusatz in Meldungen, die die Kamera ausgelöst hat, ohne dass unser YOLO die Klasse im Bild
 # fand (Nacht, Bewegungsunschärfe, weit weg): gilt trotzdem als echte Meldung, die Auswertung
 # bekommt den Befund mit.
 def yolo_unconfirmed_note() -> str:
-    return plugin_text(PLUGIN_DIR, "vision_alert_yolo_unconfirmed", TranslationManager.resolve_lang(None))
+    return plugin_text(PLUGIN_DIR, "vision_alert_yolo_unconfirmed")
 
 
 def _source_line(alias: str, ts: datetime, end: datetime | None = None) -> str:
@@ -174,16 +173,16 @@ def _compose(
         unnamed_suffix = _range_suffix(sims)
     if event_type == "face_known":
         if names_str:
-            title = plugin_text(PLUGIN_DIR, "vision_alert_face_named", TranslationManager.resolve_lang(None), names=names_str, others=_others_suffix(names, person_count))
+            title = plugin_text(PLUGIN_DIR, "vision_alert_face_named", names=names_str, others=_others_suffix(names, person_count))
         else:
-            title = plugin_text(PLUGIN_DIR, "vision_alert_face_known", TranslationManager.resolve_lang(None), count=count) + unnamed_suffix
+            title = plugin_text(PLUGIN_DIR, "vision_alert_face_known", count=count) + unnamed_suffix
     elif event_type == "face_unsure":
         if names_str:
-            title = plugin_text(PLUGIN_DIR, "vision_alert_face_possible", TranslationManager.resolve_lang(None), names=names_str, others=_others_suffix(names, person_count))
+            title = plugin_text(PLUGIN_DIR, "vision_alert_face_possible", names=names_str, others=_others_suffix(names, person_count))
         else:
-            title = plugin_text(PLUGIN_DIR, "vision_alert_face_unsure", TranslationManager.resolve_lang(None), count=count) + unnamed_suffix
+            title = plugin_text(PLUGIN_DIR, "vision_alert_face_unsure", count=count) + unnamed_suffix
     else:  # face_unknown
-        title = plugin_text(PLUGIN_DIR, "vision_alert_face_unknown", TranslationManager.resolve_lang(None), count=count)
+        title = plugin_text(PLUGIN_DIR, "vision_alert_face_unknown", count=count)
     return title, _source_line(alias, ts, ts_end)
 
 
@@ -451,7 +450,7 @@ async def emit_person_alert(
         return
     ts = timestamp or datetime.now()
     alias = _source_alias(source_id, store)
-    title = plugin_text(PLUGIN_DIR, "vision_alert_person", TranslationManager.resolve_lang(None), count=count)
+    title = plugin_text(PLUGIN_DIR, "vision_alert_person", count=count)
     meta: dict[str, Any] = {}
     if cluster_id:
         meta["cluster_id"] = cluster_id

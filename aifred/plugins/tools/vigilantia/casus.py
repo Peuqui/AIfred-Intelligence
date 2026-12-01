@@ -89,7 +89,6 @@ class Choices:
 
 
 def choices(lang: str) -> Choices:
-    from ....lib.i18n import TranslationManager
     from ....lib.plugin_base import plugin_text
 
     store = VisionStore()
@@ -98,7 +97,7 @@ def choices(lang: str) -> Choices:
     sources = [source for source in store.list_event_source_ids() if source.strip()]
     return Choices(
         sources=[(source, labels.get(source, source)) for source in sources],
-        types=[(key, plugin_text(PLUGIN_DIR, f"casus_type_{key}", TranslationManager.resolve_lang(lang))) for key in TYPE_FILTERS],
+        types=[(key, plugin_text(PLUGIN_DIR, f"casus_type_{key}", lang)) for key in TYPE_FILTERS],
         faces=[(int(face["id"]), str(face["name"])) for face in store.list_faces()],
     )
 
@@ -186,7 +185,6 @@ class DescribeAll:
     def message(self, lang: str) -> str:
         """The state in words ("" before the first run)."""
         from ....lib.formatting import format_number
-        from ....lib.i18n import TranslationManager
         from ....lib.plugin_base import plugin_text
 
         if self.running:
@@ -197,7 +195,7 @@ class DescribeAll:
             key = f"casus_bulk_{self.outcome}"
         else:
             return ""
-        return plugin_text(PLUGIN_DIR, key, TranslationManager.resolve_lang(lang), detail=self.detail, events=format_number(self.events, 0), clusters=format_number(self.clusters, 0), processed=format_number(self.processed, 0), failed=format_number(self.failed, 0))
+        return plugin_text(PLUGIN_DIR, key, lang, detail=self.detail, events=format_number(self.events, 0), clusters=format_number(self.clusters, 0), processed=format_number(self.processed, 0), failed=format_number(self.failed, 0))
 
 
 _analysis = Analysis()

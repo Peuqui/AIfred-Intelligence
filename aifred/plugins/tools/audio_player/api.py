@@ -225,12 +225,6 @@ class AudioDone(BaseModel):
     message: str
 
 
-def _lang() -> str:
-    from ....lib.prompt_loader import get_language
-
-    return get_language()
-
-
 def _library() -> AudioLibrary:
     from dataclasses import asdict
 
@@ -238,7 +232,7 @@ def _library() -> AudioLibrary:
 
     state = indexing()
     return AudioLibrary(sources=[AudioSourceRow(**asdict(source)) for source in sources()], picker_root=picker_root(),
-                        indexing=state.running, message=state.message(_lang()))
+                        indexing=state.running, message=state.message())
 
 
 @router.get("/audio/sources", response_model=AudioLibrary, tags=["Audio"])
@@ -254,7 +248,7 @@ async def audio_source_add(adding: AudioSourceAdd) -> AudioDone:
 
     label = await asyncio.to_thread(add_source, adding.path)
     log_message(f"🔊 Audio source {label!r} → {adding.path!r}")
-    return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_source_added", _lang(), source=label))
+    return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_source_added", source=label))
 
 
 @router.delete("/audio/sources/{label}", response_model=AudioDone, tags=["Audio"])
@@ -265,7 +259,7 @@ async def audio_source_remove(label: str) -> AudioDone:
 
     removed = await asyncio.to_thread(remove_source, label)
     log_message(f"🔊 Audio source {label!r} removed ({removed} index entries)")
-    return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_source_removed", _lang(), source=label, count=removed))
+    return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_source_removed", source=label, count=removed))
 
 
 @router.delete("/audio/sources/{label}/index", response_model=AudioDone, tags=["Audio"])
@@ -273,7 +267,7 @@ async def audio_source_clear(label: str) -> AudioDone:
     from .audio_library import clear_index
 
     removed = await asyncio.to_thread(clear_index, label)
-    return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_source_cleared", _lang(), source=label, count=removed))
+    return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_source_cleared", source=label, count=removed))
 
 
 @router.post("/audio/sources/{label}/index", response_model=AudioLibrary, status_code=202, tags=["Audio"])

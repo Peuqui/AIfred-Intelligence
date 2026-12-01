@@ -386,14 +386,12 @@ async def vision_stored() -> StoredVisionData:
 async def vision_face_delete(face_id: int) -> SystemActionResponse:
     """Delete a person with its embeddings (its events keep no person; the crops stay until the cleanup's
     retention). ``message`` says it in the page's language. 404 for no such person."""
-    from .....lib.i18n import TranslationManager
     from .....lib.plugin_base import plugin_text
-    from .....lib.prompt_loader import get_language
     from ..personarium import delete
 
     name, embeddings_deleted = await asyncio.to_thread(delete, face_id)
     log_message(f"👤 Person {face_id} ({name}) deleted with {embeddings_deleted} embeddings")
-    return SystemActionResponse(success=True, message=plugin_text(PLUGIN_DIR, "personarium_deleted", TranslationManager.resolve_lang(get_language()), name=name, count=embeddings_deleted))
+    return SystemActionResponse(success=True, message=plugin_text(PLUGIN_DIR, "personarium_deleted", name=name, count=embeddings_deleted))
 
 
 @privacy_router.post("/vigilantia/face/delete", response_model=Deleted, tags=["Vigilantia"])
@@ -474,13 +472,11 @@ async def vision_open_faces() -> list[OpenFace]:
 @router.post("/vigilantia/face/open/dismiss", response_model=ActionDone, tags=["Vigilantia"])
 async def vision_open_faces_dismiss(dismissing: OpenFacesDismiss) -> ActionDone:
     """Take cards out of the open faces (their events stay in the Casus); 404 for a card no longer open."""
-    from .....lib.i18n import TranslationManager
     from .....lib.plugin_base import plugin_text
-    from .....lib.prompt_loader import get_language
     from ..personarium import dismiss
 
     dismissed = await asyncio.to_thread(dismiss, dismissing.cards)
-    return ActionDone(message=plugin_text(PLUGIN_DIR, "personarium_dismissed", TranslationManager.resolve_lang(get_language()), count=dismissed))
+    return ActionDone(message=plugin_text(PLUGIN_DIR, "personarium_dismissed", count=dismissed))
 
 
 @router.post("/vigilantia/face/open/{card_id}/assign", response_model=ActionDone, tags=["Vigilantia"])

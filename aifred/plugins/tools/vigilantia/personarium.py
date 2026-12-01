@@ -142,15 +142,14 @@ class Assigned:
 
     def message(self, lang: str) -> str:
         from ....lib.formatting import format_number
-        from ....lib.i18n import TranslationManager
         from ....lib.plugin_base import plugin_text
 
         if self.learned:
-            text = plugin_text(PLUGIN_DIR, "personarium_learned", TranslationManager.resolve_lang(lang), name=self.name, quality=format_number(self.quality, 2))
+            text = plugin_text(PLUGIN_DIR, "personarium_learned", lang, name=self.name, quality=format_number(self.quality, 2))
         else:
-            text = plugin_text(PLUGIN_DIR, "personarium_known_already", TranslationManager.resolve_lang(lang), name=self.name, similarity=format_number(self.similarity * 100, 0))
+            text = plugin_text(PLUGIN_DIR, "personarium_known_already", lang, name=self.name, similarity=format_number(self.similarity * 100, 0))
         if self.resolved:
-            text += plugin_text(PLUGIN_DIR, "personarium_resolved_too", TranslationManager.resolve_lang(lang), count=self.resolved)
+            text += plugin_text(PLUGIN_DIR, "personarium_resolved_too", lang, count=self.resolved)
         return text
 
 
@@ -186,21 +185,20 @@ class Rematch:
 
     def message(self, lang: str) -> str:
         from ....lib.formatting import format_number
-        from ....lib.i18n import TranslationManager
         from ....lib.plugin_base import plugin_text
 
         if self.running:
-            return plugin_text(PLUGIN_DIR, "personarium_rematch_running", TranslationManager.resolve_lang(lang))
+            return plugin_text(PLUGIN_DIR, "personarium_rematch_running", lang)
         if self.error:
             return f"⚠️ {self.error}"
         if not self.ran:
             return ""
-        text = plugin_text(PLUGIN_DIR, "personarium_rematch_done", TranslationManager.resolve_lang(lang), resolved=format_number(self.resolved, 0), checked=format_number(self.checked, 0))
+        text = plugin_text(PLUGIN_DIR, "personarium_rematch_done", lang, resolved=format_number(self.resolved, 0), checked=format_number(self.checked, 0))
         if self.by_name:
             text += f" ({', '.join(f'{name}: {format_number(count, 0)}' for name, count in sorted(self.by_name.items()))})"
         rest = self.checked - self.resolved
         if rest:
-            text += plugin_text(PLUGIN_DIR, "personarium_rematch_rest", TranslationManager.resolve_lang(lang), count=rest)
+            text += plugin_text(PLUGIN_DIR, "personarium_rematch_rest", lang, count=rest)
         return text
 
 
