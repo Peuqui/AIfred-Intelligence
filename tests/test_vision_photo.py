@@ -7,7 +7,7 @@ from datetime import datetime
 
 import pytest
 
-import aifred.plugins.tools.vigilantia as vigilantia_plugin
+from aifred.plugins.tools.vigilantia import tools as vigilantia_plugin
 from aifred.plugins.tools.vigilantia import vision_capture, vision_photo
 from aifred.lib.frame import Frame
 from aifred.lib.user_error import Missing

@@ -10,7 +10,7 @@ sees, recognise enrolled faces, and run a continuous background watch that
 records motion and face events into a persistent chronicle.
 
 All of the camera code lives in the plugin's folder (since Paket 5c-4, 01.12.2026; before, under `aifred/lib/`):
-`__init__.py` is the LLM-facing glue (the tools), beside it `frame_sources/` (capture), `vision_filters/` (motion,
+`tools.py` is the plugin itself (the tools and what it reports to the core; `__init__.py` hands it to the registry only on request, so the face worker process does not load the whole plugin at its start), beside it `frame_sources/` (capture), `vision_filters/` (motion,
 InsightFace faces, YOLO persons, zones), `vision_watcher` (supervisor of the background watch task), `vision_store`
 (the SQLite database), `api/` (the endpoints `/api/vigilantia/…`), `config.py` (its constants: name, data paths under
 `data/vigilantia/`, defaults; "`config.py`" in this text means this file), `prompts/<lang>/camera/` (the prompts of

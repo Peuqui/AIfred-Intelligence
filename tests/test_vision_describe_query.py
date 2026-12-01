@@ -80,7 +80,7 @@ class TestQueryEventsDedup:
     def _run(self, store: VisionStore, monkeypatch) -> dict:
         from aifred.plugins.tools.vigilantia import vision_bulk
         from aifred.lib.plugin_base import PluginContext
-        import aifred.plugins.tools.vigilantia as vision_plugin
+        from aifred.plugins.tools.vigilantia import tools as vision_plugin
 
         monkeypatch.setattr(vision_plugin, "_store", lambda: store)
 
@@ -118,7 +118,7 @@ class TestQueryEventsDedup:
     ):
         """After a burst the pictures are gone (frame_path empty, zoom_frame_path removed): the row names the films
         and gives no image_url that leads nowhere."""
-        import aifred.plugins.tools.vigilantia as vision_plugin
+        from aifred.plugins.tools.vigilantia import tools as vision_plugin
         from aifred.plugins.tools.vigilantia import camera_utils
 
         serve_camera_folders_from(monkeypatch, vision_plugin, tmp_path / "vigilantia")      # the path tables (its upload folders)

@@ -18,7 +18,7 @@ import pytest
 
 import aifred.lib.config as cfg
 import aifred.lib.vision_utils as vu
-import aifred.plugins.tools.vigilantia as vision_plugin
+from aifred.plugins.tools.vigilantia import tools as vision_plugin
 from aifred.lib import security
 from camera_folders import serve_camera_folders_from
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-import aifred.plugins.tools.vigilantia as vision_plugin
+from aifred.plugins.tools.vigilantia import tools as vision_plugin
 from aifred.lib import audio_processing, config, pipeline_registry, reply_speech, sandbox, session_events, session_storage, vision_utils
 from aifred.lib.api.app import api_app
 from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username

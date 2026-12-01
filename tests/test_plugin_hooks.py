@@ -235,7 +235,7 @@ def test_the_announce_endpoints_pass_the_cookie_gate_because_the_plugin_reports_
 @pytest.mark.parametrize("first", [
     "aifred.plugins.channels.freeecho2_channel.announce_api",
     "aifred.plugins.channels.freeecho2_channel",
-    "aifred.plugins.tools.vigilantia",
+    "aifred.plugins.tools.vigilantia.api",
 ])
 def test_a_plugin_may_import_its_endpoint_module_first_and_the_built_api_serves_it(first: str) -> None:
     """Mounting is a build step, no import: a plugin's endpoint module imports from the API package, and whichever is

@@ -108,7 +108,7 @@ def test_the_film_runs_oldest_first_and_knows_its_tele_pictures(store: VisionSto
 @pytest.fixture
 def burst_films(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     """Two burst films (wide, zoom) of the occurrence "b" in the films tree (served below /_upload/vigilantia)."""
-    import aifred.plugins.tools.vigilantia as vision_plugin
+    from aifred.plugins.tools.vigilantia import tools as vision_plugin
     from aifred.plugins.tools.vigilantia import camera_utils
 
     serve_camera_folders_from(monkeypatch, vision_plugin, tmp_path / "vigilantia")      # the path tables (its upload folders)

@@ -11,7 +11,7 @@ kontinuierliche Hintergrund-Überwachung laufen lassen, die Bewegungs- und
 Gesichts-Ereignisse in einer dauerhaften Chronik festhält.
 
 Der ganze Kamera-Code liegt im Ordner des Plugins (seit Paket 5c-4, 01.12.2026; vorher unter `aifred/lib/`):
-`__init__.py` ist die LLM-zugewandte Klammer (die Werkzeuge), daneben `frame_sources/` (Capture),
+`tools.py` ist das Plugin selbst (die Werkzeuge und was es dem Kern meldet; `__init__.py` reicht es der Registry erst auf Nachfrage, damit der Gesichts-Arbeitsprozess beim Start nicht das ganze Plugin lädt), daneben `frame_sources/` (Capture),
 `vision_filters/` (Bewegung, InsightFace-Gesichter, YOLO-Personen, Zonen), `vision_watcher` (Supervisor der
 Watch-Hintergrundaufgabe), `vision_store` (die SQLite-Datenbank), `api/` (die Endpunkte `/api/vigilantia/…`),
 `config.py` (seine Konstanten: Name, Datenpfade unter `data/vigilantia/`, Standardwerte; „`config.py`“ meint in

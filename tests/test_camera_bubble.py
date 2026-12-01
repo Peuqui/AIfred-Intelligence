@@ -117,7 +117,7 @@ def _artifacts_of(tool_name: str) -> list[BubbleArtifact]:
 def test_only_the_camera_tools_results_become_a_camera_gallery(monkeypatch: pytest.MonkeyPatch) -> None:
     """A deliberate narrowing of 5c-2a: before, the core made a camera gallery of any tool's result with
     ``image_url`` and ``source_id``; now the Vigilantia plugin reads only its own tools' results (``tool_bubble``)."""
-    import aifred.plugins.tools.vigilantia as vision_plugin
+    from aifred.plugins.tools.vigilantia import tools as vision_plugin
 
     monkeypatch.setattr(camera_utils, "resolve_source_alias", alias)
     monkeypatch.setattr(plugin_registry, "discover_tools", lambda: [vision_plugin.plugin])

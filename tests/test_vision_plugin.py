@@ -20,7 +20,7 @@ import pytest
 from fake_gpu_orc import FakeGpuOrc, install_fake_gpu_orc
 from fake_tts_service import FakeTTSService, catalog_row, install_fake_service
 
-import aifred.plugins.tools.vigilantia as vp
+from aifred.plugins.tools.vigilantia import tools as vp
 from aifred.lib.frame import Frame
 from aifred.plugins.tools.vigilantia.frame_sources import (
     SourceInfo,

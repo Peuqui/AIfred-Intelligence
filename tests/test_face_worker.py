@@ -177,3 +177,33 @@ def test_nothing_running_is_not_running() -> None:
     worker = FaceWorker(AnalyzerSettings(providers=(CPU_PROVIDER,)), card=None)
     assert worker.release(force=True, reason="test").outcome == "not_running"
     assert worker.holders() == []
+
+
+def test_the_worker_process_starts_without_the_rest_of_the_plugin() -> None:
+    """The worker runs as ``python -m …vision_filters.face_worker``: Python initialises the plugin's package first, and
+    that must not load the plugin with its endpoints (Peuqui 01.12.2026; before the package's ``__init__`` imported
+    everything: about 1,4 s and 136 MB per start instead of 0,1 s and 47 MB)."""
+    import os
+    from pathlib import Path
+
+    script = (
+        "import sys, aifred.plugins.tools.vigilantia.vision_filters.face_worker\n"
+        "heavy = ('fastapi', 'starlette', 'aifred.lib.api', 'aifred.lib.plugin_registry',"
+        " 'aifred.plugins.tools.vigilantia.tools', 'aifred.plugins.tools.vigilantia.api',"
+        " 'aifred.plugins.tools.vigilantia.vision_watcher', 'aifred.plugins.tools.vigilantia.vision_store')\n"
+        "print(sorted(name for name in heavy if name in sys.modules))\n"
+    )
+    done = subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).resolve().parent.parent, capture_output=True,
+                          text=True, env={**os.environ, "AIFRED_CLI_MODE": "1"}, timeout=120, check=False)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip().splitlines()[-1] == "[]"
+
+
+def test_the_registry_still_finds_the_plugin_in_its_package() -> None:
+    """The package hands the plugin to the registry on request (``plugin``), from ``tools.py``."""
+    import aifred.plugins.tools.vigilantia as package
+    from aifred.lib import plugin_registry
+    from aifred.plugins.tools.vigilantia.tools import plugin
+
+    assert package.plugin is plugin
+    assert plugin_registry.get_tool_plugin_on_or_off("vigilantia") is plugin
