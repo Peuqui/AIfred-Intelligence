@@ -124,3 +124,21 @@ def test_every_text_a_plugins_frontend_reads_is_its_own_in_de_and_en(frontend: P
     texts = {lang: plugin_i18n_texts(plugin, lang) for lang in ("de", "en")}
     missing = sorted(key for key in keys for lang in ("de", "en") if key.removeprefix(f"{plugin.name}.") not in texts[lang])
     assert missing == [], f"{plugin.name}: not in its i18n.json {missing}"
+
+
+def test_plugin_text_fills_values_and_counts_like_the_core_t(tmp_path: Path) -> None:
+    """``plugin_base.plugin_text``: a plugin's text with its values; with ``count`` the core's plural rule
+    (``i18n.plural_key``: the key for one, ``<key>_plural`` for any other number) and ``{count}`` filled."""
+    from aifred.lib.i18n import plural_key
+    from aifred.lib.plugin_base import plugin_text
+
+    (tmp_path / "i18n.json").write_text(json.dumps({
+        "hello": {"de": "Hallo {name}", "en": "Hello {name}"},
+        "files": {"de": "{count} Datei in {where}", "en": "{count} file in {where}"},
+        "files_plural": {"de": "{count} Dateien in {where}", "en": "{count} files in {where}"},
+    }), encoding="utf-8")
+    assert plugin_text(tmp_path, "hello", "en", name="Ada") == "Hello Ada"
+    assert plugin_text(tmp_path, "files", "de", count=1, where="X") == "1 Datei in X"
+    assert plugin_text(tmp_path, "files", "de", count=0, where="X") == "0 Dateien in X"
+    assert plugin_text(tmp_path, "files", "en", count=3, where="X") == "3 files in X"
+    assert [plural_key("k", n) for n in (0, 1, 2)] == ["k_plural", "k", "k_plural"]

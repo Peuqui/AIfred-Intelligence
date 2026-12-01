@@ -15,8 +15,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from ....lib.plugin_base import plugin_text
 from ....lib.user_error import Conflict, Invalid, Missing
-from .texts import PLUGIN_DIR, text
+from .config import PLUGIN_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -131,12 +132,12 @@ class Indexing:
         from ....lib.formatting import format_number
 
         if self.running:
-            return text("audio_index_running", lang, source=self.running)
+            return plugin_text(PLUGIN_DIR, "audio_index_running", lang, source=self.running)
         if self.error:
             return f"⚠️ {self.error}"
         if not self.last:
             return ""
-        return text("audio_index_done", lang, source=self.last, scanned=format_number(self.scanned, 0),
+        return plugin_text(PLUGIN_DIR, "audio_index_done", lang, source=self.last, scanned=format_number(self.scanned, 0),
                  inserted=format_number(self.inserted, 0), updated=format_number(self.updated, 0),
                  deleted=format_number(self.deleted, 0), seconds=format_number(self.seconds, 1))
 

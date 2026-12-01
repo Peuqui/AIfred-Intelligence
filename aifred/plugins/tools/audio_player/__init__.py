@@ -24,14 +24,21 @@ from typing import Any
 from ....lib.file_areas import ACTIONS, FileArea
 from ....lib.function_calling import Tool
 from ....lib.logging_utils import log_exception
-from ....lib.plugin_base import BackgroundPart, PluginApi, PluginContext, load_tool_description, load_tool_parameters
+from ....lib.plugin_base import (
+    BackgroundPart,
+    PluginApi,
+    PluginContext,
+    load_tool_description,
+    load_tool_parameters,
+    plugin_text,
+)
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA
 from .api import router
 from .audio_library import picker_root
 from .library import PLAYER_LIBRARY, PlayerLibrary
 from .player_settings import build_configured_resolver, build_configured_source_map, load_player_settings
 from .playback import resolve_target, resume_saved, route_play
-from .texts import text
+from .config import PLUGIN_DIR
 
 
 
@@ -832,41 +839,41 @@ class AudioPlayerPlugin:
                 return str(value)
 
         if tool_name == "audio_play":
-            return text("tool_audio_play", lang, item=tool_args.get("item", "?"))
+            return plugin_text(PLUGIN_DIR, "tool_audio_play", lang, item=tool_args.get("item", "?"))
         if tool_name == "audio_play_folder":
-            return text("tool_audio_play_folder", lang, folder=tool_args.get("folder", "?"))
+            return plugin_text(PLUGIN_DIR, "tool_audio_play_folder", lang, folder=tool_args.get("folder", "?"))
         if tool_name == "audio_pause":
-            return text("tool_audio_pause", lang)
+            return plugin_text(PLUGIN_DIR, "tool_audio_pause", lang)
         if tool_name == "audio_resume":
             it = tool_args.get("item")
             if it:
-                return text("tool_audio_resume_item", lang, item=it)
-            return text("tool_audio_resume", lang)
+                return plugin_text(PLUGIN_DIR, "tool_audio_resume_item", lang, item=it)
+            return plugin_text(PLUGIN_DIR, "tool_audio_resume", lang)
         if tool_name == "audio_stop":
-            return text("tool_audio_stop", lang)
+            return plugin_text(PLUGIN_DIR, "tool_audio_stop", lang)
         if tool_name == "audio_seek":
-            return text("tool_audio_seek", lang, position=_num(tool_args.get("position_sec", 0)))
+            return plugin_text(PLUGIN_DIR, "tool_audio_seek", lang, position=_num(tool_args.get("position_sec", 0)))
         if tool_name == "audio_skip":
             d = tool_args.get("delta_sec", 0)
             try:
                 sign = "+" if float(d) >= 0 else ""
             except (TypeError, ValueError):
                 sign = ""
-            return text("tool_audio_skip", lang, delta=f"{sign}{_num(d)}")
+            return plugin_text(PLUGIN_DIR, "tool_audio_skip", lang, delta=f"{sign}{_num(d)}")
         if tool_name == "audio_speed":
-            return text("tool_audio_speed", lang, factor=_num(tool_args.get("factor", 1), 2))
+            return plugin_text(PLUGIN_DIR, "tool_audio_speed", lang, factor=_num(tool_args.get("factor", 1), 2))
         if tool_name == "audio_status":
-            return text("tool_audio_status", lang)
+            return plugin_text(PLUGIN_DIR, "tool_audio_status", lang)
         if tool_name == "audio_list":
-            return text("tool_audio_list", lang)
+            return plugin_text(PLUGIN_DIR, "tool_audio_list", lang)
         if tool_name == "audio_search":
-            return text("tool_audio_search", lang, query=str(tool_args.get("query", ""))[:50])
+            return plugin_text(PLUGIN_DIR, "tool_audio_search", lang, query=str(tool_args.get("query", ""))[:50])
         if tool_name == "audio_list_unfinished":
-            return text("tool_audio_list_unfinished", lang)
+            return plugin_text(PLUGIN_DIR, "tool_audio_list_unfinished", lang)
         if tool_name == "audio_targets":
-            return text("tool_audio_targets", lang)
+            return plugin_text(PLUGIN_DIR, "tool_audio_targets", lang)
         if tool_name == "audio_index_rebuild":
-            return text("tool_audio_index_rebuild", lang)
+            return plugin_text(PLUGIN_DIR, "tool_audio_index_rebuild", lang)
         return ""
 
 

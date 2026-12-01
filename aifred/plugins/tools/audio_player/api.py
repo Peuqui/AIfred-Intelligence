@@ -13,9 +13,10 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from ....lib.logging_utils import log_message
+from ....lib.plugin_base import plugin_text
 from ....lib.user_error import BadRequest, Missing, UserError
+from .config import PLUGIN_DIR
 from .player_settings import build_configured_resolver
-from .texts import PLUGIN_DIR, text
 
 router = APIRouter()
 
@@ -253,7 +254,7 @@ async def audio_source_add(adding: AudioSourceAdd) -> AudioDone:
 
     label = await asyncio.to_thread(add_source, adding.path)
     log_message(f"🔊 Audio source {label!r} → {adding.path!r}")
-    return AudioDone(message=text("audio_source_added", _lang(), source=label))
+    return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_source_added", _lang(), source=label))
 
 
 @router.delete("/audio/sources/{label}", response_model=AudioDone, tags=["Audio"])
@@ -264,7 +265,7 @@ async def audio_source_remove(label: str) -> AudioDone:
 
     removed = await asyncio.to_thread(remove_source, label)
     log_message(f"🔊 Audio source {label!r} removed ({removed} index entries)")
-    return AudioDone(message=text("audio_source_removed", _lang(), source=label, count=removed))
+    return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_source_removed", _lang(), source=label, count=removed))
 
 
 @router.delete("/audio/sources/{label}/index", response_model=AudioDone, tags=["Audio"])
@@ -272,7 +273,7 @@ async def audio_source_clear(label: str) -> AudioDone:
     from .audio_library import clear_index
 
     removed = await asyncio.to_thread(clear_index, label)
-    return AudioDone(message=text("audio_source_cleared", _lang(), source=label, count=removed))
+    return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_source_cleared", _lang(), source=label, count=removed))
 
 
 @router.post("/audio/sources/{label}/index", response_model=AudioLibrary, status_code=202, tags=["Audio"])

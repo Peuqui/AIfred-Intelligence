@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 from ....lib.formatting import format_number
 from ....lib.logging_utils import log_exception
-from ....lib.plugin_base import load_plugin_i18n
+from ....lib.plugin_base import load_plugin_i18n, plugin_text
 from ._shared import (
     PLUGIN_DIR,
     _known_rooms,
@@ -30,7 +30,6 @@ from ._shared import (
     device_metadata,
     intercom_playback_mode,
     intercom_room_similarity,
-    plugin_text,
     probe_room,
 )
 from .intercom import (
@@ -308,7 +307,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                 raise RuntimeError(f"[{label}] the service named no speech span for the recognized text {text!r}")
             trim_to_speech(wav_path, transcription.speech, label)
             target_label = (
-                plugin_text("intercom_word_all", language) if address.target is Target.ALL else ", ".join(recipients)
+                plugin_text(PLUGIN_DIR, "intercom_word_all", language) if address.target is Target.ALL else ", ".join(recipients)
             )
             if intercom_playback_mode() == "voice":
                 # The entry first: what the target room speaks is kept on it when the reading is over (as with
@@ -334,16 +333,16 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             self.channel_log(f"[FreeEcho.2 {room}] intercom: not reachable: {', '.join(unreachable)}", "warning")
         if not recipients:
             feedback_key, reason = self._intercom_refusal(address, unreachable)
-            feedback = plugin_text(feedback_key, language, heard=address.heard, rooms=", ".join(unreachable))
+            feedback = plugin_text(PLUGIN_DIR, feedback_key, language, heard=address.heard, rooms=", ".join(unreachable))
             self.channel_log(f"[FreeEcho.2 {room}] intercom not sent ({reason}): {text!r}", "warning")
         else:
             remember_callers(room, recipients, now)
             if address.target is not Target.ALL:
-                feedback = plugin_text("intercom_sent_to", language, room=target_label)
+                feedback = plugin_text(PLUGIN_DIR, "intercom_sent_to", language, room=target_label)
             elif unreachable:
-                feedback = plugin_text("intercom_sent_to_all_except", language, rooms=", ".join(unreachable))
+                feedback = plugin_text(PLUGIN_DIR, "intercom_sent_to_all_except", language, rooms=", ".join(unreachable))
             else:
-                feedback = plugin_text("intercom_sent_to_all", language)
+                feedback = plugin_text(PLUGIN_DIR, "intercom_sent_to_all", language)
             reason = "intercom_sent"
             self.channel_log(f"[FreeEcho.2 {room}] intercom → {', '.join(recipients)}")
         from ....lib.message_processor import announce_to_channel
@@ -386,7 +385,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             reason = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
             record_routed_voice_turn(
                 "freeecho2", room, sender=room, text=text, route=route,
-                outcome=plugin_text("voice_route_outcome_failed", channel_language(), reason=reason),
+                outcome=plugin_text(PLUGIN_DIR, "voice_route_outcome_failed", channel_language(), reason=reason),
                 metadata=device_metadata(),
             )
             await self.send_done(room, reason="route_failed")
@@ -405,7 +404,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         action = outcome.get("action")
         key = f"voice_route_outcome_{action}"
         if key in load_plugin_i18n(PLUGIN_DIR):
-            return plugin_text(key, channel_language(), agent=outcome.get("agent"))
+            return plugin_text(PLUGIN_DIR, key, channel_language(), agent=outcome.get("agent"))
         self.channel_log(
             f"[FreeEcho.2 {room}] voice route answered with an unknown action {action!r}: {outcome}", "warning",
         )

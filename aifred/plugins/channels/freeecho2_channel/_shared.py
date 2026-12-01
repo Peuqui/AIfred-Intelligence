@@ -11,10 +11,10 @@ import asyncio
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from ....lib.formatting import format_number
-from ....lib.plugin_base import StatusRow, plugin_i18n_text
+from ....lib.plugin_base import StatusRow
 
 if TYPE_CHECKING:
     from aiohttp.web import WebSocketResponse
@@ -22,11 +22,6 @@ if TYPE_CHECKING:
 
 # The plugin's folder: its i18n.json holds its texts, also those of its refusals (UserError ``catalog``).
 PLUGIN_DIR = Path(__file__).parent
-
-
-def plugin_text(key: str, lang: str, **values: Any) -> str:
-    """One of the plugin's texts (its i18n.json) in ``lang``, filled with ``values``."""
-    return plugin_i18n_text(PLUGIN_DIR, key, lang).format(**values)
 
 
 def _fmt_mib(num_bytes: int) -> str:

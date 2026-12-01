@@ -10,7 +10,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ....lib.audio_channels.base import AudioFormat, AudioOutputChannel, TargetInfo
-from .texts import text
+from ....lib.plugin_base import plugin_text
+from .config import PLUGIN_DIR
 
 if TYPE_CHECKING:
     from ....lib.audio_channels.base import ResolvedSource
@@ -38,7 +39,7 @@ class LocalChannel(AudioOutputChannel):
         return [
             TargetInfo(
                 id="local",
-                label=text("audio_target_local_speakers", ctx.lang),
+                label=plugin_text(PLUGIN_DIR, "audio_target_local_speakers", ctx.lang),
                 ready=True,
             ),
         ]

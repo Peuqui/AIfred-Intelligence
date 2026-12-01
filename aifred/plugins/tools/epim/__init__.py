@@ -11,7 +11,7 @@ from ....lib.plugin_base import (
     CredentialField,
     PluginContext,
     plugin_dir_of,
-    plugin_i18n_text,
+    plugin_text,
 )
 from ....lib.plugin_modules import module_credential_fields, module_instructions
 from .settings import (
@@ -126,7 +126,7 @@ class EpimPlugin:
         entity = str(tool_args.get("entity_type", ""))
         query = str(tool_args.get("query") or "") if tool_name == "epim_search" else ""
         key = "tool_epim_search_bare" if tool_name == "epim_search" and not query else f"tool_{tool_name}"
-        return plugin_i18n_text(plugin_dir_of(self), key, lang_code).format(entity=entity, query=query[:40])
+        return plugin_text(plugin_dir_of(self), key, lang_code, entity=entity, query=query[:40])
 
 
 plugin = EpimPlugin()

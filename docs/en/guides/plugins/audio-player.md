@@ -143,5 +143,5 @@ aifred/plugins/tools/audio_player/
     audio_library.py     # add, remove, read sources; sandbox
     audio_state.py       # positions (data/audio_state.json)
     player_settings.py   # settings.json
-    config.py, texts.py, i18n.json, prompts/, frontend/
+    config.py, i18n.json, prompts/, frontend/
 ```

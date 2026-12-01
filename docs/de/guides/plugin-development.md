@@ -402,8 +402,10 @@ selbst; der Kern fragt nur ab (Plugin → Kern ist erlaubt, Kern → Plugin nich
 | `metadata["calibration_gate"]` | `send_reply` | Während einer GPU-Kalibrierung schickt `process_inbound` jedem Kanal eine Absage mit diesem Marker. Ein Kanal, der die Antwort sprechen würde, gibt stattdessen sein eigenes Zeichen (der FreeEcho.2-Kanal einen lokalen Ton), denn eine Sprachausgabe belegte die GPU |
 | `UserError(key, catalog=<Plugin-Ordner>, …)` | `lib/user_error.py` | Eine Ablehnung des Plugins selbst (`Invalid`, `Missing` …): Der Text `error_<key>` steht in der `i18n.json` des Plugins, nicht in den Kern-Texten. Die API und `message(lang)` lesen ihn dort (`plugin_i18n_text`) |
 
-Eigene Texte liest ein Plugin mit `plugin_i18n_text(<Plugin-Ordner>, key, lang)` aus seiner `i18n.json`
-(Platzhalter mit `.format(…)`), nicht mit dem `t()` des Kerns.
+Eigene Texte liest ein Plugin mit `plugin_text(<Plugin-Ordner>, key, lang, count=None, **werte)` aus
+`plugin_base` aus seiner `i18n.json`, nicht mit dem `t()` des Kerns: Platzhalter werden gefüllt, mit `count` gilt die
+Plural-Regel von `t()` (`<key>_plural` für jede Zahl außer eins, `i18n.plural_key`). Keine eigenen Text-Helfer in
+Plugins.
 
 ## Oberfläche eines Plugins (`frontend/`)
 

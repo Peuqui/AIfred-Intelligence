@@ -65,6 +65,12 @@ class TranslationManager:
 
 
 # Convenience function
+def plural_key(key: str, count: int) -> str:
+    """The key of a text for ``count`` things: ``key`` for one, ``<key>_plural`` for any other number (the rule of
+    ``t`` and of ``plugin_base.plugin_text``)."""
+    return key if count == 1 else f"{key}_plural"
+
+
 def t(key: str, lang: str | None = None, count: int | None = None, **kwargs) -> str:
     """
     Convenience function to get translated text with optional formatting and pluralization.
@@ -86,7 +92,7 @@ def t(key: str, lang: str | None = None, count: int | None = None, **kwargs) -> 
     """
     # Handle pluralization: count=1 → singular key, count>1 → key_plural
     if count is not None:
-        actual_key = key if count == 1 else f"{key}_plural"
+        actual_key = plural_key(key, count)
         kwargs["count"] = count
     else:
         actual_key = key

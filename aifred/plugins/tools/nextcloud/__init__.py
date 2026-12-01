@@ -11,7 +11,7 @@ from ....lib.plugin_base import (
     CredentialField,
     PluginContext,
     plugin_dir_of,
-    plugin_i18n_text,
+    plugin_text,
 )
 from ....lib.plugin_modules import module_credential_fields, module_instructions
 from .settings import (
@@ -142,13 +142,13 @@ class NextcloudPlugin:
         lang_code = "de" if str(lang).startswith("de") else "en"
         if tool_name in _FILE_TOOLS:
             path = str(tool_args.get("path") or tool_args.get("query") or tool_args.get("folder") or "")
-            return plugin_i18n_text(plugin_dir_of(self), f"tool_{tool_name}", lang_code).format(path=path[:60])
+            return plugin_text(plugin_dir_of(self), f"tool_{tool_name}", lang_code, path=path[:60])
         if tool_name not in _TOOLS:
             return ""
         entity = str(tool_args.get("entity_type", ""))
         query = str(tool_args.get("query") or "") if tool_name == "nextcloud_search" else ""
         key = "tool_nextcloud_search_bare" if tool_name == "nextcloud_search" and not query else f"tool_{tool_name}"
-        return plugin_i18n_text(plugin_dir_of(self), key, lang_code).format(entity=entity, query=query[:40])
+        return plugin_text(plugin_dir_of(self), key, lang_code, entity=entity, query=query[:40])
 
 
 plugin = NextcloudPlugin()

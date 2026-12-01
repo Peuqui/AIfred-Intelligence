@@ -31,7 +31,7 @@ from ....lib.plugin_base import (
     load_tool_description,
     load_tool_parameters,
     plugin_dir_of,
-    plugin_i18n_text,
+    plugin_text,
     save_plugin_settings,
 )
 from ....lib.security import (
@@ -255,7 +255,7 @@ class SubAgentPlugin:
     def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
         if tool_name == PLAN_TOOL_NAME:
             frame = str(tool_args.get("frame", "")).strip().replace("\n", " ")
-            return plugin_i18n_text(plugin_dir_of(self), "tool_run_task_plan", lang).format(frame=frame[:70])
+            return plugin_text(plugin_dir_of(self), "tool_run_task_plan", lang, frame=frame[:70])
         if tool_name != TOOL_NAME:
             return ""
         task = str(tool_args.get("task", "")).strip().replace("\n", " ")

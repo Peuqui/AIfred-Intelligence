@@ -1,6 +1,11 @@
 """The player's configuration (plugin-local)."""
 
+from pathlib import Path
+
 from ....lib.config import DATA_DIR
+
+# The plugin's folder: its i18n.json holds its texts, also those of its refusals (UserError ``catalog``).
+PLUGIN_DIR = Path(__file__).resolve().parent
 
 # Finished positions older than this are removed by the nightly clean-out (audio_state.py).
 AUDIO_STATE_CLEANUP_AGE_DAYS = 7

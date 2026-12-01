@@ -105,12 +105,13 @@ class BrowserChannel(AudioOutputChannel):
 
     def list_targets(self, ctx: PluginContext) -> list[TargetInfo]:
         """The session of the call: every open tab of it plays."""
-        from .texts import text
+        from ....lib.plugin_base import plugin_text
+        from .config import PLUGIN_DIR
 
         session_id = getattr(ctx, "session_id", "")
         if not session_id:
             return []
-        return [TargetInfo(id=f"browser:{session_id}", label=text("audio_target_browser", ctx.lang), ready=True)]
+        return [TargetInfo(id=f"browser:{session_id}", label=plugin_text(PLUGIN_DIR, "audio_target_browser", ctx.lang), ready=True)]
 
     async def play(
         self,
