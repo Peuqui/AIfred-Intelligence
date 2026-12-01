@@ -431,7 +431,8 @@ class ToolPlugin(Protocol):
 
     **Optional** ``separate_document_folders: tuple[str, ...]``: folders of the documents folder that only the plugin's
     own tools search (a corpus of its own): a document search without a folder leaves them out, one that names the
-    folder searches it (``document_store.separate_document_folders``), on or off. A folder two plugins claim is an error.
+    folder searches it (``document_store.separate_document_folders``), on or off. A folder two plugins claim is an error
+    that stops the server's start.
 
     **Optional** ``side_channels: list[SideChannel]``: chats the plugin keeps under a channel name of its own, e.g. the
     chat its alerts land in (``AlertEvent.producer`` is the channel of their session); the session list and the bubbles

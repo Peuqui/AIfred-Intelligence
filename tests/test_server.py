@@ -3,7 +3,9 @@ leads to the Vue app, its lifespans entered in order and left in reverse."""
 
 import contextlib
 from collections.abc import AsyncIterator
+from types import SimpleNamespace
 
+import pytest
 from starlette.testclient import TestClient
 
 from aifred.server import Lifespan, create_app
@@ -31,6 +33,18 @@ def test_the_root_leads_relatively_to_the_vue_app() -> None:
         response = client.get("/", follow_redirects=False)
     assert response.status_code == 307 and response.headers["location"] == "api/app/"
 
+
+def test_a_corpus_folder_two_plugins_claim_stops_the_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A folder two plugins report as their own corpus (``separate_document_folders``) fails when the app is built, as a
+    doubled upload folder does, not at the first document search."""
+    from aifred.lib import plugin_registry
+
+    monkeypatch.setattr(plugin_registry, "tool_plugins_on_or_off", lambda: [
+        SimpleNamespace(name="psalter", separate_document_folders=("bibel",)),
+        SimpleNamespace(name="bible", separate_document_folders=("bibel",)),
+    ])
+    with pytest.raises(RuntimeError, match="'bibel'.*'psalter' and 'bible'"):
+        create_app([])
 
 
 def test_the_sandbox_libraries_are_served_where_generated_html_names_them() -> None:

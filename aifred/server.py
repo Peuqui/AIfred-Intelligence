@@ -23,8 +23,13 @@ def create_app(lifespans: Sequence[Lifespan]) -> FastAPI:
     """The app with ``lifespans`` entered in order at the start and left in reverse at the end."""
     from .lib.api import build_api
     from .lib.config import VENDOR_DIR, VENDOR_URL
+    from .lib.document_store import separate_document_folders
     from .lib.upload_files import mount_upload_folders
     from .lib.vendor_files import VendorFiles
+
+    # A documents folder two plugins claim as their own corpus fails here, at the start, as a doubled upload folder
+    # does (mount_upload_folders), not at the first document search.
+    separate_document_folders()
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
