@@ -1,6 +1,6 @@
 """The plan engine: runs the parts of a ``TaskPlan`` one after the other, one sub-agent each.
 
-Every part gets its own ``SubagentSession`` with the ``plan_record`` tool; what the sub-agent reports goes through
+Every part gets its own ``TaskSession`` with the ``plan_record`` tool; what the sub-agent reports goes through
 that tool into ``PartRecords``. Positions without an entry after the run get exactly one reminder, then count as not
 checked. A part that fails (exception) or runs longer than ``PLAN_PART_TIMEOUT_SECONDS`` is a part failure with its
 reason; the next parts run on.
@@ -25,8 +25,8 @@ from .formatting import format_duration_s, format_number
 from .logging_utils import log_exception, log_message
 from .plan_record import PartRecords, PlanEntry, make_record_tool, plan_text
 from .plugin_base import PluginContext
-from .subagent_run import SubagentSession
 from .task_plan import EXTRA_POSITION_ID, PlanPart, TaskPlan
+from .task_run import TaskSession
 
 
 @dataclass
@@ -102,7 +102,7 @@ async def _run_part(
         assert toolkit is not None  # the tool runs in the sub-agent's loop, after run() built the toolkit
         return toolkit.read_urls
 
-    session = SubagentSession(
+    session = TaskSession(
         ctx, allowed_tiers=allowed_tiers, depth=depth, target_agent=ctx.agent_id, task=task,
         expected_result=plan_text("part_expected", ctx.lang), with_persona=False,
         extra_tools=[make_record_tool(plan, part, read_urls, outcome.records, ctx.lang)],

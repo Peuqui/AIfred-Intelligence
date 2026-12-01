@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-import aifred.lib.subagent_run as run
+import aifred.lib.task_run as run
 from aifred.backends.base import LLMOptions
 from aifred.lib.bubble import KIND_SOURCES, BubbleArtifact, render_artifact
 from aifred.lib.function_calling import Tool, ToolKit
@@ -200,7 +200,7 @@ class TestSubAgentHandsItsSourcesOn:
         monkeypatch.setattr(run, "build_llm_options", lambda state, agent, model, t, n: LLMOptions(temperature=t, num_ctx=n))
         monkeypatch.setattr(run, "LLMClient", FakeClient)
         ctx = PluginContext(agent_id="aifred", lang="de", session_id="s", max_tier=TIER_WRITE_DATA, source="browser")
-        session = run.SubagentSession(
+        session = run.TaskSession(
             ctx, allowed_tiers=frozenset({TIER_READONLY}), depth=0, target_agent="aifred", task="Suche", expected_result="Liste",
         )
 

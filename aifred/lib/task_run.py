@@ -1,12 +1,12 @@
-"""One sub-agent run: a fresh model inference with its own context, toolkit and tool loop.
+"""One task run: a fresh model inference with its own context, toolkit and tool loop, a sub-agent working one task for
+its caller.
 
-The core of the ``delegate_task`` tool (plugin ``subagent``) and of the plan engine (``task_plan``): both start a
-``SubagentSession``. What is the plugin's own (its settings: allowed tiers, depth) comes in as parameters; the
-transcript labels live in ``lib/i18n`` (``subagent_transcript_*``), one text for every caller.
+The core of every delegation: a plugin's tool that hands a task to an agent and the plan engine (``plan_engine``, the
+parts of a task plan, also of Horarium's jobs) both start a ``TaskSession``. The caller's rules (allowed tiers, depth)
+come in as parameters; the transcript labels live in ``lib/i18n``, one text for every caller.
 
 ``run`` yields ``progress``, ``work``, ``artifacts`` and ``result`` events like a tool executor. ``follow_up`` sends one
 more user message into the same run (same toolkit instance, the report as the assistant's turn before it).
-Design: docs/de/architecture/subagent-plugin.md.
 """
 
 from __future__ import annotations
@@ -37,12 +37,10 @@ from .perf_metrics import InferenceWork
 from .plugin_base import PluginContext
 from .sandbox import SANDBOX_HTML_URL_MARKER, SANDBOX_IMAGE_URL_MARKER
 
-SUBAGENT_ICON = DELEGATION_ICON
-
 # PluginContext.metadata key carrying the nesting depth of the current run.
-# A sub-agent's toolkit is built with depth+1; at max depth the plugin offers
-# no tool at all, so recursion is bounded structurally, without a counter.
-DEPTH_METADATA_KEY = "subagent_depth"
+# A sub-agent's toolkit is built with depth+1; at max depth the delegating tool is
+# not offered at all, so recursion is bounded structurally, without a counter.
+DEPTH_METADATA_KEY = "task_depth"
 
 _TRANSCRIPT_LABEL_KEYS = ("title", "task", "call", "result", "expected", "report", "no_report", "follow_up")
 _THINK_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL)
@@ -129,7 +127,7 @@ def format_transcript_call(label: str, name: str, arguments: str) -> str:
     return "\n".join(lines)
 
 
-async def build_subagent_toolkit(
+async def build_task_toolkit(
     ctx: PluginContext, allowed_tiers: frozenset[int], depth: int, target_agent: str, task: str,
     extra_tools: Sequence[Tool] = (),
 ) -> ToolKit | None:
@@ -162,7 +160,7 @@ async def build_subagent_toolkit(
     )
 
 
-def subagent_messages(
+def task_messages(
     ctx: PluginContext, persona_agent: str | None, toolkit: ToolKit | None, task: str, expected_result: str,
 ) -> list[dict[str, Any]]:
     """The sub-agent's request: a worker for its caller. The persona of ``persona_agent`` (its value may sit in
@@ -185,10 +183,10 @@ def subagent_messages(
     return [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_text}]
 
 
-class SubagentSession:
+class TaskSession:
     """One sub-agent: ``run`` for the first request, ``follow_up`` for more in the same run.
 
-    ``allowed_tiers`` and ``depth`` are the caller's rules (the plugin's settings); ``with_persona`` lets the
+    ``allowed_tiers`` and ``depth`` are the caller's rules (a delegating plugin's settings); ``with_persona`` lets the
     sub-agent carry the identity of ``target_agent`` (delegated to another agent); ``extra_tools`` join the toolkit
     whatever the tiers. ``toolkit`` is readable by the caller once ``run`` has built it."""
 
@@ -227,10 +225,10 @@ class SubagentSession:
         if get_agent_config(self.target_agent) is None:
             yield {"result": json.dumps({"error": f"unknown agent '{self.target_agent}'"})}
             return
-        self._toolkit = await build_subagent_toolkit(
+        self._toolkit = await build_task_toolkit(
             self.ctx, self.allowed_tiers, self.depth, self.target_agent, self.task, self.extra_tools,
         )
-        self._messages = subagent_messages(
+        self._messages = task_messages(
             self.ctx, self.target_agent if self.with_persona else None, self._toolkit, self.task, self.expected_result,
         )
         labels = transcript_labels(self.ctx.lang)
@@ -263,7 +261,7 @@ class SubagentSession:
         cfg = get_agent_config(self.target_agent)
         assert cfg is not None  # checked by run
         agent_label = f"{cfg.display_name} ({labels['title']})"
-        progress_prefix = f"{SUBAGENT_ICON} {labels['title']} {cfg.display_name}"
+        progress_prefix = f"{DELEGATION_ICON} {labels['title']} {cfg.display_name}"
 
         params = resolve_run_params(self.target_agent)
         caller_model = resolve_run_params(ctx.agent_id).model
@@ -359,7 +357,7 @@ class SubagentSession:
         # VLM descriptions): one artifact list for the caller's turn, shown where
         # the caller delegated, exactly as if the caller's tools had produced it.
         transcript_artifact = BubbleArtifact(KIND_COLLAPSIBLE, {
-            "icon": SUBAGENT_ICON,
+            "icon": DELEGATION_ICON,
             "title": f"{labels['title']} {cfg.display_name}: {_short(title_text)}",
             "sections": transcript,
             "footer": footer,

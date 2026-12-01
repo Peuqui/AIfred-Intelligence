@@ -122,7 +122,7 @@ def make_record_tool(
     """The ``plan_record`` tool of one part.
 
     ``read_urls_source`` is called at every call of the tool and returns the addresses read so far. The sub-agent's
-    toolkit does not exist yet when the tool is built (``SubagentSession.run`` builds it), so the caller passes a
+    toolkit does not exist yet when the tool is built (``TaskSession.run`` builds it), so the caller passes a
     function that looks it up when needed: ``lambda: session.toolkit.read_urls``.
     """
     column_types = {column.name: column.type for column in plan.columns}

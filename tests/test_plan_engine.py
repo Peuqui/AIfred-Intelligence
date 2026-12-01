@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-import aifred.lib.subagent_run as run
+import aifred.lib.task_run as run
 from aifred.backends.base import LLMOptions
 from aifred.lib.function_calling import Tool, ToolKit
 from aifred.lib.plan_engine import PartDone, PartOutcome, PlanResult, coverage_line, render_results, run_plan

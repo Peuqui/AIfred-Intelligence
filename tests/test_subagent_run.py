@@ -1,4 +1,4 @@
-"""SubagentSession (lib/subagent_run): extra tools, follow-up in the same run, access to the toolkit."""
+"""TaskSession (lib/task_run): extra tools, follow-up in the same run, access to the toolkit."""
 
 import asyncio
 import json
@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-import aifred.lib.subagent_run as run
+import aifred.lib.task_run as run
 from aifred.lib.agent_config import get_agent_config
 from aifred.lib.bubble import SECTION_TEXT, SECTION_THINKING
 from aifred.lib import tool_output_cap
@@ -70,8 +70,8 @@ def fake_runtime(monkeypatch):
     return calls
 
 
-def _session(ctx, **kwargs) -> run.SubagentSession:
-    return run.SubagentSession(
+def _session(ctx, **kwargs) -> run.TaskSession:
+    return run.TaskSession(
         ctx, allowed_tiers=frozenset({TIER_READONLY, TIER_WRITE_DATA}), depth=0, target_agent="aifred",
         task="Suche", expected_result="Liste", **kwargs,
     )
@@ -201,7 +201,7 @@ class TestToolkitAccess:
         assert _session(ctx).toolkit is None
 
     def test_unknown_agent_is_refused_without_building_anything(self, ctx, fake_runtime):
-        session = run.SubagentSession(
+        session = run.TaskSession(
             ctx, allowed_tiers=frozenset({TIER_READONLY}), depth=0, target_agent="gibtsnicht", task="x", expected_result="y",
         )
         events = _run(_collect(session.run()))
@@ -243,7 +243,7 @@ def _display_name(agent_id: str) -> str:
     return config.display_name
 
 
-def _sections(session: run.SubagentSession) -> list[dict[str, str]]:
+def _sections(session: run.TaskSession) -> list[dict[str, str]]:
     events = _run(_collect(session.run()))
     (transcript,) = next(e for e in events if "artifacts" in e)["artifacts"]
     sections: list[dict[str, str]] = transcript["data"]["sections"]

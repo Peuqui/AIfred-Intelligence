@@ -7,8 +7,9 @@ from typing import Any
 
 import pytest
 
-import aifred.lib.subagent_run as run
+import aifred.lib.task_run as run
 import aifred.plugins.tools.subagent as sub
+from aifred.theme import DELEGATION_ICON
 from aifred.lib.bubble import (
     KIND_COLLAPSIBLE,
     KIND_SANDBOX_HTML,
@@ -178,7 +179,7 @@ class TestToolkit:
 
         monkeypatch.setattr(run, "prepare_agent_toolkit", fake_prepare)
         settings = sub._parse_settings({})
-        kit = _run(run.build_subagent_toolkit(ctx, settings.allowed_tiers, 0, "aifred", "tue etwas"))
+        kit = _run(run.build_task_toolkit(ctx, settings.allowed_tiers, 0, "aifred", "tue etwas"))
         assert [t.name for t in kit.tools] == ["read_file", "write_file"]
         assert kit._source == "telegram" and kit._max_tier == TIER_WRITE_DATA
         assert seen["memory_enabled"] is False
@@ -194,7 +195,7 @@ class TestToolkit:
             return "", ToolKit(tools=[_tool("telegram_send", TIER_COMMUNICATE)])
 
         monkeypatch.setattr(run, "prepare_agent_toolkit", fake_prepare)
-        assert _run(run.build_subagent_toolkit(ctx, sub._parse_settings({}).allowed_tiers, 0, "aifred", "x")) is None
+        assert _run(run.build_task_toolkit(ctx, sub._parse_settings({}).allowed_tiers, 0, "aifred", "x")) is None
 
 
 class TestRun:
@@ -261,7 +262,7 @@ class TestRun:
         (transcript,) = next(e for e in events if "artifacts" in e)["artifacts"]
         assert transcript["kind"] == KIND_COLLAPSIBLE
         assert "Lies a.txt" in transcript["data"]["title"]
-        assert transcript["data"]["icon"] == run.SUBAGENT_ICON
+        assert transcript["data"]["icon"] == DELEGATION_ICON
         sections = transcript["data"]["sections"]
         assert "content" not in transcript["data"]
         # The thinking is a section of its own, not a "[DENKEN]" line in the text

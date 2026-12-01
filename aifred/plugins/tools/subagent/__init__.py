@@ -40,7 +40,7 @@ from ....lib.security import (
     TIER_WRITE_DATA,
     TIER_WRITE_SYSTEM,
 )
-from ....lib.subagent_run import DEPTH_METADATA_KEY, SubagentSession, transcript_labels, within_tiers
+from ....lib.task_run import DEPTH_METADATA_KEY, TaskSession, transcript_labels, within_tiers
 from ....lib.task_plan import TaskPlan, plan_parameters_schema, plan_problem
 from ....lib.user_error import Invalid
 
@@ -276,7 +276,7 @@ async def run_subagent(
     if agent is not None and agent not in candidates:
         yield {"result": json.dumps({"error": f"agent '{agent}' is not available for delegation"})}
         return
-    session = SubagentSession(
+    session = TaskSession(
         ctx,
         allowed_tiers=settings.allowed_tiers,
         depth=depth,

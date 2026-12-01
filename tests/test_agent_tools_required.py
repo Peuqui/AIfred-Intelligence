@@ -173,13 +173,13 @@ def test_an_unknown_agent_gets_no_toolbox_at_all(agents_file: Path, toolbox: Non
 def test_a_sub_agent_of_an_agent_with_an_empty_list_has_only_the_extra_tools(
     agents_file: Path, toolbox: None
 ) -> None:
-    from aifred.lib import subagent_run
+    from aifred.lib import task_run
 
     ctx = PluginContext(agent_id="aifred", lang="de", session_id="s", max_tier=TIER_WRITE_DATA, source="browser", trust="owner")
     extra = _tool("report_back")
-    toolkit = asyncio.run(subagent_run.build_subagent_toolkit(ctx, frozenset({0, 1, 2}), 0, "pater", "aufgabe", [extra]))
+    toolkit = asyncio.run(task_run.build_task_toolkit(ctx, frozenset({0, 1, 2}), 0, "pater", "aufgabe", [extra]))
     assert toolkit is not None and [tool.name for tool in toolkit.tools] == ["report_back"]
-    assert asyncio.run(subagent_run.build_subagent_toolkit(ctx, frozenset({0, 1, 2}), 0, "pater", "aufgabe")) is None
+    assert asyncio.run(task_run.build_task_toolkit(ctx, frozenset({0, 1, 2}), 0, "pater", "aufgabe")) is None
 
 
 def test_the_delegation_legend_names_no_group_for_an_agent_with_an_empty_list(

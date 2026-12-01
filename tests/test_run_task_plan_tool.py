@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 import aifred.lib.plan_engine as engine
-import aifred.lib.subagent_run as run
+import aifred.lib.task_run as run
 import aifred.plugins.tools.subagent as sub
 from aifred.lib.plan_engine import PartDone, PartOutcome, PlanResult, coverage_line, render_results
 from aifred.lib.plan_record import PartRecords, PlanEntry
