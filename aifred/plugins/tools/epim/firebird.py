@@ -70,9 +70,18 @@ def services() -> fdb.services.Connection:
     return fdb.services.connect(host="", user=EPIM_USER, password=_EMBEDDED_PASSWORD)
 
 
+class RestoreError(RuntimeError):
+    """The engine reported errors while restoring a backup (its lines in the message)."""
+
+
 def restore(backup: Path, dest: Path) -> None:
     """Restore an EPIM backup file into the new file ``dest``, without EPIM's
-    database triggers (see ``connect``)."""
+    database triggers (see ``connect``). The one restore of the plugin: the
+    maintenance and scripts/epim_deletions_to_nextcloud.py use it.
+
+    Raises:
+        RestoreError: the engine reported an error line
+    """
     service = services()
     try:
         service.restore(str(backup), str(dest), no_db_triggers=1)
@@ -80,4 +89,4 @@ def restore(backup: Path, dest: Path) -> None:
     finally:
         service.close()
     if errors:
-        raise RuntimeError(f"restore of {backup} failed: " + "; ".join(errors[:3]))
+        raise RestoreError(f"restore of {backup} failed:\n" + "\n".join(errors))

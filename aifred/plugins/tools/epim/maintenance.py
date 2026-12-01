@@ -107,14 +107,14 @@ def rebuild(source: Path, dest: Path) -> None:
     if backup_file.exists():
         raise MaintenanceError(f"{backup_file} already exists")
     try:
-        for step, start in (
-            ("backup", lambda svc: svc.backup(str(source), str(backup_file), **_BACKUP_OPTIONS)),
-            ("restore", lambda svc: svc.restore(str(backup_file), str(dest), no_db_triggers=1)),
-        ):
-            lines = _service_lines(start)
-            errors = [line for line in lines if "ERROR" in line.upper()]
-            if errors:
-                raise MaintenanceError(f"{step} of {source} failed:\n" + "\n".join(errors))
+        lines = _service_lines(lambda svc: svc.backup(str(source), str(backup_file), **_BACKUP_OPTIONS))
+        errors = [line for line in lines if "ERROR" in line.upper()]
+        if errors:
+            raise MaintenanceError(f"backup of {source} failed:\n" + "\n".join(errors))
+        try:
+            firebird.restore(backup_file, dest)
+        except firebird.RestoreError as error:
+            raise MaintenanceError(str(error)) from error
     finally:
         if backup_file.exists():
             backup_file.unlink()
@@ -178,7 +178,7 @@ def make_fixture(source: Path, dest: Path) -> None:
     backup_file = dest.with_name(dest.name + ".fbk")
     try:
         _service_lines(lambda svc: svc.backup(str(source), str(backup_file), metadata_only=1, **_BACKUP_OPTIONS))
-        _service_lines(lambda svc: svc.restore(str(backup_file), str(dest), no_db_triggers=1))
+        firebird.restore(backup_file, dest)
     finally:
         if backup_file.exists():
             backup_file.unlink()
