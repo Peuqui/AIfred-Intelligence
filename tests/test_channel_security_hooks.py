@@ -176,3 +176,22 @@ def test_each_channel_checks_its_owner(monkeypatch: pytest.MonkeyPatch) -> None:
     assert FreeEchoChannel().is_owner("wohnzimmer", {AUTHENTICATED_DEVICE_KEY: True}) is True
     assert FreeEchoChannel().is_owner("wohnzimmer", {AUTHENTICATED_DEVICE_KEY: 1}) is False
     assert AIConnectChannel().is_owner("Mini:AIfred", {"user_id": 111, AUTHENTICATED_DEVICE_KEY: True}) is False
+
+
+def test_a_channel_says_itself_whether_its_senders_are_verified(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``security.senders_verified``: the core decides for its own source (the browser), a channel for itself
+    (``BaseChannel.verified_senders``); a source that is neither is not verified. Until 5c-2a a plugin kept a list of
+    channel names for it."""
+    from types import SimpleNamespace
+
+    channels = {"closed": SimpleNamespace(verified_senders=True), "open": SimpleNamespace(verified_senders=False)}
+    monkeypatch.setattr(plugin_registry, "get_channel", channels.get)
+    assert [security.senders_verified(source) for source in ("browser", "closed", "open", "scheduler", "webhook", "nobody")] == [
+        True, True, False, False, False, False]
+
+
+@pytest.mark.parametrize(("cls", "verified"), [
+    (AIConnectChannel, False), (DiscordChannel, True), (EmailChannel, False), (FreeEchoChannel, True), (TelegramChannel, True),
+])
+def test_each_channel_reports_whether_its_senders_are_verified(cls: type[BaseChannel], verified: bool) -> None:
+    assert cls.verified_senders is verified

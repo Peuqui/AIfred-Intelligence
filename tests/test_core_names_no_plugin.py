@@ -261,9 +261,7 @@ def test_the_plugin_import_check_sees_both_kinds_of_imports() -> None:
 # Names that are also an ordinary word of a plugin's data, with the reason (they are not checked as exact strings):
 ORDINARY_WORDS = {"email": "the vCard and iCal field of the contact and calendar plugins"}
 # Plugins whose code still names others, with the reason. Like STILL_NAMED, the list only shrinks.
-STILL_NAMING_PLUGINS = {
-    "vision": "5c: the capture tools' gate lists the channels by name (_CAPTURE_SOURCES)",
-}
+STILL_NAMING_PLUGINS: dict[str, str] = {}
 
 
 def _plugin_name(folder: Path) -> str:
@@ -318,3 +316,4 @@ def test_the_places_moved_to_hooks_import_no_vigilantia_module() -> None:
                                    for module in VIGILANTIA_MODULES_LEFT)))
     }
     assert importing == {}
+

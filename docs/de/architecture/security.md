@@ -177,6 +177,23 @@ Fremde Absender sehen keine Erinnerungen:
 Toolkit, das die Prüfung bestanden hat, enthält sie, deshalb überspringt
 `ToolKit` für sie `needs_confirmation`.
 
+## Nur für geprüfte Absender
+
+Was nur der Besitzer selbst sehen darf, ohne dass es an einer Stufe hängt (die Kamera-Werkzeuge von Vigilantia:
+Aufnahme, Analyse, Ereignis-Chronik), bietet ein Plugin nur Quellen an, deren Absender alle geprüft sind:
+`security.senders_verified(source)`. Für den Browser entscheidet der Kern (`VERIFIED_CORE_SOURCES`), jeder Kanal meldet
+es selbst (`BaseChannel.verified_senders`):
+
+| Quelle | Geprüfte Absender | Warum |
+|--------|-------------------|-------|
+| Browser | ja | Anmeldung |
+| Telegram, Discord | ja | nur Zahlen-IDs der Allowlist, schließt bei Fehlern (`is_sender_allowed`) |
+| FreeEcho.2 | ja | Gerät im Haus, per Token angemeldet |
+| E-Mail | nein | Allowlist kennt `*` und Domains, das From ist fälschbar; auch eine Mail des Besitzers nicht |
+| AI-Connect, Scheduler, Webhook, jede andere | nein | |
+
+Ein Quellen-Tor statt einer Stufe, weil der Puck auf `TIER_COMMUNICATE` läuft und sonst ausgesperrt wäre.
+
 ---
 
 ## Credential Broker

@@ -34,7 +34,7 @@ from ....lib.frame_sources import (
 from ....lib.function_calling import Tool
 from ....lib.api.app import vision_api
 from ....lib.plugin_base import BackgroundPart, CredentialField, NumberRange, PluginApi, PluginContext, load_tool_description, load_tool_parameters
-from ....lib.security import TIER_READONLY, TIER_WRITE_DATA
+from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, senders_verified
 from ....lib.upload_files import UploadFolder
 from ....lib.vision_analyzer import (
     DEFAULT_KEEP_ALIVE,
@@ -266,25 +266,21 @@ class VisionPlugin:
         """The pictures, films and VLM descriptions one of its tools' results adds to the bubble (``bubble.py``)."""
         return tool_bubble(result) if tool_name in self._TOOLS else None
 
-    # Quellen, die Kamera-Bilder sehen dürfen (Capture/Analyze/Event-
-    # Chronik): User am Bildschirm + Voice-Puck ("was siehst du auf der
-    # Kamera?") + Telegram und Discord. Beide nehmen nur Nachrichten der
-    # numerischen Sender-Allowlist an (security.is_sender_allowed: fail-closed,
-    # kein "*"; Peuqui 12.11.2026), die Anweisung kommt also vom Besitzer wie
-    # im Browser. E-Mail bekommt die Capture-Tools gar nicht gelistet: ihre
-    # Allowlist kennt "*" und Domains, und der Absender (From) ist
-    # fälschbar — Prompt-Injection aus einer Mail darf kein Fernauge bekommen (A2).
-    # Source-Gate statt WRITE_DATA-Tier, weil der Puck auf TIER_COMMUNICATE
-    # läuft und sonst mit ausgesperrt wäre (Muster A7).
-    # Watch-/Enroll-Steuerung bleibt WRITE_DATA (nur Browser).
-    _CAPTURE_SOURCES = ("browser", "freeecho2", "telegram", "discord")
+    # Who may see camera pictures (capture, analyze, the event chronicle): a source whose every sender is verified
+    # (security.senders_verified: the user at the screen, and each channel that says so of itself — the voice puck,
+    # Telegram and Discord with their numeric sender allowlist that fails closed; Peuqui 12.11.2026), so the request
+    # comes from the owner as in the browser. E-mail does not get the capture tools at all: its allowlist knows "*" and
+    # domains, and the sender (From) can be forged; a prompt injected by a mail must not get an eye on the cameras
+    # (A2), not even when the mail claims the owner as its sender. A source gate instead of the WRITE_DATA tier,
+    # because the puck runs on TIER_COMMUNICATE and would be locked out with it (pattern A7).
+    # Watch/enroll control stays WRITE_DATA (browser only).
 
     def get_tools(self, ctx: PluginContext) -> list[Tool]:
         tools = [
             self._tool_list_sources(ctx),
             self._tool_rescan_sources(ctx),
         ]
-        if ctx.source in self._CAPTURE_SOURCES:
+        if senders_verified(ctx.source):
             tools += [
                 self._tool_capture(ctx),
                 self._tool_analyze(ctx),

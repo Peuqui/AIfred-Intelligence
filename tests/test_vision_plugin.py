@@ -688,6 +688,28 @@ class TestCaptureSources:
         context = PluginContext(agent_id="test-agent", lang="de", session_id="a" * 32, source=source)
         assert not self.CAMERA_TOOLS & {t.name for t in vp.plugin.get_tools(context)}
 
+    # The gate before 5c-2a, when the plugin named the channels itself.
+    BEFORE = ("browser", "freeecho2", "telegram", "discord")
+
+    @pytest.mark.parametrize("source", ["browser", "scheduler", "webhook", "email", "telegram", "discord", "freeecho2",
+                                        "ai_connect", "durchsagen", "", "ein_neuer_kanal"])
+    def test_every_source_is_decided_as_before(self, patched_plugin, source):
+        """The channels now say it of themselves (``BaseChannel.verified_senders``), the core for the browser
+        (``security.senders_verified``): the same decision for every core source and every channel there is."""
+        from aifred.lib.plugin_registry import all_channels
+
+        assert {"email", "telegram", "discord", "freeecho2", "ai_connect"} <= set(all_channels())
+        context = PluginContext(agent_id="test-agent", lang="de", session_id="a" * 32, source=source)
+        offered = self.CAMERA_TOOLS <= {t.name for t in vp.plugin.get_tools(context)}
+        assert offered == (source in self.BEFORE)
+
+    def test_every_channel_there_is_is_decided_as_before(self, patched_plugin):
+        from aifred.lib.plugin_registry import all_channels
+        from aifred.lib.security import senders_verified
+
+        assert {name: senders_verified(name) for name in all_channels()} == {
+            name: name in self.BEFORE for name in all_channels()}
+
 
 class TestVisionMode:
     def test_mode_on_demand_returns_all_tools(self, patched_plugin, ctx, monkeypatch):

@@ -569,6 +569,12 @@ class BaseChannel(ABC):
     # SECURITY_RATE_LIMIT_<NAME>.
     default_rate_limit: int = 0
 
+    # True: every sender that reaches this channel is one the owner admitted by a mark the sender cannot choose (a
+    # numeric id on an allowlist that fails closed, a device in the house signed in by token); a plugin may then offer
+    # what only the owner's own may see (security.senders_verified). False: a sender can pass for another (a mail's
+    # From) or the allowlist is open ("*", domains), whoever the message claims to come from.
+    verified_senders: bool = False
+
     def is_owner(self, sender: str, metadata: dict) -> bool:
         """Whether this message comes from the owner (security._is_owner): it lifts the tier to OWNER_TIER and gives
         the "owner" trust label. Only what the channel can verify counts, never a name a sender can choose.

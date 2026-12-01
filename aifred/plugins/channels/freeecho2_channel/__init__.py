@@ -115,6 +115,7 @@ class FreeEchoChannel(ConnectionMixin):
 
     default_tier = TIER_COMMUNICATE     # the user can set a higher one in the Plugin Manager
     default_rate_limit = 0              # unlimited
+    verified_senders = True             # a device in the house, signed in by its token
 
     def is_owner(self, sender: str, metadata: dict) -> bool:
         # The pucks stand in the owner's home and only he speaks to them (Peuqui 14.11.2026) — but only a puck

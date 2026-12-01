@@ -164,6 +164,8 @@ class TelegramChannel(BaseChannel):
 
     default_tier = TIER_COMMUNICATE     # an outside sender: may get an answer, not more
     default_rate_limit = 10
+    # Only the numeric sender ids of the allowlist get through (security.is_sender_allowed: fails closed, no "*").
+    verified_senders = True
 
     def is_owner(self, sender: str, metadata: dict) -> bool:
         # The first allowlist entry is the owner. Telegram sets the user id itself, a message cannot forge it

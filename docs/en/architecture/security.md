@@ -176,6 +176,22 @@ and `turn_service.agent_toolkit` passes it to `prepare_agent_toolkit` for every 
 that passed the check contains them, so `ToolKit` skips
 `needs_confirmation` for them.
 
+## Only for verified senders
+
+What only the owner's own may see without hanging on a tier (Vigilantia's camera tools: capture, analysis, the event
+chronicle), a plugin offers only to sources whose senders are all verified: `security.senders_verified(source)`. For
+the browser the core decides (`VERIFIED_CORE_SOURCES`), each channel reports it itself (`BaseChannel.verified_senders`):
+
+| Source | Verified senders | Why |
+|--------|------------------|-----|
+| Browser | yes | login |
+| Telegram, Discord | yes | only numeric ids of the allowlist, fails closed (`is_sender_allowed`) |
+| FreeEcho.2 | yes | a device in the house, signed in by token |
+| E-mail | no | the allowlist knows `*` and domains, the From can be forged; not even a mail of the owner |
+| AI-Connect, scheduler, webhook, any other | no | |
+
+A source gate instead of a tier, because the puck runs on `TIER_COMMUNICATE` and would be locked out otherwise.
+
 ---
 
 ## Credential Broker
