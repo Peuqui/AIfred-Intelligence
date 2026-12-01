@@ -11,6 +11,10 @@ import pytest
 
 from aifred.lib.standalone_page import standalone_page
 
+# The test's own browser, the system Chrome (Playwright channel): a core test does not read the render browser's
+# setting of the sandbox plugin, which may be off or missing.
+SYSTEM_CHROME = "chrome"
+
 _MODULE_PAGE = """<!DOCTYPE html><html><head>
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/","rapier":"/vendor/rapier/rapier.module.js"}}</script>
 </head><body><script type="module">
@@ -68,8 +72,6 @@ def test_the_standalone_page_runs_in_the_sandbox_frame_without_a_server(tmp_path
     async def run() -> None:
         from playwright.async_api import async_playwright
 
-        from aifred.plugins.tools.sandbox.config import BROWSER_RENDER_CHANNEL
-
         async def only_local(route) -> None:
             if route.request.url.split(":", 1)[0] in ("file", "data", "blob", "about"):
                 await route.continue_()
@@ -78,7 +80,7 @@ def test_the_standalone_page_runs_in_the_sandbox_frame_without_a_server(tmp_path
                 await route.abort()
 
         async with async_playwright() as playwright:
-            browser = await playwright.chromium.launch(channel=BROWSER_RENDER_CHANNEL, headless=True)
+            browser = await playwright.chromium.launch(channel=SYSTEM_CHROME, headless=True)
             try:
                 tab = await browser.new_page()
                 tab.on("console", lambda message: messages.append(f"{message.type}: {message.text}"))

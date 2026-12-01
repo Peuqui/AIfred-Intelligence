@@ -34,7 +34,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Pat
     (prompts / "de").mkdir()
     (prompts / "en" / "automatik").mkdir()
     (prompts / "en" / "automatik" / "intent_detection.txt").write_text("Who is addressed?", encoding="utf-8")
-    (prompts / "en" / "automatik" / "url_ranking.txt").write_text("Rank these.", encoding="utf-8")
+    (prompts / "en" / "automatik" / "reply_language.txt").write_text("Which language?", encoding="utf-8")
     monkeypatch.setattr(prompt_loader, "PROMPTS_DIR", prompts)
     yield agents_file, prompts
 
@@ -57,7 +57,7 @@ def _saved(agents_file: Path, agent: str) -> dict[str, Any]:
 def test_the_list_holds_the_system_agents_and_the_automatik(client: TestClient) -> None:
     cards = {card["id"]: card for card in client.get("/agents/system").json()}
     assert list(cards) == ["vision", "calibration", "automatik"]
-    assert cards["automatik"]["prompt_keys"] == ["intent_detection", "url_ranking"]
+    assert cards["automatik"]["prompt_keys"] == ["intent_detection", "reply_language"]
     assert cards["automatik"]["languages"] == ["en"]            # it is always asked in English
     assert cards["calibration"]["languages"] == ["en"]          # its files exist in English only
     assert cards["calibration"]["prompt_keys"] == ["system"]
@@ -72,8 +72,8 @@ def test_the_prompts_of_a_system_agent_and_of_the_automatik_are_read_and_written
 ) -> None:
     _agents_file, prompts = world
     assert client.get("/agents/calibration/prompts/en/system").json() == {"text": "Calibrate", "exists": True}
-    assert client.get("/agents/automatik/prompts/en/url_ranking").json() == {"text": "Rank these.", "exists": True}
-    assert client.get("/agents/automatik/prompts/de/url_ranking").json() == {"text": "", "exists": False}
+    assert client.get("/agents/automatik/prompts/en/reply_language").json() == {"text": "Which language?", "exists": True}
+    assert client.get("/agents/automatik/prompts/de/reply_language").json() == {"text": "", "exists": False}
     client.put("/agents/automatik/prompts/en/intent_detection", json={"text": "Who is meant?"})
     assert (prompts / "en" / "automatik" / "intent_detection.txt").read_text(encoding="utf-8") == "Who is meant?"
     assert client.get("/agents/automatik/prompts/en/elsewhere").status_code == 404
