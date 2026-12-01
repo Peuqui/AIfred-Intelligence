@@ -1,5 +1,5 @@
-"""Text chunking helpers — shared by translator, narrator and the
-message channels.
+"""Text chunking helpers — shared by the plugins that hand text to DeepL or
+a TTS engine and by the message channels.
 
 - :func:`split_paragraph_chunks`: at blank-line paragraph boundaries,
   never mid-sentence (DeepL, TTS engines).

@@ -403,6 +403,44 @@ selbst; der Kern fragt nur ab (Plugin → Kern ist erlaubt, Kern → Plugin nich
 Eigene Texte liest ein Plugin mit `plugin_i18n_text(<Plugin-Ordner>, key, lang)` aus seiner `i18n.json`
 (Platzhalter mit `.format(…)`), nicht mit dem `t()` des Kerns.
 
+## Oberfläche eines Plugins (`frontend/`)
+
+Ein Tool-Plugin bringt seine Teile der Oberfläche in seinem eigenen Ordner mit; der Kern nennt kein Plugin und blendet
+nichts per Namensliste ein oder aus. `frontend/src/lib/pluginFrontends.ts` sammelt beim Bauen jede Datei
+`aifred/plugins/tools/<name>/frontend/plugin.ts` ein (`import.meta.glob`); der Ordnername ist der Plugin-Name. Alles,
+was ein Plugin meldet, erscheint nur, solange es an ist (`stores/plugins.ts`), und folgt dem Schalter sofort.
+
+```ts
+// aifred/plugins/tools/<name>/frontend/plugin.ts
+import type { PluginFrontend } from "@core/lib/pluginFrontends";
+import Row from "./Row.vue";
+
+const frontend: PluginFrontend = {
+  // Teile für benannte Steckplätze der Kern-Seiten (<PluginSlot name="…">)
+  slots: { "audio-voice-rows": Row },
+  // eigene Seiten: Route und Menüeintrag (after = Pfad des Kern-Eintrags davor, ohne: ans Ende)
+  pages: [{ path: "/<seite>", component: () => import("./Page.vue"), menu: { icon: SomeIcon, label: "<name>.nav", after: "/documents" } }],
+};
+export default frontend;
+```
+
+- **Steckplätze:** Eine Kern-Seite setzt `<PluginSlot name="…" …>` an die Stelle; die Attribute des Platzes gehen an
+  jeden Teil. Die Seite gestaltet die Teile über ihre Klassen. Bisher: `audio-voice-rows` (Zeilen `<tr>` der
+  Stimmen-Tabelle der Seite Audio; Props `engine` = die gezeigte Engine, `call` = der Aufruf der Seite, der eine
+  Ablehnung als Hinweis der Seite zeigt; Klassen `who`, `apart` für den dickeren Trennstrich) und
+  `audio-voice-hints` (Hinweise `<p class="hint">` unter der Tabelle).
+- **Seiten:** Die Route trägt das Plugin in `meta.plugin`; Menü und `PluginGate` zeigen sie nur, solange es an ist.
+- **Texte:** Die `i18n.json` des Plugins ist die einzige Quelle. `GET /api/app/i18n/{lang}` liefert jeden Text eines
+  Tool-Plugins als `<plugin>.<key>` neben den Kern-Texten; im Frontend also `t("<name>.<key>")`. Ein Schlüssel, den
+  der Kern auch hat, ist ein Fehler (500), kein stilles Überschreiben; zwischen Plugins trennt der Name.
+- **Importe:** Kern-Module als `@core/…` (z. B. `@core/api/client`, `@core/i18n`), Pakete (vue, lucide-vue-next …)
+  wie gewohnt; Vite (Plugin `plugin-packages`) und `tsconfig.json` (`paths`) lösen sie aus `frontend/` auf. Die Typen
+  der eigenen Endpunkte kommen aus dem erzeugten Schema (`@core/api/schema`), weil der Router des Plugins in der
+  API-Beschreibung steht.
+- **Tests:** `*.test.ts` im Ordner `frontend/` des Plugins; `npm test` findet sie.
+
+Beispiel: der Narrator (`plugins/tools/narrator/frontend/`).
+
 ## Debug-Meldungen
 
 Den zentralen Debug Bus verwenden. Funktioniert in allen Kontexten (Browser, Hub, Standalone):

@@ -20,9 +20,16 @@ from typing import Any
 
 from ....lib.function_calling import Tool
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, in_owner_context
-from ....lib.api.app import narrator_api
-from ....lib.plugin_base import PluginApi, PluginContext, load_tool_description, load_tool_parameters
+from ....lib.plugin_base import (
+    PluginApi,
+    PluginContext,
+    load_tool_description,
+    load_tool_parameters,
+    plugin_dir_of,
+    plugin_i18n_text,
+)
 from ....lib.tts_client import EngineRef, TTSSuiteError, new_run_id
+from .api import router
 
 
 
@@ -74,15 +81,11 @@ async def _narrator_voice(engine_key: str) -> str:
 @dataclass
 class NarratorPlugin:
     name: str = "narrator"
-    # Gear icon in the Agent-Editor plugin tab dispatches this state event
-    # (same mechanism as audio_player → open_audio_settings).
-    settings_event_name: str = "open_narrator_settings"
 
     @property
     def api(self) -> PluginApi:
-        # Its endpoints still live in the core (lib/api) until its code moves here; the core mounts them through this
-        # report like any plugin's, behind the login cookie and its switch.
-        return PluginApi(narrator_api)
+        # Its voice per engine (api.py); the core mounts the router behind the login cookie and the plugin's switch.
+        return PluginApi(router)
 
     def is_available(self) -> bool:
         # The TTS service is part of the deployment; it starts the concrete
@@ -322,12 +325,12 @@ class NarratorPlugin:
         return load_plugin_instructions(self, lang, granted_tools)
 
     def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
-        from ....lib.i18n import t
-        if tool_name == "narrate_file":
-            return t("tool_narrator_narrate", lang=lang, filename=tool_args.get("filename", "?"))
-        if tool_name == "list_narrator_voices":
-            return t("tool_narrator_voices", lang=lang)
-        return ""
+        from ....lib.i18n import TranslationManager
+
+        if tool_name not in ("narrate_file", "list_narrator_voices"):
+            return ""
+        text = plugin_i18n_text(plugin_dir_of(self), f"tool_{tool_name}", TranslationManager.resolve_lang(lang))
+        return text.format(filename=tool_args.get("filename", "?"))
 
 
 plugin = NarratorPlugin()

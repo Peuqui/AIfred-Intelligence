@@ -1,20 +1,22 @@
 <script setup lang="ts">
 // The audio page, the one place for everything spoken: speech output on or off, AIfred's list of speech engines
-// (order, switch, unit; the first that can speaks), each chat agent's voice on an engine, the narrator's and the
-// announcements' (a row each; the narrator's there only while its plugin is on, the announcements' always: every
-// channel that speaks reads messages from outside with it), the speech input
+// (order, switch, unit; the first that can speaks), each chat agent's voice on an engine, the announcements' (a row of
+// its own, always there: every channel that speaks reads messages from outside with it), the speech input
 // (who recognizes a dictation, whether it goes into the field first, whether recognition answers), from how many entries a list in a reply is not read aloud, and the audio player's sources (AudioSources.vue; there
-// only while its plugin is on, like the narrator's row). What exists (engines, places, voices) is the TTS service's catalog; when it does not answer the
+// only while its plugin is on). What exists (engines, places, voices) is the TTS service's catalog; when it does not answer the
 // list shows from the settings and says why.
-import { BookOpen, ChevronDown, ChevronUp, CircleCheck, FolderOpen, Megaphone, Mic, RefreshCw, TriangleAlert } from "lucide-vue-next";
-import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
+// Plugins add rows of their own to the voice table and hints below it (PluginSlot "audio-voice-rows" with the engine
+// shown and the page's `call`, "audio-voice-hints"); the page styles them by its classes: `who`, `apart` (a row set off
+// by a thicker line), `hint`.
+import { ChevronDown, ChevronUp, CircleCheck, FolderOpen, Megaphone, Mic, RefreshCw, TriangleAlert } from "lucide-vue-next";
+import { defineAsyncComponent, onMounted, ref, watch } from "vue";
 import { ApiError, api } from "../api/client";
-import type { AgentSpeech, AnnounceVoice, NarratorVoice, SpeechChoices, SpeechList, SpeechRecognition } from "../api/types";
+import type { AgentSpeech, AnnounceVoice, SpeechChoices, SpeechList, SpeechRecognition } from "../api/types";
 import { t } from "../i18n";
 import AudioSources from "../components/AudioSources.vue";
 import DictationSettings from "../components/DictationSettings.vue";
+import PluginSlot from "../components/PluginSlot.vue";
 import TtsIcon from "../components/TtsIcon.vue";
-import { usePlugins } from "../stores/plugins";
 import { useSettings } from "../stores/settings";
 
 // The voices folder of the TTS-Suite in the file requester (loaded when it opens: it brings VueFinder).
@@ -22,14 +24,11 @@ const FileRequester = defineAsyncComponent(() => import("../components/FileReque
 const voicesOpen = ref(false);
 
 const settings = useSettings();
-const plugins = usePlugins();
-const narratorOn = computed(() => plugins.toolOn("narrator"));
 const list = ref<SpeechList | null>(null);
 const choices = ref<SpeechChoices | null>(null);
 const recognition = ref<SpeechRecognition | null>(null);
 const engine = ref("");   // the engine whose voices are shown
 const agents = ref<AgentSpeech[]>([]);
-const narrator = ref<NarratorVoice | null>(null);
 const announce = ref<AnnounceVoice | null>(null);
 const notice = ref("");
 const checking = ref(false);
@@ -77,15 +76,6 @@ watch(engine, async (chosen) => {
   agents.value = (await call(() => api<AgentSpeech[]>(`speech/agents?engine=${encodeURIComponent(chosen)}`))) ?? [];
 });
 
-// The narrator's voice is asked for only while its plugin is on (the endpoints refuse with 409 otherwise).
-watch(
-  [engine, narratorOn],
-  async ([chosen, on]) => {
-    narrator.value = chosen && on ? await call(() => api<NarratorVoice>(`speech/narrator/${encodeURIComponent(chosen)}`)) : null;
-  },
-  { immediate: true },
-);
-
 // The announcements' voice on the engine shown: no plugin of its own, it is there whatever is switched on.
 watch(
   engine,
@@ -106,10 +96,6 @@ async function speech(agent: AgentSpeech, change: { enabled?: boolean; language?
 async function voice(agent: AgentSpeech, change: { voice?: string; speed?: string; pitch?: string }): Promise<void> {
   const chosen = { voice: agent.voice, speed: agent.speed, pitch: agent.pitch, ...change };
   replace(await call(() => send<AgentSpeech>(`speech/agents/${agent.agent}/voices/${encodeURIComponent(engine.value)}`, "PUT", chosen)));
-}
-
-async function narrate(chosen: string): Promise<void> {
-  narrator.value = (await call(() => send<NarratorVoice>(`speech/narrator/${encodeURIComponent(engine.value)}`, "PUT", { voice: chosen }))) ?? narrator.value;
 }
 
 // An empty voice returns to the default, AIfred's voice.
@@ -222,19 +208,8 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
               </select>
             </td>
           </tr>
-          <tr v-if="narratorOn && narrator" class="narrator">
-            <td class="who"><BookOpen :size="16" /> {{ t("speech_narrator") }}</td>
-            <td></td>
-            <td></td>
-            <td>
-              <select :value="narrator.voice" @change="narrate(picked($event))">
-                <option v-for="name in narrator.voices" :key="name" :value="name">{{ name }}</option>
-              </select>
-            </td>
-            <td></td>
-            <td></td>
-          </tr>
-          <tr v-if="announce" class="announce">
+          <PluginSlot name="audio-voice-rows" :engine="engine" :call="call" />
+          <tr v-if="announce" class="announce apart">
             <td class="who"><Megaphone :size="16" /> {{ t("speech_announce") }}</td>
             <td></td>
             <td></td>
@@ -258,7 +233,7 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
         </tbody>
       </table>
       </div>
-      <p v-if="agents.length && narratorOn && narrator" class="hint">{{ t("speech_narrator") }}: {{ t("narrator_settings_subtitle") }}</p>
+      <PluginSlot v-if="agents.length" name="audio-voice-hints" />
       <p v-if="agents.length && announce" class="hint">{{ t("speech_announce_hint") }}</p>
     </section>
 
@@ -283,7 +258,7 @@ section { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; b
 .head, .line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .head { justify-content: space-between; }
 .name { min-width: 170px; font-weight: 600; font-size: 0.9rem; }
-select { background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 3px 6px; font: inherit; font-size: 0.85rem; }
+select, table :deep(select) { background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 3px 6px; font: inherit; font-size: 0.85rem; }
 button { padding: 3px 6px; font-size: 0.85rem; }
 .number { width: 80px; background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 0.85rem; }
 input[type="checkbox"] { accent-color: var(--aifred-primary); width: 16px; height: 16px; }
@@ -300,12 +275,12 @@ input[type="checkbox"] { accent-color: var(--aifred-primary); width: 16px; heigh
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 th { text-align: left; font-size: 0.78rem; font-weight: 600; color: var(--aifred-text-secondary); padding: 4px 6px; }
-td { padding: 4px 6px; border-top: 1px solid var(--aifred-border); }
-td.who { white-space: nowrap; }
-tr.narrator td, tr.announce td { border-top: 2px solid var(--aifred-border); }
+table :deep(td) { padding: 4px 6px; border-top: 1px solid var(--aifred-border); }
+table :deep(td.who) { white-space: nowrap; }
+table :deep(tr.apart td) { border-top: 2px solid var(--aifred-border); }
 .error { margin: 0; color: var(--aifred-danger); font-size: 0.85rem; }
 .note.warn { color: var(--aifred-accent-amber); --icon-own: currentColor; }
 .ok { color: var(--aifred-text-secondary); }
-.hint { margin: 0; font-size: 0.8rem; color: var(--aifred-text-muted); }
+.hint, .voices :deep(.hint) { margin: 0; font-size: 0.8rem; color: var(--aifred-text-muted); }
 .notice { margin: 0; color: var(--aifred-accent-amber); --icon-own: currentColor; }
 </style>

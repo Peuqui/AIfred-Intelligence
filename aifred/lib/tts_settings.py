@@ -1,7 +1,7 @@
 """The settings of the spoken output, for every interface (the speech page of Vue): the rows of AIfred's list, a change of the list as one transaction, each agent's switch, language
-and voice per engine, the narrator's voice per engine, the voice per engine of announcements no agent sends.
+and voice per engine, the voice per engine of announcements no agent sends.
 
-The list, the unit per engine, the agents' voices, the narrator's and the announcements' live in settings.json; what exists
+The list, the unit per engine, the agents' voices and the announcements' live in settings.json; what exists
 (engines, machines, voices, status) is the TTS service's catalog (``tts_service``).
 """
 
@@ -193,22 +193,6 @@ def _set_agent_speech(agent: str, key: str, value: Any) -> bool:
     agents = copy.deepcopy(persisted_settings().get("tts_agents", {}))
     agents[agent] = {**agents.get(agent, {}), key: value}
     return update_settings({"tts_agents": agents})
-
-
-# ── The narrator ─────────────────────────────────────────────────────────
-
-
-def narrator_voice(engine: str, choices: list[str]) -> str:
-    """The narrator's voice on ``engine``: the saved one when the engine still offers it, else its first."""
-    saved = str(persisted_settings().get("narrator_voices", {}).get(engine, ""))
-    if saved and saved in choices:
-        return saved
-    return choices[0] if choices else ""
-
-
-def set_narrator_voice(engine: str, voice: str) -> bool:
-    voices = {**persisted_settings().get("narrator_voices", {}), engine: voice}
-    return update_settings({"narrator_voices": voices})
 
 
 # ── The announcements ────────────────────────────────────────────────────

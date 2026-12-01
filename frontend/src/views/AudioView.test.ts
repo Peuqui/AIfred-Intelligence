@@ -1,6 +1,7 @@
-// The audio page, the one place for everything spoken. The narrator's row follows the narrator plugin's switch live:
-// off, no row and no request for its voice; the announcements' row is always there (no plugin of its own). Speech input (who
-// recognizes a dictation, whether it goes into the field first) is shown here and changes the same settings as before.
+// The audio page, the one place for everything spoken. A plugin's rows in the voice table and its hints below it come
+// through the page's places (PluginSlot), only while the plugin is on; the announcements' row is always there (no plugin
+// of its own). Speech input (who recognizes a dictation, whether it goes into the field first) is shown here and changes
+// the same settings as before.
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -13,20 +14,38 @@ vi.mock("../i18n", () => ({ t: (key: string) => key, tCount: (key: string) => ke
 vi.mock("../components/AudioSources.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("../components/TtsIcon.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("../components/FileRequester.vue", () => ({ default: { template: "<i />" } }));
+// A plugin "fake" fills both places of the page: a row that shows the engine it gets and reports through the page's
+// `call`, and a hint.
+vi.mock("../lib/pluginFrontends", () => ({
+  slotParts: (place: string) => ({
+    "audio-voice-rows": [{
+      plugin: "fake",
+      part: {
+        props: ["engine", "call"],
+        methods: {
+          refuse(this: { call: (work: () => Promise<never>) => Promise<null> }) {
+            return this.call(() => Promise.reject(new Error("refused")));
+          },
+        },
+        template: "<tr class='apart fake-row'><td class='who'>fake {{ engine }}</td><td><button @click='refuse'>x</button></td></tr>",
+      },
+    }],
+    "audio-voice-hints": [{ plugin: "fake", part: { template: "<p class='hint fake-hint'>fake hint</p>" } }],
+  })[place] ?? [],
+}));
 
 const { default: AudioView } = await import("./AudioView.vue");
 const { usePlugins } = await import("../stores/plugins");
 const { useSettings } = await import("../stores/settings");
 
-const overview = (narrator: boolean): PluginOverview =>
-  ({ tools: [{ name: "narrator", label: "Narrator", enabled: narrator }], channels: [], tiers: [] }) as unknown as PluginOverview;
+const overview = (fake: boolean): PluginOverview =>
+  ({ tools: [{ name: "fake", label: "Fake", enabled: fake }], channels: [], tiers: [] }) as unknown as PluginOverview;
 const announced = (own: boolean) => ({ engine: "edge", own, voice: own ? "Conrad" : "Katja", speed: "1.0x", pitch: "1.0", voices: ["Katja", "Conrad"] });
 const answers: Record<string, unknown> = {
   "speech/list": { rows: [], service_error: "" },
   "speech/choices": { engines: [{ id: "edge", label: "Edge" }], units: [], languages: [], speeds: ["1.0x", "1.25x"], pitches: ["1.0"], service_error: "" },
   "speech/recognition": { available: true },
   "speech/agents?engine=edge": [{ agent: "aifred", display_name: "AIfred", emoji: "", enabled: true, language: "de", voice: "", voices: [], speed: "", pitch: "" }],
-  "speech/narrator/edge": { engine: "edge", voice: "Katja", voices: ["Katja"] },
   "speech/announce/edge": announced(false),
 };
 // RouterLink needs the app's router; the page only places it.
@@ -40,22 +59,37 @@ beforeEach(() => {
   useSettings().current = { enable_tts: true, tts_autoplay: false, tts_list_max: 5, dictation_engine: "stt_suite", show_transcription: false } as never;
 });
 
-test("narrator off: no row, its voice is not asked for; on: the row appears, off again: it is gone", async () => {
+test("a plugin's row and hint: there while it is on, between the agents and the announcements, gone when it is off", async () => {
   const plugins = usePlugins();
   plugins.overview = overview(false);
   const wrapper = mountPage();
   await flushPromises();
-  expect(wrapper.find("tr.narrator").exists()).toBe(false);
-  expect(api).not.toHaveBeenCalledWith("speech/narrator/edge");
+  expect(wrapper.find("tr.fake-row").exists()).toBe(false);
+  expect(wrapper.find(".fake-hint").exists()).toBe(false);
 
   plugins.overview = overview(true);
   await flushPromises();
-  expect(wrapper.find("tr.narrator").exists()).toBe(true);
-  expect(api).toHaveBeenCalledWith("speech/narrator/edge");
+  const rows = wrapper.findAll("tbody tr").map((row) => row.classes());
+  expect(rows.map((classes) => classes.includes("fake-row") ? "fake" : classes.includes("announce") ? "announce" : "agent")).toEqual(["agent", "fake", "announce"]);
+  expect(wrapper.find("tr.fake-row").text()).toContain("fake edge");          // the engine shown
+  expect(wrapper.find(".fake-hint").exists()).toBe(true);
+
+  await wrapper.find("tr.fake-row button").trigger("click");                    // a refusal shows as the page's notice
+  await flushPromises();
+  expect(wrapper.find(".notice").text()).toContain("refused");
 
   plugins.overview = overview(false);
   await flushPromises();
-  expect(wrapper.find("tr.narrator").exists()).toBe(false);
+  expect(wrapper.find("tr.fake-row").exists()).toBe(false);
+  expect(wrapper.find(".fake-hint").exists()).toBe(false);
+});
+
+test("no hint of a plugin's row when there is no table (no agent rows)", async () => {
+  api.mockImplementation((path: string) => Promise.resolve(path === "speech/agents?engine=edge" ? [] : answers[path]));
+  usePlugins().overview = overview(true);
+  const wrapper = mountPage();
+  await flushPromises();
+  expect(wrapper.find(".fake-hint").exists()).toBe(false);
 });
 
 test("the cut of lists in the spoken reply is a speech setting, there while no plugin is on", async () => {
@@ -135,7 +169,7 @@ test("announcements: no explanation of a row that is not shown (no agent rows, s
 // stands at its entry and only while the state is there.
 const entry = (index: number, extra: object) => ({ index, engine: `e${index}`, label: `E${index}`, enabled: true, unavailable: false, reserved: false, warn: false, status: "", unit: "", note: "", ...extra });
 const withRows = (rows: object[]) => api.mockImplementation((path: string) => Promise.resolve(path === "speech/list" ? { rows, service_error: "" } : answers[path]));
-const HINTS = ["audio_settings_list_max_help", "tts_list_tooltip", "speech_voices_folder_tooltip", "narrator_settings_subtitle"];
+const HINTS = ["audio_settings_list_max_help", "tts_list_tooltip", "speech_voices_folder_tooltip"];
 
 test("the explanations of the page's settings are visible text, not tooltips", async () => {
   withRows([entry(0, {})]);

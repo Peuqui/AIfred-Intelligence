@@ -25,7 +25,7 @@ Der Narrator vertont **1:1**: kein Übersetzen, kein Zusammenfassen, keine Korre
 
 Welche Engines es gibt und die Reihenfolge der Liste: [TTS-Suite](../../architecture/tts-suite.md).
 
-**Stimme** (Zahnrad im Plugin-Tab des Agent-Editors, `narrator_voices` in den Einstellungen): wird **pro Engine** gespeichert. Der Dialog hat zwei Auswahlfelder — die Engine, deren Stimme bearbeitet wird (nur Engines, die hier bereit sind oder in der Liste auf einem anderen Host stehen), und deren eigene Stimmen (`voice_names`). Es wählt damit nicht die Engine der Vertonung. Reihenfolge der Stimmenwahl: Parameter `voice`, sonst die gespeicherte Stimme der gewählten Engine, sonst deren erste eigene Stimme (nie der Klonname „AIfred“ für z. B. Piper), zuletzt `NARRATE_DEFAULT_VOICE` (`AIfred`).
+**Stimme** (Zeile „Vorleser“ in der Stimmen-Tabelle der Seite Audio, `narrator_voices` in den Einstellungen): wird **pro Engine** gespeichert, für die Engine, die oben in der Tabelle gewählt ist; die Auswahl zeigt deren eigene Stimmen (`voice_names`). Sie wählt damit nicht die Engine der Vertonung. Zeile und Hinweis darunter bringt das Plugin selbst mit (`frontend/`, Steckplätze `audio-voice-rows` und `audio-voice-hints`), die Endpunkte `GET/PUT /api/speech/narrator/{engine}` ebenfalls (`api.py`); beides gibt es nur, solange das Plugin an ist (sonst 409). Die Zeile zeigt die gespeicherte Stimme nur, solange die Engine sie noch anbietet, sonst deren erste; das Werkzeug nimmt die gespeicherte Stimme, wie sie ist. Reihenfolge der Stimmenwahl: Parameter `voice`, sonst die gespeicherte Stimme der gewählten Engine, sonst deren erste eigene Stimme (nie der Klonname „AIfred“ für z. B. Piper), zuletzt `NARRATE_DEFAULT_VOICE` (`AIfred`).
 
 ## Tools
 

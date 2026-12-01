@@ -25,7 +25,7 @@ The narrator reads **verbatim**: no translation, no summarizing, no correction. 
 
 Which engines exist and the list's order: [TTS-Suite](../../architecture/tts-suite.md).
 
-**Voice** (gear icon in the Agent-Editor plugin tab, `narrator_voices` in the settings): stored **per engine**. The dialog has two selects — the engine whose voice is being edited (only engines that are ready here or listed on another host) and that engine's own voices (`voice_names`). It therefore does not choose the engine of the narration. Voice resolution order: the `voice` parameter, else the saved voice of the chosen engine, else its first own voice (never the clone name "AIfred" for e.g. Piper), finally `NARRATE_DEFAULT_VOICE` (`AIfred`).
+**Voice** (the "Narrator" row in the voice table of the Audio page, `narrator_voices` in the settings): stored **per engine**, for the engine chosen above the table; the select offers that engine's own voices (`voice_names`). It therefore does not choose the engine of the narration. The plugin brings the row and the hint below it itself (`frontend/`, places `audio-voice-rows` and `audio-voice-hints`), and the endpoints `GET/PUT /api/speech/narrator/{engine}` too (`api.py`); both exist only while the plugin is on (409 otherwise). The row shows the saved voice only while the engine still offers it, else its first; the tool takes the saved voice as it is. Voice resolution order: the `voice` parameter, else the saved voice of the chosen engine, else its first own voice (never the clone name "AIfred" for e.g. Piper), finally `NARRATE_DEFAULT_VOICE` (`AIfred`).
 
 ## Tools
 

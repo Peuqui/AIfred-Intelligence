@@ -70,7 +70,6 @@ async def _unreadable_request(_request: Request, error: RequestValidationError) 
 
 vision_api = APIRouter()
 audio_player_api = APIRouter()
-narrator_api = APIRouter()
 
 # The paths of plugin endpoints that take their plugin's service token instead of the login cookie, as the plugins
 # report them (``PluginApi.service_token``): the cookie gate below lets them through, their token check is theirs.

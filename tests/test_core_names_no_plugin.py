@@ -1,6 +1,7 @@
 """Kern → Plugin ist verboten (CLAUDE.md, Plugin-Atomarität): Der Kern (``aifred/lib``, seine Texte in
-``aifred/lib/i18n``) importiert kein Plugin und kennt keinen Sonderfall für die Kennung eines Kanals. Was ein Plugin
-beiträgt, meldet es über einen Hook. Jede Stelle schlägt hier an."""
+``aifred/lib/i18n``, das Frontend in ``frontend/src``) importiert kein Plugin, kennt keinen Sonderfall für die Kennung
+eines Kanals und nennt in der Oberfläche kein Tool-Plugin. Was ein Plugin beiträgt, meldet es über einen Hook oder bringt
+es in seinem eigenen Ordner mit. Jede Stelle schlägt hier an."""
 
 from __future__ import annotations
 
@@ -80,3 +81,67 @@ def test_the_core_texts_name_no_plugin() -> None:
         texts: dict[str, str] = json.loads((LIB / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         naming = sorted(key for key, text in texts.items() if any(word in text for word in ("FreeEcho", "Echo Dot", "Puck", "puck")))
         assert naming == [], (language, naming)
+
+
+# ── The interface: the frontend's own code and the core's texts ──────────────────────────────────────────────────
+# A plugin's page, its parts of core pages and its texts live in its own folder (frontend/src/lib/pluginFrontends.ts,
+# GET /app/i18n/{lang}); the core's interface names none of them, neither by folder nor by display name.
+
+FRONTEND_SRC = Path(__file__).resolve().parent.parent / "frontend" / "src"
+TOOL_PLUGINS = Path(__file__).resolve().parent.parent / "aifred" / "plugins" / "tools"
+# Generated from the API's description (npm run api-types), which carries every plugin's endpoints and models.
+GENERATED = {"api/schema.d.ts"}
+
+# Names the core's interface still carries, each with its reason. The list only shrinks: a name that no longer occurs
+# must leave it (test below), so a plugin that has moved out cannot come back unnoticed.
+STILL_NAMED = {
+    # Moves out with its code in a later package (Peuqui 30.11.2026: real plugins).
+    "audio_player": "5b: the audio player's sources on the audio page (AudioSources.vue)",
+    "vision": "5c: Vigilantia's page, its components and texts",
+    # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
+    "horarium": "Horarium is core: the jobs page and its texts",
+    # Found when the check was built (5a), not yet judged: the plugin's name is also an ordinary word or another
+    # thing's name (a sandbox in the chat, research, the workspace, a sub-agent's transcript, Nextcloud as a document
+    # source, a calculator in a tier's description).
+    "sandbox": "open: ordinary word in chat and file view texts",
+    "research": "open: ordinary word, vllm-research in tests",
+    "workspace": "open: ordinary word in texts",
+    "subagent": "open: the core's subagent_transcript_* texts",
+    "nextcloud": "open: the document source key nextcloud_files in FileBrowser and its test",
+    "calculator": "open: the tier description tier_0_desc",
+}
+
+
+def _tool_plugin_names() -> dict[str, set[str]]:
+    """Each tool plugin's folder name with the names it is shown by (``plugin_display_name``, both languages)."""
+    names: dict[str, set[str]] = {}
+    for folder in sorted(TOOL_PLUGINS.iterdir()):
+        if not (folder / "__init__.py").exists() or folder.name.startswith("_"):
+            continue
+        shown = json.loads((folder / "i18n.json").read_text(encoding="utf-8"))["plugin_display_name"]
+        names[folder.name] = {folder.name, *shown.values()}
+    return names
+
+
+def _interface_files() -> list[Path]:
+    code = [path for path in sorted(FRONTEND_SRC.rglob("*")) if path.is_file() and str(path.relative_to(FRONTEND_SRC)) not in GENERATED]
+    return [*code, *sorted((LIB / "i18n").glob("*.json"))]
+
+
+def _naming(names: set[str]) -> list[str]:
+    lowered = {name.lower() for name in names}
+    return [str(path) for path in _interface_files() if any(name in path.read_text(encoding="utf-8").lower() for name in lowered)]
+
+
+def test_the_core_interface_names_no_plugin() -> None:
+    plugins = _tool_plugin_names()
+    assert {"narrator", "audio_player", "vision"} <= plugins.keys()
+    naming = {plugin: _naming(names) for plugin, names in plugins.items() if plugin not in STILL_NAMED}
+    assert {plugin: files for plugin, files in naming.items() if files} == {}
+
+
+def test_the_list_of_names_still_carried_only_shrinks() -> None:
+    plugins = _tool_plugin_names()
+    assert STILL_NAMED.keys() <= plugins.keys()
+    gone = sorted(plugin for plugin in STILL_NAMED if not _naming(plugins[plugin]))
+    assert gone == [], f"no longer named by the core's interface, take them off STILL_NAMED: {gone}"

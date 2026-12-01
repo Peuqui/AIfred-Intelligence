@@ -37,6 +37,7 @@ def test_ui_texts_are_the_json_files_and_the_plugins_own_without_login() -> None
         }
         assert texts == {**core, **plugins}
         assert len(texts) == len(core) + len(plugins)
+    assert client.get("/app/i18n/de").json()["narrator.voice_row"] == "Vorleser"
 
 
 def test_a_plugin_text_under_a_core_key_is_an_error_not_a_silent_overwrite(monkeypatch: pytest.MonkeyPatch) -> None:

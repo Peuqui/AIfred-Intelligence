@@ -1,5 +1,5 @@
-"""The speech page: AIfred's list of speech engines, each agent's voice per engine, the narrator's voice, the voice
-of announcements no agent sends and whether speech recognition answers. Thin over ``lib/tts_settings.py``; the catalog of engines and voices
+"""The speech page: AIfred's list of speech engines, each agent's voice per engine, the voice of announcements no
+agent sends and whether speech recognition answers. Thin over ``lib/tts_settings.py``; the catalog of engines and voices
 is the TTS service's, its being unreachable is shown, not hidden (``service_error``)."""
 
 import asyncio
@@ -13,7 +13,7 @@ from ..agent_config import AgentConfig
 from ..logging_utils import log_message
 from ..tts_client import TTSSuiteError
 from ..user_error import Invalid, Missing, NotDone, Unavailable
-from .app import api_app, narrator_api
+from .app import api_app
 from .schemas import ChoiceOption
 
 
@@ -87,12 +87,6 @@ class UnitChange(BaseModel):
     unit: str
 
 
-class NarratorVoice(BaseModel):
-    engine: str
-    voice: str
-    voices: list[str]
-
-
 class AnnounceVoice(BaseModel):
     engine: str
     own: bool = Field(description="An entry of its own is saved; false = the default, AIfred's voice on this engine")
@@ -107,11 +101,6 @@ class AnnounceVoiceChange(BaseModel):
     voice: str = Field(description="Empty = back to the default (AIfred's voice); speed and pitch are then ignored")
     speed: str
     pitch: str
-
-
-class NarratorChange(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    voice: str
 
 
 class SpeechRecognition(BaseModel):
@@ -277,37 +266,6 @@ async def speech_agent_voice(agent: str, engine: str, change: AgentVoiceChange) 
         raise NotDone("settings_not_saved")
     log_message(f"🔊 Voice of {agent} on {engine}: {change.voice} {change.speed} {change.pitch}")
     return await asyncio.to_thread(_agent_speech, agent, engine)
-
-
-def _narrator(engine: str) -> NarratorVoice:
-    from ..tts_client import TTSSuiteUnreachable
-    from ..tts_service import voice_names
-    from ..tts_settings import narrator_voice
-
-    try:
-        voices = voice_names(engine)
-    except TTSSuiteUnreachable as error:
-        raise Unavailable("tts_service_unreachable", reason=str(error)) from error
-    return NarratorVoice(engine=engine, voice=narrator_voice(engine, voices), voices=voices)
-
-
-@narrator_api.get("/speech/narrator/{engine}", response_model=NarratorVoice, tags=["Speech"])
-async def speech_narrator(engine: str) -> NarratorVoice:
-    """The voice the narrator reads files with on ``engine``."""
-    return await asyncio.to_thread(_narrator, engine)
-
-
-@narrator_api.put("/speech/narrator/{engine}", response_model=NarratorVoice, tags=["Speech"])
-async def speech_narrator_change(engine: str, change: NarratorChange) -> NarratorVoice:
-    from ..tts_settings import set_narrator_voice
-
-    offered = await asyncio.to_thread(_narrator, engine)
-    if change.voice not in offered.voices:
-        raise Invalid("no_voice", engine=engine, voice=change.voice)
-    if not set_narrator_voice(engine, change.voice):
-        raise NotDone("settings_not_saved")
-    log_message(f"🔊 Narrator voice on {engine}: {change.voice}")
-    return await asyncio.to_thread(_narrator, engine)
 
 
 def _announce(engine: str) -> AnnounceVoice:

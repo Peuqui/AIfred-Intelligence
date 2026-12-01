@@ -130,7 +130,7 @@ async def _speech_pcm(
 
 async def store_reading_audio(stream: SpeechStream, agent: str) -> list[str]:
     """The audio of a reading as files, in speaking order. Markers (keep-alive, pause) carry no audio and
-    are skipped: whoever wants the pause makes it (the replay and the narrator join the files)."""
+    are skipped: whoever wants the pause makes it (e.g. the replay, or a plugin that joins the files)."""
     from .audio_processing import store_tts_audio
 
     urls: list[str] = []

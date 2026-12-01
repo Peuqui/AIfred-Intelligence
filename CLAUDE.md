@@ -20,6 +20,14 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Entschieden 30.11.2026: **Horarium ist Kern** (der Kanal `scheduler` trägt auch Alarme und Meldungen;
   abschaltbar darf es bleiben). **Vigilantia (vision) und der Audio-Player sind echte Plugins** und ziehen
   samt ihrem Code unter `aifred/lib` aus dem Kern aus.
+- **Die Oberfläche eines Plugins liegt in seinem Ordner** (Peuqui 30.11.2026, seit Paket 5a): `frontend/plugin.ts`
+  meldet Seiten (Route und Menüeintrag, `after` = der Kern-Eintrag davor) und Teile für benannte Steckplätze der
+  Kern-Seiten (`<PluginSlot name="…">`, der Kern nennt nur den Platz); `frontend/src/lib/pluginFrontends.ts` sammelt
+  sie beim Bauen per `import.meta.glob` ein, der Ordnername ist der Plugin-Name. Gezeigt wird alles nur, solange das
+  Plugin an ist. Seine Texte stehen in seiner `i18n.json` und kommen im Frontend als `<plugin>.<key>` an
+  (`GET /app/i18n/{lang}`; ein Schlüssel, den der Kern auch hat, ist ein Fehler). Plugin-Dateien holen Kern-Module als
+  `@core/…`; ihre Tests (`*.test.ts`) findet vitest dort. Keine Namenslisten im Kern, die Seiten ein- oder ausblenden.
+  Wächter: `tests/test_core_names_no_plugin.py` (die Ausnahmeliste `STILL_NAMED` schrumpft nur). Pilot: der Vorleser.
 - **Abschalten = Markierung, nie Verschieben** (seit 06.11.2026): Der Plugin-Manager
   legt `.disabled` in den Ordner des Plugins (gitignoriert, gilt nur auf diesem
   Rechner); die Registry lädt es dann nicht. Der Code bleibt unter `plugins/tools/`
@@ -33,8 +41,8 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Umschalten in `plugin_admin`). Ein Kanal ist an, wenn sein Hauptschalter `monitor` in `channel_toggles` an ist
   (`plugin_registry.channel_is_on` / `on_channels` / `require_channel_on`): aus heißt kein Listener, keine
   Werkzeuge, kein Senden, nicht als Ziel angeboten. Endpunkte, die nur einem Plugin gehören, hängen an dessen
-  Router, den das Plugin als `api` meldet (`PluginApi`; eingehängt im Bauschritt `api.build_api`, nicht beim Import; `vision_api`, `audio_player_api`,
-  `narrator_api` liegen noch im Kern), und antworten bei aus mit 409, nach der Prüfung des Aufrufers (Cookie oder
+  Router, den das Plugin als `api` meldet (`PluginApi`; eingehängt im Bauschritt `api.build_api`, nicht beim Import; `vision_api` und `audio_player_api`
+  liegen noch im Kern), und antworten bei aus mit 409, nach der Prüfung des Aufrufers (Cookie oder
   das Token, das der Router als `service_token` meldet). Was mehrere nutzen, ist
   Kern und bleibt (Bildbeschreiber im Chat, Dokumentablage, Löschen nach Aufbewahrungsfrist). Ein Kanal hat keine
   `.disabled`-Markierung.
@@ -206,7 +214,8 @@ python3 -m py_compile aifred/DATEI.py
 ```
 
 **Oberfläche** (in `frontend/`): `npm run build` (erzeugt vorher die API-Typen aus dem OpenAPI-Schema
-des Servers, `src/api/schema.d.ts`, und prüft mit `vue-tsc`), `npx vitest run`.
+des Servers, `src/api/schema.d.ts`, und prüft mit `vue-tsc`), `npx vitest run` (auch die Tests in
+`aifred/plugins/tools/*/frontend/`).
 
 **Breite `except`-Fänge (seit 06.11.2026):**
 - Gefangen wird, was dort auftreten kann: Datenbank `sqlite3.Error`, Datei `OSError`,

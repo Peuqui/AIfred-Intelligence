@@ -1,6 +1,7 @@
 """The speech page's endpoints (lib/api/speech.py over lib/tts_settings.py): the list in speaking order, moved,
 switched and its units changed as one transaction each, shown from the settings while the service does not
-answer (and not changed then); each chat agent's switch, language and voice per engine; the narrator's voice; the voice of announcements.
+answer (and not changed then); each chat agent's switch, language and voice per engine; the voice of announcements (the narrator's voice:
+test_narrator_api.py).
 settings.json is a temporary one, the TTS service an httpx.MockTransport that only reads."""
 
 import json
@@ -165,14 +166,6 @@ def test_each_chat_agent_has_its_voice_per_engine_its_switch_and_language(world:
     assert client.patch("/speech/agents/sokrates", params={"engine": "xtts"}, json={"language": "tlh"}).status_code == 422
     assert client.get("/speech/agents", params={"engine": "xtts"}).status_code == 200
     assert client.patch("/speech/agents/niemand", params={"engine": "xtts"}, json={"enabled": True}).status_code == 404
-
-
-def test_the_narrator_reads_with_a_voice_its_engine_offers(world: tuple[TestClient, _Service, Path]) -> None:
-    client, _service, file = world
-    assert client.get("/speech/narrator/xtts").json()["voice"] == "Bettina"        # none saved: the first
-    assert client.put("/speech/narrator/xtts", json={"voice": "Nemo"}).status_code == 422
-    assert client.put("/speech/narrator/xtts", json={"voice": "Anton"}).json()["voice"] == "Anton"
-    assert _saved(file)["narrator_voices"] == {"xtts": "Anton"}
 
 
 def test_announcements_speak_in_aifreds_voice_until_one_of_their_own_is_set(

@@ -221,15 +221,16 @@ def test_the_plugins_endpoints_are_mounted_once_per_app(mounted) -> None:
     assert len(api_app.routes) == served
 
 
-def test_the_core_routers_of_tool_plugins_are_reported_by_their_plugins() -> None:
-    """Vision, audio player and narrator still have their endpoints in the core: their plugins report them, behind
-    the login cookie like every page."""
-    from aifred.lib.api.app import audio_player_api, narrator_api, vision_api
+def test_the_routers_of_tool_plugins_are_reported_by_their_plugins() -> None:
+    """Vision and the audio player still have their endpoints in the core, the narrator has its own (its api.py): each
+    plugin reports its router, behind the login cookie like every page."""
+    from aifred.lib.api.app import audio_player_api, vision_api
+    from aifred.plugins.tools.narrator.api import router as narrator_router
 
     reported = {plugin.name: getattr(plugin, "api", None) for plugin in plugin_registry.tool_plugins_on_or_off()}
     assert reported["vision"] == PluginApi(vision_api)
     assert reported["audio_player"] == PluginApi(audio_player_api)
-    assert reported["narrator"] == PluginApi(narrator_api)
+    assert reported["narrator"] == PluginApi(narrator_router)
 
 
 def test_a_tool_plugin_that_fails_to_import_does_not_keep_the_others_endpoints_away(monkeypatch: pytest.MonkeyPatch) -> None:

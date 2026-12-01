@@ -1331,7 +1331,7 @@ TTS_SUITE_SYSTEMCTL_TIMEOUT_S = 30
 # callers (running engine, VRAM footprint) bypass the cache.
 TTS_SUITE_CACHE_TTL_S = 2.0
 # File ending of the audio the service delivers, by media type (the audio of a spoken
-# reply is kept as files: bubble replay, narrator). An unknown type is an error.
+# reply is kept as files: bubble replay, plugins that join them). An unknown type is an error.
 TTS_MEDIA_TYPE_EXTENSIONS = {"audio/wav": "wav", "audio/ogg": "ogg", "audio/mpeg": "mp3"}
 
 # GPU-Orc (own repo github.com/Peuqui/GPU-Orc, one service per machine): clears the cards before a

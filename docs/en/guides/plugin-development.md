@@ -403,6 +403,44 @@ core only asks (plugin → core is allowed, core → plugin is not).
 A plugin reads its own texts with `plugin_i18n_text(<plugin folder>, key, lang)` from its `i18n.json` (placeholders
 with `.format(…)`), not with the core's `t()`.
 
+## A plugin's interface (`frontend/`)
+
+A tool plugin brings its parts of the interface in its own folder; the core names no plugin and shows or hides nothing
+by a list of names. `frontend/src/lib/pluginFrontends.ts` gathers every file
+`aifred/plugins/tools/<name>/frontend/plugin.ts` at build time (`import.meta.glob`); the folder's name is the plugin's
+name. Everything a plugin reports appears only while it is on (`stores/plugins.ts`) and follows the switch at once.
+
+```ts
+// aifred/plugins/tools/<name>/frontend/plugin.ts
+import type { PluginFrontend } from "@core/lib/pluginFrontends";
+import Row from "./Row.vue";
+
+const frontend: PluginFrontend = {
+  // parts for named places of the core's pages (<PluginSlot name="…">)
+  slots: { "audio-voice-rows": Row },
+  // pages of its own: route and menu entry (after = path of the core entry before it; without it, last)
+  pages: [{ path: "/<page>", component: () => import("./Page.vue"), menu: { icon: SomeIcon, label: "<name>.nav", after: "/documents" } }],
+};
+export default frontend;
+```
+
+- **Places:** a core page puts `<PluginSlot name="…" …>` where the parts go; the place's attributes reach every part.
+  The page styles the parts by its classes. So far: `audio-voice-rows` (rows `<tr>` of the voice table on the Audio
+  page; props `engine` = the engine shown, `call` = the page's call, which shows a refusal as the page's notice;
+  classes `who`, `apart` for the thicker separating line) and `audio-voice-hints` (hints `<p class="hint">` below the
+  table).
+- **Pages:** the route carries the plugin in `meta.plugin`; the menu and `PluginGate` show it only while it is on.
+- **Texts:** the plugin's `i18n.json` is the only source. `GET /api/app/i18n/{lang}` hands out every text of a tool
+  plugin as `<plugin>.<key>` beside the core's texts; in the frontend `t("<name>.<key>")`. A key the core has too is
+  an error (500), never a silent overwrite; between plugins the name keeps them apart.
+- **Imports:** core modules as `@core/…` (e.g. `@core/api/client`, `@core/i18n`), packages (vue, lucide-vue-next …) as
+  usual; Vite (plugin `plugin-packages`) and `tsconfig.json` (`paths`) resolve them from `frontend/`. The types of the
+  plugin's own endpoints come from the generated schema (`@core/api/schema`), since its router is in the API's
+  description.
+- **Tests:** `*.test.ts` in the plugin's `frontend/` folder; `npm test` finds them.
+
+Example: the narrator (`plugins/tools/narrator/frontend/`).
+
 ## Debug Messages
 
 Use the centralized Debug Bus. Works in all contexts (browser, hub, standalone):
