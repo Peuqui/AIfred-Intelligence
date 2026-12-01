@@ -63,7 +63,7 @@ def cap_tool_output(result_str: str, budget_tokens: int) -> str:
     1. If the result already fits, return as-is.
     2. If it parses as JSON with a "results" list, drop entries from the
        end until the JSON fits. The result-list pattern is used by
-       search_documents, web_search, list_indexed, etc. — most of our
+       the search tools (documents, web, the list of the index) — most of our
        tools follow it.
     3. Otherwise (non-list JSON or unparseable), truncate the raw string
        and append a marker.

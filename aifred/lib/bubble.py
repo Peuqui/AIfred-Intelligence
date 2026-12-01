@@ -27,7 +27,7 @@ KIND_SANDBOX_IMAGE = "sandbox_image"  # {"url": str}
 KIND_VISION_IMAGES = "vision_images"  # {"urls": [str], "alt": str}
 KIND_VISION_FILM = "vision_film"      # {"url": str, "label": str} — a recorded film
 KIND_VLM_OUTPUT = "vlm_output"        # {"body": str}
-KIND_DOCUMENT_PAGES = "document_pages"  # {"urls": [str]} — images read_file prepared for viewing
+KIND_DOCUMENT_PAGES = "document_pages"  # {"urls": [str]} — images a file tool prepared for viewing
 
 # Kinds of a collapsible's sections (``sections`` of KIND_COLLAPSIBLE): prose in the body font; thinking as its own
 # nested block, like the main agent's; code in the typewriter face (a page's source).

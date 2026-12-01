@@ -1095,8 +1095,7 @@ WHISPER_START_POLL_S = 1
 
 # Transcripts longer than this are written to the documents folder (data/documents/)
 # as a text file instead of flooding the input field or a chat bubble — the
-# agent can then process them with its file tools (translate_file, read_file,
-# …). Below the threshold, file uploads show the full text in a chat bubble.
+# agent can then process them with its file tools. Below the threshold, file uploads show the full text in a chat bubble.
 TRANSCRIPT_TO_DOCUMENTS_THRESHOLD_CHARS = 4000
 
 # Draft-sidecar headroom for calibration projection (--model-draft profiles,
@@ -1288,13 +1287,13 @@ READ_MEMORY_GUARD_BYTES = env_int("READ_MEMORY_GUARD_BYTES", 25 * 1024 * 1024)
 # Standardmenge einer Liste oder Suche. Nur der erste Schritt: Die Antwort nennt die Gesamtzahl,
 # und das Modell kann mehr holen. Eine Obergrenze gibt es nicht.
 LIST_DEFAULT = env_int("LIST_DEFAULT", 20)
-# read_file: from this size on, the tool's description tells the model to read in line ranges (reading a larger
+# Reading a file: from this size on, the file tool's description tells the model to read in line ranges (reading a larger
 # text file whole costs 10k+ tokens a time, and often again).
 READ_FILE_CHUNK_THRESHOLD_KB = env_int("READ_FILE_CHUNK_THRESHOLD_KB", 30)
-READ_FILE_RENDER_DPI = 150           # read_file: PDF pages without a text layer
+READ_FILE_RENDER_DPI = 150           # Reading a file: PDF pages without a text layer
                                      # (scans) are rendered as images at this
                                      # resolution (A4 ≈ 1240×1754 px) for describe_image.
-READ_FILE_RENDER_MAX_PAGES = 12      # read_file: at most this many pages rendered per
+READ_FILE_RENDER_MAX_PAGES = 12      # Reading a file: at most this many pages rendered per
                                      # call (= MAX_IMAGES_PER_MESSAGE); the model asks
                                      # for further pages via 'pages'.
 # ChromaDB vector store endpoint (the documents' search index, agent memory, a plugin's own collections).
@@ -1312,7 +1311,7 @@ DOCUMENT_SEARCH_NEIGHBOR_WINDOW = 1 # ±N neighbor chunks returned per hit. Comp
                                      # mid-sentence chunk cuts: a hit at chunk K also returns
                                      # K-1 and K+1 so the model sees the full sentence/paragraph
                                      # context, not just a fragment. 0 = off, 1 = standard, 2 = wide.
-# Relevance gating for the search_documents tool. The aifred_documents
+# Relevance gating for the agents' document search. The aifred_documents
 # collection uses ChromaDB's default L2 distance. Measured on an indexed
 # corpus of verses (bge-m3 embeddings): a verbatim-quote query bottoms out at
 # ~0.67, a topical query sits at ~0.77-1.07, clearly off-topic text lands

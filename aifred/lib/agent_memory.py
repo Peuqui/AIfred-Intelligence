@@ -523,7 +523,7 @@ async def prepare_agent_toolkit(
         metadata=metadata or {},
     )
 
-    # Tool plugins and channel plugin tools (e.g. discord_send)
+    # Tool plugins and channel plugin tools (e.g. a channel's send tool)
     for _owner, plugin_tools in collect_plugin_tools(ctx):
         all_tools.extend(plugin_tools)
     # The core's own tools: there with every plugin off
@@ -531,7 +531,7 @@ async def prepare_agent_toolkit(
     all_tools.extend(describe_image_tools(ctx))
 
     # Document-RAG-Auto-Inject wurde bewusst entfernt: Agenten suchen
-    # selbst via search_documents (mit Folder-Filter). Das vermeidet
+    # selbst mit dem Suchwerkzeug der Dokumente (mit Ordner-Filter). Das vermeidet
     # Anchoring-Bias und gibt dem Modell volle Recherche-Hoheit.
 
     # Security: filter tools by tier before building toolkit

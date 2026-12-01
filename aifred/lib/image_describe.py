@@ -1,6 +1,6 @@
 """``describe_image``: the core's tool that has the pictures of a conversation described (Peuqui 01.12.2026).
 
-What the conversation holds itself (an upload of the user, a picture ``read_file`` prepared, a screenshot or plot a
+What the conversation holds itself (an upload of the user, a picture a file tool prepared, a screenshot or plot a
 tool made) is described here, with every plugin off too. Who describes is the Regel A of ``vision_routing``
 (``image_describer``), the one rule for pictures as text. A plugin that has pictures of its own (a camera) describes
 them with its own tool; this tool reaches only the core's folders of the session (``vision_utils.conversation_file_path``,
@@ -138,7 +138,7 @@ def _describe_image_tool(ctx: PluginContext) -> Tool:
                 if path is None or not path.is_file():
                     return _err(
                         f"image not found in this conversation: {url} — pass the image_url of a picture of this "
-                        f"conversation (an upload, a picture read_file prepared, a screenshot a tool made) exactly as it "
+                        f"conversation (an upload, a picture a file tool prepared, a screenshot a tool made) exactly as it "
                         f"stands there, under /_upload/."
                     )
                 if not is_image_file(path):

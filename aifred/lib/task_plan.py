@@ -149,7 +149,7 @@ def plan_problem(payload: dict[str, Any]) -> Invalid | None:
 
 def plan_parameters_schema() -> dict[str, Any]:
     """The parameters of a plan (``frame``, ``parts``, ``columns``) as JSON-Schema properties: the one
-    description for every tool that takes a plan (the chat tool ``run_task_plan``, ``horarium_create``). It lives in
+    description for every tool that takes a plan (a plugin's chat tool, ``horarium_create``). It lives in
     ``prompts/tools/task_plan.params.json`` (prompt material, English), the allowed column types come from here."""
     from .plugin_base import load_tool_parameters
 

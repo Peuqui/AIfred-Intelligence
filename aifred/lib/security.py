@@ -31,10 +31,10 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # TIER CONSTANTS
 # ============================================================
-TIER_READONLY = 0       # reading: arithmetic, a web search, reading a calendar, list/search_documents
+TIER_READONLY = 0       # reading: arithmetic, a web search, reading a calendar, listing and searching documents
 TIER_COMMUNICATE = 1    # sending a message on a channel
-TIER_WRITE_DATA = 2     # writing data: an appointment, store_memory, running code, write/delete_file
-TIER_WRITE_SYSTEM = 3   # deleting a calendar's entries, managing a mailbox, chromadb_clear, deletes in a cloud
+TIER_WRITE_DATA = 2     # writing data: an appointment, store_memory, running code, writing or deleting a file
+TIER_WRITE_SYSTEM = 3   # deleting a calendar's entries, managing a mailbox, clearing the document index, deletes in a cloud
 TIER_ADMIN = 4          # Shell, unrestricted code execution (future)
 
 # Default max tier of the core's own sources. A channel reports its own (BaseChannel.default_tier).
