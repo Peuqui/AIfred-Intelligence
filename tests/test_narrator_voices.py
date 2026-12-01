@@ -171,3 +171,20 @@ class TestNarrateFile:
     def test_a_reading_without_audio_is_an_error(self, files):
         files.fake.script = [summary_frame()]
         assert "no audio" in self.narrate()["error"]
+
+
+class TestUiStatus:
+    """The status line while a tool runs comes from the plugin's own texts (its i18n.json), in the UI language."""
+
+    def test_narrating_names_the_file_in_de_and_en(self):
+        assert plugin.get_ui_status("narrate_file", {"filename": "buch.txt"}, "de") == "🔊 Vertone buch.txt..."
+        assert plugin.get_ui_status("narrate_file", {"filename": "buch.txt"}, "en") == "🔊 Narrating buch.txt..."
+
+    def test_without_a_file_name_a_question_mark_stands_for_it(self):
+        assert plugin.get_ui_status("narrate_file", {}, "de") == "🔊 Vertone ?..."
+        assert plugin.get_ui_status("narrate_file", {}, "en") == "🔊 Narrating ?..."
+
+    def test_listing_the_voices_in_de_and_en_and_nothing_for_another_tool(self):
+        assert plugin.get_ui_status("list_narrator_voices", {}, "de") == "🎤 Ermittle verfügbare Stimmen..."
+        assert plugin.get_ui_status("list_narrator_voices", {}, "en") == "🎤 Listing available voices..."
+        assert plugin.get_ui_status("translate_file", {}, "de") == ""

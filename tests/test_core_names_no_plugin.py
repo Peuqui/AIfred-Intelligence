@@ -1,6 +1,6 @@
 """Kern → Plugin ist verboten (CLAUDE.md, Plugin-Atomarität): Der Kern (``aifred/lib``, seine Texte in
 ``aifred/lib/i18n``, das Frontend in ``frontend/src``) importiert kein Plugin, kennt keinen Sonderfall für die Kennung
-eines Kanals und nennt in der Oberfläche kein Tool-Plugin. Was ein Plugin beiträgt, meldet es über einen Hook oder bringt
+eines Kanals und nennt weder in der Oberfläche noch im Text seines Codes (Kommentare eingeschlossen) ein Tool-Plugin. Was ein Plugin beiträgt, meldet es über einen Hook oder bringt
 es in seinem eigenen Ordner mit. Jede Stelle schlägt hier an."""
 
 from __future__ import annotations
@@ -128,9 +128,10 @@ def _interface_files() -> list[Path]:
     return [*code, *sorted((LIB / "i18n").glob("*.json"))]
 
 
-def _naming(names: set[str]) -> list[str]:
+def _naming(names: set[str], files: list[Path] | None = None) -> list[str]:
     lowered = {name.lower() for name in names}
-    return [str(path) for path in _interface_files() if any(name in path.read_text(encoding="utf-8").lower() for name in lowered)]
+    return [str(path) for path in (_interface_files() if files is None else files)
+            if any(name in path.read_text(encoding="utf-8").lower() for name in lowered)]
 
 
 def test_the_core_interface_names_no_plugin() -> None:
@@ -145,3 +146,45 @@ def test_the_list_of_names_still_carried_only_shrinks() -> None:
     assert STILL_NAMED.keys() <= plugins.keys()
     gone = sorted(plugin for plugin in STILL_NAMED if not _naming(plugins[plugin]))
     assert gone == [], f"no longer named by the core's interface, take them off STILL_NAMED: {gone}"
+
+
+
+# ── The core's code: its text, comments and docstrings included ──────────────────────────────────────────────────
+# Names the core's Python code (aifred/lib/**/*.py) still carries, each with its reason and, as of the check's making
+# (Paket 5a, 01.12.2026), the number of files. Like STILL_NAMED, the list only shrinks.
+STILL_NAMED_IN_CODE = {
+    # Moves out with its code in a later package (Peuqui 30.11.2026: real plugins).
+    "audio_player": "5b: the audio player's code still in the core (audio_*.py, api/audio*.py, …), 11 files",
+    "vision": "5c: Vigilantia's code still in the core; also the ordinary word for vision models, 121 files",
+    # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
+    "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, 8 files",
+    # Found when the check was built (5a), not yet judged. An ordinary word or a core package of the same name:
+    "research": "open: the core's research package (lib/research) and the word, 17 files",
+    "sandbox": "open: the core's sandbox (lib/sandbox.py, its output folder) and the word, 27 files",
+    "workspace": "open: the word for the documents folder, 12 files",
+    "subagent": "open: lib/subagent_run.py (core of delegate_task and task plans) names the plugin, 4 files",
+    # Comments and docstrings that name the plugin whose helper a core module is, or give it as an example:
+    "bible": "open: config.py (separate corpora), reference_lookup.py, plugin_base.py, 3 files",
+    "judaica": "open: config.py (DOCUMENT_SEARCH_SEPARATE_CORPORA), reference_lookup.py, document_store.py, 3 files",
+    "epim": "open: security.py (tier examples), tool_args.py, markdown_render.py, firebird_embedded.py, …, 9 files",
+    "nextcloud": "open: document sources (file_areas.py, source_ops.py, api/documents.py), tool_args.py, …, 5 files",
+    "google_suite": "open: plugin_base.py, plugin_modules.py, 2 files",
+    "calculator": "open: security.py (tier examples), 1 file",
+}
+
+
+def _core_code() -> list[Path]:
+    return sorted(LIB.rglob("*.py"))
+
+
+def test_the_core_code_names_no_plugin() -> None:
+    plugins = _tool_plugin_names()
+    naming = {plugin: _naming(names, _core_code()) for plugin, names in plugins.items() if plugin not in STILL_NAMED_IN_CODE}
+    assert {plugin: files for plugin, files in naming.items() if files} == {}
+
+
+def test_the_list_of_names_still_in_the_core_code_only_shrinks() -> None:
+    plugins = _tool_plugin_names()
+    assert STILL_NAMED_IN_CODE.keys() <= plugins.keys()
+    gone = sorted(plugin for plugin in STILL_NAMED_IN_CODE if not _naming(plugins[plugin], _core_code()))
+    assert gone == [], f"no longer named by the core's code, take them off STILL_NAMED_IN_CODE: {gone}"

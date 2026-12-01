@@ -8,6 +8,7 @@ this test finds the gap before the UI does.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -86,3 +87,40 @@ def test_credential_texts_come_from_every_plugins_own_i18n() -> None:
             for _, label in field.options or []:
                 if label in i18n or "_opt_" in label:
                     assert translated_key(label, plugin, "de"), (plugin, label)
+
+
+# A plugin's frontend parts (aifred/plugins/tools/<p>/frontend) read their texts as "<p>.<key>" (the server hands them
+# out so, plugin_registry.plugin_ui_texts): each key is in the plugin's own i18n.json, in de and en, under its own name.
+_TEXT_CALL = re.compile(r"""\b(?:t|tCount)\(\s*["'`]([^"'`]+)["'`]""")
+_MENU_LABEL = re.compile(r"""\blabel:\s*["'`]([^"'`]+)["'`]""")
+
+
+def _frontend_parts() -> list[Path]:
+    return sorted(path.parent for path in (_PLUGINS_ROOT / "tools").glob("*/frontend/plugin.ts"))
+
+
+def _text_keys(frontend: Path) -> set[str]:
+    keys: set[str] = set()
+    for path in sorted([*frontend.rglob("*.ts"), *frontend.rglob("*.vue")]):
+        if path.name.endswith(".test.ts"):
+            continue
+        source = path.read_text(encoding="utf-8")
+        keys |= set(_TEXT_CALL.findall(source)) | set(_MENU_LABEL.findall(source))
+    return keys
+
+
+def test_the_text_check_sees_calls_and_menu_labels() -> None:
+    assert _TEXT_CALL.findall('{{ t("a.b") }} {{ tCount(\'a.c\', n) }} expect(x)') == ["a.b", "a.c"]
+    assert _MENU_LABEL.findall('menu: { icon: X, label: "a.nav" }') == ["a.nav"]
+
+
+@pytest.mark.parametrize("frontend", _frontend_parts(), ids=lambda p: p.parent.name)
+def test_every_text_a_plugins_frontend_reads_is_its_own_in_de_and_en(frontend: Path) -> None:
+    plugin = frontend.parent
+    keys = _text_keys(frontend)
+    assert keys, f"{plugin.name}: no text found"
+    foreign = sorted(key for key in keys if not key.startswith(f"{plugin.name}."))
+    assert foreign == [], f"{plugin.name}: texts under another name {foreign}"
+    texts = {lang: plugin_i18n_texts(plugin, lang) for lang in ("de", "en")}
+    missing = sorted(key for key in keys for lang in ("de", "en") if key.removeprefix(f"{plugin.name}.") not in texts[lang])
+    assert missing == [], f"{plugin.name}: not in its i18n.json {missing}"
