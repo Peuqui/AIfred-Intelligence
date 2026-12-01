@@ -155,11 +155,11 @@ class TestLoadRules:
         import aifred.lib.alert_bus as ab
         p = tmp_path / "alert_rules.json"
         p.write_text(content, encoding="utf-8")
-        monkeypatch.setattr(ab, "_rules_path", lambda: p)
+        monkeypatch.setattr(ab, "rules_path", lambda: p)
 
     def test_missing_file_no_rules(self, monkeypatch, tmp_path):
         import aifred.lib.alert_bus as ab
-        monkeypatch.setattr(ab, "_rules_path", lambda: tmp_path / "nope.json")
+        monkeypatch.setattr(ab, "rules_path", lambda: tmp_path / "nope.json")
         assert ab.load_rules() == []
 
     def test_parses_rules_and_quiet_hours_tuple(self, monkeypatch, tmp_path):
