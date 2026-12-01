@@ -1,9 +1,8 @@
 """GPU release endpoints: what AIfred holds on the cards, and releasing it.
 
 The API STT-Suite and TTS-Suite share (GPU-Orc's ``consumers/gpu_release.py`` calls it): ``GET /gpu/holders``
-and ``POST /gpu/release``. AIfred's only item is the face worker (InsightFace in a process of its own,
-``vision_filters/face_worker.py``); released means that process has ended and nvidia-smi no longer lists it.
-The next face detection starts it again, on the card once GPU-Orc's traffic light is green.
+and ``POST /gpu/release``. The items are what the tool plugins report (``gpu_release.gpu_release_items``); released
+means the item's process has ended and nvidia-smi no longer lists it.
 Token-guarded with ``Authorization: Bearer <GPU_RELEASE_API_TOKEN>``.
 """
 
@@ -16,13 +15,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 from ..auth import require_bearer_token
-from ..gpu_release import GpuReleaseResult
+from ..gpu_release import gpu_release_items
 from ..logging_utils import log_message
-from ..vision_filters import face_detect
-from ..vision_filters.face_worker import ITEM as FACE_WORKER_ITEM
 from .app import api_app
-
-GPU_ITEMS = (FACE_WORKER_ITEM,)
 
 
 class GpuHolder(BaseModel):
@@ -30,7 +25,7 @@ class GpuHolder(BaseModel):
     item: str
     gpu_uuids: list[str]
     memory_mib: dict[str, int] | None = Field(description="MiB per card as nvidia-smi lists it, None = not listed yet")
-    busy: bool = Field(description="True while a face detection runs on it")
+    busy: bool = Field(description="True while it is at work")
 
 
 class GpuHoldersResponse(BaseModel):
@@ -41,15 +36,16 @@ class GpuReleaseRequest(BaseModel):
     """Release request, as GPU-Orc sends it"""
     model_config = ConfigDict(extra="forbid")
 
-    items: Literal["all"] | list[str] = Field(min_length=1, description=f'"all" or a list of {list(GPU_ITEMS)}')
-    force: StrictBool = Field(False, description="End it even while a detection runs (that detection fails)")
+    items: Literal["all"] | list[str] = Field(min_length=1, description='"all" or a list of the items AIfred has')
+    force: StrictBool = Field(False, description="End it even while it is at work (that work fails)")
     reason: str = Field(min_length=1, pattern=r"\S", description="Why, for the log")
 
     @field_validator("items")
     @classmethod
     def _known_items(cls, items: Literal["all"] | list[str]) -> Literal["all"] | list[str]:
-        if items != "all" and (len(set(items)) != len(items) or set(items) - set(GPU_ITEMS)):
-            raise ValueError(f'"all" or a list of distinct items of {list(GPU_ITEMS)}')
+        known = list(gpu_release_items())
+        if items != "all" and (len(set(items)) != len(items) or set(items) - set(known)):
+            raise ValueError(f'"all" or a list of distinct items of {known}')
         return items
 
 
@@ -65,10 +61,11 @@ class GpuReleaseResponse(BaseModel):
 
 @api_app.get("/gpu/holders", response_model=GpuHoldersResponse, tags=["GPU"])
 async def gpu_holders(authorization: str | None = Header(None)) -> dict[str, list[dict[str, object]]]:
-    """What AIfred holds on the cards right now: the face worker, when it runs on a card."""
+    """What AIfred holds on the cards right now: every item that runs on a card."""
     require_bearer_token("gpu_release", authorization)
-    detector = face_detect.running_detector()
-    holders = await asyncio.to_thread(detector.worker.holders) if detector is not None else []
+    holders: list[dict[str, object]] = []
+    for item in gpu_release_items().values():
+        holders += await asyncio.to_thread(item.holders)
     return {"holders": holders}
 
 
@@ -77,13 +74,10 @@ async def gpu_release(body: GpuReleaseRequest, authorization: str | None = Heade
     """Release ``items``: one result each. HTTP 200 when everything is released or was not running, 409 when an
     item is busy (left alone without force), 500 when an end could not be proven."""
     require_bearer_token("gpu_release", authorization)
-    items = list(GPU_ITEMS) if body.items == "all" else body.items
+    known = gpu_release_items()
+    items = list(known) if body.items == "all" else body.items
     log_message(f"🎯 GPU release asked for {', '.join(items)} (force={body.force}): {body.reason}")
-    detector = face_detect.running_detector()
-    if detector is None:
-        results = [GpuReleaseResult(item, "not_running", "nothing runs") for item in items]
-    else:  # the face worker is the only item
-        results = [await asyncio.to_thread(detector.worker.release, force=body.force, reason=body.reason)]
+    results = [await asyncio.to_thread(known[item].release, force=body.force, reason=body.reason) for item in items]
     for result in results:
         log_message(f"🎯 GPU release {result.item}: {result.outcome} ({result.detail})")
     outcomes = {result.outcome for result in results}

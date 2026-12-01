@@ -50,7 +50,10 @@ from ....lib.vision_cleanup import (
     save_cleanup_form_values,
 )
 from ....lib.vision_film import cluster_films
+from ....lib.gpu_release import GpuReleaseItem, GpuReleaseResult
+from ....lib.vision_filters import face_detect
 from ....lib.vision_filters.face_detect import get_default_detector
+from ....lib.vision_filters.face_worker import ITEM as FACE_WORKER_ITEM
 from ....lib.vision_gpu_select import resolve_gpu_id
 from ....lib.vision_settings import VISION_SETTINGS_PATH, load_vision_settings
 from ....lib.vision_store import VisionStore
@@ -142,9 +145,29 @@ def _film_urls(source_id: str, cluster_id: str) -> dict[str, list[str]]:
     return urls
 
 
+class _FaceWorkerOnCards:
+    """The face worker (InsightFace in a process of its own) as an item of the GPU release API: what it holds and
+    ending it. Asks the running detector only, never builds one."""
+
+    def holders(self) -> list[dict[str, object]]:
+        detector = face_detect.running_detector()
+        return detector.worker.holders() if detector is not None else []
+
+    def release(self, *, force: bool, reason: str) -> GpuReleaseResult:
+        detector = face_detect.running_detector()
+        if detector is None:
+            return GpuReleaseResult(FACE_WORKER_ITEM, "not_running", "nothing runs")
+        return detector.worker.release(force=force, reason=reason)
+
+
 @dataclass
 class VisionPlugin:
     name: str = "vision"
+
+    @property
+    def gpu_release_items(self) -> dict[str, GpuReleaseItem]:
+        """GPU-Orc frees the card of the face worker (``GET /api/gpu/holders``, ``POST /api/gpu/release``)."""
+        return {FACE_WORKER_ITEM: _FaceWorkerOnCards()}
 
     @property
     def api(self) -> PluginApi:

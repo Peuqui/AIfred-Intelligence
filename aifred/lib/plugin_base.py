@@ -368,6 +368,10 @@ class ToolPlugin(Protocol):
     **Optional** ``file_areas: dict[str, FileArea]``: areas of the file requester the plugin brings (name → area,
     ``lib/file_areas.file_area``), 409 while the plugin is off. A name may be neither the core's nor another plugin's.
 
+    **Optional** ``gpu_release_items: dict[str, GpuReleaseItem]``: what of the plugin can hold a card (name → item with
+    ``holders()`` and ``release()``), listed and freed by GPU-Orc through ``/api/gpu/holders`` and ``/api/gpu/release``
+    (``lib/gpu_release.gpu_release_items``), on or off. A name two plugins report is an error.
+
     **Optional** ``document_source`` / ``document_source_key``: a source of the documents page
     (``lib/document_sources``).
 
