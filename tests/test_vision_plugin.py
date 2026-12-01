@@ -649,6 +649,22 @@ class TestPluginMeta:
         }
 
 
+class TestStartup:
+    def test_the_start_starts_the_background_watchers(self, monkeypatch):
+        """The server's start (``on_startup``, until 5c-2a called by name from server_startup)."""
+        from aifred.lib import vision_autostart
+
+        calls: list[str] = []
+
+        async def start_all() -> int:
+            calls.append("watchers")
+            return 0
+
+        monkeypatch.setattr(vision_autostart, "start_all_background_watchers", start_all)
+        run(vp.plugin.on_startup())
+        assert calls == ["watchers"]
+
+
 class TestShutdown:
     def test_every_watch_ends_then_the_cameras_log_out_even_when_the_watcher_fails(self, monkeypatch):
         """The server's end (``on_shutdown``, until 5c-2a called by name from server_startup): the camera logout runs

@@ -1,7 +1,7 @@
 """What AIfred starts once per process, with or without a browser: the debug log and the platform line, the background
 tasks (cleanups of lookup caches, vision, the session trash, the audit log and the vLLM compile cache), the
 vision pre-warm in live mode, the GPU detection and an empty Ollama; and the lifespans of the server: the event loop's
-watchdog, the session events' loop, the check of agents.json, the Message Hub with the plugins' background parts (and, at the end, their ``on_shutdown``) and Vigilantia's background watchers, the service status, the local hold.
+watchdog, the session events' loop, the check of agents.json, the Message Hub with the plugins' background parts and their ``on_startup`` (at the end their ``on_shutdown``), the service status, the local hold.
 
 The server (aifred/server.py) runs them all from its lifespan (``SERVER_LIFESPANS``).
 """
@@ -130,6 +130,7 @@ async def message_hub_lifespan() -> AsyncIterator[None]:
     from .message_hub import message_hub
     from .plugin_background import (
         shut_down_plugins,
+        start_up_plugins,
         stop_server_tasks,
         sync_background_parts,
     )
@@ -142,17 +143,8 @@ async def message_hub_lifespan() -> AsyncIterator[None]:
     # Every plugin's background work (channel listeners, scheduler, vision supervisor, a plugin's cleanups): those
     # of the plugins that are on, started from this one place.
     await sync_background_parts()
-    # Vigilantia: Hintergrund-Watcher für Quellen mit auto_start=True.
-    # Läuft unabhängig vom Browser-Tab — solange der AIfred-Service da
-    # ist, ist die Detection scharf (und Vision an: start_all prüft es selbst).
-    try:
-        from .vision_autostart import start_all_background_watchers
-        await start_all_background_watchers()
-    except Exception as e:  # Vigilantia must not keep AIfred from starting; logged
-        import logging
-        logging.getLogger(__name__).warning(
-            "vigilantia autostart failed: %s", e, exc_info=True,
-        )
+    # What a plugin does once at the start, before the first request (on_startup).
+    await start_up_plugins()
     try:
         yield
     finally:

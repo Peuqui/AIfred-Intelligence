@@ -301,8 +301,10 @@ def test_the_list_of_plugins_still_naming_others_only_shrinks() -> None:
 
 # ── Core → Vigilantia at the places 5c-2a moved to hooks ───────────────────────────────────────────────────────────
 # Vigilantia's code still lies in aifred/lib until it moves into its plugin; these core places reach it only through
-# hooks now (on_shutdown, gpu_release_items, upload_folders, tool_bubble). The modules they imported before:
-VIGILANTIA_MODULES_LEFT = ("camera_utils", "face_crop_store", "vision_filters", "vision_watcher", "vision_snap")
+# hooks now (on_startup, on_shutdown, gpu_release_items, upload_folders, tool_bubble). The modules they imported
+# before:
+VIGILANTIA_MODULES_LEFT = ("camera_utils", "face_crop_store", "vision_filters", "vision_watcher", "vision_snap",
+                           "vision_autostart")
 HOOKED_PLACES = ("server_startup.py", "api/gpu.py", "upload_files.py", "vision_utils.py", "message_processor.py",
                  "llm_pipeline.py", "bubble.py")
 

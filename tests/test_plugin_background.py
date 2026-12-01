@@ -171,7 +171,7 @@ def test_the_server_end_awaits_every_plugins_shutdown_after_the_hub(monkeypatch:
     """Until 5c-2a the server's end called the camera watcher and the camera clients by name; now every tool plugin
     closes what it holds through ``on_shutdown``, on or off, after the hub stopped, and a failing one does not keep the
     others from closing theirs."""
-    from aifred.lib import config, message_hub, server_startup, vision_autostart
+    from aifred.lib import config, message_hub, server_startup
 
     log: list[str] = []
 
@@ -186,7 +186,6 @@ def test_the_server_end_awaits_every_plugins_shutdown_after_the_hub(monkeypatch:
     monkeypatch.setattr(config, "MESSAGE_HUB_OWNER", "ki")
     monkeypatch.setattr(message_hub, "message_hub", _StoppingHub())
     monkeypatch.setattr(plugin_background, "sync_background_parts", nothing)
-    monkeypatch.setattr(vision_autostart, "start_all_background_watchers", nothing)
     monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", lambda: plugins)
     logged: list[str] = []
     monkeypatch.setattr("aifred.lib.logging_utils.log_exception", lambda text, _exc: logged.append(text))
@@ -198,3 +197,49 @@ def test_the_server_end_awaits_every_plugins_shutdown_after_the_hub(monkeypatch:
     asyncio.run(scenario())
     assert log == ["hub", "alpha", "beta"]
     assert logged == ["Shutdown: plugin 'alpha'"]
+
+
+class _StartingPlugin:
+    """A tool plugin with a start of its own (its cameras' watchers)."""
+
+    def __init__(self, name: str, log: list[str], fails: bool = False) -> None:
+        self.name = name
+        self._log = log
+        self._fails = fails
+
+    async def on_startup(self) -> None:
+        self._log.append(self.name)
+        if self._fails:
+            raise RuntimeError("the camera does not answer")
+
+
+def test_the_server_start_awaits_every_plugins_startup_before_the_first_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Until 5c-2a the server's start called the camera watchers' start by name; now every tool plugin starts through
+    ``on_startup``, on or off (the plugin decides what its start does while it is off), after the background parts and
+    before the lifespan yields, and a failing one does not keep the others or the server from starting."""
+    from aifred.lib import config, message_hub, server_startup
+
+    log: list[str] = []
+
+    class _Hub:
+        async def stop_all(self) -> None:
+            pass
+
+    async def background() -> None:
+        log.append("background")
+
+    monkeypatch.setattr(config, "MESSAGE_HUB_OWNER", "ki")
+    monkeypatch.setattr(message_hub, "message_hub", _Hub())
+    monkeypatch.setattr(plugin_background, "sync_background_parts", background)
+    monkeypatch.setattr(plugin_background, "discover_tools", list)          # every plugin off
+    monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off",
+                        lambda: [_StartingPlugin("alpha", log, fails=True), _Plugin("plain"), _StartingPlugin("beta", log)])
+    logged: list[str] = []
+    monkeypatch.setattr("aifred.lib.logging_utils.log_exception", lambda text, _exc: logged.append(text))
+
+    async def scenario() -> None:
+        async with server_startup.message_hub_lifespan():
+            assert log == ["background", "alpha", "beta"]
+
+    asyncio.run(scenario())
+    assert logged == ["Startup: plugin 'alpha'"]

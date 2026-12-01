@@ -75,6 +75,23 @@ def stop_server_tasks() -> None:
         _server_tasks.pop(name).cancel()
 
 
+async def start_up_plugins() -> None:
+    """The server starts: every tool plugin's ``on_startup``, awaited one after the other before the server takes its
+    first request. On or off: the plugin decides itself what its start does while it is off (a check that logs and
+    starts nothing). A hook that fails is logged and the next one runs: one plugin must not keep AIfred or another
+    plugin from starting."""
+    from .logging_utils import log_exception
+
+    for plugin in tool_plugins_on_or_off():
+        hook = getattr(plugin, "on_startup", None)
+        if hook is None:
+            continue
+        try:
+            await hook()
+        except Exception as exc:  # noqa: BLE001 — starting: the other plugins' hooks and the server must still run, logged
+            log_exception(f"Startup: plugin '{plugin.name}'", exc)
+
+
 async def shut_down_plugins() -> None:
     """The server shuts down: every tool plugin's ``on_shutdown``, awaited one after the other. On or off: what a plugin
     opened while it was on (a login at a device) can outlive its switch. A hook that fails is logged and the next one

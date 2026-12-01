@@ -230,6 +230,14 @@ class VisionPlugin:
 
         await set_armed(False)
 
+    async def on_startup(self) -> None:
+        """The server starts: the background watchers of the cameras with auto_start, before the first request. Runs
+        with the plugin off too and then starts nothing (start_all_background_watchers checks the plugin and the
+        armed eye itself)."""
+        from ....lib.vision_autostart import start_all_background_watchers
+
+        await start_all_background_watchers()
+
     async def on_shutdown(self) -> None:
         """The server shuts down: every watch ends, then the shared snap and AI clients of the cameras log out
         (a Reolink logout frees the session; without it every restart left one behind and filled the camera's

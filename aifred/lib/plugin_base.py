@@ -354,7 +354,10 @@ class ToolPlugin(Protocol):
     It runs exactly while the plugin is on (``plugin_background.sync_background_parts``, at start and after every
     switch); a plugin without background work omits the method. **Optional** ``on_switched_off()`` (async, called
     while the plugin is still loaded) and ``on_switched_on()``: what the plugin has to do at the switch itself,
-    e.g. stop what runs for the moment or let missed appointments lapse. **Optional** ``on_shutdown()`` (async): what
+    e.g. stop what runs for the moment or let missed appointments lapse. **Optional** ``on_startup()`` (async): what the
+    plugin does once when the server starts, awaited for every plugin, on or off, after the background parts and before
+    the first request (``plugin_background.start_up_plugins``); off, the plugin itself decides to do nothing; a failure
+    is logged and the next plugin's hook runs. **Optional** ``on_shutdown()`` (async): what
     the plugin closes when the server ends (a login at a device), awaited for every plugin, on or off, after the Message
     Hub stopped (``plugin_background.shut_down_plugins``); a failure is logged and the next plugin's hook runs.
 
