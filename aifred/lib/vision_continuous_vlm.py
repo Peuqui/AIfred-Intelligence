@@ -12,6 +12,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from .camera_utils import get_source_briefing, is_grayscale_image
 from .config import VISION_IDENTITY_CONTEXT_WINDOW_SEC
 from .logging_utils import log_message
 from .prompt_loader import (
@@ -32,7 +33,6 @@ from .vision_prewarm import get_active_vlm_model
 from .vision_routing import camera_describer, describe_via
 from .vision_settings import load_vision_settings
 from .vision_store import VisionStore
-from .vision_utils import get_source_briefing, is_grayscale_image
 
 if TYPE_CHECKING:
     from .frame import Frame

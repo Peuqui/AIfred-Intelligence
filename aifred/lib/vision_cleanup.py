@@ -38,11 +38,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .camera_utils import FILMS_DIR, RECORDINGS_DIR
 from .config import DATA_DIR, GARBAGE_COLLECTION_HOUR
 from .logging_utils import log_exception, log_message
 from .user_error import Invalid
 from .vision_settings import load_vision_settings, update_vision_settings
-from .vision_utils import FILMS_DIR, RECORDINGS_DIR
 
 logger = logging.getLogger(__name__)
 

@@ -135,7 +135,7 @@ class OutputChain:
         ``label_suffix``: Zusatz hinter dem Quell-Label — unterscheidet die
         beiden Linsen einer Dual-Lens-Kamera (beide gehören zur selben
         Quelle)."""
-        from .vision_utils import annotate_frame, source_overlay_label
+        from .camera_utils import annotate_frame, source_overlay_label
         return replace(
             frame,
             image_bytes=annotate_frame(

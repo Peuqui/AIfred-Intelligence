@@ -32,6 +32,7 @@ from threading import Lock
 from typing import TYPE_CHECKING
 
 from . import vision_snap
+from .camera_utils import resolve_source_resolution
 from .config import DATA_DIR
 from .frame_hub import get_default_hub
 from .frame_sources import get as get_source
@@ -52,7 +53,6 @@ from .vision_motion import MotionEventHandler
 from .vision_output import OutputChain
 from .vision_recorder import EventRecorder
 from .vision_store import VisionStore
-from .vision_utils import resolve_source_resolution
 from .vision_watch_types import WatchConfig, WatchStatus
 
 if TYPE_CHECKING:

@@ -14,7 +14,7 @@ from _vision_fakes import noise_jpeg
 
 import aifred.lib.vision_capture as vc
 import aifred.lib.vision_recording as vr
-import aifred.lib.vision_utils as vu
+from aifred.lib import camera_utils
 from aifred.lib.config import VISION_RECORD_MAX_DURATION_S, VISION_RECORD_MIN_INTERVAL_S
 from aifred.lib.frame import Frame
 from aifred.lib.user_error import Invalid
@@ -75,7 +75,7 @@ def test_a_recording_plays_in_real_time(tmp_path: Path, monkeypatch: pytest.Monk
 
 
 def test_burst_films_go_with_the_last_event_of_their_happening(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(vu, "FILMS_DIR", tmp_path / "films")
+    monkeypatch.setattr(camera_utils, "FILMS_DIR", tmp_path / "films")
     day = tmp_path / "films" / "cam_door" / "2026-11-12"
     day.mkdir(parents=True)
     for lens in ("wide", "zoom"):
@@ -87,7 +87,7 @@ def test_burst_films_go_with_the_last_event_of_their_happening(tmp_path: Path, m
     first = store.add_event("cam/door", "person", cluster_id="c-1")
     second = store.add_event("cam/door", "person", cluster_id="c-1")
     store.add_event("cam/door", "person", cluster_id="c-2")
-    assert [f.name for f in vu.cluster_film_files("cam/door", "c-1")] == [
+    assert [f.name for f in camera_utils.cluster_film_files("cam/door", "c-1")] == [
         "c-1_170000_wide.mp4", "c-1_170000_zoom.mp4", "c-1_171500_wide.mp4",
     ]
     store.delete_event(first)

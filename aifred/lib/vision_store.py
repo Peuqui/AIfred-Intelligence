@@ -24,9 +24,9 @@ from typing import Any
 
 import numpy as np
 
+from .camera_utils import cluster_film_files, scale_jpeg
 from .config import DATA_DIR, VISION_THUMB_WIDTH
 from .user_error import Conflict
-from .vision_utils import cluster_film_files, scale_jpeg
 
 # Default-Speicherort. Tests übergeben einen tmp-Path im Konstruktor.
 DEFAULT_DB_PATH = DATA_DIR / "vision" / "vision.db"

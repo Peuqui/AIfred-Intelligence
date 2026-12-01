@@ -21,13 +21,14 @@ from typing import Any
 
 from PIL import Image
 
+from .camera_utils import FILMS_DIR, cluster_film_files, film_source_dir
 from .config import (
     VISION_FILM_CRF,
     VISION_FILM_FPS,
     VISION_FILM_KEYFRAME_SEC,
 )
 from .i18n import t
-from .vision_utils import FILMS_DIR, cluster_film_files, film_source_dir, get_image_url
+from .vision_utils import get_image_url
 
 logger = logging.getLogger(__name__)
 

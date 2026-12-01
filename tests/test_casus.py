@@ -106,10 +106,10 @@ def test_the_film_runs_oldest_first_and_knows_its_tele_pictures(store: VisionSto
 @pytest.fixture
 def burst_films(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     """Two burst films (wide, zoom) of the occurrence "b" in the films tree (served below /_upload/vigilantia)."""
-    from aifred.lib import vision_utils
+    from aifred.lib import camera_utils, vision_utils
 
-    monkeypatch.setattr(vision_utils, "VIGILANTIA_DIR", tmp_path / "vigilantia")
-    monkeypatch.setattr(vision_utils, "FILMS_DIR", tmp_path / "vigilantia" / "films")
+    monkeypatch.setattr(vision_utils, "VIGILANTIA_DIR", tmp_path / "vigilantia")       # the path tables
+    monkeypatch.setattr(camera_utils, "FILMS_DIR", tmp_path / "vigilantia" / "films")
     day = tmp_path / "vigilantia" / "films" / "cam_garden" / "2026-11-04"
     day.mkdir(parents=True)
     films = [day / "b_140300_wide.mp4", day / "b_140300_zoom.mp4"]

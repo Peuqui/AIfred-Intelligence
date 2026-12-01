@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from aifred.lib.vision_store import VisionStore
-from aifred.lib.vision_utils import VIGILANTIA_DIR
+from aifred.lib.camera_utils import VIGILANTIA_DIR
 
 _BASE = datetime(2026, 6, 3, 9, 0, 0)
 
@@ -117,10 +117,10 @@ class TestQueryEventsDedup:
     ):
         """After a burst the pictures are gone (frame_path empty, zoom_frame_path removed): the row names the films
         and gives no image_url that leads nowhere."""
-        from aifred.lib import vision_utils
+        from aifred.lib import camera_utils, vision_utils
 
-        monkeypatch.setattr(vision_utils, "VIGILANTIA_DIR", tmp_path / "vigilantia")
-        monkeypatch.setattr(vision_utils, "FILMS_DIR", tmp_path / "vigilantia" / "films")
+        monkeypatch.setattr(vision_utils, "VIGILANTIA_DIR", tmp_path / "vigilantia")       # the path tables
+        monkeypatch.setattr(camera_utils, "FILMS_DIR", tmp_path / "vigilantia" / "films")
         day = tmp_path / "vigilantia" / "films" / "cam_test" / "2026-06-03"
         day.mkdir(parents=True)
         for lens in ("wide", "zoom"):

@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .camera_utils import VIGILANTIA_DIR
 from .user_error import UpstreamFailed
 from .vision_capture import grab_frame, output_chain
-from .vision_utils import VIGILANTIA_DIR
 
 PHOTOS_DIR = VIGILANTIA_DIR / "photos"
 

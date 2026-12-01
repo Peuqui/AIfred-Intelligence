@@ -57,13 +57,13 @@ def build_vlm_prompt(
        die Namens-Anweisung am Anfang, folgt ihr am Ende zuverlässig
        (live verifiziert 23.08.2026).
     """
+    from .camera_utils import get_source_briefing, is_grayscale_image
     from .prompt_loader import (
         get_vision_headcount_context_prompt,
         get_vision_identity_context_prompt,
         get_vision_ir_context_prompt,
         get_vision_stamp_context_prompt,
     )
-    from .vision_utils import get_source_briefing, is_grayscale_image
 
     prompt = base_prompt.strip()
     if source_id:

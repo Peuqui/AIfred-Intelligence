@@ -1,6 +1,6 @@
 """Tests für aifred.lib.vision_output.OutputChain — Schwärzen, Stempeln, Speichern.
 
-Der Stempel liest den Kameranamen über ``vision_utils.source_overlay_label``,
+Der Stempel liest den Kameranamen über ``camera_utils.source_overlay_label``,
 das den Default-``VisionStore`` öffnet; das wird hier durch einen festen Namen
 ersetzt. ``annotate_frame`` läuft echt.
 """
@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 from _vision_fakes import blank_jpeg, noise_jpeg
 
-from aifred.lib import vision_utils
+from aifred.lib import camera_utils
 from aifred.lib.i18n import t
 from aifred.lib.frame import Frame
 from aifred.lib.vision_filters.zone_mask import ZoneMask
@@ -34,7 +34,7 @@ def run(coro):
 
 @pytest.fixture(autouse=True)
 def _fixed_label(monkeypatch):
-    monkeypatch.setattr(vision_utils, "source_overlay_label", lambda source_id: "Testkamera")
+    monkeypatch.setattr(camera_utils, "source_overlay_label", lambda source_id: "Testkamera")
 
 
 if TYPE_CHECKING:
@@ -129,13 +129,13 @@ class TestFinalizePair:
 
     def test_zoom_gets_suffix_in_stamp(self, tmp_path, monkeypatch):
         labels: list[str] = []
-        original = vision_utils.annotate_frame
+        original = camera_utils.annotate_frame
 
         def spy(image_bytes, label, **kwargs):
             labels.append(label)
             return original(image_bytes, label, **kwargs)
 
-        monkeypatch.setattr(vision_utils, "annotate_frame", spy)
+        monkeypatch.setattr(camera_utils, "annotate_frame", spy)
         run(OutputChain(tmp_path).finalize_pair(_frame(noise_jpeg(1)), _frame(noise_jpeg(2))))
         assert labels == ["Testkamera", "Testkamera" + t("vision_overlay_zoom")]
 

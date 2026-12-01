@@ -9,15 +9,14 @@ from typing import Any
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
+# resolve_source_resolution lives in camera_utils.py — shared with the
+# plugin tools so popup-UI resolution and tool-call resolution match.
+from ..camera_utils import resolve_source_resolution as _resolve_resolution
+from ..camera_utils import scale_jpeg
 from ..logging_utils import log_message
 from ..server_shutdown import until_shutdown
 from ..user_error import BadRequest, Invalid, Missing, UpstreamFailed
-
-# resolve_source_resolution lives in vision_utils.py — shared with the
-# plugin tools so popup-UI resolution and tool-call resolution match.
 from ..vision_settings import load_vision_settings, update_vision_settings
-from ..vision_utils import resolve_source_resolution as _resolve_resolution
-from ..vision_utils import scale_jpeg
 from .app import api_app, vision_api
 from .casus import Deleted
 from .schemas import ChoiceOption, SystemActionResponse

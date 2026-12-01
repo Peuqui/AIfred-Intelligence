@@ -54,18 +54,20 @@ from ....lib.vision_filters.face_detect import get_default_detector
 from ....lib.vision_gpu_select import resolve_gpu_id
 from ....lib.vision_settings import VISION_SETTINGS_PATH, load_vision_settings
 from ....lib.vision_store import VisionStore
-from ....lib.vision_utils import (
+from ....lib.camera_utils import (
     TOOLCALL_IMAGES_DIR,
     annotate_frame,
-    filename_timestamp,
-    get_image_url,
-    is_video_file,
     jpeg_size,
     resolve_source_alias,
     resolve_source_label,
-    save_image_to_file,
     slugify_for_filename,
     source_overlay_label,
+)
+from ....lib.vision_utils import (
+    filename_timestamp,
+    get_image_url,
+    is_video_file,
+    save_image_to_file,
 )
 from ....lib.vision_watch_types import WatchConfig
 from ....lib.vision_watcher import VisionWatcher, get_default_watcher
@@ -241,7 +243,7 @@ class VisionPlugin:
 
     def _tool_list_sources(self, ctx: PluginContext) -> Tool:
         async def _exec() -> str:
-            from ....lib.vision_utils import resolve_source_label
+            from ....lib.camera_utils import resolve_source_label
             sources = []
             for src in list_all_sources():
                 info = src.info()
@@ -298,7 +300,7 @@ class VisionPlugin:
             from ....lib.vision_capture import grab_frame, output_chain
             from ....lib.vision_film import FilmEncodeError
             from ....lib.vision_recording import record_film
-            from ....lib.vision_utils import resolve_source_id
+            from ....lib.camera_utils import resolve_source_id
             # LLMs übergeben gern den Anzeigenamen ("Büro") — auflösen wie in vision_analyze.
             source_id = resolve_source_id(source_id)
             source = get_source(source_id)
@@ -377,7 +379,7 @@ class VisionPlugin:
             # technischen id — auflösen, sonst werden Kamera-Briefing und
             # Event-Logging still übersprungen bzw. falsch verschlagwortet.
             if source_id:
-                from ....lib.vision_utils import resolve_source_id
+                from ....lib.camera_utils import resolve_source_id
                 source_id = resolve_source_id(source_id)
             # Separated capture/analyze: this tool does NOT take a photo. It
             # runs the VLM on ALREADY-captured images (from vision_capture, an
@@ -580,7 +582,7 @@ class VisionPlugin:
             name = name.strip()
             if not name:
                 return _err("name must not be empty")
-            from ....lib.vision_utils import resolve_source_id
+            from ....lib.camera_utils import resolve_source_id
             source_id = resolve_source_id(source_id)
             source = get_source(source_id)
             if source is None:
@@ -639,7 +641,7 @@ class VisionPlugin:
             fps: float | None = None,
             run_face_detect: bool | None = None,
         ) -> str:
-            from ....lib.vision_utils import resolve_source_id
+            from ....lib.camera_utils import resolve_source_id
             source_id = resolve_source_id(source_id)
             record = _store().get_source(source_id) or {}
             cam_settings = record.get("settings") or {}
@@ -694,7 +696,7 @@ class VisionPlugin:
             # Resolve display names ("Büro") to the real source_id — otherwise
             # stop() silently no-ops and reports success while the watch (and
             # its recording) keeps running (privacy-relevant silent fail).
-            from ....lib.vision_utils import resolve_source_id
+            from ....lib.camera_utils import resolve_source_id
             source_id = resolve_source_id(source_id)
             stopped = await _watcher().stop(source_id)
             return _ok(

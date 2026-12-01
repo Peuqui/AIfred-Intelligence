@@ -287,7 +287,7 @@ async def run_llm_stream(
         return entries
 
     def source_alias(source_id: Any) -> str:
-        from .vision_utils import resolve_source_alias
+        from .camera_utils import resolve_source_alias
         return str(resolve_source_alias(str(source_id), fallback="Snapshot"))
     # URL (Event-Bild oder Burst-Film) → (label, VLM-Beschreibung) aus vision_query_events. Wird im
     # Post-Processing als <image_descriptions>-Collapsible über die tatsächlich
