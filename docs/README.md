@@ -15,11 +15,12 @@ one, update the other.
 | llama.cpp + llama-swap | [EN](en/guides/llamacpp-setup.md) · [DE](de/guides/llamacpp-setup.md) | 3-tier architecture, autoscan, GPU management |
 | Configuration & operation | [EN](en/guides/configuration.md) · [DE](de/guides/configuration.md) | Backends, settings, speech output (TTS escalation list), reasoning, history compression, ChromaDB, `.env` keys and plugin settings, performance, multi-user |
 | REST API | [EN](en/guides/rest-api.md) · [DE](de/guides/rest-api.md) | Browser remote control, endpoints, auth, spoken announcements, examples |
+| Document tools | [EN](en/guides/document-tools.md) · [DE](de/guides/document-tools.md) | The core's tools of the documents folder (read, write, search, index; formerly the plugin Scriptorium) |
 | Plugin overview | [EN](en/guides/plugins-overview.md) · [DE](de/guides/plugins-overview.md) | All tool + channel plugins, security tiers |
 | Plugin development | [EN](en/guides/plugin-development.md) · [DE](de/guides/plugin-development.md) | Writing tool/channel plugins, templates in `docs/examples/` |
 | Telegram setup | [EN](en/guides/telegram-setup.md) · [DE](de/guides/telegram-setup.md) | Bot creation, allowlist, first contact |
 | Discord setup | [EN](en/guides/discord-setup.md) · [DE](de/guides/discord-setup.md) | Bot creation, IDs, allowlist |
-| Per-plugin guides | [EN](en/guides/plugins/) · [DE](de/guides/plugins/) | One doc per plugin (email, discord, vision, workspace, google-suite incl. Drive agent folder, …) |
+| Per-plugin guides | [EN](en/guides/plugins/) · [DE](de/guides/plugins/) | One doc per plugin (email, discord, vision, google-suite incl. Drive agent folder, …) |
 | Printer plugin | [EN](en/guides/plugins/printer.md) · [DE](de/guides/plugins/printer.md) | Printing and printer status through CUPS |
 
 ## Architecture

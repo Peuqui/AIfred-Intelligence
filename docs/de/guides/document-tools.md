@@ -1,12 +1,16 @@
-# Workspace Plugin
+# Dateiwerkzeuge des Dokumentenordners (Kern)
 
-> **English version:** [workspace.md](../../../en/guides/plugins/workspace.md)
+> **English version:** [document-tools.md](../../en/guides/document-tools.md)
 
-**Datei:** `aifred/plugins/tools/workspace/`
+**Datei:** `aifred/lib/document_tools.py`; Beschreibungen und Parameter an das Modell in `prompts/tools/`, die
+Anleitung je freigeschaltetem Werkzeug in `prompts/<de|en>/document_tools/` (`_intro.txt`, eine Datei je Werkzeug,
+`a+b.txt` für Abläufe aus mehreren; `prompt_loader.load_tool_instructions`, derselbe Lader wie für die Plugins).
 
-Das Workspace Plugin bietet dem LLM direkten Dateizugriff auf das Dokumenten-Verzeichnis (`data/documents/`) sowie die zentrale Verwaltung aller ChromaDB-Vektordatenbank-Collections.
+Die Dateiwerkzeuge geben dem LLM direkten Dateizugriff auf das Dokumenten-Verzeichnis (`data/documents/`) sowie die zentrale Verwaltung aller ChromaDB-Vektordatenbank-Collections.
 
-**Nur für den Eigentümer** (seit 22.11.2026): Der Dokumentenordner gehört dem Eigentümer. Das Plugin bietet seine Werkzeuge nur an, wenn er der Auftraggeber ist (`security.in_owner_context`: Browser, verifizierter Eigentümer auf einem Kanal, eigene Aufträge); ebenso `translate_file`, `narrate_file` und `print_file`. Ein fremder Absender, ein AI-Connect-Peer und ein Webhook bekommen keins davon, auch nicht die lesenden Werkzeuge der Stufe READONLY.
+**Kern seit 01.12.2026** (Peuqui: Dateien sind Grundfunktion): Bis dahin waren sie das Plugin „Scriptorium“ (`workspace`), das sich abschalten ließ. Der Kern braucht Dateien im Dokumentenordner an vielen Stellen (die Akte der Horarium-Aufträge, `lib/job_notes.py`; die Dateiverwaltung der Oberfläche; die Mitschriften der Teilaufträge, `lib/task_run.py`; Bilder aus Dateien für `describe_image`; der Prüfer der Rezension). Die Werkzeuge sind deshalb immer da, auch wenn alle Plugins aus sind; es gibt keinen Schalter mehr. Welcher Agent welches Werkzeug bekommt, entscheidet weiter seine Werkzeugliste in `data/agents.json`. Im Agenten-Editor stehen sie als eigene Gruppe „Scriptorium“ nach „Bilder“, in der Legende des Sub-Agenten als Gruppe nach den Plugins (Kern-Texte `tool_group_documents`, `tool_group_documents_description`).
+
+**Nur für den Eigentümer** (seit 22.11.2026): Der Dokumentenordner gehört dem Eigentümer. Der Kern bietet diese Werkzeuge nur an, wenn er der Auftraggeber ist (`security.in_owner_context`: Browser, verifizierter Eigentümer auf einem Kanal, eigene Aufträge); ebenso `translate_file`, `narrate_file` und `print_file`. Ein fremder Absender, ein AI-Connect-Peer und ein Webhook bekommen keins davon, auch nicht die lesenden Werkzeuge der Stufe READONLY.
 
 ## Tools
 
@@ -17,6 +21,8 @@ Das Workspace Plugin bietet dem LLM direkten Dateizugriff auf das Dokumenten-Ver
 | `list_files` | Dateien und Ordner im Dokumenten-Verzeichnis auflisten | READONLY |
 | `read_file` | Datei lesen (PDFs seitenweise, Text mit Zeilenbereichen) | READONLY |
 | `write_file` | Textdatei schreiben oder bearbeiten (mit Verify) | WRITE_DATA |
+| `patch_file` | Eine genaue Textstelle ersetzen (eindeutig, oder alle mit `replace_all`) | WRITE_DATA |
+| `search_in_file` | Zeilen mit einem wörtlichen Text in einer Datei finden (mit Zeilennummern für `read_file`) | READONLY |
 | `create_folder` | Unterordner anlegen | WRITE_DATA |
 | `rename` | Datei oder Ordner umbenennen (hält den ChromaDB-Index synchron) | WRITE_DATA |
 | `copy_file` | Datei kopieren (serverseitig, binärsicher — auch MP3/PDF) | WRITE_DATA |
@@ -63,6 +69,7 @@ Das Workspace Plugin bietet dem LLM direkten Dateizugriff auf das Dokumenten-Ver
 
 - Alle Dateioperationen sind auf `data/documents/` beschränkt
 - Path-Traversal-Versuche (z.B. `../../etc/passwd`) werden blockiert
-- Löschen erfordert WRITE_SYSTEM Tier (höchste Stufe vor ADMIN)
-- ChromaDB-Clear erfordert ebenfalls WRITE_SYSTEM
+- Dateien und Ordner löschen erfordert WRITE_DATA, wie Schreiben
+- ChromaDB-Clear erfordert WRITE_SYSTEM (höchste Stufe vor ADMIN) und `confirm=true` nach Rückfrage beim Benutzer
+- `read_file`, `search_in_file` und `list_files` prüfen Arbeit, ohne etwas zu ändern (`checks_work`): Der Prüfer der Rezension behält sie
 - `search_documents` ist READONLY: Was der Benutzer aus einer Quelle indexiert, finden Agenten auf jedem Kanal, auch wenn die Quelle selbst eine höhere Stufe verlangt. Indexieren aus einer Quelle ist deshalb eine bewusste Entscheidung des Benutzers je Datei oder Ordner, auch nach einem Hochladen dorthin, und nur auf der Dokumentenseite möglich

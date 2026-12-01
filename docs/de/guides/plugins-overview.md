@@ -13,37 +13,9 @@ AIfred verwendet ein einheitliches Plugin-System. Plugins werden automatisch erk
 
 Tool Plugins stellen dem LLM Werkzeuge zur Verfügung, die es autonom aufrufen kann.
 
-### Scriptorium (Workspace: Dateien & Dokumente)
-
-**Datei:** `plugins/tools/workspace/`
-
-Dateizugriff auf das Dokumenten-Verzeichnis (`data/documents/`) und die Suche über alle indexierten Abschnitte, nach Bedeutung und Wortlaut.
-
-| Tool | Beschreibung | Tier |
-|------|-------------|------|
-| `list_files` | Dateien im Dokumenten-Ordner auflisten | READONLY |
-| `read_file` | Datei lesen (PDFs seitenweise mit `pages="1-5"`) | READONLY |
-| `write_file` | Textdatei schreiben/bearbeiten (mit Verify) | WRITE_DATA |
-| `create_folder` | Unterordner anlegen | WRITE_DATA |
-| `copy_file` | Datei kopieren (serverseitig, binärsicher) | WRITE_DATA |
-| `move_file` | Datei/Ordner verschieben (Index folgt) | WRITE_DATA |
-| `delete_file` | Datei löschen (entfernt sie auch aus dem Index) | WRITE_DATA |
-| `delete_folder` | Leeren Ordner löschen | WRITE_DATA |
-| `index_document` | Datei in ChromaDB-Vektordatenbank einspeisen | WRITE_DATA |
-| `search_documents` | Indexierte Dokumente nach Bedeutung und Wortlaut durchsuchen | READONLY |
-| `list_indexed` | Alle indexierten Dokumente anzeigen | READONLY |
-| `chromadb_stats` | Alle ChromaDB-Collections mit Eintragsanzahl anzeigen | READONLY |
-| `chromadb_clear` | Alle Einträge einer Collection löschen | WRITE_SYSTEM |
-
-**Features:**
-- PDF-Lesen seitenweise (`pages="3,7,10-12"`)
-- Textdateien abschnittweise lesen (`line_start`/`line_end` für große Dateien)
-- Path-Traversal-Schutz (nur `data/documents/`)
-- Write-Verify: Geschriebene Dateien werden nach Schreiben zurückgelesen und verglichen
-- Schreiben nur für Textformate (.txt, .md, .csv, .json, .xml, .html)
-- Zentrale ChromaDB-Verwaltung (Documents, Agent Memories)
-
-> **Details:** [Workspace Plugin](plugins/workspace.md)
+Die Dateiwerkzeuge des Dokumentenordners (`list_files`, `read_file`, `write_file`, `search_documents`, `index_document` …)
+sind kein Plugin mehr, sondern Kern (seit 01.12.2026, früher das Plugin „Scriptorium“): siehe
+[Dateiwerkzeuge des Dokumentenordners](document-tools.md).
 
 ---
 
@@ -266,7 +238,7 @@ Textübersetzung via DeepL API mit automatischer Quellsprach-Erkennung. 30+ Spra
 
 **Datei:** `plugins/tools/narrator/`
 
-Vertont ganze Textdokumente aus dem Workspace zu einer MP3-Datei — serverseitig gechunkt und synthetisiert, der Text passiert nie den LLM-Kontext. Die Engine kommt aus AIfreds Liste in der TTS-Suite, die Stimme (pro Engine) ist über das Zahnrad im Plugin-Tab einstellbar.
+Vertont ganze Textdokumente aus dem Dokumentenordner zu einer MP3-Datei — serverseitig gechunkt und synthetisiert, der Text passiert nie den LLM-Kontext. Die Engine kommt aus AIfreds Liste in der TTS-Suite, die Stimme (pro Engine) ist über das Zahnrad im Plugin-Tab einstellbar.
 
 | Tool | Beschreibung | Tier |
 |------|-------------|------|
@@ -444,7 +416,6 @@ Die LLM-seitigen Werkzeuge (capture, analyze, enroll_face, start_watch usw.) ste
 ```
 aifred/plugins/
 ├── tools/                  # Tool Plugins (LLM-Werkzeuge)
-│   ├── workspace/          # Dateien & ChromaDB
 │   ├── research/           # Web-Recherche
 │   ├── sandbox/            # Code-Ausführung
 │   ├── calculator/         # Mathematik

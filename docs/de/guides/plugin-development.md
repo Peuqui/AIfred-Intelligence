@@ -118,7 +118,7 @@ aifred/plugins/tools/my_plugin/
 |-------|-------------|-----------|
 | `prompts/tools/<tool>.txt` | `load_tool_description(__file__, "<tool>")` | Bei jedem Toolkit-Build frisch gelesen; fehlende oder leere Datei → `RuntimeError`, kein Fallback-Text. Nur Englisch — Empfänger ist das Modell |
 | `prompts/tools/<tool>.params.json` | `load_tool_parameters(__file__, "<tool>", enums=…, values=…)` | Siehe [Tool-Parameter](#tool-parameter-promptstoolsparamsjson) |
-| `prompts/<de\|en>/*.txt` | `load_plugin_instructions(plugin, lang, granted_tools)` | Dateiname = benötigte(s) Tool(s), mit `+` verknüpft (UND); `_intro.txt` wird vorangestellt, sobald mindestens ein Tool-Fragment greift |
+| `prompts/<de\|en>/*.txt` | `load_plugin_instructions(plugin, lang, granted_tools)` | Dateiname = benötigte(s) Tool(s), mit `+` verknüpft (UND); `_intro.txt` wird vorangestellt, sobald mindestens ein Tool des Plugins freigeschaltet ist. Derselbe Lader (`prompt_loader.load_tool_instructions`) liest die Anleitung der Kern-Dateiwerkzeuge aus `prompts/<de\|en>/document_tools/` |
 | `i18n.json` | `plugin_display_name()`, `plugin_description()`, Settings-Modal | Siehe [Plugin-i18n](#plugin-i18n) |
 | `settings.json` | Channels: `BaseChannel.load_settings()` / `save_settings()`; Tools: `load_plugin_settings(__file__)` / `save_plugin_settings(__file__, …)` | Siehe [Credential-Speicherung](#credential-speicherung-secrets-gegen-settings) |
 
@@ -557,7 +557,7 @@ Plugins werden über den **Plugin Manager** verwaltet (Settings > Plugin Manager
 - Änderungen wirken sofort, weil sie laufende Hintergrund-Worker starten/stoppen
 - Der Zustand wird in AIfreds `data/settings.json` gespeichert (`channel_toggles`)
 
-**Tool-Plugins** (Calculator, Workspace, EPIM usw.) haben Schalter, die **sofort** wirken:
+**Tool-Plugins** (Calculator, Narrator, EPIM usw.) haben Schalter, die **sofort** wirken:
 - Ausschalten legt eine leere Datei `.disabled` in den Ordner des Plugins; die Registry lädt das Plugin dann nicht
 - Einschalten entfernt die Markierung wieder; ein Plugin ohne Markierung ist an, ein neues braucht also nichts
 - Aus heißt aus: Was nur dem Plugin gehört, stoppt mit ihm, sofort und ebenso beim Dienststart. Das Plugin nennt seine Hintergrundteile selbst: optional `background_parts() -> dict[str, BackgroundPart]` (Name → Coroutinen-Fabrik; `in_hub=True` läuft im Thread des Message Hubs, sonst auf der Schleife des Servers), optional `async on_switched_off()` (läuft, solange das Plugin noch geladen ist, z. B. Wiedergabe beenden) und `on_switched_on()`. Einzige Ausnahme, **nur für den Datenschutz**: ein Teil mit `privacy=True` läuft auch bei aus, und er darf nur gespeicherte Daten nach ihrer Aufbewahrungsfrist löschen (Beispiel: der nächtliche Aufräumlauf `vision_gc` von Vigilantia; was er sonst noch tut, das Nachbeschreiben, prüft den Schalter selbst). Eine Stelle, `lib/plugin_background.py`, gleicht die laufenden Teile an den Zustand an; Endpunkte, die nur dem Plugin gehören, meldet es als `api` (siehe „Was ein Plugin dem Kern meldet“); sie antworten bei aus mit 409, außer seinen `privacy`-Endpunkten (Einsicht und Löschen gespeicherter Daten)
@@ -606,6 +606,5 @@ aifred/
         ├── subagent/          # delegate_task, run_task_plan (der Lauf selbst ist Kern: lib/task_run.py)
         ├── system_monitor/    # system_status (CPU, RAM, VRAM, Platten, …)
         ├── translator/        # DeepL translate, translate_file
-        ├── vigilantia/        # Kameras: Snapshots, Szenenbeschreibungen, Watches (api/, config.py, frame_sources/, vision_filters/, prompts/<lang>/camera/)
-        └── workspace/         # Dateien im Arbeitsverzeichnis + ChromaDB-Dokumentenindex
+        └── vigilantia/        # Kameras: Snapshots, Szenenbeschreibungen, Watches (api/, config.py, frame_sources/, vision_filters/, prompts/<lang>/camera/)
 ```

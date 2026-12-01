@@ -1,12 +1,16 @@
-# Workspace Plugin
+# Document Tools (Core)
 
-> **Deutsche Version:** [workspace.md](../../../de/guides/plugins/workspace.md)
+> **Deutsche Version:** [document-tools.md](../../de/guides/document-tools.md)
 
-**File:** `aifred/plugins/tools/workspace/`
+**File:** `aifred/lib/document_tools.py`; descriptions and parameters for the model in `prompts/tools/`, the
+instructions per granted tool in `prompts/<de|en>/document_tools/` (`_intro.txt`, one file per tool, `a+b.txt` for
+workflows of several; `prompt_loader.load_tool_instructions`, the same loader as for the plugins).
 
-The Workspace Plugin provides the LLM with direct file access to the documents directory (`data/documents/`) and central management of all ChromaDB vector database collections.
+The document tools give the LLM direct file access to the documents directory (`data/documents/`) and central management of all ChromaDB vector database collections.
 
-**Owner only** (since 2026-11-22): the documents folder is the owner's. The plugin offers its tools only when the owner is the one asking (`security.in_owner_context`: the browser, the verified owner on a channel, their own jobs); so do `translate_file`, `narrate_file` and `print_file`. A foreign sender, an AI-Connect peer and a webhook get none of them, not even the READONLY readers.
+**Core since 2026-12-01** (Peuqui: files are a basic function): until then they were the plugin "Scriptorium" (`workspace`), which could be switched off. The core needs files in the documents folder in many places (the notes of Horarium jobs, `lib/job_notes.py`; the file management of the UI; the transcripts of sub-tasks, `lib/task_run.py`; pictures from files for `describe_image`; the reviewer of the Recensio). So the tools are always there, also with every plugin off; there is no switch any more. Which agent gets which tool is still decided by its tool list in `data/agents.json`. The agent editor shows them as a group of their own, "Scriptorium", after "Pictures"; the sub-agent's legend as a group after the plugins (core texts `tool_group_documents`, `tool_group_documents_description`).
+
+**Owner only** (since 2026-11-22): the documents folder is the owner's. The core offers these tools only when the owner is the one asking (`security.in_owner_context`: the browser, the verified owner on a channel, their own jobs); so do `translate_file`, `narrate_file` and `print_file`. A foreign sender, an AI-Connect peer and a webhook get none of them, not even the READONLY readers.
 
 ## Tools
 
@@ -17,6 +21,8 @@ The Workspace Plugin provides the LLM with direct file access to the documents d
 | `list_files` | List files and folders in the documents directory | READONLY |
 | `read_file` | Read a file (PDFs page-by-page, text with line ranges) | READONLY |
 | `write_file` | Write or edit a text file (with verify) | WRITE_DATA |
+| `patch_file` | Replace one exact passage (unique, or every one with `replace_all`) | WRITE_DATA |
+| `search_in_file` | Find the lines with a literal text in a file (with line numbers for `read_file`) | READONLY |
 | `create_folder` | Create a subfolder | WRITE_DATA |
 | `rename` | Rename a file or folder (keeps the ChromaDB index in sync) | WRITE_DATA |
 | `copy_file` | Copy a file (server-side, binary-safe — MP3/PDF too) | WRITE_DATA |
@@ -63,6 +69,7 @@ The Workspace Plugin provides the LLM with direct file access to the documents d
 
 - All file operations confined to `data/documents/`
 - Path traversal attempts (e.g. `../../etc/passwd`) are blocked
-- Delete operations require WRITE_SYSTEM tier (highest before ADMIN)
-- ChromaDB clear also requires WRITE_SYSTEM
+- Deleting files and folders requires WRITE_DATA, like writing
+- ChromaDB clear requires WRITE_SYSTEM (highest before ADMIN) and `confirm=true` after asking the user
+- `read_file`, `search_in_file` and `list_files` check work without changing anything (`checks_work`): the Recensio's reviewer keeps them
 - `search_documents` is READONLY: what the user indexes from a source can be found by agents on every channel, even if the source itself demands a higher tier. Indexing from a source is therefore the user's deliberate decision per file or folder, also after uploading there, and only possible on the documents page

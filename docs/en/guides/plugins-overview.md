@@ -13,37 +13,9 @@ AIfred uses a unified plugin system. Plugins are auto-discovered — drop a `.py
 
 Tool Plugins provide tools the LLM can call autonomously during conversations.
 
-### Scriptorium (Workspace: Files & Documents)
-
-**File:** `plugins/tools/workspace/`
-
-File access to the documents directory (`data/documents/`) and search across all indexed passages, by meaning and exact words.
-
-| Tool | Description | Tier |
-|------|------------|------|
-| `list_files` | List files in the documents directory | READONLY |
-| `read_file` | Read a file (PDFs page-by-page with `pages="1-5"`) | READONLY |
-| `write_file` | Write/edit a text file (with verify) | WRITE_DATA |
-| `create_folder` | Create a subfolder | WRITE_DATA |
-| `copy_file` | Copy a file (server-side, binary-safe) | WRITE_DATA |
-| `move_file` | Move a file/folder (index follows) | WRITE_DATA |
-| `delete_file` | Delete a file (also removes it from the index) | WRITE_DATA |
-| `delete_folder` | Delete an empty folder | WRITE_DATA |
-| `index_document` | Index a file into the ChromaDB vector database | WRITE_DATA |
-| `search_documents` | Search indexed documents by meaning and exact words | READONLY |
-| `list_indexed` | List all indexed documents | READONLY |
-| `chromadb_stats` | Show all ChromaDB collections with entry counts | READONLY |
-| `chromadb_clear` | Clear all entries from a collection | WRITE_SYSTEM |
-
-**Features:**
-- Page-by-page PDF reading (`pages="3,7,10-12"`)
-- Line-range reading for large text files (`line_start`/`line_end`)
-- Path traversal protection (confined to `data/documents/`)
-- Write verify: files are read back after writing and compared
-- Writing restricted to text formats (.txt, .md, .csv, .json, .xml, .html)
-- Central ChromaDB management (Documents, Agent Memories)
-
-> **Details:** [Workspace Plugin](plugins/workspace.md)
+The document tools of the documents folder (`list_files`, `read_file`, `write_file`, `search_documents`,
+`index_document` …) are no plugin any more but core (since 2026-12-01, formerly the plugin "Scriptorium"): see
+[Document Tools](document-tools.md).
 
 ---
 
@@ -266,7 +238,7 @@ Text translation via DeepL API with automatic source language detection. 30+ lan
 
 **File:** `plugins/tools/narrator/`
 
-Narrates whole text documents from the workspace into one MP3 file — chunked and synthesized server-side, the text never passes through the LLM context. The engine comes from AIfred's list in the TTS-Suite; the voice (per engine) is configurable via the gear icon in the plugin tab.
+Narrates whole text documents from the documents folder into one MP3 file — chunked and synthesized server-side, the text never passes through the LLM context. The engine comes from AIfred's list in the TTS-Suite; the voice (per engine) is configurable via the gear icon in the plugin tab.
 
 | Tool | Description | Tier |
 |------|-------------|------|
@@ -466,7 +438,6 @@ The LLM-side tools (capture, analyze, enroll_face, start_watch etc.) are under [
 ```
 aifred/plugins/
 ├── tools/                  # Tool Plugins (LLM tools)
-│   ├── workspace/          # Files & ChromaDB
 │   ├── research/           # Web research
 │   ├── sandbox/            # Code execution
 │   ├── calculator/         # Math

@@ -14,11 +14,11 @@ own tool loop. Only its final report comes back, as an ordinary tool result.
 The inner run stays hidden from the main model and is shown to the user as a
 collapsible block inside the chat bubble.
 
-The whole thing is a plugin like Calculator or Workspace: a directory under
+The whole thing is a plugin like Calculator or Narrator: a directory under
 `aifred/plugins/tools/`, switchable in the plugin modal, no special
 architecture. The guiding pattern is the manager-worker scheme from the
 GVS5H paper: planning at the top, sub-tasks with fresh context below, shared
-memory through files in the workspace.
+memory through files in the documents folder.
 
 ## What AIfred already has and what the design reuses
 
@@ -237,7 +237,7 @@ the image is shown by its artifact.
 Codine is an ordinary agent with 32 tools today (whitelist in `data/agents.json`). She is not rebuilt. Given
 `delegate_task` in her whitelist, she can split a task, hand sub-tasks to
 workers with fresh context and her own tool list, keep the result in
-workspace files and check it with the sandbox. That is the manager-worker
+files of the documents folder and check it with the sandbox. That is the manager-worker
 pattern from the paper without Codine becoming a new agent type.
 
 ## Files

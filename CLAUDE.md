@@ -39,6 +39,14 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Sitzung (`lib/sandbox.py`, neutraler Name in 6b), das Kontextfenster (`lib/context_window.py`) und die
   Teilauftrags-Technik (`lib/task_run.py`, `TaskSession`; Horarium baut darauf, das Plugin `subagent` ist die Hülle).
   Eigene Bestände im Dokumentenordner meldet ein Plugin selbst (`separate_document_folders`).
+  Entschieden 01.12.2026: **Die Dateiwerkzeuge des Dokumentenordners sind Kern** (`lib/document_tools.py`, vorher das
+  Plugin `workspace`, „Scriptorium“): `read_file`, `write_file`, `patch_file`, `search_in_file`, `list_files`,
+  `create_folder`, `copy_file`, `move_file`, `rename`, `delete_file`, `delete_folder`, `index_document`,
+  `search_documents`, `list_indexed`, `list_orphaned`, `chromadb_stats`, `chromadb_clear`. Der Kern braucht Dateien an
+  vielen Stellen (Akte der Aufträge `lib/job_notes.py`, Dateiverwaltung, Mitschriften von `task_run`, Bilder aus
+  Dateien für `describe_image`, der Prüfer der Rezension); sie sind nicht abschaltbar und auch bei allen Plugins aus
+  da, nur im Kontext des Eigentümers. Beschreibungen in `prompts/tools/`, Anleitungen in `prompts/<lang>/document_tools/`
+  (`prompt_loader.load_tool_instructions`, derselbe Lader wie für Plugins), Gruppe „Scriptorium“ im Agenten-Editor.
 - **Die Oberfläche eines Plugins liegt in seinem Ordner** (Peuqui 30.11.2026, seit Paket 5a): `frontend/plugin.ts`
   meldet Seiten (Route und Menüeintrag, `after` = der Kern-Eintrag davor; auch mit Reitern als Unterseiten) und Teile
   für benannte Steckplätze der Kern-Seiten (`<PluginSlot name="…">`, der Kern nennt nur den Platz), dazu seine Hilfen

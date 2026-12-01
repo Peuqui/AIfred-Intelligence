@@ -118,7 +118,7 @@ aifred/plugins/tools/my_plugin/
 |------|---------|-----------|
 | `prompts/tools/<tool>.txt` | `load_tool_description(__file__, "<tool>")` | Read fresh on every toolkit build; missing or empty file → `RuntimeError`, no fallback text. English only — the recipient is the model |
 | `prompts/tools/<tool>.params.json` | `load_tool_parameters(__file__, "<tool>", enums=…, values=…)` | See [Tool Parameters](#tool-parameters-promptstoolsparamsjson) |
-| `prompts/<de\|en>/*.txt` | `load_plugin_instructions(plugin, lang, granted_tools)` | File name = required tool(s), joined with `+` (AND); `_intro.txt` is prepended once at least one tool fragment applies |
+| `prompts/<de\|en>/*.txt` | `load_plugin_instructions(plugin, lang, granted_tools)` | File name = required tool(s), joined with `+` (AND); `_intro.txt` is prepended once at least one of the plugin's tools is granted. The same loader (`prompt_loader.load_tool_instructions`) reads the instructions of the core's document tools from `prompts/<de\|en>/document_tools/` |
 | `i18n.json` | `plugin_display_name()`, `plugin_description()`, settings modal | See [Plugin i18n](#plugin-i18n) |
 | `settings.json` | Channels: `BaseChannel.load_settings()` / `save_settings()`; tools: `load_plugin_settings(__file__)` / `save_plugin_settings(__file__, …)` | See [Credential Storage](#credential-storage-secrets-vs-settings) |
 
@@ -555,7 +555,7 @@ Plugins are managed via the **Plugin Manager** (Settings > Plugin Manager > gear
 - Changes take effect instantly because they start/stop running background workers
 - State is stored in AIfred's `data/settings.json` (`channel_toggles`)
 
-**Tool plugins** (Calculator, Workspace, EPIM, etc.) have toggles that apply **immediately**:
+**Tool plugins** (Calculator, Narrator, EPIM, etc.) have toggles that apply **immediately**:
 - Switching off puts an empty `.disabled` file into the plugin's folder; the registry then does not load the plugin
 - Switching on removes the marker; a plugin without a marker is on, so a new plugin needs nothing
 - Off means off: what belongs to the plugin alone stops with it, at once and likewise at the service start. The plugin names its background parts itself: optional `background_parts() -> dict[str, BackgroundPart]` (name -> coroutine factory; `in_hub=True` runs in the Message Hub's thread, otherwise on the server's loop), optional `async on_switched_off()` (runs while the plugin is still loaded, e.g. to end playback) and `on_switched_on()`. The one exception, **for data protection only**: a part with `privacy=True` runs while the plugin is off too, and it may only delete stored data past its retention (example: Vigilantia's nightly garbage collection `vision_gc`; what else it does, the describing, checks the switch itself). One place, `lib/plugin_background.py`, brings the running parts in line with the state; endpoints that belong to the plugin alone are reported by it as `api` (see "What a plugin reports to the core") and answer 409 while it is off, except its `privacy` endpoints (seeing and deleting stored data)
@@ -604,6 +604,5 @@ aifred/
         ├── subagent/          # delegate_task, run_task_plan (the run itself is core: lib/task_run.py)
         ├── system_monitor/    # system_status (CPU, RAM, VRAM, disks, …)
         ├── translator/        # DeepL translate, translate_file
-        ├── vigilantia/        # cameras: snapshots, scene descriptions, watches (api/, config.py, frame_sources/, vision_filters/, prompts/<lang>/camera/)
-        └── workspace/         # Files in the working directory + ChromaDB document index
+        └── vigilantia/        # cameras: snapshots, scene descriptions, watches (api/, config.py, frame_sources/, vision_filters/, prompts/<lang>/camera/)
 ```

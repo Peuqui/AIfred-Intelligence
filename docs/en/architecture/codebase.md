@@ -20,6 +20,7 @@ AIfred-Intelligence/
 │   │   ├── intent_detector.py     # Intent, addressee, mode switch
 │   │   ├── context_window.py · url_utils.py   # Context window per agent and model, identity of a web address
 │   │   ├── document_store.py · file_manager.py · embeddings.py   # RAG (ChromaDB, bge-m3)
+│   │   ├── document_tools.py      # Tools of the documents folder (read_file, write_file, search_documents, …)
 │   │   ├── document_sources.py    # Further document sources (protocol; plugins offer them, e.g. Google Drive)
 │   │   ├── agent_memory.py        # Per-agent long-term memory
 │   │   ├── message_hub.py · message_processor.py · routing_table.py · envelope.py   # Message Hub
@@ -41,7 +42,7 @@ AIfred-Intelligence/
 │   │   ├── i18n/                  # UI translations (de.json, en.json)
 │   │   └── config.py              # Defaults and tunables
 │   ├── plugins/
-│   │   ├── tools/           # Tool plugins (workspace, sandbox, research, vision, google_suite, printer, subagent, …)
+│   │   ├── tools/           # Tool plugins (sandbox, research, vision, google_suite, printer, subagent, …)
 │   │   └── channels/        # Channel plugins (telegram, discord, email, freeecho2, ai_connect)
 │   └── theme.py             # Colors (COLORS), loaded by Vue as CSS variables
 ├── frontend/                # Interface: Vue 3, Vite, TypeScript (build to frontend/dist)
