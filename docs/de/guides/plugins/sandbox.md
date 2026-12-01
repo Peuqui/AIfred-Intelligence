@@ -2,7 +2,11 @@
 
 > **English version:** [sandbox.md](../../../en/guides/plugins/sandbox.md)
 
-**Datei:** `aifred/plugins/tools/sandbox/`
+**Datei:** `aifred/plugins/tools/sandbox/` — die Werkzeuge in `__init__.py`, die Ausführung in bubblewrap in
+`execution.py`, der Prüf-Browser in `browser_render.py`, ihre Grenzen in `config.py` (seit Paket 6a, 01.12.2026; vorher
+lagen Ausführung und Rendern im Kern). Kern bleibt der Ausgabeordner der Sitzung (`aifred/lib/sandbox.py`: Namen und
+URLs der Dateien, die Marker-Zeilen `SANDBOX_HTML_URL`/`SANDBOX_IMAGE_URL`, welche Datei eine URL meint, die Beschreibung
+der Bildschirmfotos), den auch andere Plugins, Kanäle und der Teilauftrags-Kern nutzen.
 
 Isolierte Python-Code-Ausführung in einem mit bubblewrap abgesicherten
 Subprocess — für Berechnungen, Datenanalyse, Simulationen und (interaktive)
@@ -38,7 +42,7 @@ Der Code läuft in einem Subprocess, der mit **bubblewrap (`bwrap`)** und
   Zertifikate …, read-only), ein privates `/tmp`, der venv-Interpreter + site-packages
   (read-only) und das Arbeitsverzeichnis des jeweiligen Laufs
 - **Leere Umgebung:** bubblewrap startet ohne Umgebung (`env={}`), der Code sieht nur die
-  Variablen, die `lib/sandbox.py` selbst setzt (`HOME`, `PATH`, `PYTHONPATH`, Thread-Grenzen …).
+  Variablen, die `execution.py` des Plugins selbst setzt (`HOME`, `PATH`, `PYTHONPATH`, Thread-Grenzen …).
   AIfreds eigene Umgebung trägt die Geheimnisse der `.env`. Es reicht nicht, nur die Umgebung des
   Kindes zu leeren (`--clearenv`): bubblewrap bleibt als Prozess 1 in der Sandbox, und dessen
   `/proc/1/environ` kann der Code lesen (bis 22.11.2026 offen)
@@ -112,7 +116,7 @@ Aktuelle Kandidaten: `numpy`, `pandas`, `scipy`, `sklearn`, `matplotlib`, `seabo
 
 ## Konfiguration
 
-Defaults in `aifred/lib/config.py`:
+Defaults in `aifred/plugins/tools/sandbox/config.py` (die ersten vier über `.env` einstellbar):
 
 - `SANDBOX_TIMEOUT_SECONDS` = 120
 - `SANDBOX_MAX_RAM_MB` = 2048
@@ -120,4 +124,8 @@ Defaults in `aifred/lib/config.py`:
 - `SANDBOX_MAX_PROCESSES` = 64
 - `SANDBOX_MATH_THREADS` = 4
 - `SANDBOX_WORK_DIR` = `/tmp/aifred_sandbox`
+- `BROWSER_RENDER_*`, `BROWSER_CONSOLE_IGNORE_PATTERNS`: Prüf-Browser (`render_html`)
+
+Im Kern (`aifred/lib/config.py`), weil der Ausgabeordner Kern ist:
+
 - `SANDBOX_OUTPUT_DIR` = `data/sandbox_output/`

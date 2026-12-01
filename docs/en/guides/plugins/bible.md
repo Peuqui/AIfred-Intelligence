@@ -32,7 +32,10 @@ under `data/documents/bibel/`.
    returns each verse in the range.
 2. **Thematic search** — any other query runs a vector search restricted to
    the `bibel` folder (via the shared document store). The result contains
-   the query and a list of matching verse snippets with their filenames.
+   the query and a list of matching verse snippets with their filenames. The
+   plugin reports the folder to the core as a corpus of its own
+   (`separate_document_folders`): `search_documents` without a folder leaves
+   it out, on or off.
 
 Book recognition is data-driven: canonical book names come from the loaded
 Bible JSON, abbreviations from a per-language alias table

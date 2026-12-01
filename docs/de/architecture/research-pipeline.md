@@ -50,9 +50,11 @@ kleinsten Kontextfensters, siehe
 
 ## Die Pipeline
 
-Das `web_search`-Tool ruft die Pipeline auf (`execute_research()` in
-`aifred/lib/research_tools.py`, im Message Hub `hub_web_search()`); die 1-3
-Suchanfragen formuliert der Agent selbst in seinem Tool-Call:
+Das `web_search`-Tool des Plugins research ruft die Pipeline auf (`run_web_search()` in
+`aifred/plugins/tools/research/pipeline.py`, für Browser und Message Hub derselbe Weg); die 1-3
+Suchanfragen formuliert der Agent selbst in seinem Tool-Call. Die ganze Pipeline liegt im Plugin (seit Paket 6a,
+01.12.2026): Ist es aus oder fehlt es, bleibt davon nichts im Kern.
+
 
 ```
 1. Multi-API-Websuche
@@ -64,13 +66,13 @@ Suchanfragen formuliert der Agent selbst in seinem Tool-Call:
       Video-Plattformen, Social Media)
 
 2. URL-Ranking
-   ├─ Automatik-LLM, Prompt: automatik/url_ranking (numerische Ausgabe)
+   ├─ Automatik-LLM, Prompt: ranking/url_ranking des Plugins (numerische Ausgabe)
    ├─ Sieht die Konversations-History (Folgefragen werden korrekt gerankt)
-   └─ Top 7 (RESEARCH_SCRAPE_URLS)
+   └─ Top 7 (RESEARCH_SCRAPE_URLS, config.py des Plugins)
 
 3. Paralleles Scraping
    ├─ zuerst trafilatura; Playwright (Headless-Chromium), wenn es
-   │  weniger als 800 Wörter liefert (PLAYWRIGHT_FALLBACK_THRESHOLD)
+   │  weniger als 800 Wörter liefert (PLAYWRIGHT_FALLBACK_THRESHOLD, config.py des Plugins)
    ├─ PDFs (Leitlinien, Paper) per PyMuPDF extrahiert
    ├─ Kein Playwright-Retry bei fehlgeschlagenen Downloads (404, Timeout, Bot-Schutz)
    ├─ Fehlgeschlagene Quellen werden mit Fehlergrund aufgelistet
@@ -90,8 +92,8 @@ API-Keys in `.env`.
   vertrauenswürdige Daten (Schutz gegen Prompt Injection), zurück in die
   Tool-Schleife; der Agent darf erneut suchen oder mit `web_fetch` eine
   einzelne Seite lesen. Die Quellen-Box kommt über die Antwort.
-- **Message Hub** (Discord, E-Mail, …): `hub_web_search()` — dieselben
-  Bausteine ohne Browser-State.
+- **Message Hub** (Discord, E-Mail, …): derselbe Zug (`turn_service`) mit
+  demselben Werkzeug.
 
 ---
 
@@ -119,12 +121,14 @@ Agent antwortet mit vollem Werkzeugsatz
 ## Automatik-LLM-Prompts
 
 Das Automatik-LLM trifft diese Entscheidungen mit ausgeschaltetem Thinking
-(schnell, strukturierte Ausgabe). Prompts in `prompts/{de,en}/automatik/`:
+(schnell, strukturierte Ausgabe):
 
 | Prompt | Sprache | Wann | Zweck |
 |--------|----------|------|---------|
-| `intent_detection.txt` | nur EN | Vorverarbeitung | Intent, Adressat, Sprache, Moduswechsel |
-| `url_ranking.txt` | nur EN | Schritt 2 | URLs nach Relevanz ranken (numerische Indizes) |
+| `prompts/en/automatik/intent_detection.txt` | nur EN | Vorverarbeitung | Intent, Adressat, Sprache, Moduswechsel |
+| `prompts/en/ranking/url_ranking.txt` im Plugin research | nur EN | Schritt 2 | URLs nach Relevanz ranken (numerische Indizes) |
+
+Der Ranking-Prompt gehört zum Plugin; der Prompt-Editor der Automatik zeigt nur die Prompts des Kerns.
 
 *Nur EN*, weil die Ausgabe strukturiert oder numerisch ist und die Sprache sie
 nicht beeinflusst.
@@ -140,18 +144,20 @@ mit.
 ## Code-Landkarte
 
 **Einstiegspunkte**
-- `aifred/state/_chat_mixin.py` — `send_message()`
-- `aifred/lib/multi_agent.py` — `run_generic_agent_direct_response()`: ein
-  Antwortpfad für alle Agenten (Toolkit, Nachrichten)
+- `aifred/lib/turn_service.py` — `run_turn()`: ein Zug für Browser und Message Hub (Toolkit, Nachrichten)
+- `aifred/backends/tool_loop.py` — die eine Werkzeugschleife aller Backends
 
-**Web-Recherche**
-- `aifred/lib/research_tools.py` — `execute_research()` (Browser) und
-  `hub_web_search()` (Message Hub)
-- `aifred/plugins/tools/research/` — `web_search`- / `web_fetch`-Tools
-- `aifred/lib/research/query_processor.py` — Multi-API-Suche
-- `aifred/lib/research/url_ranker.py` — LLM-basiertes URL-Ranking
-- `aifred/lib/research/scraper_orchestrator.py` — paralleles Scraping
-- `aifred/lib/tools/` — Such-APIs, Scraper, `build_context()`
+**Web-Recherche** (alles im Plugin `aifred/plugins/tools/research/`)
+- `__init__.py` — `web_search`- / `web_fetch`-Tools
+- `pipeline.py` — `run_web_search()`
+- `query_processor.py` — Multi-API-Suche
+- `url_ranker.py` — LLM-basiertes URL-Ranking
+- `scraper_orchestrator.py` — paralleles Scraping
+- `search_tools.py`, `scraper_tool.py`, `registry.py`, `base.py` — Such-APIs, Scraper
+- `url_dedup.py` — Deduplizierung und nicht scrapbare Domains; `context_builder.py` — `build_context()`
+- `config.py` — Konstanten der Pipeline; `prompts/<de|en>/notes/` — Ergebnis-Notizen im Verlauf
+- Kern: `aifred/lib/url_utils.py` (`normalize_url`, für die Quellen eines Zugs) und `aifred/lib/context_window.py`
+  (Kontextfenster je Agent und Modell)
 
 **Dokument-RAG**
 - `aifred/lib/document_store.py` — ChromaDB-Dokument-Collection:

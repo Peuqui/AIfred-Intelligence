@@ -34,6 +34,11 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Sitzung), Kamerabilder das Werkzeug `vigilantia_analyze` des Plugins (Regel B, nur seine Ordner). Der Alarmbus
   (`lib/alert_bus.py`) ist Kern: Ein Plugin speist Meldungen als `AlertEvent` ein (Anhänge `envelope.Attachment` mit
   eigener Beschriftung, optional ein eigener Beschreiber); Bus und Kanäle kennen keine Kamera-Begriffe.
+  Entschieden 01.12.2026 (Paket 6a): Die Websuche-Pipeline liegt im Plugin `research`, Ausführung (bubblewrap) und
+  Rendern (`render_html`) im Plugin `sandbox`, Firebird nur im Plugin `epim`. Kern bleiben der Ausgabeordner der
+  Sitzung (`lib/sandbox.py`, neutraler Name in 6b), das Kontextfenster (`lib/context_window.py`) und die
+  Teilauftrags-Technik (`lib/task_run.py`, `TaskSession`; Horarium baut darauf, das Plugin `subagent` ist die Hülle).
+  Eigene Bestände im Dokumentenordner meldet ein Plugin selbst (`separate_document_folders`).
 - **Die Oberfläche eines Plugins liegt in seinem Ordner** (Peuqui 30.11.2026, seit Paket 5a): `frontend/plugin.ts`
   meldet Seiten (Route und Menüeintrag, `after` = der Kern-Eintrag davor; auch mit Reitern als Unterseiten) und Teile
   für benannte Steckplätze der Kern-Seiten (`<PluginSlot name="…">`, der Kern nennt nur den Platz), dazu seine Hilfen
@@ -92,7 +97,7 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
 ## Bereits integrierte Features (NICHT vergessen!)
 
 - **ChromaDB** (Docker, Daten in `data/chromadb/`) - Dokumente (`aifred_documents`) + Agent-Memory (`agent_memory_*`). KEIN Web-Research-Cache — bewusst entfernt, jede Recherche läuft frisch
-- **RAG über Dokumente** - agentengetrieben per `search_documents`-Tool (kein Auto-Inject); Hochgeladenes im lokalen Ordner wird von selbst indexiert, von Agenten Erzeugtes nur über `index_document`, aus einer Quelle wie Nextcloud nur, was der Benutzer dort anklickt (ihre Dateien liegen hinter einer höheren Stufe als die Suche). Löschen nimmt den Index mit, Umbenennen und Verschieben ziehen ihn um (`DocumentStore.rename_document`, die Abschnitts-IDs tragen den Namen). Gesucht wird immer über alle Abschnitte, nach Bedeutung und Wortlaut zugleich (`lib/document_search_index.py`, exakt im Arbeitsspeicher, nie über den Näherungs-Index von ChromaDB); ohne Ordner lässt `search_documents` Bibel und Judaica aus
+- **RAG über Dokumente** - agentengetrieben per `search_documents`-Tool (kein Auto-Inject); Hochgeladenes im lokalen Ordner wird von selbst indexiert, von Agenten Erzeugtes nur über `index_document`, aus einer Quelle wie Nextcloud nur, was der Benutzer dort anklickt (ihre Dateien liegen hinter einer höheren Stufe als die Suche). Löschen nimmt den Index mit, Umbenennen und Verschieben ziehen ihn um (`DocumentStore.rename_document`, die Abschnitts-IDs tragen den Namen). Gesucht wird immer über alle Abschnitte, nach Bedeutung und Wortlaut zugleich (`lib/document_search_index.py`, exakt im Arbeitsspeicher, nie über den Näherungs-Index von ChromaDB); ohne Ordner lässt `search_documents` Bibel und Judaica aus (die Plugins melden ihre Ordner selbst: `separate_document_folders`)
 - **History Compression** - Automatische Kompression (siehe unten)
 - **Nextcloud** - Kalender, Aufgaben, Kontakte, Notizen, Dateien (`plugins/tools/nextcloud`); EPIM gleicht selbst ab, Löschungen zieht `scripts/epim_deletions_to_nextcloud.py` nach
 - **E-Mail** - `email` (AIfreds Postfach), `email_readonly` (privates Postfach), Anhänge über die Parser des Dokumenten-Index, Scans über den Bildbeschreiber. Die Suche läuft über einen lokalen Index je Postfach (`email_channel/mail_index.py`, unter `~/.cache/aifred/mail_index`, außerhalb der Sicherung), weil der Mailserver nur ganze Wörter findet
@@ -123,7 +128,7 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   - `embeddings.py` - bge-m3-Embedding-Function für die ChromaDB-Collections
   - `document_search_index.py` - Suche über jeden Abschnitt: Vektorabstand + Wortindex, zusammengeführt nach Rang
   - `text_search.py` - Wörter für FTS5 mit Trigrammen, gemeinsam für Dokumentensuche und Mail-Index
-  - `research_tools.py` - Recherche-Pipeline (`run_web_search`)
+  - `context_window.py` - Kontextfenster je Agent und Modell (die Recherche-Pipeline `run_web_search` liegt im Plugin `plugins/tools/research/pipeline.py`)
 - `prompts/de/` und `prompts/en/` - Alle Prompts (NICHT hardcodiert im Code!)
 - `aifred/backends/` - LLM-Backend Adapter; EINE Werkzeugschleife für alle (`tool_loop.py`), ein Backend liefert nur `stream_round()` (Stücke aus `round_pieces.py`)
 

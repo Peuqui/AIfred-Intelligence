@@ -2,7 +2,11 @@
 
 > **Deutsche Version:** [sandbox.md](../../../de/guides/plugins/sandbox.md)
 
-**File:** `aifred/plugins/tools/sandbox/`
+**File:** `aifred/plugins/tools/sandbox/` — the tools in `__init__.py`, the execution in bubblewrap in `execution.py`,
+the check browser in `browser_render.py`, their limits in `config.py` (since Paket 6a, 2026-12-01; before, execution and
+rendering lay in the core). The session's output folder stays core (`aifred/lib/sandbox.py`: names and URLs of the
+files, the marker lines `SANDBOX_HTML_URL`/`SANDBOX_IMAGE_URL`, which file a URL means, the description of the
+screenshots), as other plugins, channels and the task-run core use it too.
 
 Isolated Python code execution in a bubblewrap-sandboxed subprocess — for
 calculations, data analysis, simulations and (interactive) visualizations.
@@ -37,7 +41,7 @@ Code runs in a subprocess wrapped by **bubblewrap (`bwrap`)** with
   certificates …, read-only), a private `/tmp`, the venv interpreter + site-packages
   (read-only), and the per-run work dir
 - **Empty environment:** bubblewrap starts without an environment (`env={}`), the code sees only
-  the variables `lib/sandbox.py` sets itself (`HOME`, `PATH`, `PYTHONPATH`, thread limits …).
+  the variables the plugin's `execution.py` sets itself (`HOME`, `PATH`, `PYTHONPATH`, thread limits …).
   AIfred's own environment holds the secrets of `.env`. Clearing only the child's environment
   (`--clearenv`) is not enough: bubblewrap stays in the sandbox as PID 1, and the code can read its
   `/proc/1/environ` (open until 2026-11-22)
@@ -106,7 +110,7 @@ Current candidates: `numpy`, `pandas`, `scipy`, `sklearn`, `matplotlib`, `seabor
 
 ## Configuration
 
-Defaults in `aifred/lib/config.py`:
+Defaults in `aifred/plugins/tools/sandbox/config.py` (the first four settable in `.env`):
 
 - `SANDBOX_TIMEOUT_SECONDS` = 120
 - `SANDBOX_MAX_RAM_MB` = 2048
@@ -114,4 +118,8 @@ Defaults in `aifred/lib/config.py`:
 - `SANDBOX_MAX_PROCESSES` = 64
 - `SANDBOX_MATH_THREADS` = 4
 - `SANDBOX_WORK_DIR` = `/tmp/aifred_sandbox`
+- `BROWSER_RENDER_*`, `BROWSER_CONSOLE_IGNORE_PATTERNS`: the check browser (`render_html`)
+
+In the core (`aifred/lib/config.py`), as the output folder is core:
+
 - `SANDBOX_OUTPUT_DIR` = `data/sandbox_output/`

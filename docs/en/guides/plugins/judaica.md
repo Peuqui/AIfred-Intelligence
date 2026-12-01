@@ -39,7 +39,9 @@ The plugin is only available when the source folder
    `judaica` folder (recursive prefix match, so sub-folders like
    `judaica/talmud`, `judaica/tanakh/tora` are included). It reuses the shared
    `file_manager.search_index` (`n_results=8`), so there is no duplicated vector
-   logic.
+   logic. The plugin reports the folder to the core as a corpus of its own
+   (`separate_document_folders`): `search_documents` without a folder leaves it
+   out, on or off.
 
 If the structured index is missing, reference lookups fall through to the
 thematic search.

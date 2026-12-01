@@ -82,8 +82,8 @@ bekommt sie auch über einen Sub-Agenten nicht.
 
 **Ablauf eines Aufrufs**
 
-1. `SubagentSession` baut den Werkzeugkasten des Sub-Agenten über
-   `build_subagent_toolkit`, das `prepare_agent_toolkit` mit der Agent-ID des
+1. `TaskSession` baut den Werkzeugkasten des Sub-Agenten über
+   `build_task_toolkit`, das `prepare_agent_toolkit` mit der Agent-ID des
    Aufrufers aufruft (oder, bei eingeschaltetem Schalter und gesetztem `agent`,
    der des gewählten Agenten), Memory aus, Tiefe um eins erhöht. Aus
    dem Kasten fliegen alle Werkzeuge, deren Tier nicht
@@ -92,7 +92,7 @@ bekommt sie auch über einen Sub-Agenten nicht.
    bei Tiefe 1 ist die Rekursionsgrenze damit strukturell, ohne Zähler und ohne Lock. Die
    Einstellung „Rekursionstiefe“ (Vorgabe 1) erlaubt später mehr; die
    aktuelle Tiefe wandert dann als Feld in `PluginContext.metadata`.
-2. System-Prompt des Sub-Agenten (`subagent_run.subagent_messages`), bewusst
+2. System-Prompt des Sub-Agenten (`task_run.task_messages`), bewusst
    schlank: derselbe Bauer wie überall, `prompt_loader.agent_system_prompt`,
    mit `answers_user=False` (die Antwort geht an den Aufrufer, nicht an den
    Benutzer: kein User-Präfix, kein Ausgabeformat, keine Formatregeln, keine
@@ -124,7 +124,7 @@ bekommt sie auch über einen Sub-Agenten nicht.
 4. Ausführung über `run_llm_stream` mit dem eigenen Werkzeugkasten; Modell,
    Sampling, Thinking und Kontextgröße aus dem Tuning des Aufrufers
    beziehungsweise des gewählten Agenten, über dieselben Helfer wie bei jedem
-   seiner Turns (`resolve_run_params` in `subagent_run.py` bündelt Browser- und Hub-Pfad).
+   seiner Turns (`resolve_run_params` in `task_run.py` bündelt Browser- und Hub-Pfad).
 5. Während der Ausführung yieldet der Executor `progress`-Ereignisse: welche
    Werkzeuge der Sub-Agent gerade ruft. Die Statuszeile zeigt also
    „Codine (Sub-Agent) ruft read_file auf“, nicht den inneren Text.
@@ -177,18 +177,19 @@ Sub-Agent wissen muss, kommt in der Übergabe vom Hauptagenten, der das
 Gespräch und das Gedächtnis hat. Ein Sub-Agent, der Erinnerungen anlegt,
 würde Dinge festschreiben, die niemand im Gespräch gesehen hat.
 
-## Der Lauf in der lib: `SubagentSession`
+## Der Lauf in der lib: `TaskSession`
 
-Der eigentliche Lauf liegt nicht im Plugin, sondern in `aifred/lib/subagent_run.py`, weil ihn zwei Aufrufer
+Der eigentliche Lauf liegt nicht im Plugin, sondern in `aifred/lib/task_run.py` (bis Paket 6a, 01.12.2026,
+`lib/subagent_run.py` mit `SubagentSession`; der neutrale Name zeigt, dass er Kern ist), weil ihn zwei Aufrufer
 brauchen: das Plugin (`delegate_task`, `run_task_plan`) und die Plan-Engine ([Aufgabenpläne](task-plan.md)), die ihn
 für jeden Teil eines Plans startet. Die Lib importiert kein Plugin; was dem Plugin gehört (erlaubte Tiers,
-Rekursionstiefe), kommt als Parameter herein: `SubagentSession(ctx, allowed_tiers=…, depth=…, target_agent=…, task=…,
+Rekursionstiefe), kommt als Parameter herein: `TaskSession(ctx, allowed_tiers=…, depth=…, target_agent=…, task=…,
 expected_result=…, with_persona=False, extra_tools=())`.
 
 - `run()` ist die erste Anfrage. Der Generator liefert `progress` (was der Sub-Agent gerade ruft), `work` (die
   Inferenzarbeit für die Metriken des Aufrufers), genau ein `artifacts` mit dem Transkript samt allen Artefakten der
-  eigenen Werkzeuge und zuletzt `result`, den Bericht. Den Werkzeugkasten baut `build_subagent_toolkit`, die
-  Nachrichten `subagent_messages`, Modell und Kontext `resolve_run_params`.
+  eigenen Werkzeuge und zuletzt `result`, den Bericht. Den Werkzeugkasten baut `build_task_toolkit`, die
+  Nachrichten `task_messages`, Modell und Kontext `resolve_run_params`.
 - `follow_up(text)` schickt eine weitere Nutzernachricht in denselben Lauf: dasselbe Toolkit (dieselbe Instanz,
   also bleibt auch das, was es sich gemerkt hat, etwa die gelesenen Adressen), die bisherigen Nachrichten mit dem
   früheren Bericht als Zug des Assistenten. Das Ergebnis ist der neue Bericht. Vor `run()` ist der Aufruf ein Fehler.
@@ -264,8 +265,8 @@ ohne dass Codine ein neuer Agententyp wird.
 
 | Datei | Neu oder Änderung |
 |---|---|
-| `aifred/plugins/tools/subagent/__init__.py` | neu, Plugin (Einstellungen, Werkzeug, Delegationsregeln); der Lauf selbst ist `SubagentSession` in der lib |
-| `aifred/lib/subagent_run.py` | der Kern: Toolkit bauen, Nachrichten, Modelllauf, Transkript, Bericht. `SubagentSession.run()` für die erste Anfrage, `follow_up(text)` für eine weitere Nutzernachricht im selben Lauf (gleiches Toolkit, Bericht als Assistenten-Zug), `extra_tools` für Werkzeuge des Aufrufers, `toolkit` für den Zugriff danach. Die Beschriftungen des Transkripts stehen in `lib/i18n` (`subagent_transcript_*`). Aufrufer: das Plugin und die Plan-Engine |
+| `aifred/plugins/tools/subagent/__init__.py` | neu, Plugin (Einstellungen, Werkzeug, Delegationsregeln); der Lauf selbst ist `TaskSession` in der lib |
+| `aifred/lib/task_run.py` | der Kern: Toolkit bauen, Nachrichten, Modelllauf, Transkript, Bericht. `TaskSession.run()` für die erste Anfrage, `follow_up(text)` für eine weitere Nutzernachricht im selben Lauf (gleiches Toolkit, Bericht als Assistenten-Zug), `extra_tools` für Werkzeuge des Aufrufers, `toolkit` für den Zugriff danach. Die Beschriftungen des Transkripts stehen in `lib/i18n` (`subagent_transcript_*`). Aufrufer: das Plugin und die Plan-Engine |
 | `aifred/plugins/tools/subagent/prompts/tools/delegate_task.txt` | neu, Werkzeugbeschreibung für das Modell |
 | `aifred/plugins/tools/subagent/prompts/de/delegate_task.txt`, `en/delegate_task.txt` | neu, Anleitung an den Aufrufer: wann delegieren, was in `task` gehört (Fragment, nur wenn `delegate_task` freigeschaltet) |
 | `aifred/plugins/tools/subagent/prompts/tools/run_task_plan.*`, `prompts/de/run_task_plan.txt`, `en/run_task_plan.txt` | zweites Werkzeug `run_task_plan`: führt einen Aufgabenplan (frame, parts, columns) über `lib/plan_engine.run_plan` aus; Schema der Felder aus `lib/task_plan.plan_parameters_schema()` (`prompts/tools/task_plan.params.json`), gleiche Rekursionsgrenze wie `delegate_task` |

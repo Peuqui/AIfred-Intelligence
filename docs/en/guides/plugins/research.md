@@ -61,4 +61,7 @@ through `hub_web_search`, which reads its config from settings.
 - Search APIs via environment variables: `BRAVE_API_KEY`, `TAVILY_API_KEY`.
 - SearXNG as a self-hosted alternative without an API key
   (default `http://localhost:8888`).
-- Scraped-URL count: `RESEARCH_SCRAPE_URLS = 7` (`aifred/lib/config.py`).
+- Scraped-URL count: `RESEARCH_SCRAPE_URLS = 7`; it and the pipeline's other constants
+  (`WEB_FETCH_WATCH_PART_CHARS`, `PLAYWRIGHT_FALLBACK_THRESHOLD`, `MAX_RAG_CONTEXT_TOKENS`, `MAX_WORDS_*`) live in
+  `aifred/plugins/tools/research/config.py`. The pipeline itself lives in the plugin too (`pipeline.py` and the
+  modules beside it, since Paket 6a), see [research pipeline](../../architecture/research-pipeline.md).

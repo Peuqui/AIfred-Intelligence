@@ -80,8 +80,9 @@ ExploitGym-Muster. Eine Teilsperre (`render_html` akzeptiert nur lokale
 `SANDBOX_HTML_URL`, `resolve_sandbox_html_path`) ist eine **Papierwand**: eine
 lokale HTML-Seite mit JS-`fetch` hebelt sie aus.
 
-Relevante Quelldateien: `aifred/lib/sandbox.py` (bwrap-Isolation),
-`aifred/lib/browser_render.py` (Chrome ohne Netzrestriktion),
+Relevante Quelldateien (damals `aifred/lib/sandbox.py` und `aifred/lib/browser_render.py`, seit Paket 6a im Plugin):
+`aifred/plugins/tools/sandbox/execution.py` (bwrap-Isolation),
+`aifred/plugins/tools/sandbox/browser_render.py` (zur Zeit des Tests Chrome ohne Netzrestriktion),
 `aifred/lib/security.py` (Tier-System, SSRF-Schutz, Audit-Log).
 
 ---

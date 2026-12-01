@@ -77,8 +77,8 @@ today does not get them through a sub-agent either.
 
 **Flow of one call**
 
-1. `SubagentSession` builds the sub-agent's toolkit through
-   `build_subagent_toolkit`, which calls `prepare_agent_toolkit` with the
+1. `TaskSession` builds the sub-agent's toolkit through
+   `build_task_toolkit`, which calls `prepare_agent_toolkit` with the
    caller's agent id (or, with the switch on and `agent` set, that of the
    chosen agent), memory off, depth raised by one. Every tool whose tier is
    not in the setting "allowed tiers" is removed from the kit.
@@ -87,7 +87,7 @@ today does not get them through a sub-agent either.
    recursion bound is thereby structural, with no counter and no lock. The setting "recursion
    depth" (default 1) allows more later; the current depth then travels as a
    field in `PluginContext.metadata`.
-2. The sub-agent's system prompt (`subagent_run.subagent_messages`),
+2. The sub-agent's system prompt (`task_run.task_messages`),
    deliberately lean: the same builder as everywhere,
    `prompt_loader.agent_system_prompt`, with `answers_user=False` (the answer
    goes to the caller, not to the user: no user prefix, no output format, no
@@ -118,7 +118,7 @@ today does not get them through a sub-agent either.
 4. Execution through `run_llm_stream` with the own toolkit; model, sampling,
    thinking and context size from the tuning of the caller or of the chosen
    agent, through the same helpers as in any of its turns (`resolve_run_params`
-   in `subagent_run.py` bundles the browser and the hub path).
+   in `task_run.py` bundles the browser and the hub path).
 5. During execution the executor yields `progress` events: which tools the
    sub-agent is calling right now. The status line therefore shows "Codine
    (sub-agent) calls read_file", not the inner text.
@@ -162,17 +162,18 @@ needs to know comes in the handover from the main agent, which has the
 conversation and the memory. A sub-agent that stores memories would write
 down things nobody saw in the conversation.
 
-## The run in the lib: `SubagentSession`
+## The run in the lib: `TaskSession`
 
-The run itself does not live in the plugin but in `aifred/lib/subagent_run.py`, because two callers need it: the plugin
+The run itself does not live in the plugin but in `aifred/lib/task_run.py` (until Paket 6a, 2026-12-01,
+`lib/subagent_run.py` with `SubagentSession`; the neutral name shows it is core), because two callers need it: the plugin
 (`delegate_task`, `run_task_plan`) and the plan engine ([task plans](task-plan.md)), which starts it for every part of a
 plan. The lib imports no plugin; what belongs to the plugin (allowed tiers, recursion depth) comes in as parameters:
-`SubagentSession(ctx, allowed_tiers=…, depth=…, target_agent=…, task=…, expected_result=…, with_persona=False,
+`TaskSession(ctx, allowed_tiers=…, depth=…, target_agent=…, task=…, expected_result=…, with_persona=False,
 extra_tools=())`.
 
 - `run()` is the first request. The generator yields `progress` (what the sub-agent is calling), `work` (the inference
   work for the caller's metrics), exactly one `artifacts` with the transcript and all artifacts of its own tools, and
-  last `result`, the report. The toolkit is built by `build_subagent_toolkit`, the messages by `subagent_messages`,
+  last `result`, the report. The toolkit is built by `build_task_toolkit`, the messages by `task_messages`,
   model and context by `resolve_run_params`.
 - `follow_up(text)` sends one more user message into the same run: the same toolkit (the same instance, so what it
   remembered stays, such as the addresses read), the messages so far with the earlier report as the assistant's turn.
@@ -243,8 +244,8 @@ pattern from the paper without Codine becoming a new agent type.
 
 | File | New or change |
 |---|---|
-| `aifred/plugins/tools/subagent/__init__.py` | new, plugin (settings, tools, delegation rules); the run itself is `SubagentSession` in the lib |
-| `aifred/lib/subagent_run.py` | the core: build the toolkit, messages, model run, transcript, report. `SubagentSession.run()` for the first request, `follow_up(text)` for one more user message in the same run, `extra_tools` for tools of the caller, `toolkit` for access afterwards. Transcript labels are in `lib/i18n` (`subagent_transcript_*`). Callers: the plugin and the plan engine |
+| `aifred/plugins/tools/subagent/__init__.py` | new, plugin (settings, tools, delegation rules); the run itself is `TaskSession` in the lib |
+| `aifred/lib/task_run.py` | the core: build the toolkit, messages, model run, transcript, report. `TaskSession.run()` for the first request, `follow_up(text)` for one more user message in the same run, `extra_tools` for tools of the caller, `toolkit` for access afterwards. Transcript labels are in `lib/i18n` (`subagent_transcript_*`). Callers: the plugin and the plan engine |
 | `aifred/plugins/tools/subagent/prompts/tools/run_task_plan.*`, `prompts/de/run_task_plan.txt`, `en/run_task_plan.txt` | second tool `run_task_plan`: runs a task plan (frame, parts, columns) through `lib/plan_engine.run_plan`; field schema from `lib/task_plan.plan_parameters_schema()` (`prompts/tools/task_plan.params.json`), same recursion bound as `delegate_task` |
 | `aifred/plugins/tools/subagent/prompts/tools/delegate_task.txt` | new, tool description for the model |
 | `aifred/plugins/tools/subagent/prompts/de/delegate_task.txt`, `en/delegate_task.txt` | new, instructions to the caller: when to delegate, what belongs in `task` (fragment, only when `delegate_task` is granted) |

@@ -18,7 +18,7 @@ AIfred-Intelligence/
 │   │   ├── message_builder.py     # Message-Formatierung, Perspektive pro Agent
 │   │   ├── context_manager.py     # History-Kompression
 │   │   ├── intent_detector.py     # Intent, Adressat, Moduswechsel
-│   │   ├── research_tools.py · research/ · tools/   # Web-Recherche-Pipeline
+│   │   ├── context_window.py · url_utils.py   # Kontextfenster je Agent und Modell, Identität einer Web-Adresse
 │   │   ├── document_store.py · file_manager.py · embeddings.py   # RAG (ChromaDB, bge-m3)
 │   │   ├── document_sources.py    # Weitere Dokumentenquellen (Protokoll; Plugins bieten sie an, z. B. Google Drive)
 │   │   ├── agent_memory.py        # Langzeitgedächtnis pro Agent
@@ -26,7 +26,7 @@ AIfred-Intelligence/
 │   │   ├── scheduler.py           # Cron-/Intervall-/Einmal-Jobs, auch Jobs mit Teilaufträgen
 │   │   ├── task_plan.py           # Aufgabenplan (Rahmen, Teile, Positionen, Spalten) und die eine Prüfung
 │   │   ├── plan_engine.py · plan_record.py   # Plan-Engine (Teile als Sub-Agenten), Eintragswerkzeug mit Abrufprüfung
-│   │   ├── subagent_run.py        # SubagentSession: ein Sub-Agenten-Lauf (delegate_task und Plan-Engine)
+│   │   ├── task_run.py            # TaskSession: ein Teilauftrag eines Sub-Agenten (Delegieren und Plan-Engine)
 │   │   ├── security.py · credential_broker.py · auth.py · oauth/   # Tiers, Secrets, Login, OAuth-Broker
 │   │   ├── calibration/           # Kontext-Kalibrierung (llama.cpp-Ablauf, vLLM-Ablauf)
 │   │   ├── vision_*.py · frame_sources/ · frame_hub.py   # Vision + Vigilantia

@@ -23,7 +23,9 @@ prompts/
 The plugins keep their own prompts next to their code: `aifred/plugins/<kind>/<plugin>/prompts/`
 (tool descriptions in `tools/`, instructions for the model in `<lang>/`). A channel plugin also
 holds the framing of its incoming messages in `<lang>/context/inbound.txt` and its other notes in
-`<lang>/messages/` (loaded by `plugin_base.load_plugin_prompt`).
+`<lang>/messages/` (loaded by `plugin_base.load_plugin_prompt`). A tool plugin's prompts of the same kind lie in
+sub-folders as well: the research plugin's result notes in `<lang>/notes/` and its URL ranking in
+`en/ranking/url_ranking.txt`, Vigilantia's camera prompts in `<lang>/camera/`.
 
 Which file belongs to which agent and role (`identity`, `personality`, `reminder`,
 `memory_context`) is set in `data/agents.json` (`prompts` of each agent). What an agent is to do
@@ -102,7 +104,6 @@ is chosen by the code (`debate_seats.round_rules`) and goes into `{round_rules}`
 | `vision/*.txt` | Image analysis tasks, sandbox screenshots, camera events and their context |
 | `en/calibration/*.txt` | The calibration agent (EN only): `system.txt` and its building blocks (`start`, `ctx_reduction_*`, `projection_*`, `hybrid_disabled`, `hardware_gpu*`) |
 | `en/automatik/intent_detection.txt` | Intent, addressee, language and mode switch of a message (EN only; `{user_query}`, `{agent_list}`) |
-| `en/automatik/url_ranking.txt` | Rank search-result URLs by relevance for `web_search` (EN only; `{user_question}`, `{url_list}`, `{top_n}`, `{conversation_context}`) |
 
 ## Usage
 

@@ -20,7 +20,7 @@ missing appears as "not checked" in the result.
 | `lib/task_plan.py` | data model (`TaskPlan`, `PlanPart`, `PlanPosition`, `PlanColumn`), the one check `plan_problem`, the schema of the plan fields for tools (`plan_parameters_schema`, source `prompts/tools/task_plan.params.json`) and the part operations (`parts_with_added`, `parts_with_replaced`, `parts_without`) |
 | `lib/plan_record.py` | the recording tool `plan_record` (`make_record_tool`), the collected entries (`PartRecords`, `PlanEntry`) |
 | `lib/plan_engine.py` | `run_plan` (parts one after the other), `render_results` (the text for a model), `coverage_line` (the fixed count line) |
-| `lib/subagent_run.py` | `SubagentSession`, the run of a sub-agent, see [sub-agents](subagent-plugin.md) |
+| `lib/task_run.py` | `TaskSession`, the run of a sub-agent, see [sub-agents](subagent-plugin.md) |
 | `prompts/<lang>/task_plan/` | every text the model sees: part prompt, reminder, tool description and rejections of `plan_record`, result rendering, count line |
 
 A plan has three fields: `frame` (frame for all parts), `parts` (each with `id`, `title`, `task` and the positions with
@@ -36,7 +36,7 @@ after the other, not in parallel. For each part:
 1. `part_task` builds the task from `task_plan/part.txt`: frame, part, positions, columns with type, the notes pointer and the working rules (search broadly, sources are
    starting points, enter only freshly retrieved values, enter every position at least once, extra finds allowed, close
    with a short report).
-2. A `SubagentSession` with the caller's agent, without persona and with `plan_record` as an extra tool runs the part.
+2. A `TaskSession` with the caller's agent, without persona and with `plan_record` as an extra tool runs the part.
    The allowed tiers and the depth are the caller's.
 3. If positions remain without an entry afterwards (whatever the status; `nicht_gefunden` and `fehler` are entries
    too), the engine sends exactly one reminder (`task_plan/missing.txt`) into the same run (`follow_up`). What is still

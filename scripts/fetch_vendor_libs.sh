@@ -2,7 +2,7 @@
 # Holt die lokal gespiegelten JS-Visualisierungs-Bibliotheken nach assets/vendor/.
 #
 # Warum lokal: render_html rendert nur noch mit hart blockiertem externem Netz
-# (fail-closed, siehe browser_render.py) — Modell-Visualisierungen dürfen keine
+# (fail-closed, siehe plugins/tools/sandbox/browser_render.py) — Modell-Visualisierungen dürfen keine
 # externen CDNs mehr laden. Diese Libs werden über localhost (assets/vendor, vom Server
 # unter /vendor ausgeliefert) und bleiben damit nutzbar. Fehlt eine Lib, hier ergänzen.
 #

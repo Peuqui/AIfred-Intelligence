@@ -20,7 +20,7 @@ Sub-Agent in diesem Lauf tatsächlich gelesen hat, und was fehlt, steht als „n
 | `lib/task_plan.py` | Datenmodell (`TaskPlan`, `PlanPart`, `PlanPosition`, `PlanColumn`), die eine Prüfung `plan_problem`, das Schema der Plan-Felder für Werkzeuge (`plan_parameters_schema`, Quelle `prompts/tools/task_plan.params.json`) und die Teil-Operationen (`parts_with_added`, `parts_with_replaced`, `parts_without`) |
 | `lib/plan_record.py` | das Eintragswerkzeug `plan_record` (`make_record_tool`), die gesammelten Einträge (`PartRecords`, `PlanEntry`) |
 | `lib/plan_engine.py` | `run_plan` (Teile nacheinander), `render_results` (der Text für ein Modell), `coverage_line` (die feste Zählzeile) |
-| `lib/subagent_run.py` | `SubagentSession`, der Lauf eines Sub-Agenten, siehe [Sub-Agenten](subagent-plugin.md) |
+| `lib/task_run.py` | `TaskSession`, der Lauf eines Sub-Agenten, siehe [Sub-Agenten](subagent-plugin.md) |
 | `prompts/<lang>/task_plan/` | jeder Text, den das Modell sieht: Teil-Prompt, Nachforderung, Werkzeugbeschreibung und Ablehnungen von `plan_record`, Ergebnisdarstellung, Zählzeile |
 
 Der Plan hat drei Felder: `frame` (Rahmen für alle Teile), `parts` (je `id`, `title`, `task` und die Positionen mit `id` und
@@ -36,7 +36,7 @@ nacheinander ab, nicht parallel. Für jeden Teil:
 1. `part_task` baut den Auftrag aus `task_plan/part.txt`: Rahmen, Teil, Positionen, Spalten mit Typ, der Notizen-Hinweis und die Arbeitsregeln (breit
    suchen, Quellen sind Startpunkte, nur frisch abgerufene Werte eintragen, jede Position mindestens einmal eintragen,
    Zusatzfunde erlaubt, mit einem kurzen Bericht schließen).
-2. Eine `SubagentSession` mit dem Agenten des Aufrufers, ohne Persona und mit `plan_record` als Zusatzwerkzeug führt den
+2. Eine `TaskSession` mit dem Agenten des Aufrufers, ohne Persona und mit `plan_record` als Zusatzwerkzeug führt den
    Teil aus. Die erlaubten Stufen und die Tiefe bestimmt der Aufrufer.
 3. Bleiben danach Positionen ohne Eintrag (egal mit welchem Status; auch `nicht_gefunden` und `fehler` sind Einträge),
    schickt die Engine genau eine Nachforderung (`task_plan/missing.txt`) in denselben Lauf (`follow_up`). Was danach noch

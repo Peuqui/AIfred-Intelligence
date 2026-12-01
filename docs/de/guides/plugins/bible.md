@@ -34,7 +34,9 @@ eine Bibelübersetzung vorhanden ist.
 2. **Thematische Suche** — jede andere Anfrage führt eine Vektorsuche
    beschränkt auf den Ordner `bibel` aus (über den geteilten Dokumenten-
    Store). Das Ergebnis enthält die Anfrage und eine Liste passender
-   Vers-Ausschnitte mit ihren Dateinamen.
+   Vers-Ausschnitte mit ihren Dateinamen. Den Ordner meldet das Plugin dem
+   Kern als eigenen Bestand (`separate_document_folders`): `search_documents`
+   ohne Ordnerangabe lässt ihn aus, an oder aus.
 
 Die Buch-Erkennung ist datengetrieben: Die kanonischen Buchnamen stammen aus
 dem geladenen Bibel-JSON, die Abkürzungen aus einer sprachspezifischen

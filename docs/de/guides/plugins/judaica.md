@@ -41,7 +41,9 @@ Das Plugin ist nur verfügbar, wenn der Quellordner
    auf den `judaica`-Ordner beschränkt ist (rekursives Präfix-Matching, daher
    sind Unterordner wie `judaica/talmud`, `judaica/tanakh/tora` eingeschlossen).
    Sie nutzt die geteilte `file_manager.search_index` (`n_results=8`), also gibt
-   es keine duplizierte Vektorlogik.
+   es keine duplizierte Vektorlogik. Den Ordner meldet das Plugin dem Kern als
+   eigenen Bestand (`separate_document_folders`): `search_documents` ohne
+   Ordnerangabe lässt ihn aus, an oder aus.
 
 Fehlt der strukturierte Index, fallen Stellen-Lookups auf die thematische Suche
 zurück.
