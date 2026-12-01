@@ -102,17 +102,13 @@ class AudioPlayerPlugin:
 
         await sinks.stop_everything()
 
-    # Quellen, die Audio STEUERN dürfen: User am Bildschirm + Voice-Puck
-    # (Kern-Use-Case "spiel Musik im Wohnzimmer"). Externe Message-Kanäle
-    # (email/telegram/discord) und unbeaufsichtigte Trigger (scheduler/
-    # webhook/cron) bekommen die Steuer-Tools gar nicht erst gelistet —
-    # eine Prompt-Injection aus einer Mail darf kein nächtliches
-    # Audio-Blasting oder Stop-all auf beliebigen Speakern auslösen (A7).
-    # Die Tools bleiben bewusst TIER_READONLY (sonst wäre der Puck auf
-    # TIER_COMMUNICATE raus) — das Gate läuft über die Source, wie bei den
-    # EPIM-Passwort-Writes (A8). Lese-Tools (status/list/search/targets)
-    # bleiben für alle Quellen verfügbar.
-    _CONTROL_SOURCES = ("browser", "freeecho2")
+    # Wer Audio STEUERN darf: wer dort ist, wo gespielt wird — der User am Bildschirm, ein Gerät mit eigenen
+    # Lautsprechern (Kern-Use-Case "spiel Musik im Wohnzimmer"): Die Anfrage kommt von einer Senke, die sie als ihr
+    # Ziel erkennt (``sinks.target_for``). Text-Kanäle und unbeaufsichtigte Trigger (scheduler/webhook/cron) erkennt
+    # keine Senke; sie bekommen die Steuer-Tools gar nicht erst gelistet — eine Prompt-Injection aus einer Mail darf
+    # kein nächtliches Audio-Blasting oder Stop-all auf beliebigen Speakern auslösen (A7). Die Tools bleiben bewusst
+    # TIER_READONLY (sonst wäre der Puck auf TIER_COMMUNICATE raus) — das Gate läuft über die Herkunft, wie bei den
+    # EPIM-Passwort-Writes (A8). Lese-Tools (status/list/search/targets) bleiben für alle Quellen verfügbar.
 
     def get_tools(self, ctx: PluginContext) -> list[Tool]:
         read_tools = [
@@ -122,7 +118,9 @@ class AudioPlayerPlugin:
             self._tool_targets(ctx),
             self._tool_search(),
         ]
-        if ctx.source not in self._CONTROL_SOURCES:
+        from . import sinks
+
+        if sinks.target_for(ctx) is None:
             return read_tools
         return [
             self._tool_play(ctx),
@@ -171,7 +169,7 @@ class AudioPlayerPlugin:
             name="audio_play",
             # READONLY: Audio-Wiedergabe ist operativ, nicht destruktiv —
             # ändert keine User-Daten, nur Player-State + Position-Save.
-            # Ohne diesen Tier kann der freeecho2-Channel (TIER_COMMUNICATE=1)
+            # Ohne diesen Tier kann ein Sprach-Kanal auf TIER_COMMUNICATE (1)
             # das Tool nicht aufrufen → Voice-Steuerung wäre kaputt.
             tier=TIER_READONLY,
             description=(
@@ -260,7 +258,7 @@ class AudioPlayerPlugin:
             target_id = resolve_target(ctx, target)
 
             # Build channel-agnostic queue items. ``uri`` is the LOCAL
-            # filesystem path — what mpv-based channels (FreeEcho.2, local)
+            # filesystem path — what mpv-based sinks (a channel's, local)
             # need directly. The browser channel transforms ``state_key``
             # to its REST endpoint internally (``/api/audio/file?key=…``).
             # Centralising the URL-form choice in each channel avoids the
@@ -340,11 +338,11 @@ class AudioPlayerPlugin:
 
         * ``None`` / ``""`` / ``"default"`` / ``"auto"`` → Auto-Target via
           ``resolve_target(ctx, None)``. Das ist das gleiche Target dem
-          die Anfrage gilt (FreeEcho.2-Wake → freeecho2:<room>; Browser-Tippeingabe
+          die Anfrage gilt (Wake an einem Gerät → <kanal>:<raum>; Browser-Tippeingabe
           → browser:<session>; CLI/Cron → local).
         * ``"all"`` → iteriert **alle** Channels' aktive Targets. Für
           „Stoppe alles" / „Mute everything".
-        * ``"<channel>:<id>"`` (z.B. ``"freeecho2:wohnzimmer"``) → spezifisches
+        * ``"<channel>:<id>"`` (z.B. ``"<kanal>:wohnzimmer"``) → spezifisches
           Target. Channel wird per Registry resolved.
         """
         from . import sinks
@@ -460,7 +458,7 @@ class AudioPlayerPlugin:
         return Tool(
             name="audio_resume",
             # Audio-Wiedergabe ist operativ, nicht destruktiv. Ohne dies
-            # kann der freeecho2-Channel das Tool nicht nutzen.
+            # kann ein Sprach-Kanal das Tool nicht nutzen.
             tier=TIER_READONLY,
             description=(
                 load_tool_description(__file__, "audio_resume")
@@ -524,7 +522,7 @@ class AudioPlayerPlugin:
     def _tool_speed(self, ctx: PluginContext) -> Tool:
         async def _speed(factor: float, target: str | None = None) -> str:
             # Gleiche Lücke wie bei seek/skip: json.loads akzeptiert
-            # NaN/Infinity, freeecho2 reicht roh an mpv-IPC durch.
+            # NaN/Infinity, eine Senke reicht es roh an mpv-IPC durch.
             value, err = _finite_seconds(factor, "factor")
             if err:
                 return json.dumps({"success": False, "error": err})

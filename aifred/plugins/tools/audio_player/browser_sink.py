@@ -96,6 +96,10 @@ class BrowserChannel(AudioOutputChannel):
     def can_handle(self, target_id: str) -> bool:
         return target_id == "browser" or target_id.startswith("browser:")
 
+    def target_for(self, ctx: PluginContext) -> str | None:
+        """A request typed in a browser tab plays in the tabs of its session."""
+        return f"browser:{ctx.session_id}" if ctx.source == "browser" else None
+
     def running_targets(self) -> list[str]:
         return [f"browser:{session_id}" for session_id in _playing]
 

@@ -93,6 +93,17 @@ class FreeEcho2Channel(AudioOutputChannel):
     def can_handle(self, target_id: str) -> bool:
         return target_id.startswith(TARGET_PREFIX)
 
+    def target_for(self, ctx: PluginContext) -> str | None:
+        """A request spoken at a puck plays in its room (``ctx.metadata["room"]``, set by ``process_inbound``)."""
+        if ctx.source != self.name:
+            return None
+        room = str(ctx.metadata.get("room", ""))
+        if not room:
+            # Should not happen (the channel always sets the room): visible instead of quietly playing elsewhere.
+            log_message("FreeEcho2Channel: request without room metadata — no target in a room", "warning")
+            return None
+        return f"{TARGET_PREFIX}{room}"
+
     def running_targets(self) -> list[str]:
         """Rooms where the player's mpv stream runs (speech, announcements and alarms have none)."""
         return [

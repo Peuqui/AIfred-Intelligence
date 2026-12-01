@@ -82,6 +82,12 @@ class AudioOutputChannel(Protocol):
         """
         ...
 
+    def target_for(self, ctx: PluginContext) -> str | None:
+        """Das Ziel, das diese Senke für eine Anfrage ist (z. B. der Raum, aus dem die Nachricht eines Kanals kam,
+        oder die Sitzung eines Browser-Tabs); None, wenn die Anfrage nicht von ihr kommt. Wer abspielt, nimmt das erste
+        Ziel, das eine Senke meldet, und kennt so keinen Kanal beim Namen."""
+        ...
+
     def running_targets(self) -> list[str]:
         """Die Ziele, auf denen gerade der Player spielt (ohne Kontext einer Anfrage): ``stop_player`` beendet dort."""
         ...

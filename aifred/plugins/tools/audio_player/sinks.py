@@ -34,6 +34,15 @@ def resolve(target_id: str) -> AudioOutputChannel | None:
     return None
 
 
+def target_for(ctx: PluginContext) -> str | None:
+    """The target the first sink claims for the request (``AudioOutputChannel.target_for``); None when none does."""
+    for ch in all_channels():
+        target = ch.target_for(ctx)
+        if target:
+            return target
+    return None
+
+
 def all_targets(ctx: PluginContext) -> list[TargetInfo]:
     """The live targets of every sink."""
     targets: list[TargetInfo] = []

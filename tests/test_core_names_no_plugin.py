@@ -241,7 +241,7 @@ def test_no_plugin_imports_another_plugin() -> None:
     assert foreign == [], foreign
 
 
-def test_the_plugin_import_check_sees_both_kinds_of_imports(tmp_path: Path) -> None:
+def test_the_plugin_import_check_sees_both_kinds_of_imports() -> None:
     """The checks above resolve a plugin's relative import to ``aifred.plugins.…`` and see a frontend import that leaves
     the plugin's folder; the plugin's own modules and the core (``@core``, ``....lib``) do not count."""
     tree = ast.parse("from ...channels.freeecho2_channel import x\nfrom ....lib import config\nfrom . import api\n")
@@ -250,3 +250,52 @@ def test_the_plugin_import_check_sees_both_kinds_of_imports(tmp_path: Path) -> N
     ]
     source = 'import A from "./A.vue";\nimport { b } from "@core/lib/b";\nconst C = () => import("../../narrator/frontend/C.vue");\n'
     assert _TS_IMPORT.findall(source) == ["./A.vue", "@core/lib/b", "../../narrator/frontend/C.vue"]
+
+
+# ── Plugin → Plugin by name: no plugin's code has a special case for another ────────────────────────────────────────
+# A string in a plugin's code that is another plugin's name ("freeecho2", "telegram", "vision") or one of its targets
+# ("freeecho2:…") is a special case for that plugin, a coupling as tight as an import (Befund R1 of 5b: the player
+# chose its target by channel names). What a plugin needs to know of another, the other reports through the core
+# (e.g. ``AudioOutputChannel.target_for``). Comments, docstrings and prompts may still mention another plugin.
+
+# Names that are also an ordinary word of a plugin's data, with the reason (they are not checked as exact strings):
+ORDINARY_WORDS = {"email": "the vCard and iCal field of the contact and calendar plugins"}
+# Plugins whose code still names others, with the reason. Like STILL_NAMED, the list only shrinks.
+STILL_NAMING_PLUGINS = {
+    "vision": "5c: the capture tools' gate lists the channels by name (_CAPTURE_SOURCES)",
+}
+
+
+def _plugin_name(folder: Path) -> str:
+    return folder.name.removesuffix("_channel") if folder.parent.name == "channels" else folder.name
+
+
+def _foreign_plugin_names(folder: Path, names: set[str]) -> list[str]:
+    """``file:line: string`` for every string constant of the plugin's code that is another plugin's name or a target
+    of it (``<name>:…``)."""
+    others = names - {_plugin_name(folder)}
+    found: list[str] = []
+    for path in sorted(folder.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+                continue
+            text = node.value
+            if (text in others and text not in ORDINARY_WORDS) or any(text.startswith(f"{other}:") for other in others):
+                found.append(f"{path.relative_to(PLUGINS)}:{node.lineno}: {text!r}")
+    return found
+
+
+def test_no_plugin_names_another_plugin_in_its_code() -> None:
+    folders = _plugin_folders()
+    names = {_plugin_name(folder) for folder in folders}
+    naming = {folder.name: found for folder in folders if folder.name not in STILL_NAMING_PLUGINS
+              if (found := _foreign_plugin_names(folder, names))}
+    assert naming == {}
+
+
+def test_the_list_of_plugins_still_naming_others_only_shrinks() -> None:
+    folders = {folder.name: folder for folder in _plugin_folders()}
+    names = {_plugin_name(folder) for folder in folders.values()}
+    assert STILL_NAMING_PLUGINS.keys() <= folders.keys()
+    gone = sorted(name for name in STILL_NAMING_PLUGINS if not _foreign_plugin_names(folders[name], names))
+    assert gone == [], f"no longer naming other plugins, take them off STILL_NAMING_PLUGINS: {gone}"

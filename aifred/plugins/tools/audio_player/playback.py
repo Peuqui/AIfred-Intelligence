@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ....lib.logging_utils import log_message
 from .player_settings import build_configured_resolver, load_player_settings
 
 if TYPE_CHECKING:
@@ -18,37 +17,19 @@ def resolve_target(ctx: PluginContext, requested: str | None) -> str:
     """Determine output target.
 
     Priority:
-      1. Explicit `requested` from the LLM ('local', 'browser:<id>', ...)
+      1. Explicit `requested` from the LLM ('local', 'browser:<id>', '<channel>:<room>', ...)
       2. Plugin config default if not 'auto'
-      3. Auto from PluginContext.source
+      3. The sink the request came from (``sinks.target_for``: a browser tab's session, a channel's room)
+      4. The server's speakers ('local') — the normal case for every request no sink claims (a chat channel, a job)
     """
-    cfg = load_player_settings()
-    default = str(cfg.get("targets", {}).get("default", "auto"))
+    from . import sinks
 
     if requested:
         return requested
-
+    default = str(load_player_settings().get("targets", {}).get("default", "auto"))
     if default != "auto":
         return default
-
-    # Auto-routing from request origin. session_id/metadata sind
-    # Pflichtfelder des PluginContext — keine getattr-Defensive.
-    if ctx.source == "browser":
-        return f"browser:{ctx.session_id}"
-    if ctx.source == "freeecho2":
-        # Room aus PluginContext.metadata (set by freeecho2_channel
-        # process_inbound).
-        room = str(ctx.metadata.get("room", ""))
-        if room:
-            return f"freeecho2:{room}"
-        # Sollte nicht vorkommen (Channel setzt room immer) — sichtbar
-        # machen statt still am Server-mpv zu landen.
-        log_message("player: freeecho2 request without room metadata — routing to 'local'", "warning")
-        return "local"
-    if ctx.source in ("discord", "email", "telegram"):
-        # Text channels — server-side mpv is the only option
-        return "local"
-    return "local"
+    return sinks.target_for(ctx) or "local"
 
 
 async def route_play(

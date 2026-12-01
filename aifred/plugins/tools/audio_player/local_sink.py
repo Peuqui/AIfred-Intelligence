@@ -27,6 +27,10 @@ class LocalChannel(AudioOutputChannel):
     def can_handle(self, target_id: str) -> bool:
         return target_id == "local"
 
+    def target_for(self, ctx: PluginContext) -> str | None:
+        """No request comes from the server's speakers: they are what plays when no sink claims a request."""
+        return None
+
     def running_targets(self) -> list[str]:
         return ["local"]
 
