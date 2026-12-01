@@ -9,17 +9,11 @@ process has loaded the plugin already."""
 
 from __future__ import annotations
 
-import json
-import os
 import shutil
-import subprocess
-import sys
 from pathlib import Path
-from typing import Any
 
 import pytest
-
-REPO = Path(__file__).resolve().parent.parent
+from code_tree import copy_code_tree, run_in_code_tree
 
 # Runs in the layout: prints what it saw as one JSON line.
 CHECK = r"""
@@ -94,33 +88,14 @@ print(json.dumps({
 """
 
 
-def _run(tmp_path: Path) -> dict[str, Any]:
-    root, data = tmp_path / "tree", tmp_path / "data"
-    env = {**os.environ, "AIFRED_DATA_DIR": str(data), "AIFRED_CLI_MODE": "1", "PYTHONPATH": str(root)}
-    done = subprocess.run([sys.executable, "-c", CHECK, str(root)], capture_output=True, text=True, env=env,
-                          cwd=root, timeout=240, check=False)
-    assert done.returncode == 0, done.stderr[-4000:]
-    seen: dict[str, Any] = json.loads(done.stdout.strip().splitlines()[-1])
-    return seen
-
-
 @pytest.fixture
 def plugin_folder(tmp_path: Path) -> Path:
-    """The code tree in tmp (aifred/ copied, the rest the core reads beside it linked); its own data folder."""
-    root = tmp_path / "tree"
-    shutil.copytree(REPO / "aifred", root / "aifred", ignore=shutil.ignore_patterns("__pycache__", ".disabled"))
-    for name in ("prompts", "assets", "frontend"):
-        (root / name).symlink_to(REPO / name)
-    data = tmp_path / "data"
-    data.mkdir()
-    for tracked in ("agents.json", "non_scrapable_domains.txt", "user_mapping.json.example"):
-        shutil.copy2(REPO / "data" / tracked, data / tracked)
-    return root / "aifred" / "plugins" / "tools" / "subagent"
+    return copy_code_tree(tmp_path) / "subagent"
 
 
 def test_with_the_subagent_plugin_off_a_task_plan_runs(plugin_folder: Path, tmp_path: Path) -> None:
     (plugin_folder / ".disabled").touch()
-    seen = _run(tmp_path)
+    seen = run_in_code_tree(tmp_path, CHECK)
     assert "subagent" not in seen["plugins"]
     assert seen["failures"] == [None, None]
     assert seen["coverage"] == "2 von 2 Positionen geprüft"
@@ -129,7 +104,7 @@ def test_with_the_subagent_plugin_off_a_task_plan_runs(plugin_folder: Path, tmp_
 
 def test_without_the_subagent_plugin_a_task_plan_runs(plugin_folder: Path, tmp_path: Path) -> None:
     shutil.rmtree(plugin_folder)
-    seen = _run(tmp_path)
+    seen = run_in_code_tree(tmp_path, CHECK)
     assert "subagent" not in seen["plugins"]
     assert seen["failures"] == [None, None]
     assert seen["coverage"] == "2 von 2 Positionen geprüft"

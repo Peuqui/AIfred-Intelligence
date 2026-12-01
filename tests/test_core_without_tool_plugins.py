@@ -12,18 +12,13 @@ through the core's LLM pipeline (a separate process: the plugin registry and the
 from __future__ import annotations
 
 import ast
-import json
-import os
 import shutil
-import subprocess
-import sys
 from pathlib import Path
-from typing import Any
 
 import pytest
+from code_tree import copy_code_tree, run_in_code_tree
 
-REPO = Path(__file__).resolve().parent.parent
-LIB = REPO / "aifred" / "lib"
+LIB = Path(__file__).resolve().parent.parent / "aifred" / "lib"
 
 # Library → the plugins whose machinery alone uses it, as the reason.
 PLUGIN_ONLY_LIBRARIES = {
@@ -113,38 +108,15 @@ print(json.dumps(seen))
 """
 
 
-def _layout(tmp_path: Path) -> Path:
-    """The code tree in tmp (aifred/ copied, the rest the core reads beside it linked); its own data folder."""
-    root = tmp_path / "tree"
-    shutil.copytree(REPO / "aifred", root / "aifred", ignore=shutil.ignore_patterns("__pycache__", ".disabled"))
-    for name in ("prompts", "assets", "frontend"):
-        (root / name).symlink_to(REPO / name)
-    data = tmp_path / "data"
-    data.mkdir()
-    for tracked in ("agents.json", "non_scrapable_domains.txt", "user_mapping.json.example"):
-        shutil.copy2(REPO / "data" / tracked, data / tracked)
-    return root
-
-
-def _run(tmp_path: Path) -> dict[str, Any]:
-    root, data = tmp_path / "tree", tmp_path / "data"
-    env = {**os.environ, "AIFRED_DATA_DIR": str(data), "AIFRED_CLI_MODE": "1", "PYTHONPATH": str(root)}
-    done = subprocess.run([sys.executable, "-c", CHECK, str(root)], capture_output=True, text=True, env=env,
-                          cwd=root, timeout=240, check=False)
-    assert done.returncode == 0, done.stderr[-4000:]
-    seen: dict[str, Any] = json.loads(done.stdout.strip().splitlines()[-1])
-    return seen
-
-
 @pytest.fixture
 def plugin_folders(tmp_path: Path) -> list[Path]:
-    tools = _layout(tmp_path) / "aifred" / "plugins" / "tools"
+    tools = copy_code_tree(tmp_path)
     return [tools / name for name in MOVED_OUT]
 
 
 def test_with_research_and_sandbox_on_a_chat_gets_their_tools(plugin_folders: list[Path], tmp_path: Path) -> None:
     """The control: the check below sees the tools when they are there."""
-    seen = _run(tmp_path)
+    seen = run_in_code_tree(tmp_path, CHECK)
     assert set(MOVED_OUT) <= set(seen["plugins"])
     assert THEIR_TOOLS <= set(seen["tools"])
     assert (seen["health"], seen["answer"]) == (200, "Es ist Mittag.")
@@ -153,7 +125,7 @@ def test_with_research_and_sandbox_on_a_chat_gets_their_tools(plugin_folders: li
 def test_with_research_and_sandbox_off_the_core_starts_and_answers(plugin_folders: list[Path], tmp_path: Path) -> None:
     for folder in plugin_folders:
         (folder / ".disabled").touch()
-    seen = _run(tmp_path)
+    seen = run_in_code_tree(tmp_path, CHECK)
     assert not set(MOVED_OUT) & set(seen["plugins"])
     assert not THEIR_TOOLS & set(seen["tools"])
     assert (seen["health"], seen["answer"]) == (200, "Es ist Mittag.")
@@ -162,7 +134,7 @@ def test_with_research_and_sandbox_off_the_core_starts_and_answers(plugin_folder
 def test_without_research_and_sandbox_the_core_starts_and_answers(plugin_folders: list[Path], tmp_path: Path) -> None:
     for folder in plugin_folders:
         shutil.rmtree(folder)
-    seen = _run(tmp_path)
+    seen = run_in_code_tree(tmp_path, CHECK)
     assert not set(MOVED_OUT) & set(seen["plugins"])
     assert not THEIR_TOOLS & set(seen["tools"])
     assert (seen["health"], seen["answer"]) == (200, "Es ist Mittag.")
