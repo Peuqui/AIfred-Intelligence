@@ -249,9 +249,13 @@ def stored_list() -> list[dict[str, Any]]:
 def matched_list(rows: Sequence[EngineInfo]) -> list[dict[str, Any]]:
     """The stored list plus every catalog row it does not know yet, those at the end, switched off
     (cost, cloud). Stored entries the catalog no longer has stay."""
-    stored = stored_list()
+    return merged_list(stored_list(), rows)
+
+
+def merged_list(stored: list[dict[str, Any]], rows: Sequence[EngineInfo]) -> list[dict[str, Any]]:
+    """``stored`` (raw entries) plus every catalog row it does not know yet, switched off, at the end."""
     known = {(raw["engine"], raw["host"]) for raw in stored}
-    return stored + [
+    return [dict(raw) for raw in stored] + [
         {"engine": info.engine, "host": info.host, "enabled": False}
         for info in rows
         if (info.engine, info.host) not in known

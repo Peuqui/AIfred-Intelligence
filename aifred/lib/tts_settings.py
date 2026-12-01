@@ -7,13 +7,12 @@ The list, the unit per engine, the agents' voices and the announcements' live in
 
 from __future__ import annotations
 
-import copy
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from .i18n import t
-from .settings import persisted_settings, update_settings
+from .settings import current_value, edit_key, edit_settings, persisted_settings
 from .speech_splitting.vocabulary import SPEECH_UNITS
 from .tts_client import TTSSuiteError
 from .user_error import Invalid
@@ -97,13 +96,19 @@ def change_list(change: Callable[[list[dict[str, Any]], dict[str, Any]], None]) 
         TTSSuiteError: the service does not answer (the match needs its catalog).
         ValueError: the change cannot be right (a position the list no longer has, an unknown unit).
     """
-    from .tts_service import catalog, check_stored_settings, matched_list
+    from .tts_service import catalog, check_stored_settings, merged_list
 
-    listed = matched_list(catalog())
-    units = copy.deepcopy(persisted_settings().get("tts_toggles_per_engine", {}))
-    change(listed, units)
-    check_stored_settings({"tts_escalation": listed})
-    return update_settings({"tts_escalation": listed, "tts_toggles_per_engine": units})
+    rows = catalog()   # the service is asked before the write lock is taken
+
+    def apply(saved: dict[str, Any]) -> None:
+        listed = merged_list(current_value(saved, "tts_escalation"), rows)
+        units = current_value(saved, "tts_toggles_per_engine")
+        change(listed, units)
+        check_stored_settings({"tts_escalation": listed})
+        saved["tts_escalation"] = listed
+        saved["tts_toggles_per_engine"] = units
+
+    return edit_settings(apply)
 
 
 def _entry_at(listed: list[dict[str, Any]], index: int) -> dict[str, Any]:
@@ -152,9 +157,8 @@ def agent_voice(agent: str, engine: str) -> dict[str, Any]:
 
 def save_agent_voice(agent: str, engine: str, voice: dict[str, Any]) -> bool:
     """Keep the agent's voice on ``engine`` (its voice fields only)."""
-    per_engine = copy.deepcopy(persisted_settings().get("tts_agent_voices_per_engine", {}))
-    per_engine.setdefault(engine, {})[agent] = {key: voice[key] for key in VOICE_FIELDS if key in voice}
-    return update_settings({"tts_agent_voices_per_engine": per_engine})
+    return edit_key("tts_agent_voices_per_engine", lambda per_engine: per_engine.setdefault(engine, {}).update(
+        {agent: {key: voice[key] for key in VOICE_FIELDS if key in voice}}))
 
 
 def voice_choices(engine: str, current: str) -> list[str]:
@@ -190,9 +194,7 @@ def set_agent_language(agent: str, language: str) -> bool:
 
 
 def _set_agent_speech(agent: str, key: str, value: Any) -> bool:
-    agents = copy.deepcopy(persisted_settings().get("tts_agents", {}))
-    agents[agent] = {**agents.get(agent, {}), key: value}
-    return update_settings({"tts_agents": agents})
+    return edit_key("tts_agents", lambda agents: agents.update({agent: {**agents.get(agent, {}), key: value}}))
 
 
 # ── The announcements ────────────────────────────────────────────────────
@@ -234,6 +236,4 @@ def reset_announce_voice(engine: str) -> bool:
     """Back to the default on ``engine``: AIfred's voice (the entry of its own goes)."""
     from .tts_voices import ANNOUNCE_VOICE
 
-    per_engine = copy.deepcopy(persisted_settings().get("tts_agent_voices_per_engine", {}))
-    per_engine.get(engine, {}).pop(ANNOUNCE_VOICE, None)
-    return update_settings({"tts_agent_voices_per_engine": per_engine})
+    return edit_key("tts_agent_voices_per_engine", lambda per_engine: per_engine.get(engine, {}).pop(ANNOUNCE_VOICE, None))

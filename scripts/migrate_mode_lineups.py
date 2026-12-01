@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from aifred.lib.atomic_write import write_text_atomic
 from aifred.lib.debate_seats import SEAT_MAIN, SPEAKING_SEATS, chosen_seats
 from aifred.lib.mode_lineups import MODE_SYMPOSION, SYMPOSION_AGENTS
-from aifred.lib.settings import persisted_settings, update_settings
+from aifred.lib.settings import edit_key
 
 OLD_KEYS = ("debate_seats", "symposion_agents")
 
@@ -93,7 +93,7 @@ def seed_last_lineups(directory: Path, dry_run: bool) -> dict[str, Any]:
     """Set the global last choice of every mode the sessions hold a line-up for; returns what it sets."""
     chosen = last_lineups(directory)
     print(f"last choice per mode: {chosen or 'none'}")
-    if chosen and not dry_run and not update_settings({"last_lineups": {**persisted_settings()["last_lineups"], **chosen}}):
+    if chosen and not dry_run and not edit_key("last_lineups", lambda last: last.update(chosen)):
         raise SystemExit("settings.json could not be written")
     return chosen
 

@@ -1217,6 +1217,7 @@
   "error_tts_entry_fields": "Entry {position} of the speech list needs exactly engine, host and enabled (has: {fields}).",
   "error_tts_entry_twice": "{entry} is already in the list.",
   "error_settings_not_saved": "The settings could not be saved (settings.json).",
+  "error_settings_unreadable": "{path} cannot be read ({reason}). The settings stay unchanged; please check or replace the file.",
   "error_speed_pitch_choices": "Tempo and pitch must be among the choices (got {speed}, {pitch}).",
   "error_no_voice": "{engine} has no voice “{voice}”.",
   "error_automatik_model_only": "The Automatik has a model only.",

@@ -16,4 +16,4 @@ def saved_voice(engine: str) -> str:
 
 def save_voice(engine: str, voice: str) -> bool:
     """Save ``voice`` for ``engine``, the other engines' voices kept. False when settings.json could not be written."""
-    return settings.update_settings({NARRATOR_VOICES: {**settings.persisted_settings().get(NARRATOR_VOICES, {}), engine: voice}})
+    return settings.edit_key(NARRATOR_VOICES, lambda voices: voices.update({engine: voice}))

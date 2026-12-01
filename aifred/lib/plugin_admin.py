@@ -101,17 +101,16 @@ def tools(lang: str) -> list[ToolRow]:
     return sorted(rows, key=lambda row: row.label.casefold())     # by the name shown, not by the folder
 
 
-def _channel_settings() -> tuple[dict[str, Any], dict[str, Any]]:
-    from .settings import load_settings
-
-    settings = load_settings()
+def _channel_settings(settings: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The switches and tiers of the channels in ``settings`` (the file's content)."""
     return dict(settings.get(CHANNEL_TOGGLES) or {}), dict(settings.get(CHANNEL_TIERS) or {})
 
 
 def channels(lang: str) -> list[ChannelRow]:
     from .plugin_registry import all_channels
+    from .settings import load_settings
 
-    toggles, tiers = _channel_settings()
+    toggles, tiers = _channel_settings(load_settings())
     rows = []
     for name, plugin in all_channels().items():
         switches = toggles.get(name) or {}
@@ -193,7 +192,7 @@ async def set_channel(
     from .plugin_background import sync_background_parts
     from .plugin_registry import get_channel
     from .security import TIER_I18N_KEYS
-    from .settings import update_settings
+    from .settings import edit_settings
 
     plugin = get_channel(name)
     if plugin is None:
@@ -202,15 +201,18 @@ async def set_channel(
         raise Conflict("channel_not_configured", plugin=plugin_display_name(plugin, _lang()))
     if tier is not None and (name in NO_TIER_CHANNELS or tier not in {level for level, _, _ in TIER_I18N_KEYS}):
         raise Invalid("unknown_tier", value=tier)
-    toggles, tiers = _channel_settings()
-    switches = dict(toggles.get(name) or {})
-    switches.update({key: value for key, value in (("monitor", monitor), ("listener", listener),
-                                                    ("auto_reply", auto_reply)) if value is not None})
-    toggles[name] = switches
-    changes: dict[str, Any] = {CHANNEL_TOGGLES: toggles}
-    if tier is not None:
-        changes[CHANNEL_TIERS] = {**tiers, name: tier}
-    if not update_settings(changes):
+
+    def apply(saved: dict[str, Any]) -> None:
+        toggles, tiers = _channel_settings(saved)
+        switches = dict(toggles.get(name) or {})
+        switches.update({key: value for key, value in (("monitor", monitor), ("listener", listener),
+                                                        ("auto_reply", auto_reply)) if value is not None})
+        toggles[name] = switches
+        saved[CHANNEL_TOGGLES] = toggles
+        if tier is not None:
+            saved[CHANNEL_TIERS] = {**tiers, name: tier}
+
+    if not edit_settings(apply):
         from .user_error import NotDone
 
         raise NotDone("settings_not_saved")

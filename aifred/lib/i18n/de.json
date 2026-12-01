@@ -1217,6 +1217,7 @@
   "error_tts_entry_fields": "Eintrag {position} der Sprachliste braucht genau engine, host und enabled (hat: {fields}).",
   "error_tts_entry_twice": "{entry} steht schon in der Liste.",
   "error_settings_not_saved": "Die Einstellungen ließen sich nicht speichern (settings.json).",
+  "error_settings_unreadable": "{path} lässt sich nicht lesen ({reason}). Die Einstellungen bleiben unverändert; die Datei bitte prüfen oder ersetzen.",
   "error_speed_pitch_choices": "Tempo und Tonhöhe müssen aus der Auswahl stammen (erhalten: {speed}, {pitch}).",
   "error_no_voice": "{engine} hat keine Stimme „{voice}“.",
   "error_automatik_model_only": "Die Automatik hat nur ein Modell.",

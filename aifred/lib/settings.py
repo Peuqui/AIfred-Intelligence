@@ -5,6 +5,7 @@ Saves and loads user settings from data/settings.json
 config.py defaults apply when no settings file exists; an unreadable file raises.
 """
 
+import copy
 import json
 import threading
 from collections.abc import Callable
@@ -13,14 +14,16 @@ from typing import Any
 from .atomic_write import write_text_atomic
 from .config import DATA_DIR
 from .logging_utils import log_exception, log_message
+from .user_error import NotDone
 
 # Settings directory is the centralized data directory
 SETTINGS_DIR = DATA_DIR
 SETTINGS_FILE = SETTINGS_DIR / "settings.json"
 
 
-class SettingsFileError(RuntimeError):
-    """settings.json exists but cannot be used; nothing is read from it, nothing is written over it."""
+class SettingsFileError(NotDone, RuntimeError):
+    """settings.json exists but cannot be used (the user reads where and why); nothing is read from it, nothing is
+    written over it."""
 
 
 # One lock for every writer: read-modify-write of the file must not interleave between threads.
@@ -43,9 +46,9 @@ def load_settings() -> dict[str, Any]:
     try:
         data = json.loads(SETTINGS_FILE.read_text(encoding='utf-8'))
     except (OSError, json.JSONDecodeError) as e:
-        raise SettingsFileError(f"{SETTINGS_FILE} cannot be read: {e}") from e
+        raise SettingsFileError("settings_unreadable", path=SETTINGS_FILE, reason=str(e)) from e
     if not isinstance(data, dict):
-        raise SettingsFileError(f"{SETTINGS_FILE} cannot be read: top level is {type(data).__name__}, not an object")
+        raise SettingsFileError("settings_unreadable", path=SETTINGS_FILE, reason=f"top level is {type(data).__name__}, not an object")
     return data
 
 
@@ -94,6 +97,23 @@ def edit_settings(edit: Callable[[dict[str, Any]], None]) -> bool:
         settings = load_settings()
         edit(settings)
         return _write_settings(settings)
+
+
+def current_value(saved: dict[str, Any], key: str) -> Any:
+    """A copy of ``key`` as the file content ``saved`` (given to an ``edit_settings`` callback) holds it: the default
+    of config.py when the file lacks it, an empty dict when that has none either (the keys of the user's own choices)."""
+    return copy.deepcopy(saved[key] if key in saved else get_default_settings().get(key, {}))
+
+
+def edit_key(key: str, change: Callable[[Any], None]) -> bool:
+    """Change one key's value under the write lock: ``change`` mutates a copy of the value as the file holds it now
+    (see :func:`current_value`), the result is written back. Same errors as :func:`edit_settings`."""
+    def apply(saved: dict[str, Any]) -> None:
+        value = current_value(saved, key)
+        change(value)
+        saved[key] = value
+
+    return edit_settings(apply)
 
 
 def update_settings(changes: dict[str, Any]) -> bool:

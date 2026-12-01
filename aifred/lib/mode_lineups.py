@@ -31,7 +31,7 @@ from .debate_seats import (
 from .i18n import t
 from .prompt_loader import get_language
 from .session_storage import get_session_config, session_rmw_lock, update_session_config
-from .settings import persisted_settings, update_settings
+from .settings import edit_key, persisted_settings
 from .user_error import Invalid, NotDone
 
 MODE_STANDARD = "standard"
@@ -112,7 +112,7 @@ def apply_config_changes(session_id: str, changes: dict[str, Any]) -> dict[str, 
             lineups[mode] = copy.deepcopy(last_chosen[mode])
         if places:
             lineups[mode] = {**lineups.get(mode, {}), **places}
-            if not update_settings({"last_lineups": {**last_chosen, mode: {**last_chosen.get(mode, {}), **places}}}):
+            if not edit_key("last_lineups", lambda last: last.update({mode: {**last.get(mode, {}), **places}})):
                 raise NotDone("settings_not_saved")
         stored["lineups"] = lineups
         update_session_config(session_id, **stored)

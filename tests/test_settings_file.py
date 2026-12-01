@@ -90,3 +90,51 @@ def test_an_import_keeps_a_change_made_while_the_bundle_was_read(tmp_path: Path,
     written = json.loads(settings.SETTINGS_FILE.read_text())
     assert written["user_name"] == "Neu"
     assert written["agent_tuning"] == {"codine": TUNING}
+
+
+def test_concurrent_changes_of_different_entries_of_one_nested_key_lose_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Real callers: the narrator's voice per engine and an agent's voice per engine, each by two threads on one key."""
+    from aifred.lib import tts_settings
+    from aifred.plugins.tools.narrator.saved_voice import save_voice
+
+    real_write = settings.write_text_atomic
+
+    def slow_write(path: Path, text: str) -> None:
+        time.sleep(0.002)
+        real_write(path, text)
+
+    monkeypatch.setattr(settings, "write_text_atomic", slow_write)
+    rounds = 8
+    saved: list[bool] = []
+
+    def narrator(prefix: str) -> None:
+        saved.extend(save_voice(f"{prefix}{number}", f"voice{number}") for number in range(rounds))
+
+    def agent(prefix: str) -> None:
+        saved.extend(tts_settings.save_agent_voice(f"{prefix}{number}", "xtts", {"voice": f"v{number}"}) for number in range(rounds))
+
+    threads = [threading.Thread(target=target, args=(prefix,)) for target in (narrator, agent) for prefix in ("a", "b")]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert saved == [True] * (4 * rounds)
+    written = json.loads(settings.SETTINGS_FILE.read_text())
+    assert written["narrator_voices"] == {f"{prefix}{number}": f"voice{number}" for prefix in ("a", "b") for number in range(rounds)}
+    assert written["tts_agent_voices_per_engine"]["xtts"] == {
+        f"{prefix}{number}": {"voice": f"v{number}"} for prefix in ("a", "b") for number in range(rounds)}
+
+
+def test_an_unreadable_file_reaches_the_ui_as_a_readable_message_with_the_path() -> None:
+    from starlette.testclient import TestClient
+
+    from aifred.lib.api.app import api_app
+    from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
+
+    client = TestClient(api_app)
+    client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
+    settings.SETTINGS_FILE.write_text("{ kaputt", encoding="utf-8")
+    answer = client.get("/settings")
+    assert answer.status_code == 500
+    detail = answer.json()["detail"]
+    assert str(settings.SETTINGS_FILE) in detail and "lässt sich nicht lesen" in detail

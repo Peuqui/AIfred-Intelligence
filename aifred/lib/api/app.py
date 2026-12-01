@@ -47,7 +47,12 @@ def _ui_language() -> str:
 
 @api_app.exception_handler(UserError)
 async def _user_error(_request: Request, error: UserError) -> JSONResponse:
-    return JSONResponse({"detail": error.message(_ui_language())}, status_code=error.status)
+    from ..config import DEFAULT_SETTINGS
+    from ..settings import SettingsFileError
+
+    # The UI language is in the file a SettingsFileError says cannot be read: that one is worded in the default language.
+    lang = str(DEFAULT_SETTINGS["ui_language"]) if isinstance(error, SettingsFileError) else _ui_language()
+    return JSONResponse({"detail": error.message(lang)}, status_code=error.status)
 
 
 @api_app.exception_handler(RequestValidationError)

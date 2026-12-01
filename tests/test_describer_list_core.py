@@ -12,7 +12,7 @@ from types import ModuleType
 import pytest
 
 from aifred.lib import describer_list, settings, vision_settings
-from aifred.lib.describer_list import LOCAL, MAIN, Entry
+from aifred.lib.describer_list import LOCAL, MAIN
 
 OLD_LIST = [{"source": MAIN, "enabled": False}, {"source": LOCAL, "enabled": False}]
 
@@ -34,8 +34,9 @@ def test_the_list_is_read_and_written_in_the_core_settings_whatever_the_plugin(c
     before = camera_plugin.read_text() if camera_plugin.exists() else None
     assert describer_list.stored() == list(describer_list.DEFAULT)      # the plugin's old list is not read
 
-    chosen = [Entry(MAIN, True), Entry(LOCAL, False)]
-    describer_list.save(chosen)
+    describer_list.enable_entry(0, not describer_list.DEFAULT[0].enabled)
+    chosen = describer_list.stored()
+    assert chosen != list(describer_list.DEFAULT)
 
     assert describer_list.stored() == chosen
     assert json.loads(settings.SETTINGS_FILE.read_text())["describers"] == [entry.as_json() for entry in chosen]
@@ -45,7 +46,7 @@ def test_the_list_is_read_and_written_in_the_core_settings_whatever_the_plugin(c
 def test_saving_into_an_unreadable_settings_file_is_not_done() -> None:
     settings.SETTINGS_FILE.write_text("{ not json")
     with pytest.raises(settings.SettingsFileError):
-        describer_list.save([Entry(LOCAL, True)])
+        describer_list.enable_entry(0, True)
     assert settings.SETTINGS_FILE.read_text() == "{ not json"                            # never replaced
 
 

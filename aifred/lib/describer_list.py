@@ -59,22 +59,21 @@ def parse(raw: Any, source: Path) -> list[Entry]:
     return entries
 
 
-def stored() -> list[Entry]:
-    """The saved list, or :data:`DEFAULT` when none is saved. A malformed list is an error."""
+def stored_in(content: dict[str, Any]) -> list[Entry]:
+    """The list ``content`` (the file as read) holds, or :data:`DEFAULT` when none is saved. A malformed list is an error."""
     from . import settings
 
-    raw = settings.persisted_settings().get(SETTINGS_KEY)
+    raw = content.get(SETTINGS_KEY)
     if raw is None:
         return list(DEFAULT)
     return parse(raw, settings.SETTINGS_FILE)
 
 
-def save(entries: list[Entry]) -> None:
-    """Write the list into settings.json. :class:`NotDone` when the file could not be written."""
-    from .settings import update_settings
+def stored() -> list[Entry]:
+    """The saved list as settings.json holds it now (see :func:`stored_in`)."""
+    from . import settings
 
-    if not update_settings({SETTINGS_KEY: [entry.as_json() for entry in entries]}):
-        raise NotDone("settings_not_saved")
+    return stored_in(settings.persisted_settings())
 
 
 def matched(entries: list[Entry], machines: list[HostOverview]) -> list[Entry]:
@@ -160,12 +159,20 @@ def rows(lang: str) -> list[Row]:
 
 
 def _edit(change: Callable[[list[Entry]], None]) -> None:
-    """Apply ``change`` to the list as it stands now (matched) and save the result."""
+    """Apply ``change`` to the list as it stands now (matched) and save the result; read and write under the
+    settings lock. :class:`NotDone` when the file could not be written."""
     from .remote_describers import overview
+    from .settings import edit_settings
 
-    entries = matched(stored(), overview())
-    change(entries)
-    save(entries)
+    machines = overview()   # the machines are asked before the write lock is taken
+
+    def apply(content: dict[str, Any]) -> None:
+        entries = matched(stored_in(content), machines)
+        change(entries)
+        content[SETTINGS_KEY] = [entry.as_json() for entry in entries]
+
+    if not edit_settings(apply):
+        raise NotDone("settings_not_saved")
 
 
 def _check_index(entries: list[Entry], index: int) -> None:
