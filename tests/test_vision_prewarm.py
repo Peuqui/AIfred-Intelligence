@@ -245,3 +245,24 @@ class TestPrewarm:
         monkeypatch.setattr(ollama.AsyncClient, "generate", fake_generate)
         run(vpw.prewarm_vlm(keep_alive_override="2h"))
         assert captured["keep_alive"] == "2h"
+
+
+def test_the_prewarm_loads_with_the_context_of_the_setting(patched_settings, monkeypatch):
+    """5c-2b: the pre-warm takes the context of the core setting like every analysis call (before: always VLM_NUM_CTX),
+    clamped to VLM_NUM_CTX."""
+    from aifred.lib.config import VLM_NUM_CTX
+
+    captured: dict = {}
+
+    async def fake_generate(self, **kwargs):
+        captured.update(kwargs)
+        return {"done": True}
+
+    import ollama
+    monkeypatch.setattr(ollama.AsyncClient, "generate", fake_generate)
+    patched_settings["image_model"] = {"mode": "live", "num_ctx": 4096}
+    assert run(vpw.prewarm_vlm()) is True
+    assert captured["options"] == {"num_ctx": 4096}
+    patched_settings["image_model"] = {"mode": "live", "num_ctx": VLM_NUM_CTX * 2}
+    assert run(vpw.prewarm_vlm()) is True
+    assert captured["options"] == {"num_ctx": VLM_NUM_CTX}

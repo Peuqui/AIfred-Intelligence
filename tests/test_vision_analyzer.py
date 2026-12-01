@@ -13,10 +13,11 @@ from unittest.mock import MagicMock
 import pytest
 from fake_vlm_stream import streaming_client
 
+from aifred.lib import settings
+from aifred.lib.config import VLM_NUM_CTX
 from aifred.lib.frame import Frame
 from aifred.lib.perf_metrics import InferenceWork
 from aifred.lib.vision_analyzer import (
-    DEFAULT_NUM_CTX,
     VisionAnalysis,
     analyze_sequence,
 )
@@ -82,40 +83,37 @@ class TestAnalyzeFrame:
         assert captured_kwargs["prompt"] == "What is in this image?"
         assert captured_kwargs["stream"] is False
         assert captured_kwargs["keep_alive"] == "30m"
-        assert captured_kwargs["options"]["num_ctx"] == DEFAULT_NUM_CTX
+        assert captured_kwargs["options"]["num_ctx"] == VLM_NUM_CTX
         # Image is base64-encoded
         imgs = captured_kwargs["images"]
         assert len(imgs) == 1
         decoded = base64.b64decode(imgs[0])
         assert decoded == b"FAKEJPEG-0"
 
-    def test_custom_model_and_ctx(self, monkeypatch):
+    def test_context_keep_alive_and_host_come_from_the_core_setting(self, monkeypatch):
+        """5c-2b: the analysis reads the core setting image_model itself (every caller the same, also the event
+        analysis and the sandbox, which used the defaults before); a context above VLM_NUM_CTX is clamped."""
         captured: dict = {}
 
-        async def fake_generate(self, **kwargs):
-            captured.update(kwargs)
-            return {"response": "ok"}
+        class Client:
+            def __init__(self, *, host, timeout):
+                captured["host"] = host
+
+            async def generate(self, **kwargs):
+                captured.update(kwargs)
+                return {"response": "ok"}
 
         import ollama
 
-        monkeypatch.setattr(ollama.AsyncClient, "generate", fake_generate)
-
-        run(
-            analyze_sequence(
-                [_make_frame(0)],
-                "Describe",
-                while_held="wait",
-                model="qwen2.5vl:7b",
-                num_ctx=2048,
-                keep_alive="5m",
-                extra_options={"temperature": 0.2},
-            )
-        )
-
+        monkeypatch.setattr(ollama, "AsyncClient", Client)
+        stored = {"image_model": {"num_ctx": 2048, "keep_alive": "5m", "host": "http://vlm.test:1"}}
+        monkeypatch.setattr(settings, "persisted_settings", lambda: stored)     # this file fakes it (dict) anyway
+        run(analyze_sequence([_make_frame(0)], "Describe", while_held="wait", model="qwen2.5vl:7b"))
         assert captured["model"] == "qwen2.5vl:7b"
-        assert captured["keep_alive"] == "5m"
-        assert captured["options"]["num_ctx"] == 2048
-        assert captured["options"]["temperature"] == 0.2
+        assert (captured["keep_alive"], captured["options"], captured["host"]) == ("5m", {"num_ctx": 2048}, "http://vlm.test:1")
+        stored["image_model"] = {"mode": "live", "num_ctx": VLM_NUM_CTX + 1}
+        run(analyze_sequence([_make_frame(0)], "Describe", while_held="wait", model="qwen2.5vl:7b"))
+        assert (captured["keep_alive"], captured["options"]["num_ctx"]) == (-1, VLM_NUM_CTX)
 
 
 class TestAnalyzeSequence:

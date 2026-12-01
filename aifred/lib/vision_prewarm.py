@@ -164,9 +164,8 @@ async def prewarm_vlm(
     # eats ~26 GB of KV-cache on top of 4 GB weights = ~30 GB VRAM.
     # Image analysis doesn't need that — 4-8K tokens fits a picture
     # plus prompt and response with room to spare.
-    # Fixer Vision-Context aus config.py — SSOT für alle VLM-Pfade.
-    from .config import VLM_NUM_CTX
-    num_ctx = VLM_NUM_CTX
+    # The context of the core setting image_model, the same as every Ollama call of the analysis (at most VLM_NUM_CTX).
+    num_ctx = setting.ollama_num_ctx()
     logger.info(
         "prewarm_vlm: loading model=%s keep_alive=%s num_ctx=%d timeout=%.0fs",
         model, keep_alive, num_ctx, timeout_seconds,

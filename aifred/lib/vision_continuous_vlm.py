@@ -20,7 +20,6 @@ from .camera_prompts import (
 )
 from .camera_utils import get_source_briefing, is_grayscale_image
 from .config import VISION_IDENTITY_CONTEXT_WINDOW_SEC
-from .image_model import image_model
 from .logging_utils import log_message
 from .vision_analyzer import analyze_sequence
 from .vision_event_bus import publish_vlm_event
@@ -73,7 +72,6 @@ class ContinuousVlm:
             ) if part
         )
 
-        setting = image_model()
         # ``inference_start`` ist der Hauptzeitstempel im Live-Event — die
         # Differenz zu frame.timestamp ist der Frame-Lag (wie alt war das Bild,
         # als die VLM es bekam).
@@ -89,9 +87,6 @@ class ContinuousVlm:
                 prompt,
                 while_held="refuse",  # the watcher runs outside any turn: it must not block for hours
                 model=describer.model,
-                num_ctx=setting.num_ctx,
-                keep_alive=setting.call_keep_alive(),
-                host=setting.host,
             ),
         )
         # Stale-Resultat verwerfen: zwischen Call-Start und -Ende wurde der

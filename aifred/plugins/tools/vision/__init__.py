@@ -36,7 +36,6 @@ from ....lib.api.app import vision_api, vision_privacy_api
 from ....lib.plugin_base import BackgroundPart, CredentialField, NumberRange, PluginApi, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, senders_verified
 from ....lib.upload_files import UploadFolder
-from ....lib.image_model import image_model
 from ....lib.vision_analyzer import analyze_sequence
 from ....lib.vision_cleanup import (
     DEFAULT_RETENTION_DAYS,
@@ -516,7 +515,6 @@ class VisionPlugin:
                 ))
                 resolved_paths.append(p)
 
-            setting = image_model()
             from ....lib.prompt_loader import load_prompt
             actual_prompt = prompt or load_prompt("vision/default_question")
             # Per-camera briefing (prompt_context) — only when the caller passes
@@ -562,10 +560,6 @@ class VisionPlugin:
                         actual_prompt,
                         while_held="wait",  # the agent's own tool call inside a turn
                         model=describer.model,
-                        num_ctx=setting.num_ctx,
-                        # live mode: -1, the VLM stays in VRAM (door keeper, always-on)
-                        keep_alive=setting.call_keep_alive(),
-                        host=setting.host,
                         # Bewusster Tool-Call → volle Auflösung (kein Downscale).
                         # Der Watcher/Alert-Pfad bleibt beim 0,8-MP-Default; hier
                         # will der User echte Detailanalyse (kleiner Text, OCR).

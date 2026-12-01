@@ -13,6 +13,7 @@ For every interface (the settings page of Vue): the setting as it stands and a c
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -21,6 +22,8 @@ from .user_error import Invalid, NotDone
 
 if TYPE_CHECKING:
     from .plugin_base import ToolPlugin
+
+logger = logging.getLogger(__name__)
 
 SETTINGS_KEY = "image_model"   # in settings.json: {"mode", "reserve", "host", "keep_alive", "num_ctx"}
 MODES = ("on-demand", "live")
@@ -33,6 +36,16 @@ class ImageModel:
     host: str | None        # the Ollama side channel's host; None: config.resolve_vlm_host()
     keep_alive: str         # how long Ollama keeps it after a call in on-demand mode
     num_ctx: int            # the context of a call over the Ollama side channel
+
+    def ollama_num_ctx(self) -> int:
+        """The context of an Ollama call, at most ``VLM_NUM_CTX``: the VLM's reserve was measured at that context, a
+        bigger one lets Ollama take more KV cache than the calibration left free (eviction, CPU offload). Clamped
+        with a warning."""
+        if self.num_ctx > VLM_NUM_CTX:
+            logger.warning("image_model.num_ctx %d exceeds the calibrated ceiling %d: clamped (the reserve was "
+                           "measured at that context)", self.num_ctx, VLM_NUM_CTX)
+            return VLM_NUM_CTX
+        return self.num_ctx
 
     def call_keep_alive(self) -> str | int:
         """Ollama's keep_alive for a call: -1 (stays loaded; an int, Ollama reads the string "-1" as a duration and

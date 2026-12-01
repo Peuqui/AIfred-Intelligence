@@ -10,14 +10,16 @@
   Call an llama-swap.
 * Sonst der optionale Ollama-Seitenkanal (für Setups ohne llama-swap).
 
-Ollama-Spezifika:
+Ollama-Spezifika (die Kern-Einstellung ``image_model``, lib/image_model.py, hier gelesen, nicht vom Aufrufer):
 
-* ``num_ctx`` aus ``VLM_NUM_CTX`` (config.py, derzeit 8192) statt 128k —
-  VLM-Context ist klein (1-5 Bilder + kurzer Prompt + Beschreibung), das
-  spart viel VRAM. Konfigurierbar.
-* ``keep_alive="30m"`` — Modell bleibt 30 min nach letztem Call im VRAM.
-  Bei seltenen Triggers (Klingel) ist das pragmatisch — Re-Load dauert
-  nur einmal pro halbe Stunde, nicht pro Call.
+* ``num_ctx`` aus ``image_model.num_ctx`` (Vorgabe ``VLM_NUM_CTX``, höchstens
+  das) statt 128k — VLM-Context ist klein (Bilder + kurzer Prompt +
+  Beschreibung), das spart viel VRAM.
+* ``keep_alive`` aus ``image_model`` (Vorgabe ``30m``, im Modus live ``-1``)
+  — Modell bleibt nach dem letzten Call im VRAM. Bei seltenen Triggers
+  (Klingel) ist das pragmatisch — Re-Load dauert nur einmal pro halbe
+  Stunde, nicht pro Call.
+* ``host`` aus ``image_model.host``, sonst ``config.resolve_vlm_host()``.
 
 Multi-Image-Support: Qwen3-VL und Qwen2.5-VL beherrschen Multi-Image-
 Inputs nativ — mehrere Frames werden als zeitliche Sequenz präsentiert.
@@ -41,16 +43,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Defaults — übersteuerbar pro Call (die Aufrufer geben die Kern-Einstellung image_model mit). Das Modell hat keine
-# Vorgabe: es ist immer der Beschreiber, den vision_routing gewählt hat.
-from .config import (
-    VISION_VLM_KEEP_ALIVE_DEFAULT as DEFAULT_KEEP_ALIVE,
-)
+# Default — übersteuerbar pro Call. Das Modell hat keine Vorgabe: es ist immer der Beschreiber, den vision_routing
+# gewählt hat; Kontext, Keep-Alive und Host des Ollama-Seitenkanals sind die Kern-Einstellung image_model.
 from .config import (
     VISION_VLM_MAX_PIXELS as DEFAULT_MAX_PIXELS,
-)
-from .config import (
-    VLM_NUM_CTX as DEFAULT_NUM_CTX,
 )
 
 
@@ -108,10 +104,6 @@ async def analyze_sequence(
     *,
     while_held: WhileHeld,
     model: str,
-    num_ctx: int = DEFAULT_NUM_CTX,
-    keep_alive: str | int = DEFAULT_KEEP_ALIVE,
-    host: str | None = None,
-    extra_options: dict[str, Any] | None = None,
     max_pixels: int = DEFAULT_MAX_PIXELS,
 ) -> VisionAnalysis:
     """VLM-Beschreibung für eine zeitliche Sequenz mehrerer Frames.
@@ -168,11 +160,7 @@ async def analyze_sequence(
             return await _analyze_via_llamacpp(
                 model, prompt, images_b64, n_frames=len(frames)
             )
-        return await _analyze_via_ollama(
-            model, prompt, images_b64, num_ctx=num_ctx,
-            keep_alive=keep_alive, host=host, extra_options=extra_options,
-            n_frames=len(frames),
-        )
+        return await _analyze_via_ollama(model, prompt, images_b64, n_frames=len(frames))
 
     # Empty response = transient VLM glitch, NOT a bad image. Observed live
     # under VRAM contention (397B + TTS + VLM sharing GPUs): one of three
@@ -217,15 +205,11 @@ async def _analyze_via_ollama(
     prompt: str,
     images_b64: list[str],
     *,
-    num_ctx: int,
-    keep_alive: str | int,
-    host: str | None,
-    extra_options: dict[str, Any] | None,
     n_frames: int,
 ) -> VisionAnalysis:
-    """Side-channel VLM via Ollama. Raises ``RuntimeError`` on a hard
-    failure (model missing, OOM, connection); an empty-but-successful
-    response is returned as-is so the caller's retry logic can act."""
+    """Side-channel VLM via Ollama, with context, keep-alive and host of the core setting ``image_model``. Raises
+    ``RuntimeError`` on a hard failure (model missing, OOM, connection); an empty-but-successful response is returned
+    as-is so the caller's retry logic can act."""
     try:
         from ollama import AsyncClient
     except ImportError as e:
@@ -233,31 +217,16 @@ async def _analyze_via_ollama(
             "ollama python client not installed — should be in requirements.txt"
         ) from e
 
-    # Schutz der VRAM-Reserve-Tabelle: Der kalibrierte Peak des VLM wurde
-    # bei VLM_NUM_CTX gemessen — ein Call mit größerem Kontext lässt
-    # Ollama mehr KV-Cache allozieren als die Kalibrierung dem LLM
-    # abgezogen hat (Folge: Verdrängung/CPU-Offload). Clamp + Warnung.
-    from .config import VLM_NUM_CTX
-    if int(num_ctx) > VLM_NUM_CTX:
-        logger.warning(
-            "VLM num_ctx %d exceeds calibrated ceiling %d — clamping "
-            "(reserve table was measured at that ctx)",
-            int(num_ctx), VLM_NUM_CTX,
-        )
-        num_ctx = VLM_NUM_CTX
+    from .image_model import image_model
 
-    options: dict[str, Any] = {"num_ctx": int(num_ctx)}
-    if extra_options:
-        options.update(extra_options)
+    setting = image_model()
+    options: dict[str, Any] = {"num_ctx": setting.ollama_num_ctx()}
 
     # Resolve the Ollama endpoint dynamically: pinned VLM daemon if chat
     # uses a non-ollama backend (port 11436, V100), default daemon
-    # otherwise. Explicit ``host=`` parameter always wins.
-    if host:
-        effective_host = host
-    else:
-        from .config import resolve_vlm_host
-        effective_host = resolve_vlm_host()
+    # otherwise. The setting's ``host`` wins.
+    from .config import resolve_vlm_host
+    effective_host = setting.host or resolve_vlm_host()
     from .config import VLM_CALL_TIMEOUT_S
     client = AsyncClient(host=effective_host, timeout=VLM_CALL_TIMEOUT_S)
 
@@ -268,7 +237,7 @@ async def _analyze_via_ollama(
             prompt=prompt,
             images=images_b64,
             options=options,
-            keep_alive=keep_alive,
+            keep_alive=setting.call_keep_alive(),
             stream=False,
         )
     except Exception as e:
