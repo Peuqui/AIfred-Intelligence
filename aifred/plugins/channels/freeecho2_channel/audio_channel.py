@@ -417,33 +417,25 @@ class FreeEcho2Channel(AudioOutputChannel):
         )
         await self._start_queue_item(room, next_item["uri"], next_item["state_key"])
 
-    def get_stream_start_offset(self, target_id: str) -> float | None:
-        """Return die Track-Position bei der der aktuelle Stream startete.
+    def get_stream_start_offset(self, room: str) -> float | None:
+        """Return die Track-Position bei der der aktuelle Stream des Raums startete.
 
-        Wird vom WS-Plugin gebraucht um Puck-``consumed_ms`` (= seit
+        Der Wake-Frame des Pucks braucht sie, um ``consumed_ms`` (= seit
         current-stream-start) auf eine absolute Track-Position
         umzurechnen. None wenn kein Stream aktiv ist.
-
-        ``target_id`` darf voll (``freeecho2:<room>``) oder nur
-        ``<room>`` sein.
         """
-        room = _parse_room(target_id) or target_id
         stream = self._streams.get(room)
         if stream is None:
             return None
         return stream.stream_start_offset_sec
 
-    def notify_flow(self, target_id: str, state: str) -> None:
-        """Bridge ruft das auf wenn der FreeEcho.2 einen flow-Frame schickt.
+    def notify_flow(self, room: str, state: str) -> None:
+        """Der flow-Frame des Pucks im Raum ``room``.
 
         ``state`` = "pause" → Pump des Streams blockt → mpv blockt am
         FIFO-write → kein OOM am FreeEcho.2-Buffer. "resume" → weiterlaufen.
-
-        ``target_id`` darf entweder die volle Form ``"freeecho2:<room>"``
-        sein oder nur ``<room>`` (für den freeecho2_channel-WS-Receive-
-        Loop einfacher). No-op wenn kein Stream für den Room aktiv ist.
+        No-op wenn kein Stream für den Raum aktiv ist.
         """
-        room = _parse_room(target_id) or target_id
         stream = self._streams.get(room)
         if stream is None:
             logger.debug(

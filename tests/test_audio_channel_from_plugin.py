@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -84,3 +84,46 @@ def test_the_core_takes_any_channel_s_sink(monkeypatch: pytest.MonkeyPatch) -> N
     assert audio_channels.resolve("shelf:kitchen") is channel.audio_output
     monkeypatch.setattr(plugin_registry, "on_channels", dict)
     assert audio_channels.resolve("shelf:kitchen") is None
+
+
+class _PlayingStream:
+    """A stream the player started on the puck: what the puck's frames have to reach."""
+
+    stream_start_offset_sec = 42.5
+
+    def __init__(self) -> None:
+        self.flow: list[str] = []
+
+    def notify_flow(self, state: str) -> None:
+        self.flow.append(state)
+
+
+@pytest.fixture
+def playing_on_the_puck(channels_on: Any, monkeypatch: pytest.MonkeyPatch) -> _PlayingStream:
+    """The channel is on and the player's sink (as the core resolves it) has a stream running in the room."""
+    channels_on("freeecho2")
+    assert audio_channels.resolve(TARGET) is audio_channel.AUDIO_CHANNEL
+    stream = _PlayingStream()
+    monkeypatch.setitem(audio_channel.AUDIO_CHANNEL._streams, ROOM, stream)
+    return stream
+
+
+def _frame(channel: Any, frame: dict[str, Any]) -> None:
+    ws = AsyncMock()
+    asyncio.run(channel._handle_text(ws, frame, ROOM))
+
+
+@pytest.mark.parametrize("state", ["pause", "resume"])
+def test_the_puck_s_flow_frame_reaches_the_player_s_stream(playing_on_the_puck: _PlayingStream, state: str) -> None:
+    _frame(FreeEchoChannel_instance, {"type": "flow", "state": state})
+    assert playing_on_the_puck.flow == [state]
+
+
+def test_a_wake_turns_the_puck_s_position_into_the_track_s_by_the_stream_s_start_offset(
+    playing_on_the_puck: _PlayingStream, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    override = MagicMock()
+    monkeypatch.setattr(FreeEchoChannel_instance, "_override_position_with_consumed_ms", override)
+    monkeypatch.setattr(FreeEchoChannel_instance, "_handle_command_token", AsyncMock())
+    _frame(FreeEchoChannel_instance, {"type": "wake", "room": ROOM, "agent": "_stop", "consumed_ms": 1000})
+    override.assert_called_once_with(ROOM, 1000, stream_offset_sec=_PlayingStream.stream_start_offset_sec)

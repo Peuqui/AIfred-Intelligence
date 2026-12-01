@@ -39,7 +39,8 @@ class _FakeStream(_StreamBase):
 
 
 @pytest.fixture
-def setup(monkeypatch: pytest.MonkeyPatch) -> tuple[FreeEcho2Channel, MagicMock, AudioOrchestrator]:
+def setup(monkeypatch: pytest.MonkeyPatch, channels_on: Any) -> tuple[FreeEcho2Channel, MagicMock, AudioOrchestrator]:
+    """A fresh sink of the pucks, reported to the core the real way: the channel is on, its hook names this sink."""
     channel = FreeEcho2Channel()
     bridge = MagicMock()
     for name in ("send_audio_flag", "send_audio_start", "send_audio_chunk", "send_audio_end", "send_done"):
@@ -47,7 +48,8 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> tuple[FreeEcho2Channel, MagicMock,
     orchestrator = AudioOrchestrator(ROOM, bridge)
     channel._orchestrators[ROOM] = orchestrator
     monkeypatch.setattr(audio_channel, "_connected_devices", lambda: {ROOM: object()})
-    monkeypatch.setattr(audio_channels, "_REGISTRY", [channel])
+    monkeypatch.setattr(audio_channel, "AUDIO_CHANNEL", channel)
+    channels_on("freeecho2")
     return channel, bridge, orchestrator
 
 

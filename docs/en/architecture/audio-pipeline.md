@@ -192,7 +192,7 @@ _REGISTRY: list[AudioOutputChannel] = [LocalChannel(), BrowserChannel()]
 
 def _channels() -> list[AudioOutputChannel]:
     # plus the sinks channel plugins report, only while the channel is on
-    reported = [sink for channel in on_channels().values() if (sink := channel.audio_output) is not None]
+    reported = [sink for channel in plugin_registry.on_channels().values() if (sink := channel.audio_output) is not None]
     return [*_REGISTRY, *reported]
 
 def resolve(target_id: str) -> AudioOutputChannel | None: ...   # first channel whose can_handle() fits

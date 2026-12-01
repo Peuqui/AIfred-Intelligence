@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..logging_utils import log_message
+from .. import plugin_registry
 from .base import AudioFormat, AudioOutputChannel, TargetInfo
 from .browser import BrowserChannel
 from .local import LocalChannel
@@ -41,9 +42,7 @@ _REGISTRY: list[AudioOutputChannel] = [LocalChannel(), BrowserChannel()]
 
 def _channels() -> list[AudioOutputChannel]:
     """The core's channels, then the sinks of the channel plugins that are on."""
-    from ..plugin_registry import on_channels
-
-    reported = [sink for channel in on_channels().values() if (sink := channel.audio_output) is not None]
+    reported = [sink for channel in plugin_registry.on_channels().values() if (sink := channel.audio_output) is not None]
     return [*_REGISTRY, *reported]
 
 

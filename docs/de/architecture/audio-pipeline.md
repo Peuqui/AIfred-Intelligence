@@ -193,7 +193,7 @@ _REGISTRY: list[AudioOutputChannel] = [LocalChannel(), BrowserChannel()]
 
 def _channels() -> list[AudioOutputChannel]:
     # dazu die Senken, die Kanal-Plugins melden, nur solange der Kanal an ist
-    reported = [sink for channel in on_channels().values() if (sink := channel.audio_output) is not None]
+    reported = [sink for channel in plugin_registry.on_channels().values() if (sink := channel.audio_output) is not None]
     return [*_REGISTRY, *reported]
 
 def resolve(target_id: str) -> AudioOutputChannel | None: ...   # erster Channel, dessen can_handle() passt
