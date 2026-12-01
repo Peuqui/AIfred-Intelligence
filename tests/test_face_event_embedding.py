@@ -17,7 +17,7 @@ from aifred.lib.face_crop_store import CropResult
 from aifred.lib.user_error import Invalid
 from aifred.lib.vision_filters.face_detect import FaceDetection
 from aifred.lib.vision_filters.face_recognize import FaceMatch
-from aifred.lib.vision_recorder import EventRecorder
+from aifred.plugins.tools.vigilantia.vision_recorder import EventRecorder
 from aifred.lib.vision_store import VisionStore
 from aifred.lib.vision_watch_types import WatchStatus
 

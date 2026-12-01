@@ -120,9 +120,9 @@ async def casus_recent() -> CasusRecent:
         VISION_BADGE_REFRESH_SEC,
         VISION_BADGE_WINDOW_MIN,
     )
-    from .....lib.vigilantia import vigilantia
     from .....lib.vision_store import VisionStore
     from ..casus import recent
+    from ..eye import vigilantia
 
     events, count = await asyncio.to_thread(recent, VISION_BADGE_WINDOW_MIN, VISION_BADGE_EVENTS)
     sources = await asyncio.to_thread(VisionStore().list_sources)

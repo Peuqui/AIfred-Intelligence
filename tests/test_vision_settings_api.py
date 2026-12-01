@@ -45,7 +45,8 @@ class _Watcher:
 
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, dict[str, Any], Path]]:
-    from aifred.lib import plugin_registry, vision_autostart, vision_prewarm, vision_routing, vision_watcher
+    from aifred.lib import plugin_registry, vision_prewarm, vision_routing
+    from aifred.plugins.tools.vigilantia import vision_autostart, vision_watcher
     from aifred.lib.api.app import api_app
     from aifred.lib.auth import sign_username
     from aifred.lib.auth import USERNAME_COOKIE_NAME
@@ -157,7 +158,7 @@ def test_the_background_switch_and_the_window_take_effect_at_once(world: tuple[T
 
 
 def test_the_schedule_supervisor_decides_through_the_same_place(world: tuple[TestClient, dict[str, Any], Path], monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.lib import vision_autostart
+    from aifred.plugins.tools.vigilantia import vision_autostart
 
     decided: list[str] = []
 

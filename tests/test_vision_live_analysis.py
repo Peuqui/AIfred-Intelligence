@@ -16,11 +16,12 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import frame_sources, ptz_control, vision_cameras, vision_event_bus, vision_live_analysis, vision_settings, vision_store
+from aifred.lib import frame_sources, ptz_control, vision_settings, vision_store
+from aifred.plugins.tools.vigilantia import vision_cameras, vision_event_bus, vision_live_analysis
 from aifred.lib.config import VISION_LIVE_ANALYSIS_MIN_FPS
 from aifred.lib.frame_sources.base import SourceInfo
 from aifred.lib.user_error import Missing, NotDone
-from aifred.lib.vision_live_analysis import LiveAnalysis
+from aifred.plugins.tools.vigilantia.vision_live_analysis import LiveAnalysis
 from aifred.lib.vision_watch_types import WatchConfig
 
 CAMERA = "cam/rtsp_garten"
@@ -56,7 +57,7 @@ class _Watcher:
 
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[_Watcher, Path]]:
-    from aifred.lib import vision_watcher
+    from aifred.plugins.tools.vigilantia import vision_watcher
 
     settings_file = tmp_path / "vision_settings.json"
     settings_file.write_text(json.dumps({"vigilantia_armed": True,
@@ -107,7 +108,7 @@ def test_ending_it_on_an_unarmed_camera_stops_the_watcher(world: tuple[_Watcher,
 
 
 def test_the_background_decisions_leave_a_live_analysis_alone(world: tuple[_Watcher, Path], monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.lib import vision_autostart
+    from aifred.plugins.tools.vigilantia import vision_autostart
 
     watcher, settings_file = world
     asyncio.run(vision_live_analysis.set_analysis(CAMERA, LiveAnalysis(vlm=True)))

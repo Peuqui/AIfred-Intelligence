@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from aifred.lib import vision_alerts, vision_autostart
+from aifred.plugins.tools.vigilantia import vision_alerts, vision_autostart
 
 def _at(hour: int, minute: int) -> datetime:
     return datetime(2026, 11, 18, hour, minute)

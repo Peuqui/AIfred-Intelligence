@@ -24,15 +24,15 @@ import sqlite3
 from datetime import datetime
 from typing import Any
 
-from .config import (
+from ....lib.config import (
     VIGILANTIA_PLUGIN,
     VISION_BACKGROUND_WATCH_FPS,
     VISION_MIN_EVENT_INTERVAL_RANGE,
     VISION_MOTION_MIN_AREA_RANGE,
     VISION_SCHEDULE_DEFAULT,
 )
-from .vision_settings import load_vision_settings
-from .vision_watch_types import EdgeAiConfig, WatchConfig
+from ....lib.vision_settings import load_vision_settings
+from ....lib.vision_watch_types import EdgeAiConfig, WatchConfig
 
 logger = logging.getLogger(__name__)
 
@@ -196,8 +196,8 @@ def profile_watch_overrides(
     * **ai_camera** — Kamera erkennt on-device: MOG2-Gating + YOLO aus,
       Edge-AI-Poll als Trigger.
     """
-    from .frame_sources.rtsp_source import find_camera_config
-    from .vision_profiles import camera_profile
+    from ....lib.frame_sources.rtsp_source import find_camera_config
+    from ....lib.vision_profiles import camera_profile
 
     cam_cfg = find_camera_config(source_id) if source_id else None
     profile = camera_profile(cam_cfg, source_settings)
@@ -217,7 +217,7 @@ def profile_watch_overrides(
 def eye_is_on(plugin_settings: dict[str, Any]) -> bool:
     """The eye watches only with the Vigilantia plugin on and the eye armed (``vigilantia_armed``): the one rule of
     every background watcher and of the supervisor."""
-    from .plugin_registry import is_plugin_enabled
+    from ....lib.plugin_registry import is_plugin_enabled
 
     return is_plugin_enabled(VIGILANTIA_PLUGIN) and bool(plugin_settings.get("vigilantia_armed", False))
 
@@ -225,7 +225,7 @@ def eye_is_on(plugin_settings: dict[str, Any]) -> bool:
 def _device_not_connected(record: dict[str, Any]) -> bool:
     """A USB camera that is not plugged in is not a registered source: nothing to start, no error
     (it registers when the device is found, see ``frame_sources.rescan``)."""
-    from . import frame_sources
+    from ....lib import frame_sources
 
     return record.get("kind") == "webcam" and frame_sources.get(record["source_id"]) is None
 
@@ -234,7 +234,7 @@ async def start_background_watcher(source_id: str) -> bool:
     """Startet einen einzelnen Hintergrund-Watcher (z.B. wenn der User
     den auto_start-Toggle live umschaltet). Returnt False, falls die
     Source nicht im Store ist."""
-    from .vision_store import VisionStore
+    from ....lib.vision_store import VisionStore
     from .vision_watcher import get_default_watcher
 
     store = VisionStore()
@@ -276,7 +276,7 @@ async def start_all_background_watchers() -> int:
     Alarmanlage, die zwar Sensoren hat aber nicht scharf geschaltet
     ist. Failure-Tolerant: scheitert einer, machen die anderen weiter.
     """
-    from .vision_store import VisionStore
+    from ....lib.vision_store import VisionStore
 
     try:
         store = VisionStore()
@@ -321,7 +321,7 @@ async def start_all_background_watchers() -> int:
 async def _start_newly_plugged_cameras(records: list[dict[str, Any]]) -> None:
     """Eine USB-Kamera mit ``auto_start``, die beim Boot fehlte und jetzt angesteckt ist: anmelden
     (nur dieses Gerät, siehe ``connect_device``) und ihren Watcher starten."""
-    from .frame_sources.v4l2_source import connect_device
+    from ....lib.frame_sources.v4l2_source import connect_device
 
     for record in records:
         source_id = record.get("source_id") or ""
@@ -336,8 +336,8 @@ async def apply_background_watch(source_id: str) -> None:
     """Start or stop the camera's background watcher as its settings say right now: the eye armed (and the
     vision not off), the camera's background switch on, inside its schedule. The schedule supervisor, the
     settings page and the end of a live analysis decide through here; a camera in a live analysis is left alone."""
+    from ....lib.vision_store import VisionStore
     from .vision_live_analysis import is_live
-    from .vision_store import VisionStore
     from .vision_watcher import get_default_watcher
 
     if is_live(source_id):
@@ -365,7 +365,7 @@ async def schedule_supervisor() -> None:
     Zeitplan bleiben unangetastet (die regelt der armed-Master). Meldet zudem
     nachträglich angesteckte USB-Kameras an und startet sie. Läuft ab
     Service-Boot, failure-tolerant."""
-    from .vision_store import VisionStore
+    from ....lib.vision_store import VisionStore
 
     while True:
         try:
@@ -390,8 +390,8 @@ async def stop_all_background_watchers() -> int:
     Sources mit ``auto_start=True``. Eine laufende Live-Analyse bleibt
     (``vision_live_analysis``); endet sie, entscheidet
     ``apply_background_watch``."""
+    from ....lib.vision_store import VisionStore
     from .vision_live_analysis import is_live
-    from .vision_store import VisionStore
     from .vision_watcher import get_default_watcher
 
     try:

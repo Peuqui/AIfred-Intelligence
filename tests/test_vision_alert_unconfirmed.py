@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-import aifred.lib.vision_alerts as va
+import aifred.plugins.tools.vigilantia.vision_alerts as va
 
 
 @pytest.fixture

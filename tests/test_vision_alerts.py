@@ -9,7 +9,7 @@ import sqlite3
 import pytest
 from datetime import datetime
 
-import aifred.lib.vision_alerts as va
+import aifred.plugins.tools.vigilantia.vision_alerts as va
 from aifred.lib.alert_bus import AlertEvent
 
 _TS = datetime(2026, 6, 3, 14, 5, 0)
@@ -114,7 +114,7 @@ def test_a_face_alert_without_burst_keeps_its_still_image_and_description(monkey
     import numpy as np
 
     from aifred.lib.frame import Frame
-    from aifred.lib.vision_faces import FacePipeline
+    from aifred.plugins.tools.vigilantia.vision_faces import FacePipeline
 
     disp = _dispatcher_with_urls(monkeypatch)
 

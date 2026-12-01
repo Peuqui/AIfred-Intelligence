@@ -85,7 +85,7 @@ from ....lib.vision_utils import (
     save_image_to_file,
 )
 from ....lib.vision_watch_types import WatchConfig
-from ....lib.vision_watcher import VisionWatcher, get_default_watcher
+from .vision_watcher import VisionWatcher, get_default_watcher
 from .api import PLUGIN_API
 from .bubble import tool_bubble
 
@@ -251,7 +251,7 @@ class VigilantiaPlugin:
         """The supervisor of the cameras' schedules, while the plugin is on; the daily garbage collection, which deletes
         the pictures and events past their retention, with the plugin off too (a privacy part; its describing step
         checks the switch itself, lib/vision_cleanup.py)."""
-        from ....lib.vision_autostart import schedule_supervisor
+        from .vision_autostart import schedule_supervisor
         from .vision_cleanup import vision_gc_task
 
         return {
@@ -261,7 +261,7 @@ class VigilantiaPlugin:
 
     async def on_switched_off(self) -> None:
         """Switching Vigilantia off disarms the eye first: no watcher may keep watching."""
-        from ....lib.vigilantia import set_armed
+        from .eye import set_armed
 
         await set_armed(False)
 
@@ -269,7 +269,7 @@ class VigilantiaPlugin:
         """The server starts: the background watchers of the cameras with auto_start, before the first request. Runs
         with the plugin off too and then starts nothing (start_all_background_watchers checks the plugin and the
         armed eye itself)."""
-        from ....lib.vision_autostart import start_all_background_watchers
+        from .vision_autostart import start_all_background_watchers
 
         await start_all_background_watchers()
 
@@ -685,7 +685,7 @@ class VigilantiaPlugin:
             # Camera-profile constraints (SSoT with autostart): an ai_camera
             # detects on-device — MOG2 gating/YOLO off, edge-AI poll triggers.
             # Without this the tool path silently bypassed the profile logic.
-            from ....lib.vision_autostart import profile_watch_overrides
+            from .vision_autostart import profile_watch_overrides
             profile_overrides = profile_watch_overrides(
                 source_id, cam_settings, load_vision_settings()
             )

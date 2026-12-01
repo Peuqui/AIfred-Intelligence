@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-import aifred.lib.vision_autostart as autostart
+import aifred.plugins.tools.vigilantia.vision_autostart as autostart
 from aifred.lib import frame_sources
 from aifred.lib.frame_sources import v4l2_source
 

@@ -282,7 +282,7 @@ class TestSinkMedia:
 
     def test_the_first_burst_report_reaches_telegram_without_album_or_image(self, monkeypatch):
         import aifred.lib.alert_bus as ab
-        import aifred.lib.vision_alerts as va
+        import aifred.plugins.tools.vigilantia.vision_alerts as va
 
         captured: list[AlertEvent] = []
 

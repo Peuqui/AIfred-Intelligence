@@ -251,7 +251,7 @@ async def vision_events_endpoint(source_id: str) -> Any:
 
     from starlette.responses import StreamingResponse
 
-    from .....lib.vision_event_bus import subscribe
+    from ..vision_event_bus import subscribe
 
     async def _gen() -> Any:
         # Initial comment-line so the EventSource sees a successful
@@ -625,7 +625,7 @@ async def save_zone_mask(payload: ZoneMaskPayload) -> SystemActionResponse:
     # Live in den laufenden Watcher übernehmen — greift sofort, kein
     # Re-Arm/Neustart der Quelle nötig. No-op wenn die Quelle nicht läuft.
     try:
-        from .....lib.vision_watcher import get_default_watcher
+        from ..vision_watcher import get_default_watcher
         get_default_watcher().reload_zone_mask(payload.source_id)
     except (ValueError, sqlite3.Error) as e:  # saved; the watch takes it on its next start
         log_message(f"⚠️ zone mask live-reload failed: {e}")

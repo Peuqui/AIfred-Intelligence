@@ -14,8 +14,8 @@ import logging
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from .atomic_write import write_text_atomic
-from .config import (
+from ....lib.atomic_write import write_text_atomic
+from ....lib.config import (
     VIGILANTIA_PREVIEW_FILE,
     VISION_ALERT_TYPES,
     VISION_MIN_EVENT_INTERVAL_RANGE,
@@ -28,7 +28,7 @@ from .config import (
     VISION_QUIET_HOURS_DEFAULT,
     VISION_SCHEDULE_DEFAULT,
 )
-from .user_error import Invalid, Missing
+from ....lib.user_error import Invalid, Missing
 
 logger = logging.getLogger(__name__)
 
@@ -70,11 +70,11 @@ class Camera:
 def cameras() -> list[Camera]:
     """Every registered source, with its stored settings (one store query). A source whose ``info()``
     fails is left out and logged: one broken camera must not empty the list."""
-    from .frame_sources import list_all
-    from .frame_sources.rtsp_source import find_camera_config
-    from .ptz_control import get_controller
-    from .vision_profiles import camera_profile
-    from .vision_store import VisionStore
+    from ....lib.frame_sources import list_all
+    from ....lib.frame_sources.rtsp_source import find_camera_config
+    from ....lib.ptz_control import get_controller
+    from ....lib.vision_profiles import camera_profile
+    from ....lib.vision_store import VisionStore
 
     stored = {str(record["source_id"]): record for record in VisionStore().list_sources()}
     found: list[Camera] = []
@@ -128,7 +128,7 @@ def camera(source_id: str) -> Camera | None:
 def resolutions(source_id: str) -> list[tuple[str, str]]:
     """The modes the camera offers, as (value, name): the driver's default first, then what the driver
     honoured in the probe. Only the default for a camera that is away or cannot be probed."""
-    from .frame_sources import get
+    from ....lib.frame_sources import get
 
     source = get(source_id)
     if source is None:
@@ -154,9 +154,9 @@ def change_camera(source_id: str, **change: Any) -> bool:
     ranges; a running watch takes the threshold at once). Refuses an unknown field or a value it cannot take
     (Invalid), nothing is written then. Returns whether the change concerns the background watcher
     (``vision_autostart.apply_background_watch`` decides then)."""
-    from .frame_sources import get
+    from ....lib.frame_sources import get
+    from ....lib.vision_store import VisionStore
     from .vision_autostart import clock_minutes
-    from .vision_store import VisionStore
 
     source = get(source_id)
     if source is None:

@@ -15,8 +15,8 @@ import pytest
 from _vision_fakes import noise_jpeg
 
 from aifred.lib import alert_bus, vision_store
-import aifred.lib.vision_alerts as va
-import aifred.lib.vision_burst_media as vbm
+import aifred.plugins.tools.vigilantia.vision_alerts as va
+import aifred.plugins.tools.vigilantia.vision_burst_media as vbm
 import aifred.lib.vision_film as vf
 from aifred.lib.config import DATA_DIR, VISION_ALERT_ANALYZED_BY
 from aifred.lib.vision_routing import NoVisionModelError

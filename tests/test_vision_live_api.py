@@ -12,7 +12,8 @@ from starlette.testclient import TestClient
 
 # vision_photo is imported here, not in the test: its first import binds frame_sources.get (vision_capture) for good, and
 # inside a test that is the fixture's stand-in, which the tests of the Vigilantia plugin would then find in their way.
-from aifred.lib import frame_sources, ptz_control, vision_cameras, vision_store
+from aifred.lib import frame_sources, ptz_control, vision_store
+from aifred.plugins.tools.vigilantia import vision_cameras
 from aifred.plugins.tools.vigilantia import vision_photo
 from aifred.lib.frame_sources.base import SourceInfo
 from aifred.lib.user_error import Invalid
@@ -135,7 +136,7 @@ def test_the_trigger_threshold_is_a_camera_setting_a_running_watch_takes_at_once
 ) -> None:
     from types import SimpleNamespace
 
-    from aifred.lib import vision_watcher
+    from aifred.plugins.tools.vigilantia import vision_watcher
     from aifred.lib.config import VISION_MOTION_MIN_AREA_RANGE
 
     reloaded: list[tuple[str, float]] = []

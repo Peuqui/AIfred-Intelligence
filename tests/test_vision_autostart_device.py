@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-import aifred.lib.vision_autostart as autostart
+import aifred.plugins.tools.vigilantia.vision_autostart as autostart
 from aifred.lib import frame_sources
 
 
@@ -35,7 +35,7 @@ def setup(monkeypatch: pytest.MonkeyPatch):
             return records
 
     monkeypatch.setattr("aifred.lib.vision_store.VisionStore", FakeStore)
-    monkeypatch.setattr("aifred.lib.vision_watcher.get_default_watcher", lambda: watcher)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.vision_watcher.get_default_watcher", lambda: watcher)
     monkeypatch.setattr(autostart, "load_vision_settings", lambda: {"vigilantia_armed": True})
     monkeypatch.setattr(autostart, "_build_background_config", lambda record, plugin: None)
     monkeypatch.setattr(frame_sources, "get", lambda source_id: None)  # no device registered

@@ -47,8 +47,8 @@ def _row() -> VigilantiaRow:
     from .....lib.formatting import format_number
     from .....lib.i18n import t
     from .....lib.prompt_loader import get_language
-    from .....lib.vigilantia import vigilantia
     from .....lib.vision_prewarm import get_active_vlm_model
+    from ..eye import vigilantia
 
     lang = get_language()
     current = vigilantia()
@@ -70,7 +70,7 @@ async def vision_settings() -> VigilantiaRow:
 @router.patch("/vigilantia/settings", response_model=VigilantiaRow, tags=["Vigilantia"])
 async def vision_settings_change(change: VigilantiaChange) -> VigilantiaRow:
     """Change some of the general settings (face and person detection)."""
-    from .....lib.vigilantia import change as change_settings
+    from ..eye import change as change_settings
 
     changes = change.model_dump(exclude_none=True)
     await change_settings(**changes)
@@ -82,7 +82,7 @@ async def vision_settings_change(change: VigilantiaChange) -> VigilantiaRow:
 async def vision_armed(change: ArmedChange) -> VigilantiaRow:
     """Arm or disarm the eye: every camera with its background switch on starts (inside its schedule) or stops.
     409 when the Vigilantia plugin is off."""
-    from .....lib.vigilantia import set_armed
+    from ..eye import set_armed
 
     changed = await set_armed(change.armed)
     log_message(f"👁️ Eye {'armed' if change.armed else 'disarmed'}: {changed} watcher(s)")
@@ -92,7 +92,7 @@ async def vision_armed(change: ArmedChange) -> VigilantiaRow:
 @router.get("/vigilantia/model", response_model=ModelState, tags=["Vigilantia"])
 async def vision_model() -> ModelState:
     """Whether the image model is loaded, as its backend reports it."""
-    from .....lib.vigilantia import model_loaded
+    from ..eye import model_loaded
 
     return ModelState(loaded=await model_loaded())
 
@@ -101,7 +101,7 @@ async def vision_model() -> ModelState:
 async def vision_model_load(state: ModelState) -> ModelState:
     """Load the image model (also in on-demand mode) or unload it; answers with what the backend reports then.
     409 without a model chosen."""
-    from .....lib.vigilantia import load_model
+    from ..eye import load_model
 
     loaded = await load_model(state.loaded)
     log_message(f"👁️ Image model {'loaded' if loaded else 'not loaded'} (asked: {'load' if state.loaded else 'unload'})")
@@ -135,7 +135,7 @@ def _rules() -> AlertRules:
     from .....lib.plugin_base import plugin_display_name
     from .....lib.plugin_registry import on_channels
     from .....lib.prompt_loader import get_language
-    from .....lib.vision_alerts import vision_rules
+    from ..vision_alerts import vision_rules
 
     lang = get_language()
     return AlertRules(
@@ -154,7 +154,7 @@ async def vision_alert_rules() -> AlertRules:
 async def vision_alert_rule_change(category: str, change: AlertRuleChange) -> AlertRules:
     """A channel of a category on or off (``sink`` with ``sink_on``), or its description by the image model; the
     alert dispatcher reads the rules again at once. 422 for an unknown category or channel."""
-    from .....lib.vision_alerts import change_vision_rule
+    from ..vision_alerts import change_vision_rule
 
     if (change.sink is None) != (change.sink_on is None):
         raise Invalid("sink_needs_switch")

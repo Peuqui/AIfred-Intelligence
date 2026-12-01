@@ -20,17 +20,17 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .config import (
+from ....lib.config import (
     VIGILANTIA_PLUGIN,
     VISION_ALERT_ANALYZED_BY,
     VISION_QUIET_HOURS_DEFAULT,
 )
-from .envelope import Attachment
-from .i18n import t
-from .user_error import Invalid
+from ....lib.envelope import Attachment
+from ....lib.i18n import t
+from ....lib.user_error import Invalid
+from ....lib.vision_settings import load_vision_settings
 from .vision_autostart import in_clock_window
 from .vision_burst_media import BurstMedia, finish_burst_media
-from .vision_settings import load_vision_settings
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ def _source_alias(source_id: str, store: Any) -> str:
     """Anzeigename der Kamera für den Alert. Geht über die SSoT
     :meth:`VisionStore.source_label` (Alias > display_name > source_id) —
     derselbe Name wie in den Event-Panels und im Zonen-Editor."""
-    from .vision_store import VisionStore
+    from ....lib.vision_store import VisionStore
     rec = store.get_source(source_id) if store else None
     if rec:
         return VisionStore.source_label(rec)
@@ -201,7 +201,10 @@ async def _describe_happening(
     log at once AND the nightly bulk-describe skips these events (no second VLM run for the same happening). The
     cluster comes from the metadata, NOT from the dedup_key: burst reports append a running index there (several
     wanted alerts per happening), so the key would match no cluster and the description was lost."""
-    from .vision_event_analysis import analyze_frames_with_vlm, describe_cluster_by_id
+    from ....lib.vision_event_analysis import (
+        analyze_frames_with_vlm,
+        describe_cluster_by_id,
+    )
 
     identities = [str(n).strip() for n in metadata.get("identity_names") or [] if str(n).strip()]
     headcount = int(metadata.get("person_count") or 0)
@@ -211,8 +214,8 @@ async def _describe_happening(
     else:
         if not subject or not Path(subject).exists():
             return None
-        from .camera_prompts import get_vision_event_single_prompt
-        from .frame import Frame
+        from ....lib.camera_prompts import get_vision_event_single_prompt
+        from ....lib.frame import Frame
 
         frames = [Frame(source_id=source_id, timestamp=timestamp, image_bytes=Path(subject).read_bytes())]
         if context and Path(context).exists():
@@ -227,7 +230,7 @@ async def _describe_happening(
         )
     if description and cluster_id:
         try:
-            from .vision_store import VisionStore
+            from ....lib.vision_store import VisionStore
 
             n = VisionStore().apply_cluster_description(cluster_id, description, VISION_ALERT_ANALYZED_BY)
             if n:
@@ -244,7 +247,7 @@ async def _ready(description: str) -> str:
 
 def _attachment(path: str) -> Attachment:
     """A file of an alert with its label: a burst film by its lens ("Weitwinkel"/"Zoom"), any other by its name."""
-    from .vision_film import film_label
+    from ....lib.vision_film import film_label
 
     return Attachment(path, film_label(path))
 
@@ -278,8 +281,8 @@ async def _emit(
     carries the wide + zoom views plus one crop per person seen, as URLs for the browser session.
     """
     try:
-        from .alert_bus import AlertEvent, Describe, get_default_dispatcher
-        from .vision_utils import get_image_url
+        from ....lib.alert_bus import AlertEvent, Describe, get_default_dispatcher
+        from ....lib.vision_utils import get_image_url
 
         primary = zoom_frame_path or frame_path
         # Wide-Kontext fürs VLM nur, wenn die Subjekt-Ansicht der Zoom ist —
@@ -775,7 +778,7 @@ VISION_RULE_CATEGORIES = ("person", "vehicle", "animal", "face_known", "face_uns
 
 def vision_rules() -> dict[str, dict[str, Any]]:
     """Per category ``{"sinks": [...], "vlm": bool}`` (a category without a rule: no channel, no description)."""
-    from .alert_bus import rule_entries
+    from ....lib.alert_bus import rule_entries
 
     by_category = {str(rule.get("category")): rule for rule in rule_entries()
                    if isinstance(rule, dict) and rule.get("producer") == VIGILANTIA_PLUGIN}
@@ -790,8 +793,8 @@ def change_vision_rule(category: str, *, sink: str | None = None, sink_on: bool 
     """Switch a channel of a category on or off, or its description by the image model; the rule is made when the
     category has none. The dispatcher reads the rules again at once. Refuses a category the vision does not have
     and a channel no plugin offers (Invalid)."""
-    from .alert_bus import rule_entries, save_rule_entries
-    from .plugin_registry import all_channels
+    from ....lib.alert_bus import rule_entries, save_rule_entries
+    from ....lib.plugin_registry import all_channels
 
     if category not in VISION_RULE_CATEGORIES:
         raise Invalid("unknown_alert_category", category=category)

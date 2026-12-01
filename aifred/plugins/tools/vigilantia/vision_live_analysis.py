@@ -12,10 +12,10 @@ import dataclasses
 import logging
 from dataclasses import dataclass
 
-from .config import VISION_LIVE_ANALYSIS_MIN_FPS
-from .user_error import Missing, NotDone
+from ....lib.config import VISION_LIVE_ANALYSIS_MIN_FPS
+from ....lib.user_error import Missing, NotDone
+from ....lib.vision_watch_types import WatchConfig
 from .vision_event_bus import expect_viewer
-from .vision_watch_types import WatchConfig
 
 logger = logging.getLogger(__name__)
 
@@ -44,11 +44,11 @@ def is_live(source_id: str) -> bool:
 def live_config(source_id: str, wanted: LiveAnalysis) -> WatchConfig:
     """The watcher's config for the analysis: the live view's pace (frames, cooldown, face events), the eye's face
     and person settings, the camera's trigger threshold and its profile (an ai_camera detects on its own)."""
-    from .vigilantia import vigilantia
+    from ....lib.vision_settings import load_vision_settings
+    from ....lib.vision_store import VisionStore
+    from .eye import vigilantia
     from .vision_autostart import motion_threshold, profile_watch_overrides
     from .vision_cameras import preview_settings
-    from .vision_settings import load_vision_settings
-    from .vision_store import VisionStore
 
     preview = preview_settings()
     eye = vigilantia()
@@ -70,7 +70,7 @@ def live_config(source_id: str, wanted: LiveAnalysis) -> WatchConfig:
 async def set_analysis(source_id: str, wanted: LiveAnalysis) -> LiveAnalysis:
     """Start, change or end the live analysis of a camera; returns what runs now. ``Missing`` for no such camera,
     ``NotDone`` when the watcher does not start (the camera is back in its background state then)."""
-    from . import frame_sources
+    from ....lib import frame_sources
     from .vision_autostart import apply_background_watch
     from .vision_watcher import get_default_watcher
 

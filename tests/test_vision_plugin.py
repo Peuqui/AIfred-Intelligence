@@ -31,7 +31,7 @@ from aifred.lib.image_model import ImageModel, parse
 from aifred.lib.plugin_base import PluginContext
 from aifred.lib.vision_filters.face_detect import FaceDetection
 from aifred.lib.vision_store import VisionStore
-from aifred.lib.vision_watcher import VisionWatcher
+from aifred.plugins.tools.vigilantia.vision_watcher import VisionWatcher
 from camera_folders import serve_camera_folders_from
 
 
@@ -652,7 +652,7 @@ class TestPluginMeta:
 class TestStartup:
     def test_the_start_starts_the_background_watchers(self, monkeypatch):
         """The server's start (``on_startup``, until 5c-2a called by name from server_startup)."""
-        from aifred.lib import vision_autostart
+        from aifred.plugins.tools.vigilantia import vision_autostart
 
         calls: list[str] = []
 

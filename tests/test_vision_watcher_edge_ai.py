@@ -35,7 +35,7 @@ from aifred.lib.vision_filters.face_recognize import FaceRecognizer
 from aifred.lib.vision_filters.person_detect import PersonDetection
 from aifred.lib.vision_store import VisionStore
 from aifred.lib.vision_watch_types import EdgeAiConfig, WatchConfig
-from aifred.lib.vision_watcher import VisionWatcher
+from aifred.plugins.tools.vigilantia.vision_watcher import VisionWatcher
 
 POLL_SEC = 0.02
 
@@ -59,7 +59,7 @@ def _stub_alerts(monkeypatch) -> dict[str, list[dict[str, Any]]]:
     """Alarme neutralisieren (sie erreichen sonst Dispatcher/Telegram) und
     die Objekt-/Personen-Alarme mitschreiben. Auch ``BurstReport.send`` wird
     ersetzt: er würde per VLM beschreiben und melden."""
-    import aifred.lib.vision_alerts as va
+    import aifred.plugins.tools.vigilantia.vision_alerts as va
 
     calls: dict[str, list[dict[str, Any]]] = {"object": [], "person": []}
 
@@ -618,7 +618,7 @@ class TestFrozenStream:
         self, store, frames_dir, ai_client, caplog,
     ):
         src = "cam/edge-frozen"
-        caplog.set_level(logging.WARNING, logger="aifred.lib.vision_watcher")
+        caplog.set_level(logging.WARNING, logger="aifred.plugins.tools.vigilantia.vision_watcher")
         # Endliche Quelle: nach 4 Frames steht der Strom (latest bleibt stehen).
         frozen = FakeSource(src, [blank_jpeg()] * 4, delay_sec=0.01)
 

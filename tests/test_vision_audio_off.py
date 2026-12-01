@@ -11,7 +11,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import plugin_registry, vision_autostart, vision_settings
+from aifred.lib import plugin_registry, vision_settings
+from aifred.plugins.tools.vigilantia import vision_autostart
 from aifred.plugins.tools.vigilantia import vision_cleanup
 from aifred.plugins.tools.audio_player import sinks
 
@@ -42,7 +43,7 @@ def test_no_watcher_starts_while_vision_is_off_however_armed(plugin_on: dict[str
             return [{"source_id": "cam/rtsp", "kind": "rtsp", "auto_start": True, "settings": {}}]
 
     monkeypatch.setattr("aifred.lib.vision_store.VisionStore", Store)
-    monkeypatch.setattr("aifred.lib.vision_watcher.get_default_watcher", lambda: watcher)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.vision_watcher.get_default_watcher", lambda: watcher)
     monkeypatch.setattr(vision_autostart, "load_vision_settings", lambda: {"vigilantia_armed": True})
     monkeypatch.setattr(vision_autostart, "_build_background_config", lambda record, plugin: None)
 
@@ -76,7 +77,7 @@ def test_the_supervisor_does_nothing_while_vision_is_off(plugin_on: dict[str, bo
 
 
 def test_vision_names_its_supervisor_and_disarms_when_switched_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.lib import vigilantia
+    from aifred.plugins.tools.vigilantia import eye as vigilantia
     from aifred.plugins.tools.vigilantia import plugin
 
     parts = plugin.background_parts()

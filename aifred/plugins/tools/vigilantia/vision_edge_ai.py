@@ -15,27 +15,27 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import vision_alerts
-from .config import (
+from ....lib.config import (
     EDGE_AI_CONFIRM,
     EDGE_AI_REACT,
     VISION_SAME_SCENE_MAX_HAMMING,
 )
-from .i18n import t
+from ....lib.i18n import t
+from ....lib.vision_detect import DetectionService
+from ....lib.vision_edge_source import EdgeAiEventSource
+from ....lib.vision_frames import LiveFrames
+from ....lib.vision_output import OutputChain
+from ....lib.vision_phash import hamming_distance, phash_bytes
+from ....lib.vision_snap import snap_pair
+from ....lib.vision_store import VisionStore
+from ....lib.vision_watch_types import WatchConfig
+from . import vision_alerts
 from .vision_burst import BurstRunner
-from .vision_detect import DetectionService
-from .vision_edge_source import EdgeAiEventSource
 from .vision_faces import FacePipeline
-from .vision_frames import LiveFrames
-from .vision_output import OutputChain
-from .vision_phash import hamming_distance, phash_bytes
 from .vision_recorder import EventRecorder
-from .vision_snap import snap_pair
-from .vision_store import VisionStore
-from .vision_watch_types import WatchConfig
 
 if TYPE_CHECKING:
-    from .frame import Frame
+    from ....lib.frame import Frame
 
 logger = logging.getLogger(__name__)
 

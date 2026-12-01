@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.vision_recorder.EventRecorder gegen einen echten VisionStore."""
+"""Tests für aifred.plugins.tools.vigilantia.vision_recorder.EventRecorder gegen einen echten VisionStore."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from aifred.lib.vision_filters.person_detect import PersonDetection
-from aifred.lib.vision_recorder import EventRecorder, face_event_type
+from aifred.plugins.tools.vigilantia.vision_recorder import EventRecorder, face_event_type
 from aifred.lib.vision_store import VisionStore
 from aifred.lib.vision_watch_types import WatchStatus
 

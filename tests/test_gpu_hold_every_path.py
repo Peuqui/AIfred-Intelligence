@@ -31,13 +31,13 @@ from aifred.lib import (
     process_utils,
     remote_describers,
     vision_analyzer,
-    vision_burst_media,
     vision_event_analysis,
     vision_prewarm,
     vision_routing,
     vision_utils,
     vision_vram_check,
 )
+from aifred.plugins.tools.vigilantia import vision_burst_media
 from aifred.lib.calibration import llamaswap_io, service
 from aifred.lib.calibration.service import CalibrationRequest, CalibrationRun
 from aifred.lib.frame import Frame

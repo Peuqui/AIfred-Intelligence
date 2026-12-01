@@ -137,8 +137,8 @@ def _live() -> LiveView:
     )
     from .....lib.i18n import t
     from .....lib.prompt_loader import get_language
-    from .....lib.vision_cameras import cameras, preview_settings, visible_cameras
-    from .....lib.vision_live_analysis import analysis
+    from ..vision_cameras import cameras, preview_settings, visible_cameras
+    from ..vision_live_analysis import analysis
 
     lang = get_language()
     found = cameras()
@@ -169,7 +169,7 @@ async def vision_live_analysis(source_id: str, wanted: LiveAnalysisRow) -> LiveA
     """Start, change or end a camera's live analysis (both off: back to its background watch). It lasts while a
     page follows ``GET /vigilantia/events/{id}`` (5 s after the last one leaves it ends); 404 for no such camera, 500
     when the watcher does not start."""
-    from .....lib.vision_live_analysis import LiveAnalysis, set_analysis
+    from ..vision_live_analysis import LiveAnalysis, set_analysis
 
     running = await set_analysis(source_id, LiveAnalysis(vlm=wanted.vlm, faces=wanted.faces))
     log_message(f"👁️ Live analysis {source_id}: image model {'on' if running.vlm else 'off'}, faces {'on' if running.faces else 'off'}")
@@ -180,8 +180,8 @@ async def vision_live_analysis(source_id: str, wanted: LiveAnalysisRow) -> LiveA
 async def vision_live_change(change: PreviewChange) -> LiveView:
     """Frame rate, layout, rhythm of the analysis or the cameras shown; 422 for a value outside its range. A running
     live analysis takes a new pace at once."""
-    from .....lib.vision_cameras import save_preview_settings
-    from .....lib.vision_live_analysis import renew_all
+    from ..vision_cameras import save_preview_settings
+    from ..vision_live_analysis import renew_all
 
     changes = change.model_dump(exclude_none=True)
     await asyncio.to_thread(save_preview_settings, **changes)
@@ -204,7 +204,7 @@ async def vision_camera_resolutions(source_id: str) -> list[ChoiceOption]:
     """The modes the camera offers (a probe of the device): its driver's default first."""
     from .....lib.i18n import t
     from .....lib.prompt_loader import get_language
-    from .....lib.vision_cameras import resolutions
+    from ..vision_cameras import resolutions
 
     offered = await asyncio.to_thread(resolutions, source_id)
     lang = get_language()
@@ -216,8 +216,8 @@ async def vision_camera_change(source_id: str, change: CameraChange) -> CameraRo
     """What the user sets for a camera: name, resolution, briefing, background switch, alerts, quiet hours, active
     window, event interval; 422 for a value the camera cannot take. A change of the background switch or the
     window takes effect at once (the background watcher starts or stops as the eye and the window say)."""
-    from .....lib.vision_autostart import apply_background_watch
-    from .....lib.vision_cameras import camera, change_camera
+    from ..vision_autostart import apply_background_watch
+    from ..vision_cameras import camera, change_camera
 
     watch = await asyncio.to_thread(lambda: change_camera(source_id, **change.model_dump(exclude_none=True)))
     if watch:

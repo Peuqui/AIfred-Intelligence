@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.vision_watcher — Watch-Mode-Runner.
+"""Tests für aifred.plugins.tools.vigilantia.vision_watcher — Watch-Mode-Runner.
 
 Tests laufen ohne Hardware (V4L2) und ohne InsightFace. Eine FakeSource
 liefert kontrollierte Frames, FaceDetector/Recognizer werden gemockt.
@@ -26,7 +26,7 @@ from aifred.lib.vision_filters.face_recognize import FaceRecognizer
 from aifred.lib.vision_filters.person_detect import PersonDetection, PersonDetector
 from aifred.lib.vision_store import VisionStore
 from aifred.lib.vision_watch_types import WatchConfig
-from aifred.lib.vision_watcher import VisionWatcher
+from aifred.plugins.tools.vigilantia.vision_watcher import VisionWatcher
 
 
 def run(coro):
@@ -158,7 +158,7 @@ def _no_real_alerts(monkeypatch):
     (dispatcher → record_autonomous_turn writes data/sessions/,
     announce_to_channel sends a real Telegram). These tests cover the watcher,
     not alerts (those have their own isolated test) — so stub it out."""
-    import aifred.lib.vision_alerts as va
+    import aifred.plugins.tools.vigilantia.vision_alerts as va
 
     async def _noop(*_args, **_kwargs):
         return None

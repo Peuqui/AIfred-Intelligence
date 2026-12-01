@@ -12,9 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .config import VIGILANTIA_PLUGIN
-from .user_error import Conflict
-from .vision_settings import load_vision_settings, update_vision_settings
+from ....lib.config import VIGILANTIA_PLUGIN
+from ....lib.user_error import Conflict
+from ....lib.vision_settings import load_vision_settings, update_vision_settings
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ class Vigilantia:
 
 def vigilantia() -> Vigilantia:
     """The stored settings."""
-    from .plugin_registry import is_plugin_enabled
+    from ....lib.plugin_registry import is_plugin_enabled
 
     settings = load_vision_settings()
     faces = settings.get("face_recognition") or {}
@@ -83,7 +83,7 @@ async def change(
 
 
 async def model_loaded() -> bool:
-    from .vision_prewarm import get_active_vlm_model, is_vlm_loaded
+    from ....lib.vision_prewarm import get_active_vlm_model, is_vlm_loaded
 
     model = get_active_vlm_model()
     return model is not None and await is_vlm_loaded(model)
@@ -92,8 +92,12 @@ async def model_loaded() -> bool:
 async def load_model(load: bool) -> bool:
     """Load the image model (also in on-demand mode, with the keep-alive of the core's setting ``image_model``) or
     unload it; returns whether it is loaded afterwards, as the backend reports it, never as the call answered."""
-    from .image_model import image_model
-    from .vision_prewarm import get_active_vlm_model, prewarm_vlm, unload_vlm_model
+    from ....lib.image_model import image_model
+    from ....lib.vision_prewarm import (
+        get_active_vlm_model,
+        prewarm_vlm,
+        unload_vlm_model,
+    )
 
     model = get_active_vlm_model()
     if not model:

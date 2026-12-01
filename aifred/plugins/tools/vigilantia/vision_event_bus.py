@@ -53,7 +53,7 @@ async def _teardown_after_grace(source_id: str) -> None:
         return
     if _subscribers.get(source_id):
         return  # a viewer came back during the grace window
-    from .logging_utils import log_message
+    from ....lib.logging_utils import log_message
     log_message(f"🛑 vision_event_bus idle teardown source={source_id}")
     try:
         from .vision_live_analysis import end_analysis
@@ -78,7 +78,7 @@ def publish_vlm_event(source_id: str, event: dict[str, Any]) -> None:
     if a subscriber's queue is full we drop the oldest message rather
     than wait. Safe to call from any async context."""
     queues = _subscribers.get(source_id, [])
-    from .logging_utils import log_message
+    from ....lib.logging_utils import log_message
     log_message(
         f"🔔 publish_vlm_event source={source_id} subscribers={len(queues)} "
         f"desc_len={len(event.get('description', ''))}"
@@ -109,7 +109,7 @@ async def subscribe(source_id: str) -> AsyncIterator[dict[str, Any]]:
     pending = _pending_teardown.pop(source_id, None)
     if pending is not None:
         pending.cancel()
-    from .logging_utils import log_message
+    from ....lib.logging_utils import log_message
     log_message(
         f"🔗 vision_event_bus subscribe source={source_id} "
         f"total_subscribers={len(_subscribers[source_id])}"

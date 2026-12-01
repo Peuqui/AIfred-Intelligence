@@ -34,7 +34,7 @@ def _stored_embedding(store: Any, event_id: int) -> np.ndarray:
 def _shared_recognizer() -> Any:
     """Recognizer über den Watcher beziehen (SSOT: Schwellen aus den
     Plugin-Settings + geteilter Embedding-Cache mit Epoch-Reload)."""
-    from ....lib.vision_watcher import get_default_watcher
+    from .vision_watcher import get_default_watcher
     return get_default_watcher().detection.face_recognizer
 
 
