@@ -101,18 +101,13 @@ def plugin_areas() -> dict[str, tuple[str, FileArea]]:
         RuntimeError: a name two plugins bring, or one the core has (an area of its own or a prefix of its own): it
         would be chance which one a page opens.
     """
-    from .plugin_registry import tool_plugins_on_or_off
+    from .plugin_registry import reported_by_tool_plugins
 
-    found: dict[str, tuple[str, FileArea]] = {}
-    for plugin in tool_plugins_on_or_off():
-        areas: dict[str, FileArea] = getattr(plugin, "file_areas", None) or {}
-        for name, area in areas.items():
-            if name in AREAS or name.startswith((SANDBOX_PREFIX, SOURCE_PREFIX)):
-                raise RuntimeError(f"plugin '{plugin.name}' brings the file area '{name}', a name of the core's")
-            if name in found:
-                raise RuntimeError(f"file area '{name}' is brought by both plugins '{found[name][0]}' and '{plugin.name}'")
-            found[name] = (plugin.name, area)
-    return found
+    def of_the_core(name: str) -> bool:
+        return name in AREAS or name.startswith((SANDBOX_PREFIX, SOURCE_PREFIX))
+
+    reported = reported_by_tool_plugins("file_areas", "file area", lambda entry: (entry[0],), taken_by_core=of_the_core)
+    return {name: (owner, area) for owner, (name, area) in reported}
 
 
 def _document_source(key: str) -> FileArea:

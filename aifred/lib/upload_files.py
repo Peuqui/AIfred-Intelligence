@@ -62,21 +62,14 @@ def plugin_upload_folders() -> list[UploadFolder]:
         RuntimeError: a URL path or route name two plugins bring, or one of the core's: which folder a URL opens must
         not be chance.
     """
-    from .plugin_registry import tool_plugins_on_or_off
+    from .plugin_registry import reported_by_tool_plugins
 
-    owners: dict[str, str] = {}
-    found: list[UploadFolder] = []
-    for plugin in tool_plugins_on_or_off():
-        folders: list[UploadFolder] = getattr(plugin, "upload_folders", None) or []
-        for folder in folders:
-            for key in (folder.path, folder.name):
-                if any(key in (core.path, core.name) for core in UPLOAD_FOLDERS):
-                    raise RuntimeError(f"plugin '{plugin.name}' brings the upload folder '{key}', a name of the core's")
-                if key in owners:
-                    raise RuntimeError(f"upload folder '{key}' is brought by both plugins '{owners[key]}' and '{plugin.name}'")
-                owners[key] = plugin.name
-            found.append(folder)
-    return found
+    def of_the_core(key: str) -> bool:
+        return any(key in (core.path, core.name) for core in UPLOAD_FOLDERS)
+
+    reported = reported_by_tool_plugins("upload_folders", "upload folder", lambda folder: (folder.path, folder.name),
+                                        taken_by_core=of_the_core)
+    return [folder for _owner, folder in reported]
 
 
 def mount_upload_folders(app: Starlette) -> None:

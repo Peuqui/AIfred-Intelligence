@@ -34,6 +34,8 @@ from .plugin_base import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
     from .function_calling import Tool
     from .plugin_base import PluginContext
 
@@ -202,6 +204,33 @@ def tool_plugins_on_or_off() -> list[ToolPlugin]:
     if generation == _tools_generation:
         _tools_on_or_off = plugins
     return plugins
+
+
+def reported_by_tool_plugins(
+    attribute: str, what: str, keys: Callable[[Any], Iterable[str]], *, verb: str = "brought",
+    taken_by_core: Callable[[str], bool] | None = None,
+) -> list[tuple[str, Any]]:
+    """Every entry the tool plugins report under ``attribute``, on or off, in the plugins' order, each with the name of
+    its plugin: the items of a list, the ``(name, value)`` pairs of a dict. ``keys`` gives the names an entry claims
+    (a folder its URL path and route name, an area its name); ``what`` names such an entry in the error.
+
+    Raises:
+        RuntimeError: a name two plugins claim, or one the core has (``taken_by_core``): which of them is meant must
+        not be chance.
+    """
+    owners: dict[str, str] = {}
+    found: list[tuple[str, Any]] = []
+    for plugin in tool_plugins_on_or_off():
+        reported = getattr(plugin, attribute, None) or []
+        for entry in (reported.items() if isinstance(reported, dict) else reported):
+            for key in keys(entry):
+                if taken_by_core is not None and taken_by_core(key):
+                    raise RuntimeError(f"plugin '{plugin.name}' brings the {what} '{key}', a name of the core's")
+                if key in owners:
+                    raise RuntimeError(f"{what} '{key}' is {verb} by both plugins '{owners[key]}' and '{plugin.name}'")
+                owners[key] = plugin.name
+            found.append((plugin.name, entry))
+    return found
 
 
 def discover_tools() -> list[ToolPlugin]:

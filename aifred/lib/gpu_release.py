@@ -44,15 +44,7 @@ def gpu_release_items() -> dict[str, GpuReleaseItem]:
     Raises:
         RuntimeError: a name two plugins report; which of them a release ends must not be chance.
     """
-    from .plugin_registry import tool_plugins_on_or_off
+    from .plugin_registry import reported_by_tool_plugins
 
-    found: dict[str, GpuReleaseItem] = {}
-    owners: dict[str, str] = {}
-    for plugin in tool_plugins_on_or_off():
-        items: dict[str, GpuReleaseItem] = getattr(plugin, "gpu_release_items", None) or {}
-        for name, item in items.items():
-            if name in found:
-                raise RuntimeError(f"GPU release item '{name}' is reported by both plugins '{owners[name]}' and '{plugin.name}'")
-            found[name] = item
-            owners[name] = plugin.name
-    return found
+    reported = reported_by_tool_plugins("gpu_release_items", "GPU release item", lambda entry: (entry[0],), verb="reported")
+    return {name: item for _owner, (name, item) in reported}
