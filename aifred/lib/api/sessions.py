@@ -648,7 +648,7 @@ class ChatExported(BaseModel):
 
 @api_app.post("/sessions/{session_id}/export", response_model=ChatExported, tags=["Sessions"])
 async def sessions_export(session_id: str, request: Request) -> ChatExported:
-    """The chat as one standalone HTML file (images, audio, sandbox pages and KaTeX embedded); 422 without a chat."""
+    """The chat as one standalone HTML file (images, audio, the output's pages and KaTeX embedded); 422 without a chat."""
     from ..chat_export import export_session
 
     owned_session(request, session_id)

@@ -141,7 +141,7 @@ memories would write down things nobody saw in the conversation.
 ## What the main agent gets
 
 The report, as a `role=tool` message. If the sub-agent created pages or images
-in the sandbox, their `SANDBOX_HTML_URL` and `SANDBOX_IMAGE_URL` lines lead the
+in the sandbox, their `OUTPUT_HTML_URL` and `OUTPUT_IMAGE_URL` lines lead the
 report, exactly as with an own `execute_code` call, so the main agent can use
 them further, e.g. with `render_html`. The result passes through the same cap as
 every tool result, which only bites if it would blow the main model's free

@@ -13,8 +13,8 @@ import aifred.plugins.tools.subagent as sub
 from aifred.theme import DELEGATION_ICON
 from aifred.lib.bubble import (
     KIND_COLLAPSIBLE,
-    KIND_SANDBOX_HTML,
-    KIND_SANDBOX_IMAGE,
+    KIND_OUTPUT_HTML,
+    KIND_OUTPUT_IMAGE,
     KIND_SOURCES,
     KIND_VISION_IMAGES,
     KIND_VLM_OUTPUT,
@@ -322,12 +322,12 @@ class TestRun:
         assert next(e for e in events if "result" in e)["result"] == "Der Bericht: alles gut."
 
     def test_artifacts_of_the_subagent_turn_go_up(self, plugin, ctx):
-        from aifred.lib.sandbox import SANDBOX_HTML_URL_MARKER, SANDBOX_IMAGE_URL_MARKER
+        from aifred.lib.chat_output import OUTPUT_HTML_URL_MARKER, OUTPUT_IMAGE_URL_MARKER
         self.pipeline_result.artifacts = [
             BubbleArtifact(KIND_COLLAPSIBLE, {"title": "inner", "sections": [text_section("tief")]}, offset=3),
             BubbleArtifact(KIND_SOURCES, {"urls": [{"url": "https://example.org", "success": True}]}),
-            BubbleArtifact(KIND_SANDBOX_HTML, {"url": "/_upload/sandbox_output/s/page.html"}),
-            BubbleArtifact(KIND_SANDBOX_IMAGE, {"url": "/_upload/sandbox_output/s/plot.png"}),
+            BubbleArtifact(KIND_OUTPUT_HTML, {"url": "/_upload/chat_output/s/page.html"}),
+            BubbleArtifact(KIND_OUTPUT_IMAGE, {"url": "/_upload/chat_output/s/plot.png"}),
             BubbleArtifact(KIND_VISION_IMAGES, {"urls": ["/_upload/vigilantia/a.jpg"], "alt": "Tür"}),
         ]
 
@@ -336,14 +336,14 @@ class TestRun:
 
         forwarded = next(e for e in events if "artifacts" in e)["artifacts"]
         assert [a["kind"] for a in forwarded] == [
-            KIND_COLLAPSIBLE, KIND_COLLAPSIBLE, KIND_SOURCES, KIND_SANDBOX_HTML, KIND_SANDBOX_IMAGE,
+            KIND_COLLAPSIBLE, KIND_COLLAPSIBLE, KIND_SOURCES, KIND_OUTPUT_HTML, KIND_OUTPUT_IMAGE,
             KIND_VISION_IMAGES,
         ]
         assert "Lies a.txt" in forwarded[0]["data"]["title"]  # own transcript first
         lines = next(e for e in events if "result" in e)["result"].splitlines()
         # Markers lead the report, so a capped result keeps them.
-        assert lines[0] == f"{SANDBOX_HTML_URL_MARKER}/_upload/sandbox_output/s/page.html"
-        assert lines[1] == f"{SANDBOX_IMAGE_URL_MARKER}/_upload/sandbox_output/s/plot.png"
+        assert lines[0] == f"{OUTPUT_HTML_URL_MARKER}/_upload/chat_output/s/page.html"
+        assert lines[1] == f"{OUTPUT_IMAGE_URL_MARKER}/_upload/chat_output/s/plot.png"
         assert lines[2] == "Der Bericht: alles gut."
 
     def test_subagent_prompt_has_no_persona_and_carries_the_task(self, plugin, ctx):
@@ -464,11 +464,11 @@ class TestToolLoopIntegration:
             build_tool_collapsible({"title": "T", "sections": [{"kind": "unbekannt", "text": "x"}]})
 
     def test_source_code_block_keeps_the_typewriter_face(self, tmp_path, monkeypatch):
-        from aifred.lib import bubble, sandbox
+        from aifred.lib import bubble, chat_output
         page = tmp_path / "page.html"
         page.write_text("<p>hi</p>\n", encoding="utf-8")
-        monkeypatch.setattr(sandbox, "sandbox_output_path", lambda url: page)
-        html = bubble._source_block("/_upload/sandbox_output/s/page.html")
+        monkeypatch.setattr(chat_output, "chat_output_path", lambda url: page)
+        html = bubble._source_block("/_upload/chat_output/s/page.html")
         assert "font-family: monospace" in html and "&lt;p&gt;hi&lt;/p&gt;" in html
 
     def test_collapsible_content_stays_literal_text(self):
@@ -511,7 +511,7 @@ class TestToolLoopIntegration:
         text = "<think>intern</think>Antwort."
         artifacts = [
             BubbleArtifact(KIND_VLM_OUTPUT, {"body": "VLM sagt"}, offset=0),
-            BubbleArtifact(KIND_SANDBOX_IMAGE, {"url": "/_upload/sandbox_output/s/plot.png"}, offset=len(text)),
+            BubbleArtifact(KIND_OUTPUT_IMAGE, {"url": "/_upload/chat_output/s/plot.png"}, offset=len(text)),
         ]
         html = render_bubble(text, artifacts)
         assert "intern" in html and "VLM sagt" in html

@@ -12,7 +12,7 @@
     },
     "attachment": {
       "type": "string",
-      "description": "Optional (for send): /_upload/… URL of a file from THIS conversation to attach (an uploaded image, or sandbox output like a PDF). Embedding in the body and attaching can be combined, also for the same image."
+      "description": "Optional (for send): /_upload/… URL of a file from THIS conversation to attach (an uploaded image, or a file a tool made in this chat, like a PDF). Embedding in the body and attaching can be combined, also for the same image."
     },
     "line_start": {
       "type": "integer",

@@ -563,7 +563,7 @@ def get_image_url(image_path: Path) -> str:
 
     Built from the same marker table as the way back (``url_to_file_path``): a folder a plugin brings
     (``upload_files.plugin_upload_folders``), then the core's folders of a conversation (``_conversation_markers``:
-    uploads, sandbox output). One table for both directions, so a URL this gives resolves to the same file.
+    uploads, chat output). One table for both directions, so a URL this gives resolves to the same file.
 
     Raises:
         ValueError: the file lies under none of these folders; a URL guessed from its name would point elsewhere.
@@ -612,8 +612,8 @@ def url_to_file_path(image_url: str, session_id: str) -> Path | None:
     Handles URLs like:
     - <a plugin folder's URL path>/{...}  → its directory/{...} (upload_files.plugin_upload_folders)
     - /_upload/images/{session_id}/{filename}  → data/upload/images/{...}
-    - /_upload/sandbox_output/{session_id}/{filename}  → data/sandbox_output/{...}
-      (render_html screenshots / sandbox plots)
+    - /_upload/chat_output/{session_id}/{filename}  → data/chat_output/{...}
+      (screenshots and plots tools made)
     - http://host:port/_upload/...  (host stripped)
 
     Args:
@@ -634,7 +634,7 @@ def url_to_file_path(image_url: str, session_id: str) -> Path | None:
 
 
 def conversation_file_path(url: str, session_id: str) -> Path | None:
-    """The file behind ``url`` in the core's folders of the conversation ``session_id`` (its uploads, its sandbox
+    """The file behind ``url`` in the core's folders of the conversation ``session_id`` (its uploads, its chat
     output), ``None`` for any other URL: a plugin's folder is no part of a conversation, whatever its URL names."""
     return _resolve_upload_marker(url, session_id, _conversation_markers())
 
@@ -648,12 +648,12 @@ def _conversation_markers() -> tuple[tuple[str, Path, bool], ...]:
     """The marker table entries of the core's folders a conversation owns, both session-scoped (VI7): the first path
     segment after the marker IS the owning session id. Built at call time (not a frozen module constant) so the dir
     globals stay monkeypatchable in tests."""
-    from .config import SANDBOX_OUTPUT_DIR
+    from .config import CHAT_OUTPUT_DIR
 
     return (
         ("_upload/images/", UPLOAD_IMAGES_DIR, True),
-        # render_html screenshots / sandbox plots
-        ("_upload/sandbox_output/", SANDBOX_OUTPUT_DIR, True),
+        # screenshots and plots tools made
+        ("_upload/chat_output/", CHAT_OUTPUT_DIR, True),
     )
 
 
@@ -738,7 +738,7 @@ def resolve_outbound_attachment(
     handed back to the LLM verbatim so it understands why the attach failed.
 
     Allowed sources (marker table):
-    - uploaded images + sandbox output are session-scoped (VI7): a caller can
+    - uploaded images + chat output are session-scoped (VI7): a caller can
       only attach files from its OWN conversation.
     - a plugin's folder that it marks ``sendable`` is system-wide (its plugin
       gates its tools for external senders).
@@ -768,7 +768,7 @@ def resolve_outbound_attachment(
         return None, (
             f"Could not resolve attachment {attachment!r} — it is not a valid file "
             "URL for this session. Only files from the current conversation "
-            "(uploads, generated sandbox output) can be sent; shared documents "
+            "(uploads, generated chat output) can be sent; shared documents "
             "only on the owner's own request."
         )
     if not path.exists():

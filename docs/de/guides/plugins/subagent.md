@@ -147,8 +147,8 @@ hat.
 ## Was der Hauptagent bekommt
 
 Den Bericht, als `role=tool`-Nachricht. Hat der Sub-Agent in der Sandbox Seiten
-oder Bilder erzeugt, stehen deren `SANDBOX_HTML_URL`- und
-`SANDBOX_IMAGE_URL`-Zeilen vor dem Bericht, genau wie bei einem eigenen
+oder Bilder erzeugt, stehen deren `OUTPUT_HTML_URL`- und
+`OUTPUT_IMAGE_URL`-Zeilen vor dem Bericht, genau wie bei einem eigenen
 `execute_code`-Aufruf; so kann der Hauptagent sie etwa mit `render_html`
 weiterverwenden. Das Ergebnis läuft durch dieselbe Kappung wie
 jedes Werkzeug-Ergebnis, die nur greift, wenn er den freien Kontext des

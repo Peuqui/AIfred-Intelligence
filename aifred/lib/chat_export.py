@@ -1,11 +1,11 @@
 """A session as one standalone HTML file: the chat with its Markdown and the bubbles' own HTML parts (thinking,
-sources, mode markers), the images of the messages, the spoken audio, the sandbox pages with their JS libraries and
+sources, mode markers), the images of the messages, the spoken audio, the pages of the chat's output with their JS libraries and
 KaTeX, all embedded. Opened in a tab it serves the browser's "Save as PDF" (a print stylesheet opens every
 collapsible); downloaded, it is a file to pass on. The page itself is ``chat_export.html``.
 
 Ported from the Reflex export (state/_export_mixin.py, 7cbf8178). Changed on the way: an agent's bubble is headed with
-its own name and emoji (the old export knew Sokrates and Salomo by name); an embedded sandbox page keeps its
-``sandbox`` attribute (without it the page's script ran in AIfred's origin, next to the API) and carries what it
+its own name and emoji (the old export knew Sokrates and Salomo by name); an embedded page keeps its
+isolation (the iframe attribute, without it the page's script ran in AIfred's origin, next to the API) and carries what it
 loads from /vendor/ (JS libraries, ES modules, models, fonts: a standalone file has no server behind it, see
 ``standalone_page``); the texts come from the translations.
 """
@@ -23,9 +23,10 @@ from string import Template
 from typing import Any
 
 from .standalone_page import standalone_page
+from .upload_files import CHAT_OUTPUT_URL
 
 TEMPLATE_FILE = Path(__file__).with_name("chat_export.html")
-SANDBOX_OUTPUT_PATH = "/_upload/sandbox_output/"
+CHAT_OUTPUT_PATH = f"{CHAT_OUTPUT_URL}/"
 # Tags whose HTML the Markdown renderer must leave alone: the bubbles carry them ready-made.
 _KEPT_TAGS = ("details", "div", "span", "table", "a", "img")
 _VOID_TAGS = ("img", "br", "hr", "input")
@@ -144,7 +145,7 @@ def _agent_message(entry: dict[str, Any], content: str, session_id: str, lang: s
         header = html_module.escape(f"{entry.get('agent_emoji', '')} {entry.get('agent_display_name', '')}".strip())
     body = _markdown_keeping_html(content.strip(), markdown)
     body = re.sub(r"(</span>)(?!<br>)", r"\1<br><br>", body)   # a line after each mode marker
-    body = _embed_sandbox_images(_embed_sandbox_pages(body, session_id), session_id)
+    body = _embed_output_images(_embed_output_pages(body, session_id), session_id)
     metadata = entry.get("metadata", {})
     # The speed is in the audio already; the bubble's rate is the replay rate.
     rate = str(metadata.get("playback_rate", "1.0x")).replace("x", "")
@@ -201,40 +202,40 @@ def _link_in_new_tab(match: re.Match[str]) -> str:
     return tag if "target=" in tag else tag[:-1] + ' target="_blank" rel="noopener noreferrer">'
 
 
-# ── Sandbox output embedded ──────────────────────────────────────────────
+# ── The chat's output embedded ──────────────────────────────────────────────
 
 
-def _sandbox_file(url_path: str, session_id: str) -> Path | None:
-    """The file behind a sandbox output URL of this session, None when it is gone or the URL leads out of the
-    session's folder (sandbox output belongs to its session, as for every other reader)."""
-    from .config import SANDBOX_OUTPUT_DIR
+def _output_file(url_path: str, session_id: str) -> Path | None:
+    """The file behind an output URL of this session, None when it is gone or the URL leads out of the
+    session's folder (the output belongs to its session, as for every other reader)."""
+    from .config import CHAT_OUTPUT_DIR
 
-    root = (SANDBOX_OUTPUT_DIR / session_id).resolve()
-    path = (SANDBOX_OUTPUT_DIR / url_path.removeprefix(SANDBOX_OUTPUT_PATH)).resolve()
+    root = (CHAT_OUTPUT_DIR / session_id).resolve()
+    path = (CHAT_OUTPUT_DIR / url_path.removeprefix(CHAT_OUTPUT_PATH)).resolve()
     return path if path.is_relative_to(root) and path.is_file() else None
 
 
-def _embed_sandbox_pages(body: str, session_id: str) -> str:
-    """A sandbox page's iframe gets the page itself (``srcdoc``) instead of its URL and keeps ``sandbox``: its
+def _embed_output_pages(body: str, session_id: str) -> str:
+    """An output page's iframe gets the page itself (``srcdoc``) instead of its URL and keeps its isolation: its
     script runs, but not in the export's origin."""
 
     def embed(match: re.Match[str]) -> str:
-        path = _sandbox_file(match.group(1), session_id)
+        path = _output_file(match.group(1), session_id)
         if path is None:
             return match.group(0)
         page = standalone_page(path.read_text(encoding="utf-8"))
         return f'<iframe srcdoc="{html_module.escape(page)}"{match.group(2)}>'
 
-    return re.sub(rf'<iframe\s+src="({re.escape(SANDBOX_OUTPUT_PATH)}[^"]+)"([^>]*)>', embed, body)
+    return re.sub(rf'<iframe\s+src="({re.escape(CHAT_OUTPUT_PATH)}[^"]+)"([^>]*)>', embed, body)
 
 
-def _embed_sandbox_images(body: str, session_id: str) -> str:
-    """A sandbox plot as Base64 in the page."""
+def _embed_output_images(body: str, session_id: str) -> str:
+    """An output plot as Base64 in the page."""
 
     def embed(match: re.Match[str]) -> str:
-        path = _sandbox_file(match.group(1), session_id)
+        path = _output_file(match.group(1), session_id)
         if path is None:
             return match.group(0)
         return f'<img src="data:image/png;base64,{base64.b64encode(path.read_bytes()).decode("ascii")}"'
 
-    return re.sub(rf'<img\s+src="({re.escape(SANDBOX_OUTPUT_PATH)}[^"]+\.png)"', embed, body)
+    return re.sub(rf'<img\s+src="({re.escape(CHAT_OUTPUT_PATH)}[^"]+\.png)"', embed, body)

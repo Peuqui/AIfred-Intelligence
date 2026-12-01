@@ -119,7 +119,7 @@ const progress = computed(() =>
 // The agents' quick choices (models and switches) behind the 🎛️ button.
 const choicesOpen = ref(false);
 
-// What the sandbox made in this chat (plots, pages, screenshots) in the file requester; loaded when it opens.
+// What the tools made in this chat (plots, pages, screenshots) in the file requester; loaded when it opens.
 const FileRequester = defineAsyncComponent(() => import("../components/FileRequester.vue"));
 const outputsOpen = ref(false);
 
@@ -268,8 +268,8 @@ onMounted(() => void start());
             </button>
             <button :disabled="!chat.history.length || exporting" @click="shareChat"><Share2 :size="16" />{{ t("share_chat") }}</button>
             <button :disabled="!chat.history.length || exporting" @click="downloadChat"><Download :size="16" />{{ t("download_chat") }}</button>
-            <button :disabled="!chat.sessionId" :title="t('sandbox_outputs_tooltip')" @click="outputsOpen = true">
-              <FolderOpen :size="16" />{{ t("sandbox_outputs") }}
+            <button :disabled="!chat.sessionId" :title="t('chat_outputs_tooltip')" @click="outputsOpen = true">
+              <FolderOpen :size="16" />{{ t("chat_outputs") }}
             </button>
             <button class="danger" :disabled="!chat.history.length" @click="chat.clearChat"><Trash2 :size="16" />{{ t("clear_chat") }}</button>
           </ChatMenu>
@@ -369,7 +369,7 @@ onMounted(() => void start());
       <div class="divider" role="separator" />
       <DebugConsole :lines="chat.debugLines" />
       <AgentChoicesModal v-if="choicesOpen" @close="choicesOpen = false" />
-      <FileRequester v-if="outputsOpen && chat.sessionId" :area="`sandbox-${chat.sessionId}`" :title="t('sandbox_outputs')" @close="outputsOpen = false" />
+      <FileRequester v-if="outputsOpen && chat.sessionId" :area="`chat-output-${chat.sessionId}`" :title="t('chat_outputs')" @close="outputsOpen = false" />
       <ImageEditor
         v-if="editingImage"
         :image="editingImage"

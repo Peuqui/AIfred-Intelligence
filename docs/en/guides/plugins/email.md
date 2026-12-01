@@ -131,12 +131,12 @@ attachments the document index parsers can read. Scans hold no text and stay out
 
 ## Images and Attachments
 
-The mail text is Markdown and goes out as HTML plus a plain-text alternative. Files from the caller's own conversation (upload, sandbox output such as a chart) are addressed by their `/_upload/…` URL:
+The mail text is Markdown and goes out as HTML plus a plain-text alternative. Files from the caller's own conversation (upload, chat output such as a chart) are addressed by their `/_upload/…` URL:
 
 | In the text | Result |
 |-------------|--------|
-| `![Trend](/_upload/sandbox_output/<session>/graph.png)` | image embedded (`cid:`, `multipart/related`), plain text `[image: Trend] (graph.png)` |
-| `[Raw data](/_upload/sandbox_output/<session>/data.csv)` | file attached, the link text stays in the text |
+| `![Trend](/_upload/chat_output/<session>/graph.png)` | image embedded (`cid:`, `multipart/related`), plain text `[image: Trend] (graph.png)` |
+| `[Raw data](/_upload/chat_output/<session>/data.csv)` | file attached, the link text stays in the text |
 | tool argument `attachment` | file attached (`email` tool only) |
 
 Both can be combined, also for the same file. Applies to `email` tool sends and to channel replies (Horarium announce, auto-reply). Resolution goes through `resolve_outbound_attachment`: only files of the caller's own session, path traversal and size limit enforced. An `/_upload/` reference that does not resolve aborts the send with an error (no silent omission). External image URLs and model-written `cid:` targets are blocked earlier by `sanitize_outbound`.

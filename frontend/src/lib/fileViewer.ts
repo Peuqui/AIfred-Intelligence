@@ -1,6 +1,6 @@
 // The viewer: ONE decision for how the UI shows a file's content, for every place that has files (the local documents
 // folder, a document source, a file area of the requester). Every place gives the address of the file as the browser
-// shows it (``viewUrl``: the server sends a page sandboxed, a PDF, audio or video inline with its type). FilePreview
+// shows it (``viewUrl``: the server sends a page isolated, a PDF, audio or video inline with its type). FilePreview
 // shows it by its kind, embedded (a page and a PDF in a frame, an image, a player) or as text, as the index's parser
 // reads it or as raw text (the server's preview, one shape for every place). ``viewFile`` shows it in the dialog
 // (FileViewer); the documents page shows the same FilePreview beside its list.

@@ -3,7 +3,7 @@
   "properties": {
     "html_url": {
       "type": "string",
-      "description": "SANDBOX_HTML_URL from an execute_code result, or \"/_upload/documents/<path>.html\""
+      "description": "OUTPUT_HTML_URL from an execute_code result, or \"/_upload/documents/<path>.html\""
     },
     "wait_ms": {
       "type": "integer",

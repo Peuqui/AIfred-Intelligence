@@ -29,7 +29,7 @@ console.log('click handled')">Go</button>
 def _write_html(out_root, content: str) -> str:
     session_dir = out_root / SESSION
     session_dir.mkdir(parents=True, exist_ok=True)
-    from aifred.lib.sandbox import output_filename
+    from aifred.lib.chat_output import output_filename
     fname = output_filename("seite", content.encode("utf-8"), ".html")
     (session_dir / fname).write_text(content, encoding="utf-8")
     return fname
@@ -37,10 +37,10 @@ def _write_html(out_root, content: str) -> str:
 
 @pytest.fixture()
 def session_html(tmp_path, monkeypatch):
-    """Create a sandbox_output/<session>/ dir with one HTML file."""
+    """Create a chat_output/<session>/ dir with one HTML file."""
     from aifred.lib import config
-    out_root = tmp_path / "sandbox_output"
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", out_root)
+    out_root = tmp_path / "chat_output"
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", out_root)
     return _write_html(out_root, _TEST_PAGE)
 
 
@@ -48,45 +48,45 @@ def session_html(tmp_path, monkeypatch):
 
 
 def test_resolve_valid_url(session_html):
-    url = f"/_upload/sandbox_output/{SESSION}/{session_html}"
+    url = f"/_upload/chat_output/{SESSION}/{session_html}"
     path = resolve_sandbox_html_path(url, SESSION)
     assert path is not None and path.name == session_html
 
 
 def test_resolve_with_backend_prefix(session_html):
-    url = f"http://localhost:8002/_upload/sandbox_output/{SESSION}/{session_html}"
+    url = f"http://localhost:8002/_upload/chat_output/{SESSION}/{session_html}"
     path = resolve_sandbox_html_path(url, SESSION)
     assert path is not None and path.name == session_html
 
 
 def test_resolve_rejects_foreign_session(session_html):
     other = uuid.uuid4().hex
-    url = f"/_upload/sandbox_output/{SESSION}/{session_html}"
+    url = f"/_upload/chat_output/{SESSION}/{session_html}"
     assert resolve_sandbox_html_path(url, other) is None
 
 
 def test_resolve_rejects_traversal(session_html):
-    url = f"/_upload/sandbox_output/{SESSION}/../../../etc/passwd"
+    url = f"/_upload/chat_output/{SESSION}/../../../etc/passwd"
     assert resolve_sandbox_html_path(url, SESSION) is None
 
 
 def test_resolve_rejects_bad_filename(session_html):
-    url = f"/_upload/sandbox_output/{SESSION}/evil.html"
+    url = f"/_upload/chat_output/{SESSION}/evil.html"
     assert resolve_sandbox_html_path(url, SESSION) is None
 
 
 # ── the image describer can resolve sandbox screenshots ──────────
 
 
-def test_url_to_file_path_resolves_sandbox_output(tmp_path, monkeypatch):
+def test_url_to_file_path_resolves_chat_output(tmp_path, monkeypatch):
     from aifred.lib import config
     from aifred.lib.vision_utils import url_to_file_path
-    out_root = tmp_path / "sandbox_output"
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", out_root)
+    out_root = tmp_path / "chat_output"
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", out_root)
     shot = out_root / SESSION / "abcd1234.png"
     shot.parent.mkdir(parents=True)
     shot.write_bytes(b"png")
-    url = f"/_upload/sandbox_output/{SESSION}/abcd1234.png"
+    url = f"/_upload/chat_output/{SESSION}/abcd1234.png"
     assert url_to_file_path(url, SESSION) == shot
     # VI7: foreign session must be rejected
     assert url_to_file_path(url, uuid.uuid4().hex) is None
@@ -109,7 +109,7 @@ _chrome_missing = shutil.which("google-chrome") is None
 
 @pytest.mark.skipif(_chrome_missing, reason="google-chrome not installed")
 def test_render_real_browser(session_html):
-    url = f"/_upload/sandbox_output/{SESSION}/{session_html}"
+    url = f"/_upload/chat_output/{SESSION}/{session_html}"
     result = asyncio.run(render_html_in_browser(url, SESSION, wait_ms=300))
     assert result.error == "" and not result.timed_out
     joined = "\n".join(result.console_messages)
@@ -120,7 +120,7 @@ def test_render_real_browser(session_html):
 
 @pytest.mark.skipif(_chrome_missing, reason="google-chrome not installed")
 def test_render_with_actions(session_html):
-    url = f"/_upload/sandbox_output/{SESSION}/{session_html}"
+    url = f"/_upload/chat_output/{SESSION}/{session_html}"
     result = asyncio.run(
         render_html_in_browser(
             url, SESSION, wait_ms=300,
@@ -173,10 +173,10 @@ console.log("modules: three " + THREE.REVISION + ", " + typeof OrbitControls);
 @pytest.mark.skipif(_chrome_missing, reason="google-chrome not installed")
 def test_a_page_loads_three_and_its_add_ons_as_local_modules(tmp_path, monkeypatch):
     from aifred.lib import config
-    out_root = tmp_path / "sandbox_output"
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", out_root)
+    out_root = tmp_path / "chat_output"
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", out_root)
     fname = _write_html(out_root, _MODULE_PAGE)
-    result = asyncio.run(render_html_in_browser(f"/_upload/sandbox_output/{SESSION}/{fname}", SESSION, wait_ms=500))
+    result = asyncio.run(render_html_in_browser(f"/_upload/chat_output/{SESSION}/{fname}", SESSION, wait_ms=500))
     assert result.error == "" and not result.timed_out
     assert result.console_messages == ["log: modules: three 160, function"]
 
@@ -197,10 +197,10 @@ console.log("fell: " + (ball.translation().y < 10 && ball.translation().y > 0));
 @pytest.mark.skipif(_chrome_missing, reason="google-chrome not installed")
 def test_a_page_runs_the_local_physics_engine(tmp_path, monkeypatch):
     from aifred.lib import config
-    out_root = tmp_path / "sandbox_output"
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", out_root)
+    out_root = tmp_path / "chat_output"
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", out_root)
     fname = _write_html(out_root, _PHYSICS_PAGE)
-    result = asyncio.run(render_html_in_browser(f"/_upload/sandbox_output/{SESSION}/{fname}", SESSION, wait_ms=1000))
+    result = asyncio.run(render_html_in_browser(f"/_upload/chat_output/{SESSION}/{fname}", SESSION, wait_ms=1000))
     assert result.error == "" and not result.timed_out
     assert result.console_messages == ["log: fell: true"]
 
@@ -221,10 +221,10 @@ console.log("text: " + (new TextGeometry("V8", { font, size: 1, depth: 0.2 }).at
 @pytest.mark.skipif(_chrome_missing, reason="google-chrome not installed")
 def test_a_page_loads_the_free_figure_and_a_font(tmp_path, monkeypatch):
     from aifred.lib import config
-    out_root = tmp_path / "sandbox_output"
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", out_root)
+    out_root = tmp_path / "chat_output"
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", out_root)
     fname = _write_html(out_root, _FIGURE_PAGE)
-    result = asyncio.run(render_html_in_browser(f"/_upload/sandbox_output/{SESSION}/{fname}", SESSION, wait_ms=1000))
+    result = asyncio.run(render_html_in_browser(f"/_upload/chat_output/{SESSION}/{fname}", SESSION, wait_ms=1000))
     assert result.error == "" and not result.timed_out
     assert result.console_messages == ["log: clips: 14, true", "log: text: true"]
 
@@ -246,9 +246,9 @@ function crankPin(angle) { return {x: Math.cos(angle), y: Math.sin(angle)}; }
 @pytest.mark.skipif(_chrome_missing, reason="google-chrome not installed")
 def test_evaluate_reads_values_from_the_running_page(session_html, tmp_path):
     from aifred.lib import config
-    fname = _write_html(config.SANDBOX_OUTPUT_DIR, _SIMULATION_PAGE)
+    fname = _write_html(config.CHAT_OUTPUT_DIR, _SIMULATION_PAGE)
     result = asyncio.run(render_html_in_browser(
-        f"/_upload/sandbox_output/{SESSION}/{fname}", SESSION, wait_ms=200,
+        f"/_upload/chat_output/{SESSION}/{fname}", SESSION, wait_ms=200,
         actions=[
             {"evaluate": "rod.length"},                       # top-level const of a classic script
             {"evaluate": "[0, Math.PI / 2].map(crankPin).map(p => Math.round(p.x * 1000) / 1000)"},
@@ -269,7 +269,7 @@ def test_the_model_gets_the_values_under_their_own_heading(session_html):
 
     render = next(tool for tool in get_sandbox_tools(session_id=SESSION) if tool.name == "render_html")
     answer = asyncio.run(render.executor(
-        html_url=f"/_upload/sandbox_output/{SESSION}/{session_html}", wait_ms=200,
+        html_url=f"/_upload/chat_output/{SESSION}/{session_html}", wait_ms=200,
         actions=[{"evaluate": "document.getElementById('state').textContent"}],
     ))
     assert 'EVALUATE RESULTS (1):\naction 1: "initial"' in answer
@@ -329,10 +329,10 @@ def test_a_failed_forced_click_does_not_repeat_the_force_advice():
 @pytest.mark.skipif(_chrome_missing, reason="google-chrome not installed")
 def test_a_forced_click_hits_a_button_that_never_holds_still(tmp_path, monkeypatch):
     from aifred.lib import config
-    out_root = tmp_path / "sandbox_output"
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", out_root)
+    out_root = tmp_path / "chat_output"
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", out_root)
     fname = _write_html(out_root, _SHAKING_BUTTON_PAGE)
-    url = f"/_upload/sandbox_output/{SESSION}/{fname}"
+    url = f"/_upload/chat_output/{SESSION}/{fname}"
     state = {"evaluate": "document.getElementById('state').textContent"}
     plain = asyncio.run(render_html_in_browser(
         url, SESSION, wait_ms=200, actions=[{"click": "#go"}, state],
@@ -356,7 +356,7 @@ def test_an_image_url_gets_its_own_error_that_points_to_read_file_and_describe_i
 
 def test_a_missing_html_page_keeps_the_invalid_url_error():
     result = asyncio.run(render_html_in_browser("/_upload/documents/gibt-es-nicht.html", SESSION))
-    assert "SANDBOX_HTML_URL" in result.error
+    assert "OUTPUT_HTML_URL" in result.error
 
 
 # ── What a rendered page may reach: its own area, nothing else ───
@@ -371,7 +371,7 @@ def test_a_page_cannot_open_a_file_outside_its_area(session_html, tmp_path):
     secret.parent.mkdir()
     secret.write_text(_MARKER, encoding="utf-8")
     result = asyncio.run(render_html_in_browser(
-        f"/_upload/sandbox_output/{SESSION}/{session_html}", SESSION, wait_ms=100,
+        f"/_upload/chat_output/{SESSION}/{session_html}", SESSION, wait_ms=100,
         actions=[{"evaluate": f"location.href = 'file://{secret}'"}, {"wait_ms": 500},
                  {"evaluate": "document.documentElement.innerText"}],
     ))
@@ -397,7 +397,7 @@ def test_a_page_cannot_ask_a_local_service(session_html):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         result = asyncio.run(render_html_in_browser(
-            f"/_upload/sandbox_output/{SESSION}/{session_html}", SESSION, wait_ms=100,
+            f"/_upload/chat_output/{SESSION}/{session_html}", SESSION, wait_ms=100,
             actions=[{"evaluate": f"fetch('http://127.0.0.1:{server.server_port}/').then(r => r.text())"
                                   ".catch(() => 'refused')"}],
         ))
@@ -409,15 +409,15 @@ def test_a_page_cannot_ask_a_local_service(session_html):
 @pytest.mark.skipif(_chrome_missing, reason="google-chrome not installed")
 def test_a_page_still_loads_a_file_beside_it(tmp_path, monkeypatch):
     from aifred.lib import config
-    out_root = tmp_path / "sandbox_output"
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", out_root)
+    out_root = tmp_path / "chat_output"
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", out_root)
     page = ('<!DOCTYPE html><html><body><img id="pic" src="beside.svg" '
             'onload="window.loaded = true" onerror="window.loaded = false"></body></html>')
     fname = _write_html(out_root, page)
     (out_root / SESSION / "beside.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>', encoding="utf-8")
     result = asyncio.run(render_html_in_browser(
-        f"/_upload/sandbox_output/{SESSION}/{fname}", SESSION, wait_ms=300,
+        f"/_upload/chat_output/{SESSION}/{fname}", SESSION, wait_ms=300,
         actions=[{"evaluate": "window.loaded"}],
     ))
     assert result.evaluations == ["action 1: true"], (result.evaluations, result.action_errors)

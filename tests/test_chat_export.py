@@ -1,8 +1,8 @@
 """The chat export (lib/chat_export.py, POST /api/sessions/{id}/export): one standalone HTML file of a session.
 
 Until 08.11.2026 only the Reflex interface could export (state/_export_mixin.py); the Vue app had nothing. The port
-heads a reply with the agent's own name (the old export knew Sokrates and Salomo by name), keeps an embedded sandbox
-page sandboxed (without the attribute its script ran in AIfred's origin) and writes the page's /vendor/ libraries
+heads a reply with the agent's own name (the old export knew Sokrates and Salomo by name), keeps an embedded page
+of the output isolated (without the attribute its script ran in AIfred's origin) and writes the page's /vendor/ libraries
 into it (a standalone file has no server behind it).
 """
 
@@ -26,7 +26,7 @@ WAV = b"RIFFwave"
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.setattr(session_storage, "SESSION_DIR", tmp_path / "sessions")
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", tmp_path / "sandbox_output")
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", tmp_path / "chat_output")
     monkeypatch.setattr(config, "VENDOR_DIR", tmp_path / "vendor")
     monkeypatch.setattr(formatting, "_HTML_PREVIEW_DIR", tmp_path / "html_preview")
     monkeypatch.setattr(vision_utils, "UPLOAD_IMAGES_DIR", tmp_path / "images")
@@ -36,11 +36,11 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
 
     (tmp_path / "vendor").mkdir()
     (tmp_path / "vendor" / "three.min.js").write_text('var THREE={REVISION:"160"};var s="</script>";')
-    sandbox = tmp_path / "sandbox_output" / SESSION
-    sandbox.mkdir(parents=True)
-    (sandbox / "page-1.html").write_text('<script src="/vendor/three.min.js"></script><p id="out">3D</p>')
-    (sandbox / "plot-1.png").write_bytes(PLOT)
-    foreign = tmp_path / "sandbox_output" / OTHER
+    output = tmp_path / "chat_output" / SESSION
+    output.mkdir(parents=True)
+    (output / "page-1.html").write_text('<script src="/vendor/three.min.js"></script><p id="out">3D</p>')
+    (output / "plot-1.png").write_bytes(PLOT)
+    foreign = tmp_path / "chat_output" / OTHER
     foreign.mkdir()
     (foreign / "page-2.html").write_text("<p>fremd</p>")
     (tmp_path / "images" / SESSION).mkdir(parents=True)
@@ -54,10 +54,10 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     reply = (
         "Hier die **Antwort**.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n"
         "<details><summary>💭 Denkprozess</summary>überlegt</details>\n\n"
-        f'<details data-sandbox><summary>📊</summary><iframe src="/_upload/sandbox_output/{SESSION}/page-1.html" '
+        f'<details data-output><summary>📊</summary><iframe src="/_upload/chat_output/{SESSION}/page-1.html" '
         'sandbox="allow-scripts" loading="lazy"></iframe></details>\n\n'
-        f'<iframe src="/_upload/sandbox_output/{OTHER}/page-2.html" sandbox="allow-scripts"></iframe>\n\n'
-        f'<img src="/_upload/sandbox_output/{SESSION}/plot-1.png" alt="Plot" />'
+        f'<iframe src="/_upload/chat_output/{OTHER}/page-2.html" sandbox="allow-scripts"></iframe>\n\n'
+        f'<img src="/_upload/chat_output/{SESSION}/plot-1.png" alt="Plot" />'
     )
     session_storage.update_chat_data(SESSION, [
         {"role": "user", "content": "Was ist das? <script>x</script>",
@@ -90,11 +90,11 @@ def test_images_audio_and_plots_are_in_the_file(world: Path) -> None:
     page = _page(world)
     assert 'src="data:image/jpeg;base64,' in page                  # the user's image, from the entry's metadata
     assert "Was ist das? &lt;script&gt;x&lt;/script&gt;" in page   # the user's text as typed: tags are text, not markup
-    assert 'src="data:image/png;base64,' in page                   # the sandbox plot
+    assert 'src="data:image/png;base64,' in page                   # the output's plot
     assert 'src="data:audio/wav;base64,' in page and "this.playbackRate=1.25" in page
 
 
-def test_a_sandbox_page_comes_with_its_library_and_stays_sandboxed(world: Path) -> None:
+def test_an_output_page_comes_with_its_library_and_stays_isolated(world: Path) -> None:
     page = _page(world)
     start = page.index("<iframe srcdoc=")
     frame = page[start:page.index(">", page.index('sandbox="', start))]
@@ -103,10 +103,10 @@ def test_a_sandbox_page_comes_with_its_library_and_stays_sandboxed(world: Path) 
     assert "&lt;\\/script&gt;" in frame                            # the library's own "</script>" ends nothing
 
 
-def test_a_sandbox_page_of_another_session_is_not_embedded(world: Path) -> None:
+def test_an_output_page_of_another_session_is_not_embedded(world: Path) -> None:
     page = _page(world)
     assert "fremd" not in page                                      # not read
-    assert f'<iframe src="/_upload/sandbox_output/{OTHER}/' not in page   # nor left as a frame that loads it
+    assert f'<iframe src="/_upload/chat_output/{OTHER}/' not in page   # nor left as a frame that loads it
 
 
 def test_the_download_name_is_plain_ascii() -> None:

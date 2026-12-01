@@ -35,7 +35,7 @@ class Entry:
 def root_folder(root: str) -> Path:
     folder = Path(root).expanduser().resolve()
     if not folder.is_dir():
-        raise Invalid("sandbox_not_folder", path=root)
+        raise Invalid("area_not_folder", path=root)
     return folder
 
 
@@ -48,10 +48,10 @@ def resolve(root: str, rel_path: str, *, must_exist: bool = True) -> Path:
         return base
     parts = PurePosixPath(rel).parts
     if ".." in parts or any(part in ("", ".") for part in parts):
-        raise Invalid("leads_outside_sandbox", path=rel_path)
+        raise Invalid("leads_outside_area", path=rel_path)
     path = base.joinpath(*parts)
     if any(str(path) == prefix or str(path).startswith(prefix + "/") for prefix in _DANGEROUS_PREFIXES):
-        raise Invalid("leads_outside_sandbox", path=rel_path)
+        raise Invalid("leads_outside_area", path=rel_path)
     if must_exist and not (path.exists() or path.is_symlink()):
         raise Missing("path_not_found", path=rel_path)
     return path
@@ -169,7 +169,7 @@ def write_file(root: str, rel_path: str, name: str, data: bytes) -> Path:
 def rename(root: str, rel_path: str, name: str) -> Path:
     source = resolve(root, rel_path)
     if source == root_folder(root):
-        raise Invalid("leads_outside_sandbox", path=rel_path)
+        raise Invalid("leads_outside_area", path=rel_path)
     target = _free(source.parent / check_name(name), name)
     try:
         source.rename(target)
@@ -182,7 +182,7 @@ def delete(root: str, rel_path: str) -> None:
     """A file, a symlink (the link, never its target) or a folder with its content (not following links in it)."""
     target = resolve(root, rel_path)
     if target == root_folder(root):
-        raise Invalid("leads_outside_sandbox", path=rel_path)
+        raise Invalid("leads_outside_area", path=rel_path)
     try:
         if target.is_symlink() or not target.is_dir():
             target.unlink()
@@ -225,7 +225,7 @@ def create_symlink(root: str, rel_path: str, name: str, target_rel: str) -> Path
     try:
         target.resolve().relative_to(root_folder(root))
     except ValueError as error:
-        raise Invalid("leads_outside_sandbox", path=target_rel) from error
+        raise Invalid("leads_outside_area", path=target_rel) from error
     try:
         link.symlink_to(target)
     except OSError as error:

@@ -10,7 +10,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from aifred.plugins.tools.vigilantia import tools as vision_plugin
-from aifred.lib import audio_processing, config, pipeline_registry, reply_speech, sandbox, session_events, session_storage, vision_utils
+from aifred.lib import audio_processing, config, pipeline_registry, chat_output, reply_speech, session_events, session_storage, vision_utils
 from aifred.lib.api.app import api_app
 from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
 from camera_folders import serve_camera_folders_from
@@ -22,7 +22,7 @@ THEIRS = "b" * 32
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Path]]:
     monkeypatch.setattr(session_storage, "SESSION_DIR", tmp_path / "sessions")
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", tmp_path / "sandbox_output")
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", tmp_path / "chat_output")
     monkeypatch.setattr(vision_utils, "UPLOAD_IMAGES_DIR", tmp_path / "images")
     serve_camera_folders_from(monkeypatch, vision_plugin, tmp_path / "vigilantia")
     monkeypatch.setattr(audio_processing, "SESSION_AUDIO_DIR", tmp_path / "audio")
@@ -36,8 +36,8 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
         session_storage.update_session_title(session, "Ein Titel")
         for kind, path in (("image", tmp_path / "images" / session / "foto.jpg"),
                            ("audio", tmp_path / "audio" / session / "reply.wav"),
-                           ("shot", tmp_path / "sandbox_output" / session / f"{sandbox.SCREENSHOT_PREFIX}1.png"),
-                           ("plot", tmp_path / "sandbox_output" / session / "plot-1.png")):
+                           ("shot", tmp_path / "chat_output" / session / f"{chat_output.SCREENSHOT_PREFIX}1.png"),
+                           ("plot", tmp_path / "chat_output" / session / "plot-1.png")):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"x")
             files[f"{kind}:{session}"] = path

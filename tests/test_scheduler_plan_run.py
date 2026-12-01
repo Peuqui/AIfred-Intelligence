@@ -16,7 +16,7 @@ from aifred.lib import file_manager, job_notes, pipeline_registry, session_stora
 from aifred.lib.agent_config import AgentConfig
 from aifred.lib.bubble import (
     KIND_COLLAPSIBLE,
-    KIND_SANDBOX_HTML,
+    KIND_OUTPUT_HTML,
     SECTION_TEXT,
     SECTION_THINKING,
     BubbleArtifact,
@@ -315,12 +315,12 @@ def test_a_part_block_keeps_the_thinking_blocks_of_every_sub_agent_in_their_orde
     plan = TaskPlan.from_payload(_three_parts())
     outcome = PartOutcome(part=plan.parts[0], records=PartRecords(entries=[], new_sources=set()), report="", failure=None,
                           not_checked=[position.id for position in plan.parts[0].positions])
-    sandbox = {"kind": KIND_SANDBOX_HTML, "data": {"url": "/_upload/sandbox_output/s/page.html"}}
-    done = PartDone(outcome, [_transcript("A", "TTFT 1", "denke A1", "denke A2"), sandbox, _transcript("B", "", "denke B")], 1.0)
+    page = {"kind": KIND_OUTPUT_HTML, "data": {"url": "/_upload/chat_output/s/page.html"}}
+    done = PartDone(outcome, [_transcript("A", "TTFT 1", "denke A1", "denke A2"), page, _transcript("B", "", "denke B")], 1.0)
 
     block, other = sched._part_bubble_artifacts(done, 1, 3, "de")
 
-    assert other.kind == KIND_SANDBOX_HTML and block.kind == KIND_COLLAPSIBLE and "content" not in block.data
+    assert other.kind == KIND_OUTPUT_HTML and block.kind == KIND_COLLAPSIBLE and "content" not in block.data
     sections = block.data["sections"]
     assert [(section["kind"], section["text"]) for section in sections] == [
         (SECTION_TEXT, "=== Sub-Agent A ==="), (SECTION_TEXT, "AUFGABE:\nA"),

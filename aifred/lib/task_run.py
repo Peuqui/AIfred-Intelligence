@@ -22,12 +22,13 @@ from ..theme import DELEGATION_ICON
 from .agent_memory import prepare_agent_toolkit
 from .bubble import (
     KIND_COLLAPSIBLE,
-    KIND_SANDBOX_HTML,
-    KIND_SANDBOX_IMAGE,
+    KIND_OUTPUT_HTML,
+    KIND_OUTPUT_IMAGE,
     BubbleArtifact,
     text_section,
     thinking_section,
 )
+from .chat_output import OUTPUT_HTML_URL_MARKER, OUTPUT_IMAGE_URL_MARKER
 from .formatting import performance_footer_text
 from .function_calling import Tool, ToolKit
 from .i18n import t
@@ -35,7 +36,6 @@ from .llm_client import LLMClient, build_llm_options
 from .llm_pipeline import run_llm_stream
 from .perf_metrics import InferenceWork
 from .plugin_base import PluginContext
-from .sandbox import SANDBOX_HTML_URL_MARKER, SANDBOX_IMAGE_URL_MARKER
 
 # PluginContext.metadata key carrying the nesting depth of the current run.
 # A sub-agent's toolkit is built with depth+1; at max depth the delegating tool is
@@ -374,8 +374,8 @@ class TaskSession:
         # caller's pipeline already has these pages as artifacts and does not show
         # them twice.
         markers = [
-            f"{SANDBOX_HTML_URL_MARKER}{a.data['url']}" for a in inner if a.kind == KIND_SANDBOX_HTML
+            f"{OUTPUT_HTML_URL_MARKER}{a.data['url']}" for a in inner if a.kind == KIND_OUTPUT_HTML
         ] + [
-            f"{SANDBOX_IMAGE_URL_MARKER}{a.data['url']}" for a in inner if a.kind == KIND_SANDBOX_IMAGE
+            f"{OUTPUT_IMAGE_URL_MARKER}{a.data['url']}" for a in inner if a.kind == KIND_OUTPUT_IMAGE
         ]
         yield {"result": "\n".join([*markers, report]) if markers else report}

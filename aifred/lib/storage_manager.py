@@ -6,7 +6,7 @@ GitHub-Showcase übernehmen, Rest verwerfen):
 * ``data/html_preview/``   — Chat-Exporte + HTML-Vorschauen der Code-Blöcke; höchstens
   ``HTML_PREVIEW_MAX_FILES`` Seiten, die ältesten gehen beim Speichern einer neuen
   (``formatting._prune_html_previews``)
-* ``data/sandbox_output/`` — Code-Sandbox-Outputs (HTML/Bilder), ohne Grenze
+* ``data/chat_output/`` — Ausgabeordner der Chats (HTML/Bilder der Werkzeuge), ohne Grenze
 
 Wird vom „Speicher"-Tab im Agent-Editor genutzt: auflisten, öffnen,
 in den Showcase übernehmen, löschen. Alle Pfad-Operationen sind gegen
@@ -18,11 +18,11 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from .config import DATA_DIR
+from .config import CHAT_OUTPUT_DIR, DATA_DIR
 from .formatting import export_display_name, format_stamp
+from .upload_files import CHAT_OUTPUT_URL
 
 _HTML_PREVIEW_DIR = DATA_DIR / "html_preview"
-_SANDBOX_OUTPUT_DIR = DATA_DIR / "sandbox_output"
 # Showcase-Ziel: docs/examples/ im Repo (GitHub Pages). storage_manager.py
 # liegt unter aifred/lib/ → parents[2] ist der Projekt-Root.
 _SHOWCASE_DIR = Path(__file__).resolve().parents[2] / "docs" / "examples"
@@ -32,7 +32,7 @@ def _managed_roots() -> dict[str, tuple[Path, str]]:
     """``kind`` → (Basis-Verzeichnis, URL-Prefix unter /_upload)."""
     return {
         "export": (_HTML_PREVIEW_DIR, "/_upload/html_preview"),
-        "sandbox": (_SANDBOX_OUTPUT_DIR, "/_upload/sandbox_output"),
+        "chat_output": (CHAT_OUTPUT_DIR, CHAT_OUTPUT_URL),
     }
 
 
@@ -111,7 +111,7 @@ def delete_managed_files(file_ids: list[str]) -> int:
 def copy_to_showcase(file_id: str) -> str:
     """Kopiert eine Export-HTML in den GitHub-Showcase (``docs/examples/``).
     Returnt den Ziel-Dateinamen oder '' bei Fehler. Nur ``.html``-Dateien
-    (Sandbox-Bilder o. Ä. gehören nicht in den Showcase)."""
+    (Bilder der Chat-Ausgaben o. Ä. gehören nicht in den Showcase)."""
     p = _resolve_managed(file_id)
     if p is None or p.suffix.lower() != ".html":
         return ""

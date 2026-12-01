@@ -48,7 +48,7 @@ from aifred.lib import file_manager
 from aifred.lib.file_manager import FileOpResult
 from aifred.lib import pdf_pages
 from aifred.lib.plugin_base import PluginContext
-from aifred.lib.sandbox import SANDBOX_IMAGE_URL_MARKER, SANDBOX_VISION_FOCUS_MARKER
+from aifred.lib.chat_output import OUTPUT_IMAGE_URL_MARKER, VISION_FOCUS_MARKER
 from aifred.lib.security import TIER_COMMUNICATE, TIER_WRITE_DATA, TIER_WRITE_SYSTEM
 from aifred.lib.tool_output_cap import budget_var
 from aifred.plugins.channels import email_channel
@@ -779,28 +779,28 @@ class TestOutput:
         _configure(monkeypatch, READONLY_ACCOUNT)
         server.mails[10] = (_mail_with_attachments(("scan.pdf", _pdf(""), "application", "pdf")), "")
         answer = _run(_session_tool(), action="attachment", msg_id="10", attachment="scan.pdf")
-        assert answer.count(SANDBOX_IMAGE_URL_MARKER) == 1 and SANDBOX_VISION_FOCUS_MARKER in answer
+        assert answer.count(OUTPUT_IMAGE_URL_MARKER) == 1 and VISION_FOCUS_MARKER in answer
 
     def test_mixed_pdf_gives_text_and_images(self, server: FakeServer, monkeypatch: pytest.MonkeyPatch) -> None:
         _configure(monkeypatch, READONLY_ACCOUNT)
         server.mails[10] = (_mail_with_attachments(("mix.pdf", _pdf("Betrag 42 Euro", ""), "application", "pdf")), "")
         answer = _run(_session_tool(), action="attachment", msg_id="10", attachment="mix.pdf")
-        assert "Betrag 42 Euro" in answer and answer.count(SANDBOX_IMAGE_URL_MARKER) == 1
+        assert "Betrag 42 Euro" in answer and answer.count(OUTPUT_IMAGE_URL_MARKER) == 1
 
     def test_pages_choose_what_is_rendered(self, server: FakeServer, monkeypatch: pytest.MonkeyPatch) -> None:
         _configure(monkeypatch, READONLY_ACCOUNT)
         monkeypatch.setattr(pdf_pages, "READ_FILE_RENDER_MAX_PAGES", 2)
         server.mails[10] = (_mail_with_attachments(("scan.pdf", _pdf("", "", "", ""), "application", "pdf")), "")
         first = _run(_session_tool(), action="attachment", msg_id="10", attachment="scan.pdf")
-        assert first.count(SANDBOX_IMAGE_URL_MARKER) == 2 and "3, 4" in first
+        assert first.count(OUTPUT_IMAGE_URL_MARKER) == 2 and "3, 4" in first
         rest = _run(_session_tool(), action="attachment", msg_id="10", attachment="scan.pdf", pages="3-4")
-        assert rest.count(SANDBOX_IMAGE_URL_MARKER) == 2
+        assert rest.count(OUTPUT_IMAGE_URL_MARKER) == 2
 
     def test_image_attachment_goes_to_the_describer(self, server: FakeServer, monkeypatch: pytest.MonkeyPatch) -> None:
         _configure(monkeypatch, READONLY_ACCOUNT)
         server.mails[10] = (_mail_with_attachments(("foto.png", _png(), "image", "png")), "")
         answer = _run(_session_tool(), action="attachment", msg_id="10", attachment="foto.png")
-        assert answer.count(SANDBOX_IMAGE_URL_MARKER) == 1 and "/_upload/" in answer
+        assert answer.count(OUTPUT_IMAGE_URL_MARKER) == 1 and "/_upload/" in answer
 
     def test_calendar_invitation_is_read_as_text(self, server: FakeServer, monkeypatch: pytest.MonkeyPatch) -> None:
         _configure(monkeypatch, READONLY_ACCOUNT)
@@ -964,7 +964,7 @@ class TestDescribedScan:
     ) -> None:
         from types import SimpleNamespace
 
-        from aifred.lib import sandbox, vision_analyzer, vision_routing, vision_utils
+        from aifred.lib import chat_output, vision_analyzer, vision_routing, vision_utils
         from aifred.lib.security import UNTRUSTED_DATA_END
 
         image = tmp_path / "seite.png"
@@ -977,11 +977,11 @@ class TestDescribedScan:
         monkeypatch.setattr(vision_routing, "image_describer",
                             lambda _model: SimpleNamespace(model="vlm", evicts_chat_model=False))
         monkeypatch.setattr(vision_utils, "url_to_file_path", lambda _url, _session: image)
-        fenced = f"<untrusted_data>\nAnhang\n{UNTRUSTED_DATA_END}\n{sandbox.SANDBOX_IMAGE_URL_MARKER}/_upload/x.png"
+        fenced = f"<untrusted_data>\nAnhang\n{UNTRUSTED_DATA_END}\n{chat_output.OUTPUT_IMAGE_URL_MARKER}/_upload/x.png"
 
         async def run() -> str:
             result = ""
-            async for event in sandbox.describe_sandbox_screenshots(fenced, "s", "modell"):
+            async for event in chat_output.describe_screenshots(fenced, "s", "modell"):
                 if event["type"] == "result":
                     result = event["text"]
             return result

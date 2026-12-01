@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from fastapi.responses import FileResponse, Response, StreamingResponse
 
-from ..config import PAGE_SANDBOX
+from ..config import PAGE_CSP
 from ..document_sources import SourceDownload
 from ..standalone_page import standalone_page
 
@@ -28,8 +28,8 @@ def attachment(name: str, inline: bool = False) -> dict[str, str]:
 
 
 def page_response(page: bytes, name: str) -> Response:
-    """A page to look at: inline, sandboxed. The ONE place that sets how a page opens in a tab."""
-    headers = {**attachment(name, inline=True), "Content-Security-Policy": PAGE_SANDBOX}
+    """A page to look at: inline, isolated (``PAGE_CSP``). The ONE place that sets how a page opens in a tab."""
+    headers = {**attachment(name, inline=True), "Content-Security-Policy": PAGE_CSP}
     return Response(page, media_type="text/html", headers=headers)
 
 
@@ -51,14 +51,14 @@ def download_response(file: Path) -> Response:
 
 def view_response(file: Path) -> Response:
     """The file as the browser shows it (``?inline=true`` of the download endpoints, the requester's preview): a page
-    sandboxed, anything else inline with its type."""
+    isolated, anything else inline with its type."""
     if is_page(file.name):
         return page_response(file.read_bytes(), file.name)
     return FileResponse(file, filename=file.name, content_disposition_type="inline")
 
 
 async def source_response(download: SourceDownload, *, inline: bool) -> Response:
-    """A document source's file as download or view: a page is read whole (it is sandboxed or made standalone), anything
+    """A document source's file as download or view: a page is read whole (it is isolated or made standalone), anything
     else streams through as it comes. ONE place for the documents page's link and the requester's source areas."""
     if is_page(download.name):
         page = b"".join([chunk async for chunk in download.chunks])

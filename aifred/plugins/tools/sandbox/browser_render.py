@@ -1,9 +1,9 @@
 """Headless-browser rendering for sandbox-generated HTML (the plugin's render_html tool), with which file a URL to
 render means and which folder the page may load from (the session's output folder and the documents folder of the core,
-lib/sandbox.py).
+lib/chat_output.py).
 
 Backs the generic ``render_html`` tool: loads an HTML file previously
-produced by ``execute_code`` (SANDBOX_HTML_URL) in headless Chrome via
+produced by ``execute_code`` (OUTPUT_HTML_URL) in headless Chrome via
 Playwright, optionally performs interactions (clicks, fills, mouse drags),
 reads values out of the running page (evaluate), captures console messages
 (incl. uncaught JS errors) and screenshots.
@@ -52,7 +52,7 @@ def resolve_sandbox_html_path(html_url: str, session_id: str) -> Path | None:
     """Map a render_html URL to its file on disk.
 
     Two accepted sources (path-traversal guarded each):
-      - SANDBOX_HTML_URL: /_upload/sandbox_output/<THIS session>/<hash>.html —
+      - OUTPUT_HTML_URL: /_upload/chat_output/<THIS session>/<hash>.html —
         other sessions' outputs stay unreachable (session isolation).
       - Documents: /_upload/documents/<path>.html (or bare documents/<path>.html)
         — the shared documents folder; deliverables saved there can be rendered
@@ -61,9 +61,10 @@ def resolve_sandbox_html_path(html_url: str, session_id: str) -> Path | None:
 
     Accepts URLs with or without the scheme+host prefix.
     """
-    from ....lib.sandbox import (
-        SANDBOX_OUTPUT_NAME_RE,
+    from ....lib.chat_output import (
+        CHAT_OUTPUT_NAME_RE,
         _safe_session_subdir,
+        chat_output_url,
         documents_html_path,
     )
 
@@ -81,11 +82,11 @@ def resolve_sandbox_html_path(html_url: str, session_id: str) -> Path | None:
     if session_dir is None:
         return None
 
-    prefix = f"/_upload/sandbox_output/{session_id}/"
+    prefix = chat_output_url(session_id, "")
     if not path_part.startswith(prefix):
         return None
     filename = path_part[len(prefix):]
-    if not filename.endswith(".html") or not SANDBOX_OUTPUT_NAME_RE.match(filename):
+    if not filename.endswith(".html") or not CHAT_OUTPUT_NAME_RE.match(filename):
         return None
 
     candidate = session_dir / filename
@@ -95,8 +96,8 @@ def resolve_sandbox_html_path(html_url: str, session_id: str) -> Path | None:
 def page_area(html_path: Path, session_id: str) -> Path:
     """The folder a rendered page may load files from: the documents folder for a document, the session's
     sandbox output for a sandbox page."""
+    from ....lib.chat_output import session_output_dir
     from ....lib.config import DOCUMENTS_DIR
-    from ....lib.sandbox import session_output_dir
 
     documents = Path(DOCUMENTS_DIR).resolve()
     return documents if html_path.resolve().is_relative_to(documents) else session_output_dir(session_id).resolve()
@@ -163,9 +164,9 @@ async def render_html_in_browser(
     screenshot/evaluate), and always takes a final screenshot. Console messages and
     uncaught page errors are collected throughout.
     """
-    from ....lib.sandbox import (
+    from ....lib.chat_output import (
         SCREENSHOT_STEM,
-        _sandbox_url,
+        chat_output_url,
         output_filename,
         session_output_dir,
     )
@@ -188,7 +189,7 @@ async def render_html_in_browser(
     if html_path is None:
         return RenderResult(
             error=(
-                "Invalid html_url: must be a SANDBOX_HTML_URL from a previous "
+                "Invalid html_url: must be an OUTPUT_HTML_URL from a previous "
                 "execute_code call in this session, or an existing document "
                 "(/_upload/documents/<path>.html)."
             )
@@ -291,7 +292,7 @@ async def render_html_in_browser(
         if shot.is_file() and shot.stat().st_size > 0:
             filename = output_filename(SCREENSHOT_STEM, shot.read_bytes(), ".png")
             shutil.move(str(shot), output_dir / filename)
-            url = _sandbox_url(session_id, filename)
+            url = chat_output_url(session_id, filename)
             if url not in result.screenshot_urls:
                 result.screenshot_urls.append(url)
     if not result.screenshot_urls and not result.error:

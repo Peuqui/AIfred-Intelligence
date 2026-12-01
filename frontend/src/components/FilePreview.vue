@@ -2,7 +2,7 @@
 // The content of a preview, for one place (lib/fileViewer.ts): the dialog (FileViewer) and the documents page show
 // the same. A text, Markdown, CSV and Excel file show as text (CSV and Excel as the server's Markdown tables: the
 // index's parser, document_store._markdown_table; Markdown formatted by the renderer of the chat's answers), an
-// image as a picture, a PDF and an HTML page embedded in a frame (the server sends a page sandboxed), audio and video
+// image as a picture, a PDF and an HTML page embedded in a frame (the server sends a page isolated), audio and video
 // in the browser's player. A button always opens the file in a tab of its own (the browser's own PDF viewer and
 // player; on a phone often the better view). A click on an image opens it large (ImageLightbox, as in the chat). An HTML
 // page carries the hint how to save it as a file of its own.

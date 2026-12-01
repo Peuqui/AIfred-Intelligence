@@ -330,8 +330,8 @@ class _Turn:
 
     async def _run_tool_call(self, call: ToolCall) -> AsyncIterator[dict[str, Any]]:
         """Run one tool call; yields the UI items, the ``kept_result`` item (what a later turn sees of the
-        result, for ``run`` alone) and, last, the ``tool_result`` item (capped, with the description of sandbox
-        screenshots)."""
+        result, for ``run`` alone) and, last, the ``tool_result`` item (capped, with the description of the
+        screenshots a tool made)."""
         assert self.toolkit is not None
         # Set per call, not reset: a sub-agent's loop (inside a tool call) sets its own, and this turn's next
         # call sets this one again. A reset would fail when the generator is closed from another task.
@@ -368,15 +368,15 @@ class _Turn:
         budget = budget_var.get()
         if budget > 0:
             result = await asyncio.to_thread(cap_tool_output, result, budget)
-        # Sandbox screenshots/plots are invisible to a text-only model: append a VLM description (runs
+        # Screenshots/plots a tool made are invisible to a text-only model: append a VLM description (runs
         # after the cap so it cannot be truncated away). Debug events are forwarded live so they appear
         # BEFORE the VLM runs.
-        from aifred.lib.sandbox import (
-            SANDBOX_IMAGE_URL_MARKER,
-            describe_sandbox_screenshots,
+        from aifred.lib.chat_output import (
+            OUTPUT_IMAGE_URL_MARKER,
+            describe_screenshots,
         )
-        if SANDBOX_IMAGE_URL_MARKER in result:
-            async for event in describe_sandbox_screenshots(result, self.toolkit.session_id, self.model):
+        if OUTPUT_IMAGE_URL_MARKER in result:
+            async for event in describe_screenshots(result, self.toolkit.session_id, self.model):
                 if event["type"] == "debug":
                     yield {"type": "debug", "message": event["message"]}
                 else:

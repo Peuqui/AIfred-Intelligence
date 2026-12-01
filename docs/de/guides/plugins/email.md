@@ -131,12 +131,12 @@ keinen Text und bleiben außen vor.
 
 ## Bilder und Anhänge
 
-Der Mail-Text ist Markdown und geht als HTML plus Klartext-Alternative raus. Dateien aus der eigenen Konversation (Upload, Sandbox-Ausgabe wie ein Diagramm) werden über ihre `/_upload/…`-URL angesprochen:
+Der Mail-Text ist Markdown und geht als HTML plus Klartext-Alternative raus. Dateien aus der eigenen Konversation (Upload, Chat-Ausgabe wie ein Diagramm) werden über ihre `/_upload/…`-URL angesprochen:
 
 | Im Text | Ergebnis |
 |---------|----------|
-| `![Verlauf](/_upload/sandbox_output/<Session>/graph.png)` | Bild eingebettet (`cid:`, `multipart/related`), im Klartext `[image: Verlauf] (graph.png)` |
-| `[Rohdaten](/_upload/sandbox_output/<Session>/daten.csv)` | Datei angehängt, der Linktext bleibt im Text |
+| `![Verlauf](/_upload/chat_output/<Session>/graph.png)` | Bild eingebettet (`cid:`, `multipart/related`), im Klartext `[image: Verlauf] (graph.png)` |
+| `[Rohdaten](/_upload/chat_output/<Session>/daten.csv)` | Datei angehängt, der Linktext bleibt im Text |
 | Tool-Argument `attachment` | Datei angehängt (nur beim `email`-Tool) |
 
 Beides lässt sich kombinieren, auch für dieselbe Datei. Gilt für den `email`-Tool-Versand und für Antworten des Kanals (Horarium-Announce, Auto-Reply). Aufgelöst wird über `resolve_outbound_attachment`: nur Dateien der eigenen Session, Pfad-Traversal und Größenlimit gesperrt. Eine `/_upload/`-Referenz, die sich nicht auflösen lässt, bricht den Versand mit Fehler ab (kein stilles Weglassen). Externe Bild-URLs und `cid:`-Ziele aus dem Modelltext blockt `sanitize_outbound` vorher.

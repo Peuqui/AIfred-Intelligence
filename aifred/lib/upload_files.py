@@ -18,7 +18,7 @@ from starlette.applications import Starlette
 from starlette.staticfiles import StaticFiles
 
 from .authenticated_static import AuthenticatedStaticFiles
-from .config import DATA_DIR
+from .config import CHAT_OUTPUT_DIR, DATA_DIR
 
 
 class UploadFolder(NamedTuple):
@@ -41,14 +41,16 @@ class UploadFolder(NamedTuple):
 UPLOAD_URL = "/_upload"
 # The URL of the local documents (data/documents/): a file's URL is this + its path in the folder.
 DOCUMENTS_URL = f"{UPLOAD_URL}/documents"
+# The URL of the chats' output folders (data/chat_output/<session>/, lib/chat_output.py).
+CHAT_OUTPUT_URL = f"{UPLOAD_URL}/chat_output"
 
 UPLOAD_FOLDERS = (
     # Uploads of the user (mobile camera, file picker).
     UploadFolder(f"{UPLOAD_URL}/images", DATA_DIR / "upload/images", "uploaded_images", True),
     # Shared chats (share_chat): opened by recipients without a login.
     UploadFolder(f"{UPLOAD_URL}/html_preview", DATA_DIR / "html_preview", "html_preview", False),
-    # Results of interactive code execution.
-    UploadFolder(f"{UPLOAD_URL}/sandbox_output", DATA_DIR / "sandbox_output", "sandbox_output", True),
+    # What the tools of a chat made (pages, plots, screenshots), a folder per session.
+    UploadFolder(CHAT_OUTPUT_URL, CHAT_OUTPUT_DIR, "chat_output", True),
     # Segments of a reading (24 h cleanup). A speaking channel reads them from disk, not through this path.
     UploadFolder(f"{UPLOAD_URL}/tts_audio", DATA_DIR / "tts_audio", "tts_audio", True),
     # The audio a bubble keeps (replay); deleted with its session.

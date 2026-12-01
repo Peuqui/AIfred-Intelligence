@@ -20,6 +20,7 @@ from typing import Any
 
 from . import file_manager as fm
 from .bubble import KIND_DOCUMENT_PAGES, BubbleArtifact
+from .chat_output import OUTPUT_HTML_URL_MARKER
 from .config import (
     DOCUMENT_ALLOWED_EXTENSIONS,
     DOCUMENT_SEARCH_DISTANCE_STRONG,
@@ -43,6 +44,7 @@ from .security import (
     in_owner_context,
     retrieved_data_notice,
 )
+from .upload_files import DOCUMENTS_URL
 from .vision_utils import is_image_file
 
 # The group of these tools where agents are granted tools (agent editor) and in a sub-agent's legend: core texts.
@@ -295,9 +297,9 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
     ))
 
     def _embed_html_hint(file_path: Path, result_json: str) -> str:
-        """HTML-Artefakte in derselben Chat-Bubble einbetten wie
-        execute_code_write das tut — die Pipeline parst
-        `SANDBOX_HTML_URL:` Zeilen aus dem Tool-Result und baut daraus
+        """HTML-Artefakte in derselben Chat-Bubble einbetten wie jede
+        Seite, die ein Werkzeug erzeugt — die Pipeline parst
+        `OUTPUT_HTML_URL_MARKER`-Zeilen aus dem Tool-Result und baut daraus
         ein iframe. URL geht über den vorhandenen /_upload/documents/
         static mount, kein Kopiervorgang nötig."""
         if file_path.suffix.lower() not in {".html", ".htm"}:
@@ -307,7 +309,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
         rel = file_path.relative_to(DOCUMENTS_DIR.resolve()).as_posix()
         return (
             f"{result_json}\n\n"
-            f"SANDBOX_HTML_URL: /_upload/documents/{rel}\n\n"
+            f"{OUTPUT_HTML_URL_MARKER}{DOCUMENTS_URL}/{rel}\n\n"
             "The HTML file is automatically embedded in the chat. "
             "Do NOT paste the code as a markdown block. "
             "Just describe what was built."

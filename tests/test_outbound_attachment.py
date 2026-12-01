@@ -1,7 +1,7 @@
 """resolve_outbound_attachment — cross-channel SSOT for tool file attachments.
 
 Security invariants:
-- session-scoped sources (uploads, sandbox output) resolve only for the
+- session-scoped sources (uploads, chat output) resolve only for the
   OWNING session (VI7 cross-session rejection),
 - the shared documents/ folder depends on who asks, not on the channel: the browser,
   the verified owner on any channel and the owner's own scheduled jobs, never a
@@ -26,14 +26,14 @@ from camera_folders import serve_camera_folders_from
 @pytest.fixture
 def dirs(tmp_path, monkeypatch):
     up = tmp_path / "upload" / "images"
-    sb = tmp_path / "sandbox_output"
+    sb = tmp_path / "chat_output"
     vg = tmp_path / "vigilantia"
     doc = tmp_path / "documents"
     for d in (up, sb, vg, doc):
         d.mkdir(parents=True)
     monkeypatch.setattr(vu, "UPLOAD_IMAGES_DIR", up)
     serve_camera_folders_from(monkeypatch, vision_plugin, vg)       # its upload folders, sendable
-    monkeypatch.setattr(cfg, "SANDBOX_OUTPUT_DIR", sb)
+    monkeypatch.setattr(cfg, "CHAT_OUTPUT_DIR", sb)
     monkeypatch.setattr(cfg, "DOCUMENTS_DIR", doc)
     return {"up": up, "sb": sb, "vg": vg, "doc": doc}
 
@@ -55,9 +55,9 @@ class TestResolveOutboundAttachment:
         path, err = vu.resolve_outbound_attachment(f"/_upload/images/{SID}/card.jpg", SID, "telegram")
         assert err is None and path is not None and path.name == "card.jpg"
 
-    def test_sandbox_output_own_session_ok(self, dirs):
+    def test_chat_output_own_session_ok(self, dirs):
         _write(dirs["sb"] / SID, "report.pdf")
-        path, err = vu.resolve_outbound_attachment(f"/_upload/sandbox_output/{SID}/report.pdf", SID, "telegram")
+        path, err = vu.resolve_outbound_attachment(f"/_upload/chat_output/{SID}/report.pdf", SID, "telegram")
         assert err is None and path is not None and path.name == "report.pdf"
 
     def test_cross_session_upload_rejected(self, dirs):

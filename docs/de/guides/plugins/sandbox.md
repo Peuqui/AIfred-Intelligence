@@ -4,8 +4,8 @@
 
 **Datei:** `aifred/plugins/tools/sandbox/` — die Werkzeuge in `__init__.py`, die Ausführung in bubblewrap in
 `execution.py`, der Prüf-Browser in `browser_render.py`, ihre Grenzen in `config.py` (seit Paket 6a, 01.12.2026; vorher
-lagen Ausführung und Rendern im Kern). Kern bleibt der Ausgabeordner der Sitzung (`aifred/lib/sandbox.py`: Namen und
-URLs der Dateien, die Marker-Zeilen `SANDBOX_HTML_URL`/`SANDBOX_IMAGE_URL`, welche Datei eine URL meint, die Beschreibung
+lagen Ausführung und Rendern im Kern). Kern bleibt der Ausgabeordner der Sitzung (`aifred/lib/chat_output.py`: Namen und
+URLs der Dateien, die Marker-Zeilen `OUTPUT_HTML_URL`/`OUTPUT_IMAGE_URL`, welche Datei eine URL meint, die Beschreibung
 der Bildschirmfotos), den auch andere Plugins, Kanäle und der Teilauftrags-Kern nutzen.
 
 Isolierte Python-Code-Ausführung in einem mit bubblewrap abgesicherten
@@ -18,7 +18,7 @@ Visualisierungen.
 |------|-------------|------|
 | `execute_code` | Python-Code ausführen; `data/documents/` **read-only** gemountet | WRITE_DATA |
 | `execute_code_write` | Python-Code ausführen mit **Schreibzugriff** auf `data/documents/` | WRITE_DATA |
-| `render_html` | Eine vom Sandbox-Lauf erzeugte HTML-Seite (`SANDBOX_HTML_URL`) im Headless-Browser rendern und prüfen (Konsolenmeldungen, Screenshot, optional Klick-/Eingabe-Aktionen und `evaluate`: liest Werte per JavaScript-Ausdruck aus der laufenden Seite, etwa Positionen und Abstände, um eine Simulation nachzurechnen statt nach Bildern zu urteilen; `{"click": "<css>", "force": true}` überspringt die Stabilitätsprüfung, die auf animationsschweren Seiten sonst scheitert; nur HTML-Seiten, kein Bild) | WRITE_DATA |
+| `render_html` | Eine vom Sandbox-Lauf erzeugte HTML-Seite (`OUTPUT_HTML_URL`) im Headless-Browser rendern und prüfen (Konsolenmeldungen, Screenshot, optional Klick-/Eingabe-Aktionen und `evaluate`: liest Werte per JavaScript-Ausdruck aus der laufenden Seite, etwa Positionen und Abstände, um eine Simulation nachzurechnen statt nach Bildern zu urteilen; `{"click": "<css>", "force": true}` überspringt die Stabilitätsprüfung, die auf animationsschweren Seiten sonst scheitert; nur HTML-Seiten, kein Bild) | WRITE_DATA |
 
 Beide Tools teilen sich dieselben Parameter und laufen in derselben Sandbox — sie
 unterscheiden sich nur darin, ob das Dokumente-Verzeichnis beschreibbar ist. Die
@@ -50,7 +50,7 @@ Der Code läuft in einem Subprocess, der mit **bubblewrap (`bwrap`)** und
   aus dem Arbeitsordner ein, keine Symlinks; ein Verweis auf eine Datei des Rechners würde sonst außerhalb
   der Sandbox gelesen und in die Ausgabe der Sitzung kopiert (bis 22.11.2026 offen)
 - **Prüf-Browser (`render_html`) nur im eigenen Bereich:** Die Seite lädt Dateien nur aus ihrem Bereich
-  (Dokumentenordner bzw. Sandbox-Ausgabe der Sitzung), dazu `data:`, `blob:` und die Bibliotheken unter
+  (Dokumentenordner bzw. Ausgabeordner der Sitzung, `data/chat_output/`), dazu `data:`, `blob:` und die Bibliotheken unter
   `/vendor`; jede andere `file:`-Adresse, localhost und das Netz sind gesperrt. Vorher konnte Seiten-Skript
   (etwa eine `evaluate`-Aktion) auf jede Datei oder jeden lokalen Dienst springen und ihn auslesen
 - **Ressourcen-Limits:** RAM via `RLIMIT_AS` (Default 2048 MB) und eine Laufzeit
@@ -88,7 +88,7 @@ Installation via `sudo apt install bubblewrap`.
 - Bei `execute_code_write` werden auch HTML-/Bild-Artefakte, die während des Laufs
   in `documents/` geschrieben werden, im Chat angezeigt.
 
-Output-Dateien liegen pro Session unter `data/sandbox_output/{session_id}/` und
+Output-Dateien liegen pro Session unter `data/chat_output/{session_id}/` und
 werden mit der Session aufgeräumt. Ihr Name ist `<Name>-<Prüfsumme>`, etwa
 `fibonacci-15f0ff.html` (Plots `plot-…`, Screenshots `shot-…`): Eine korrigierte
 Fassung bekommt eine neue Prüfsumme, ein Allerweltsname wie `index` überschreibt
@@ -128,4 +128,4 @@ Defaults in `aifred/plugins/tools/sandbox/config.py` (die ersten vier über `.en
 
 Im Kern (`aifred/lib/config.py`), weil der Ausgabeordner Kern ist:
 
-- `SANDBOX_OUTPUT_DIR` = `data/sandbox_output/`
+- `CHAT_OUTPUT_DIR` = `data/chat_output/`

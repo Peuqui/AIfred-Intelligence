@@ -14,7 +14,7 @@ prompts/
 │   ├── utility/           # history summarization, context guard, reasoning, chat title, session memory
 │   ├── scheduler/         # prompts of scheduled jobs
 │   ├── document_tools/    # instructions of the core's document tools, one file per tool (+ _intro, a+b workflows)
-│   ├── vision/            # the vision agent's files: image analysis, sandbox screenshots, camera events
+│   ├── vision/            # the vision agent's files: image analysis, screenshots of the chat output, camera events
 │   ├── calibration/       # en/ only: the calibration agent (system prompt and building blocks)
 │   └── automatik/         # en/ only: intent detection (always asked in English)
 └── tools/                 # tool descriptions + parameter schemas of the toolsets in aifred/lib (memory tools,
@@ -102,7 +102,7 @@ is chosen by the code (`debate_seats.round_rules`) and goes into `{round_rules}`
 | `utility/chat_title.txt` | Chat title (`{user_message}`, `{ai_response}`) |
 | `utility/session_memory.txt`, `utility/session_memory_user.txt` | Session summary for the agent's memory |
 | `scheduler/*.txt` | Frame, delivery notes, run history and notes of a scheduled job |
-| `vision/*.txt` | Image analysis tasks, sandbox screenshots, camera events and their context |
+| `vision/*.txt` | Image analysis tasks, screenshots of the chat output, camera events and their context |
 | `en/calibration/*.txt` | The calibration agent (EN only): `system.txt` and its building blocks (`start`, `ctx_reduction_*`, `projection_*`, `hybrid_disabled`, `hardware_gpu*`) |
 | `en/automatik/intent_detection.txt` | Intent, addressee, language and mode switch of a message (EN only; `{user_query}`, `{agent_list}`) |
 

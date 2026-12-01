@@ -200,8 +200,8 @@ header { font-size: var(--text-small); font-weight: 600; color: var(--aifred-pri
 .more { background: none; border: none; padding: 0; margin-top: 2px; font: inherit; font-size: var(--text-small); color: var(--aifred-text-muted); text-decoration: underline; cursor: pointer; }
 .content :deep(em.metrics) { font-size: var(--text-small); color: var(--aifred-text-secondary); }
 /* Every collapsible (thinking, sources, …) a box of its own inside the answer, as on the Reflex page: lighter than the
-   bubble, at most so high (config.py, theme.css) with a scrollbar of its own; its title line sticks at its top. A
-   sandbox page keeps its own height and no frame. */
+   bubble, at most so high (config.py, theme.css) with a scrollbar of its own; its title line sticks at its top. An
+   embedded page or plot of a tool keeps its own height and no frame. */
 .content :deep(details) {
   background: var(--aifred-collapsible-bg);
   border: 1px solid var(--aifred-border-light);
@@ -216,15 +216,15 @@ header { font-size: var(--text-small); font-weight: 600; color: var(--aifred-pri
 /* Closed, the box is its title line, the same space above and below; open, its content gets room at the bottom. */
 .content :deep(details[open]) { padding-bottom: 0.5em; }
 .content :deep(details > summary) { padding: 3px 0 !important; color: var(--aifred-text-secondary); background: var(--aifred-collapsible-bg) !important; }
-.content :deep(details[data-sandbox]) { max-height: var(--sandbox-max-height); overflow: hidden; background: transparent; border: none; padding: 0; }
+.content :deep(details[data-output]) { max-height: var(--output-max-height); overflow: hidden; background: transparent; border: none; padding: 0; }
 .content :deep(.thinking-compact) { color: var(--aifred-text-soft); }
 /* A collapsible inside a collapsible (a sub-agent's thinking in its transcript): the outer box scrolls, the inner one grows
    with its content, and its title line does not stick over the outer one's. */
-.content :deep(details details:not([data-sandbox])) { max-height: none; overflow-y: visible; }  /* more specific than the mobile rule below */
+.content :deep(details details:not([data-output])) { max-height: none; overflow-y: visible; }  /* more specific than the mobile rule below */
 .content :deep(details details > summary) { position: static !important; }
 .content :deep(details a) { color: var(--aifred-accent-cyan); }
 @media (max-width: 760px) {
-  .content :deep(details:not([data-sandbox])) { max-height: var(--thinking-max-height-mobile); }
+  .content :deep(details:not([data-output])) { max-height: var(--thinking-max-height-mobile); }
 }
 .content :deep(img[src*="/_upload/"]) { cursor: zoom-in; }
 .thumbs :deep(.gone), .content :deep(.gone) { display: inline-block; margin: 2px 0; color: var(--aifred-text-muted); font-style: italic; font-size: 0.85rem; }

@@ -78,7 +78,7 @@ def test_an_area_two_plugins_bring_is_an_error_naming_both(monkeypatch: pytest.M
         file_areas.file_area("music", "ki")
 
 
-@pytest.mark.parametrize("name", ["voices", "documents", "sandbox-x", "source-x"])
+@pytest.mark.parametrize("name", ["voices", "documents", "chat-output-x", "source-x"])
 def test_a_plugin_s_area_with_a_name_of_the_core_s_is_an_error(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     _brought(monkeypatch, _Plugin("radio", file_areas={name: _area("/a")}))
     with pytest.raises(RuntimeError, match=f"'radio'.*'{name}'"):

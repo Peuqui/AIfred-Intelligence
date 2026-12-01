@@ -1,5 +1,5 @@
 """The local JS libraries (assets/vendor, under /vendor): what a page loads as a module script is fetched with CORS,
-and a page of the chat's sandbox frame has no origin of its own, so the files say that any page may read them. They
+and a page in the chat's isolated frame has no origin of its own, so the files say that any page may read them. They
 are the public libraries, nothing of the user's."""
 
 from __future__ import annotations

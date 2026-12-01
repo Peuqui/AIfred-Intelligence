@@ -1,7 +1,7 @@
-"""A session's output folder (data/sandbox_output/<session>/): the names and URLs of its files, the line markers a
+"""A session's output folder (data/chat_output/<session>/): the names and URLs of its files, the line markers a
 tool writes into its result for the files it made, the description of its screenshots for a model without eyes, and
-which file a URL of it or of the documents folder means. The core's part; running code and rendering pages is the
-plugin's (Paket 6a, 01.12.2026)."""
+which file a URL of it or of the documents folder means. The core's part; the tools that write into it (running code,
+rendering pages) belong to whoever brings them (Paket 6a and 6b, 01.12.2026)."""
 
 import asyncio
 import re
@@ -10,21 +10,22 @@ from pathlib import Path
 
 from .logging_utils import log_exception, log_message
 from .session_storage import SESSION_ID_RE
+from .upload_files import CHAT_OUTPUT_URL
 
 
 def _safe_session_subdir(session_id: str) -> Path | None:
-    """Return the per-session SANDBOX_OUTPUT_DIR subpath if the id is safe.
+    """Return the per-session CHAT_OUTPUT_DIR subpath if the id is safe.
 
     Returns None when ``session_id`` is not a 32-hex string or, after
-    resolve(), would escape SANDBOX_OUTPUT_DIR. The id format matches
+    resolve(), would escape CHAT_OUTPUT_DIR. The id format matches
     ``session_storage._sanitize_session_id`` so cookie-supplied values
     that fail elsewhere also fail here.
     """
-    from .config import SANDBOX_OUTPUT_DIR
+    from .config import CHAT_OUTPUT_DIR
     if not isinstance(session_id, str) or not SESSION_ID_RE.match(session_id):
         return None
-    root = SANDBOX_OUTPUT_DIR.resolve()
-    candidate = (SANDBOX_OUTPUT_DIR / session_id).resolve()
+    root = CHAT_OUTPUT_DIR.resolve()
+    candidate = (CHAT_OUTPUT_DIR / session_id).resolve()
     try:
         candidate.relative_to(root)
     except ValueError:
@@ -33,15 +34,15 @@ def _safe_session_subdir(session_id: str) -> Path | None:
 
 
 def session_output_dir(session_id: str) -> Path:
-    """Get or create session-specific sandbox output directory."""
+    """Get or create the session's output directory."""
     session_dir = _safe_session_subdir(session_id)
     if session_dir is None:
-        raise ValueError(f"Unsafe session_id for sandbox output: {session_id!r}")
+        raise ValueError(f"Unsafe session_id for the chat output: {session_id!r}")
     session_dir.mkdir(parents=True, exist_ok=True)
     return session_dir
 
 
-# Sandbox output files are named "<name>-<hash>.<ext>": the name keeps them
+# Output files are named "<name>-<hash>.<ext>": the name keeps them
 # readable (the model's own file name, "plot" for plots, "shot" for
 # screenshots), the hash (start of the content's SHA-256) keeps different
 # contents under a common name such as "index" apart. A corrected file gets a
@@ -49,7 +50,7 @@ def session_output_dir(session_id: str) -> Path:
 # hash also identifies the content: the same page saved under two names is one
 # page in the bubble. 6 hex digits are plenty within one session's directory.
 OUTPUT_HASH_LEN = 6
-SANDBOX_OUTPUT_NAME_RE = re.compile(
+CHAT_OUTPUT_NAME_RE = re.compile(
     rf"^[A-Za-z0-9][A-Za-z0-9_-]*-([0-9a-f]{{{OUTPUT_HASH_LEN}}})\.(?:html|png)$"
 )
 
@@ -67,23 +68,23 @@ def output_filename(stem: str, data: bytes, suffix: str) -> str:
     return f"{clean}-{content_hash(data)}{suffix}"
 
 
-def sandbox_output_hash(url: str) -> str | None:
-    """The content hash in a sandbox output URL's file name, or None when the
-    URL is no sandbox output file."""
-    match = SANDBOX_OUTPUT_NAME_RE.match(url.rsplit("/", 1)[-1])
-    return match.group(1) if match and "/_upload/sandbox_output/" in url else None
+def chat_output_hash(url: str) -> str | None:
+    """The content hash in an output URL's file name, or None when the
+    URL is no output file."""
+    match = CHAT_OUTPUT_NAME_RE.match(url.rsplit("/", 1)[-1])
+    return match.group(1) if match and f"{CHAT_OUTPUT_URL}/" in url else None
 
 
-def sandbox_output_path(url: str) -> Path | None:
-    """The file behind a sandbox output URL
-    (``/_upload/sandbox_output/<session>/<name>``, with or without scheme and host), or None when
+def chat_output_path(url: str) -> Path | None:
+    """The file behind an output URL
+    (``/_upload/chat_output/<session>/<name>``, with or without scheme and host), or None when
     the URL is not one, the session id is unsafe or the file is gone."""
-    marker = "/_upload/sandbox_output/"
+    marker = f"{CHAT_OUTPUT_URL}/"
     if marker not in url:
         return None
     session_id, _, filename = url.split(marker, 1)[1].partition("/")
     session_dir = _safe_session_subdir(session_id)
-    if session_dir is None or not SANDBOX_OUTPUT_NAME_RE.match(filename):
+    if session_dir is None or not CHAT_OUTPUT_NAME_RE.match(filename):
         return None
     candidate = session_dir / filename
     return candidate if candidate.is_file() else None
@@ -117,9 +118,9 @@ def documents_html_path(url: str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
-def _sandbox_url(session_id: str, filename: str) -> str:
-    """The URL of a sandbox output file: its path from the root (the page and its folders share one origin)."""
-    return f"/_upload/sandbox_output/{session_id}/{filename}"
+def chat_output_url(session_id: str, filename: str) -> str:
+    """The URL of an output file: its path from the root (the page and its folders share one origin)."""
+    return f"{CHAT_OUTPUT_URL}/{session_id}/{filename}"
 
 
 # Browser screenshots are a by-product of render_html — proof that a page
@@ -129,22 +130,24 @@ def _sandbox_url(session_id: str, filename: str) -> str:
 # writer (browser_render) and the deletion path below.
 SCREENSHOT_STEM = "shot"
 SCREENSHOT_PREFIX = f"{SCREENSHOT_STEM}-"
+# The source a described image carries in its Frame: this, then its file name.
+SCREENSHOT_SOURCE = "screenshot/"
 
-# Line markers the sandbox tools emit in their result text so downstream
+# Line markers a tool emits in its result text for the files it made, so downstream
 # consumers (llm_pipeline UI-embed, screenshot description below) can find
-# the produced artifacts. SSOT — the plugin and every parser use these.
-SANDBOX_HTML_URL_MARKER = "SANDBOX_HTML_URL: "
-SANDBOX_IMAGE_URL_MARKER = "SANDBOX_IMAGE_URL: "
-# Transport line from render_html to describe_sandbox_screenshots: carries
+# the produced artifacts. SSOT — every tool that writes them and every parser use these.
+OUTPUT_HTML_URL_MARKER = "OUTPUT_HTML_URL: "
+OUTPUT_IMAGE_URL_MARKER = "OUTPUT_IMAGE_URL: "
+# Transport line from render_html to describe_screenshots: carries
 # the caller's verification question for the screenshot description. Parsed
 # and stripped there — never reaches the main model.
-SANDBOX_VISION_FOCUS_MARKER = "SANDBOX_VISION_FOCUS: "
+VISION_FOCUS_MARKER = "VISION_FOCUS: "
 
 
-async def describe_sandbox_screenshots(
+async def describe_screenshots(
     result_text: str, session_id: str, main_model: str
 ) -> AsyncIterator[dict[str, str]]:
-    """Append a VLM text description for sandbox images to a tool result.
+    """Append a VLM text description for the images a tool made to its result.
 
     A text-only model cannot see the screenshots/plots that render_html and
     execute_code produce — the tool result only carries their URLs for the
@@ -177,19 +180,19 @@ async def describe_sandbox_screenshots(
     # render_html) and strip it — it steers the describer prompt, the main
     # model gets the answer, not the marker.
     focus = ""
-    if SANDBOX_VISION_FOCUS_MARKER in result_text:
+    if VISION_FOCUS_MARKER in result_text:
         kept_lines: list[str] = []
         for line in result_text.split("\n"):
-            if line.startswith(SANDBOX_VISION_FOCUS_MARKER):
-                focus = line[len(SANDBOX_VISION_FOCUS_MARKER):].strip()
+            if line.startswith(VISION_FOCUS_MARKER):
+                focus = line[len(VISION_FOCUS_MARKER):].strip()
             else:
                 kept_lines.append(line)
         result_text = "\n".join(kept_lines)
 
     urls = [
-        line[len(SANDBOX_IMAGE_URL_MARKER):].strip()
+        line[len(OUTPUT_IMAGE_URL_MARKER):].strip()
         for line in result_text.split("\n")
-        if line.startswith(SANDBOX_IMAGE_URL_MARKER)
+        if line.startswith(OUTPUT_IMAGE_URL_MARKER)
     ]
     if not urls:
         yield {"type": "result", "text": result_text}
@@ -208,16 +211,16 @@ async def describe_sandbox_screenshots(
         chosen = await asyncio.to_thread(image_describer, main_model)
     except NoVisionModelError as e:
         yield {"type": "debug", "message": (
-            f"⚠️ Sandbox screenshot description unavailable: {e}"
+            f"⚠️ Screenshot description unavailable: {e}"
         )}
-        note = load_prompt("vision/sandbox_screenshot_unavailable")
+        note = load_prompt("vision/screenshot_unavailable")
         yield {"type": "result", "text": f"{result_text}\n\n{note}"}
         return
     describer = chosen.model
     if chosen.evicts_chat_model:
         yield {"type": "debug", "message": eviction_notice(describer)}
     yield {"type": "debug", "message": (
-        f"🖼️ Describing {len(urls)} sandbox image(s) via {describer}"
+        f"🖼️ Describing {len(urls)} output image(s) via {describer}"
     )}
 
     from .frame import Frame
@@ -226,10 +229,10 @@ async def describe_sandbox_screenshots(
         path = url_to_file_path(url, session_id)
         if path is None or not path.exists():
             yield {"type": "debug",
-                   "message": f"⚠️ Sandbox image path resolution failed: {url}"}
+                   "message": f"⚠️ Output image path resolution failed: {url}"}
             continue
         frames.append(Frame(
-            source_id=f"sandbox/{path.name}",
+            source_id=f"{SCREENSHOT_SOURCE}{path.name}",
             timestamp=datetime.now(),
             image_bytes=path.read_bytes(),
             format=path.suffix.lstrip(".").lower() or "png",
@@ -238,12 +241,12 @@ async def describe_sandbox_screenshots(
         yield {"type": "result", "text": result_text}
         return
 
-    filenames = [f.source_id.removeprefix("sandbox/") for f in frames]
+    filenames = [f.source_id.removeprefix(SCREENSHOT_SOURCE) for f in frames]
     if len(frames) == 1:
-        vlm_prompt = load_prompt("vision/sandbox_screenshot")
+        vlm_prompt = load_prompt("vision/screenshot")
     else:
         vlm_prompt = load_prompt(
-            "vision/sandbox_screenshot_sequence",
+            "vision/screenshot_sequence",
             count=len(frames),
             filenames="\n".join(
                 f"Screenshot {i + 1}: {name}"
@@ -251,7 +254,7 @@ async def describe_sandbox_screenshots(
             ),
         )
     if focus:
-        focus_prompt = load_prompt("vision/sandbox_screenshot_focus", question=focus)
+        focus_prompt = load_prompt("vision/screenshot_focus", question=focus)
         vlm_prompt = f"{vlm_prompt}\n\n{focus_prompt}"
         yield {"type": "debug", "message": f"🎯 Vision focus question: {focus[:100]}"}
 
@@ -274,18 +277,18 @@ async def describe_sandbox_screenshots(
         )
         if len(frames) == 1:
             described = load_prompt(
-                "vision/sandbox_screenshot_result",
+                "vision/screenshot_result",
                 filename=filenames[0],
                 description=analysis.text.strip(),
             )
         else:
             described = load_prompt(
-                "vision/sandbox_screenshot_sequence_result",
+                "vision/screenshot_sequence_result",
                 filenames=", ".join(filenames),
                 description=analysis.text.strip(),
             )
         yield {"type": "debug", "message": (
-            f"🖼️ Sandbox image(s) described: {', '.join(filenames)} "
+            f"🖼️ Output image(s) described: {', '.join(filenames)} "
             f"({len(analysis.text)} chars, {analysis.duration_ms:.0f} ms)"
         )}
         # Text read off a foreign document (a scan in a mail) stays marked as foreign
@@ -293,14 +296,14 @@ async def describe_sandbox_screenshots(
             described = wrap_untrusted_data(described, "image")
         yield {"type": "result", "text": f"{result_text}\n\n{described}"}
     except Exception as e:  # noqa: BLE001 — a failed description must not end the chat stream; the model gets the error note, logged
-        log_exception(f"Sandbox image description failed for {', '.join(filenames)}", e)
+        log_exception(f"Output image description failed for {', '.join(filenames)}", e)
         error_note = load_prompt(
-            "vision/sandbox_screenshot_error",
+            "vision/screenshot_error",
             filename=", ".join(filenames),
             error=str(e),
         )
         yield {"type": "debug", "message": (
-            f"⚠️ Sandbox image description failed for "
+            f"⚠️ Output image description failed for "
             f"{', '.join(filenames)}: {e}"
         )}
         yield {"type": "result", "text": f"{result_text}\n\n{error_note}"}

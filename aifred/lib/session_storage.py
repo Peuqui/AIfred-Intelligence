@@ -36,7 +36,7 @@ from .user_error import Invalid, Missing
 SESSION_DIR = DATA_DIR / "sessions"
 
 # SSOT: Session-ID format — exactly 32 lowercase hex chars (128 bit).
-# Shared by sandbox.py and vision_utils.py for path-safety checks.
+# Shared by chat_output.py and vision_utils.py for path-safety checks.
 SESSION_ID_RE = re.compile(r"^[a-f0-9]{32}$")
 
 # M4: Session files are written from MULTIPLE threads — the server's main
@@ -646,7 +646,7 @@ def _remove_chat_files(session_id: str) -> None:
     """The files of a session's chat: uploaded images, spoken audio, browser screenshots. Plots and generated HTML
     stay, they are deliverables the user curates in the storage tab and often outlive the chat they were made in."""
     from .audio_processing import cleanup_session_audio
-    from .sandbox import cleanup_session_screenshots
+    from .chat_output import cleanup_session_screenshots
     from .vision_utils import cleanup_session_images
 
     cleanup_session_images(session_id)

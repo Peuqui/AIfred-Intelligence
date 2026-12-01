@@ -94,19 +94,19 @@ markdown.core.ruler.push("films", (state) => {
   }
 });
 
-// The server's sandbox visualisations (formatting.build_sandbox_iframe): an iframe stays when it shows AIfred's own
-// sandbox output (resolved, so "../" leads nowhere else) and always runs sandboxed, scripts only, without access
-// to this page. Every other iframe goes.
-const SANDBOX_OUTPUT_PATH = "/_upload/sandbox_output/";
+// The server's visualisations of a tool's page (formatting.build_output_iframe): an iframe stays when it shows a file
+// of AIfred's chat output (resolved, so "../" leads nowhere else) and always runs isolated, scripts only, without
+// access to this page (the attribute is set after sanitizing, whatever the HTML said). Every other iframe goes.
+const CHAT_OUTPUT_PATH = "/_upload/chat_output/";
 
-function isSandboxOutput(src: string | null): boolean {
+function isChatOutput(src: string | null): boolean {
   if (!src) return false;
   const url = new URL(src, window.location.origin);
-  return url.origin === window.location.origin && url.pathname.startsWith(SANDBOX_OUTPUT_PATH);
+  return url.origin === window.location.origin && url.pathname.startsWith(CHAT_OUTPUT_PATH);
 }
 
 DOMPurify.addHook("uponSanitizeElement", (node, data) => {
-  if (data.tagName === "iframe" && !isSandboxOutput((node as Element).getAttribute("src"))) {
+  if (data.tagName === "iframe" && !isChatOutput((node as Element).getAttribute("src"))) {
     node.parentNode?.removeChild(node);
   }
 });
@@ -122,7 +122,7 @@ const METRICS_LINE = /<em>(\((?:\s|&nbsp;)*(?:TTFT|Inference):)/g;
 export function renderMarkdown(text: string): string {
   const html = DOMPurify.sanitize(markdown.render(text), {
     ADD_TAGS: ["iframe"],
-    ADD_ATTR: ["target", "sandbox", "scrolling", "loading"],
+    ADD_ATTR: ["target", "scrolling", "loading"],
   });
   return html.replace(METRICS_LINE, '<em class="metrics">$1');
 }

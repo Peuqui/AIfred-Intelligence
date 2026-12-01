@@ -264,9 +264,9 @@
         "task_instruction_question": "vision/task_instruction_question.txt",
         "task_instruction_handoff": "vision/task_instruction_handoff.txt",
         "task_instruction_handoff_question": "vision/task_instruction_handoff_question.txt",
-        "sandbox_screenshot": "vision/sandbox_screenshot.txt",
-        "sandbox_screenshot_focus": "vision/sandbox_screenshot_focus.txt",
-        "sandbox_screenshot_sequence": "vision/sandbox_screenshot_sequence.txt"
+        "screenshot": "vision/screenshot.txt",
+        "screenshot_focus": "vision/screenshot_focus.txt",
+        "screenshot_sequence": "vision/screenshot_sequence.txt"
       },
       "toggles": {
         "personality": true,

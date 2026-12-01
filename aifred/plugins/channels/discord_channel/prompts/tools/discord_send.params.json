@@ -11,7 +11,7 @@
     },
     "attachment": {
       "type": "string",
-      "description": "Optional: URL of a file from THIS conversation to attach (an uploaded image, or generated sandbox output like a PDF — its /_upload/... URL)."
+      "description": "Optional: URL of a file from THIS conversation to attach (an uploaded image, or a file a tool made in this chat, like a PDF — its /_upload/... URL)."
     }
   },
   "required": [

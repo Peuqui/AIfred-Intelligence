@@ -20,12 +20,13 @@ SID = "a" * 32
 # Every folder as the core served it before 5c-2a: URL path, folder under data/, route name, login needed. Since 5c-3
 # the camera's folders are served one by one at the same URLs (data/vigilantia/ also holds its database, which must
 # never be served), and its face crops lie under vigilantia/ with their URL path kept.
+# The chats' output folder is named chat_output since 6b (before: sandbox_output, renamed with its URL).
 CAMERA_MEDIA = ("toolcall", "motion", "photos", "films", "recordings")
 BEFORE = {
     ("/_upload/images", "upload/images", "uploaded_images", True),
     *((f"/_upload/vigilantia/{folder}", f"vigilantia/{folder}", f"vigilantia_{folder}", True) for folder in CAMERA_MEDIA),
     ("/_upload/html_preview", "html_preview", "html_preview", False),
-    ("/_upload/sandbox_output", "sandbox_output", "sandbox_output", True),
+    ("/_upload/chat_output", "chat_output", "chat_output", True),
     ("/_upload/tts_audio", "tts_audio", "tts_audio", True),
     ("/_upload/audio", "audio", "session_audio", True),
     ("/_upload/face_crops", "vigilantia/faces", "face_crops", True),

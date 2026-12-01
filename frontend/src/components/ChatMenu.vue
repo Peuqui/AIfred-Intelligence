@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The ⋮ beside the chat's title: what concerns the whole chat (read it aloud anew, keep it in memory, share, download,
-// the sandbox's outputs, clear it), each with its icon and words. The entries come from ChatView; a click on one
+// the chat's outputs, clear it), each with its icon and words. The entries come from ChatView; a click on one
 // closes the menu, as a click beside it or Escape does.
 import { EllipsisVertical } from "lucide-vue-next";
 import { ref } from "vue";

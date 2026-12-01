@@ -6,8 +6,8 @@ Runs user-provided Python code in an isolated subprocess with:
 - Matplotlib auto-capture
 - HTML output detection (for interactive visualizations)
 
-Output files are stored in the session's output folder of the core (lib/sandbox.py, data/sandbox_output/{session_id}/)
-for session-scoped cleanup (like images in data/upload/images/{session_id}/). Moved out of lib/sandbox.py with the
+Output files are stored in the session's output folder of the core (lib/chat_output.py, data/chat_output/{session_id}/)
+for session-scoped cleanup (like images in data/upload/images/{session_id}/). Moved out of the core (then lib/sandbox.py) with the
 plugin's machinery (Paket 6a, 01.12.2026).
 """
 
@@ -18,14 +18,14 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ....lib.config import DOCUMENTS_DIR, PROJECT_ROOT
-from ....lib.logging_utils import log_message
-from ....lib.sandbox import (
-    _sandbox_url,
+from ....lib.chat_output import (
+    chat_output_url,
     content_hash,
     output_filename,
     session_output_dir,
 )
+from ....lib.config import DOCUMENTS_DIR, PROJECT_ROOT
+from ....lib.logging_utils import log_message
 from .config import (
     SANDBOX_MATH_THREADS,
     SANDBOX_MAX_FILE_SIZE_MB,
@@ -87,7 +87,7 @@ def _produced_files(work_dir: Path, pattern: str) -> list[Path]:
 
 
 def _collect_images(work_dir: Path, session_id: str) -> list[str]:
-    """Collect generated PNG images, save to sandbox_output/{session_id}/, return URLs.
+    """Collect generated PNG images, save to chat_output/{session_id}/, return URLs.
 
     Two sources, one result: figures still open at the end of the script
     (``__plot_N.png`` from the matplotlib hook, named ``plot``) and every PNG
@@ -101,7 +101,7 @@ def _collect_images(work_dir: Path, session_id: str) -> list[str]:
         stem = "plot" if png.name.startswith(_PLOT_HOOK_PREFIX) else png.stem
         filename = output_filename(stem, png.read_bytes(), ".png")
         shutil.copy2(png, output_dir / filename)
-        url = _sandbox_url(session_id, filename)
+        url = chat_output_url(session_id, filename)
         if url not in urls:
             urls.append(url)
     return urls
@@ -112,7 +112,7 @@ def _collect_html(work_dir: Path, session_id: str) -> list[str]:
 
     Reads ``output.html`` first (legacy single-file convention) followed by
     every other ``*.html`` in alphabetical order. Empty files are skipped.
-    Each kept file is copied to ``sandbox_output/{session_id}/`` under a
+    Each kept file is copied to ``chat_output/{session_id}/`` under a
     ``<name>-<content hash>.html`` (see ``output_filename``); the same content
     under a second name in one run is kept once, under the first name.
     """
@@ -141,7 +141,7 @@ def _collect_html(work_dir: Path, session_id: str) -> list[str]:
         seen_hashes.add(content_hash(data))
         filename = output_filename(html_file.stem, data, ".html")
         (output_dir / filename).write_text(html_content, encoding="utf-8")
-        urls.append(_sandbox_url(session_id, filename))
+        urls.append(chat_output_url(session_id, filename))
 
     if not urls:
         log_message("Sandbox _collect_html: no HTML file found")

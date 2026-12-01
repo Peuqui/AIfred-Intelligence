@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from aifred.lib import config, sandbox
+from aifred.lib import chat_output, config
 from aifred.plugins.tools.sandbox import execution
 
 SESSION = "0123456789abcdef0123456789abcdef"
@@ -18,10 +18,10 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 64
 
 @pytest.fixture
 def dirs(tmp_path, monkeypatch) -> tuple[Path, Path]:
-    output = tmp_path / "sandbox_output"
+    output = tmp_path / "chat_output"
     work = tmp_path / "work"
     work.mkdir()
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", output)
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", output)
     return work, output
 
 
@@ -30,7 +30,7 @@ def test_hook_figure_is_collected_as_plot(dirs):
     (work / "__plot_1.png").write_bytes(PNG)
     urls = execution._collect_images(work, SESSION)
     assert len(urls) == 1
-    assert urls[0].startswith(f"/_upload/sandbox_output/{SESSION}/plot-")
+    assert urls[0].startswith(f"/_upload/chat_output/{SESSION}/plot-")
     assert len(list((output / SESSION).iterdir())) == 1
 
 
@@ -40,7 +40,7 @@ def test_self_saved_png_is_collected_under_its_own_name(dirs):
     urls = execution._collect_images(work, SESSION)
     assert len(urls) == 1
     assert "/heizoel_28tage-" in urls[0]
-    assert sandbox.sandbox_output_path(urls[0]) is not None
+    assert chat_output.chat_output_path(urls[0]) is not None
 
 
 def test_both_sources_together(dirs):

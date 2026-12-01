@@ -1,5 +1,5 @@
 """``describe_image`` (5c-2c, Peuqui 01.12.2026): the pictures of a conversation (uploads, what read_file prepared,
-sandbox screenshots) are described by a tool of the core, there with every plugin off, by the Regel A of
+screenshots in a chat's output) are described by a tool of the core, there with every plugin off, by the Regel A of
 ``vision_routing``. It reaches only the core's folders of its own session, never a plugin's folder. The camera
 plugin's ``vigilantia_analyze`` takes camera pictures only (its own folders) and describes them by Regel B."""
 
@@ -31,19 +31,19 @@ RECORD: dict[str, dict[str, Any]] = json.loads(
 
 @pytest.fixture
 def folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
-    """The core's folders of a conversation (uploads, sandbox output), a plugin's camera folder and a folder outside
+    """The core's folders of a conversation (uploads, chat output), a plugin's camera folder and a folder outside
     every one, all in tmp."""
     from aifred.lib import config
 
-    uploads, sandbox, camera = tmp_path / "upload" / "images", tmp_path / "sandbox_output", tmp_path / "vigilantia"
+    uploads, output, camera = tmp_path / "upload" / "images", tmp_path / "chat_output", tmp_path / "vigilantia"
     outside = tmp_path / "secret"
     monkeypatch.setattr(vision_utils, "UPLOAD_IMAGES_DIR", uploads)
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", sandbox)
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", output)
     monkeypatch.setattr(vision_utils, "plugin_upload_folders",
                         lambda: [UploadFolder("/_upload/vigilantia/toolcall", camera / "toolcall", "vigilantia_toolcall", True)])
-    for folder in (uploads / SESSION, uploads / OTHER, sandbox / SESSION, camera / "toolcall" / SESSION, outside):
+    for folder in (uploads / SESSION, uploads / OTHER, output / SESSION, camera / "toolcall" / SESSION, outside):
         folder.mkdir(parents=True)
-    return {"uploads": uploads, "sandbox": sandbox, "camera": camera, "outside": outside}
+    return {"uploads": uploads, "output": output, "camera": camera, "outside": outside}
 
 
 @pytest.fixture
@@ -118,20 +118,20 @@ def test_another_sessions_upload_is_refused(folders: dict[str, Path], describer:
 def test_anything_but_a_picture_is_refused(folders: dict[str, Path], describer: list[str], name: str) -> None:
     """Only pictures go to the image model (``vision_utils.is_image_file``); before, a document went to it as if it
     were one."""
-    _picture(folders["sandbox"] / SESSION, name)
-    result = _describe(image_urls=[f"/_upload/sandbox_output/{SESSION}/{name}"])
+    _picture(folders["output"] / SESSION, name)
+    result = _describe(image_urls=[f"/_upload/chat_output/{SESSION}/{name}"])
     assert result["success"] is False and "no picture" in result["error"] and describer == []
 
 
-def test_a_sandbox_screenshot_keeps_its_own_url(folders: dict[str, Path], describer: list[str]) -> None:
-    """The URL of the described picture is built from the same folders as the way back: a sandbox screenshot keeps its
-    /_upload/sandbox_output/ URL (before: "/_upload/images/<name>", a broken picture in the bubble and a URL in the
+def test_a_screenshot_in_the_output_keeps_its_own_url(folders: dict[str, Path], describer: list[str]) -> None:
+    """The URL of the described picture is built from the same folders as the way back: a screenshot in the output keeps its
+    /_upload/chat_output/ URL (before: "/_upload/images/<name>", a broken picture in the bubble and a URL in the
     history that a later call refused)."""
-    _picture(folders["sandbox"] / SESSION, "shot.png")
-    url = f"/_upload/sandbox_output/{SESSION}/shot.png"
+    _picture(folders["output"] / SESSION, "shot.png")
+    url = f"/_upload/chat_output/{SESSION}/shot.png"
     result = _describe(image_urls=[url])
     assert result["success"] is True and result["image_url"] == url
-    assert vision_utils.conversation_file_path(result["image_url"], SESSION) == folders["sandbox"] / SESSION / "shot.png"
+    assert vision_utils.conversation_file_path(result["image_url"], SESSION) == folders["output"] / SESSION / "shot.png"
 
 
 def test_a_file_outside_every_served_folder_has_no_url(folders: dict[str, Path]) -> None:

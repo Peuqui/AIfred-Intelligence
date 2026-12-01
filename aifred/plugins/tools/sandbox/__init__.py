@@ -3,7 +3,7 @@
 Die Tool-Fassade hier, Descriptions aus ``prompts/tools/`` (load_tool_description-Konvention), die Anleitung aus den
 ``prompts/<de|en>/``-Fragmenten (granted_tools-gated). Die Maschinerie liegt ebenfalls im Plugin (seit Paket 6a,
 01.12.2026): die Ausführung in bubblewrap in ``execution.py``, der Headless-Chrome in ``browser_render.py``, ihre
-Grenzen in ``config.py``. Kern bleibt der Ausgabeordner der Sitzung samt URLs und Marker-Zeilen (``lib/sandbox.py``),
+Grenzen in ``config.py``. Kern bleibt der Ausgabeordner der Sitzung samt URLs und Marker-Zeilen (``lib/chat_output.py``),
 den auch andere Plugins, Kanäle und der Teilauftrags-Kern nutzen.
 """
 
@@ -16,10 +16,10 @@ from ....lib.function_calling import Tool
 from ....lib.i18n import t
 from ....lib.logging_utils import log_message
 from ....lib.plugin_base import PluginContext, load_tool_description, load_tool_parameters
-from ....lib.sandbox import (
-    SANDBOX_HTML_URL_MARKER,
-    SANDBOX_IMAGE_URL_MARKER,
-    SANDBOX_VISION_FOCUS_MARKER,
+from ....lib.chat_output import (
+    OUTPUT_HTML_URL_MARKER,
+    OUTPUT_IMAGE_URL_MARKER,
+    VISION_FOCUS_MARKER,
 )
 from ....lib.security import TIER_WRITE_DATA
 from .config import SANDBOX_TIMEOUT_SECONDS
@@ -71,7 +71,7 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
       - execute_code       (TIER_WRITE_DATA):   documents/ mounted read-only
       - execute_code_write (TIER_WRITE_DATA): documents/ mounted read-write
       - render_html        (TIER_WRITE_DATA):   headless-Chrome verify pass
-        for a SANDBOX_HTML_URL (console messages + screenshot)
+        for an OUTPUT_HTML_URL (console messages + screenshot)
 
     The pipeline filters by max_tier — contexts below TIER_WRITE_DATA see
     no sandbox tool at all (execute_code itself is TIER_WRITE_DATA).
@@ -116,18 +116,18 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
 
         if result.html_urls:
             for html_url in result.html_urls:
-                parts.append(f"{SANDBOX_HTML_URL_MARKER}{html_url}")
+                parts.append(f"{OUTPUT_HTML_URL_MARKER}{html_url}")
             parts.append("The interactive visualization is automatically embedded in the chat. Do NOT try to display it again. Just describe what was created.")
 
         if result.images:
             for img_url in result.images:
-                parts.append(f"{SANDBOX_IMAGE_URL_MARKER}{img_url}")
+                parts.append(f"{OUTPUT_IMAGE_URL_MARKER}{img_url}")
             parts.append(
                 "The plot image is automatically displayed in the chat — the user "
                 "already sees it. Do NOT emit it again in your chat answer: no markdown "
                 "images ![...](...), no img tags, no base64, no URLs. Only when a "
                 "message to another medium (mail, report) must contain the image, "
-                "reference it with exactly the SANDBOX_IMAGE_URL above as "
+                "reference it with exactly the OUTPUT_IMAGE_URL above as "
                 "![alt](url) — never invent, shorten or change a URL. Just describe "
                 "the result."
             )
@@ -183,12 +183,12 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
 
         if result.screenshot_urls:
             for url in result.screenshot_urls:
-                parts.append(f"{SANDBOX_IMAGE_URL_MARKER}{url}")
+                parts.append(f"{OUTPUT_IMAGE_URL_MARKER}{url}")
             if vision_focus and vision_focus.strip():
                 # Single-line transport (the marker is parsed line-based in
-                # describe_sandbox_screenshots)
+                # describe_screenshots)
                 parts.append(
-                    f"{SANDBOX_VISION_FOCUS_MARKER}{' '.join(vision_focus.split())}"
+                    f"{VISION_FOCUS_MARKER}{' '.join(vision_focus.split())}"
                 )
             parts.append(
                 "The screenshot(s) are automatically displayed in the chat — the "

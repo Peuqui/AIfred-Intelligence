@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 from aifred.lib.bubble import (
     KIND_COLLAPSIBLE,
-    KIND_SANDBOX_HTML,
+    KIND_OUTPUT_HTML,
     KIND_SOURCES,
     KIND_VISION_IMAGES,
     KIND_VLM_OUTPUT,
@@ -17,11 +17,11 @@ from aifred.lib.bubble import (
 )
 from aifred.lib.llm_pipeline import run_llm_stream
 from aifred.lib.perf_metrics import InferenceWork
-from aifred.lib.sandbox import SANDBOX_HTML_URL_MARKER
+from aifred.lib.chat_output import OUTPUT_HTML_URL_MARKER
 from aifred.lib.vision_analyzer import vlm_stats
 
 BURST = ["/_upload/vigilantia/s/f1.jpg", "/_upload/vigilantia/s/f2.jpg"]
-PAGE = "/_upload/sandbox_output/s/page.html"
+PAGE = "/_upload/chat_output/s/page.html"
 
 
 class _Turn:
@@ -49,9 +49,9 @@ class _Turn:
         yield {"type": "tool_artifacts", "name": "delegate_task", "artifacts": [
             {"kind": KIND_COLLAPSIBLE, "data": {"title": "Sub-Agent", "sections": [text_section("lief")]}},
             {"kind": KIND_SOURCES, "data": {"urls": [{"url": "https://example.org", "success": True, "tool": "web_fetch"}]}},
-            {"kind": KIND_SANDBOX_HTML, "data": {"url": PAGE}},
+            {"kind": KIND_OUTPUT_HTML, "data": {"url": PAGE}},
         ]}
-        yield {"type": "tool_result", "name": "delegate_task", "result": f"{SANDBOX_HTML_URL_MARKER}{PAGE}\nBericht"}
+        yield {"type": "tool_result", "name": "delegate_task", "result": f"{OUTPUT_HTML_URL_MARKER}{PAGE}\nBericht"}
         yield {"type": "content", "text": f"Fertig. ![Tür]({BURST[-1]})"}
         yield {"type": "done", "metrics": {}}
 
@@ -76,7 +76,7 @@ def test_artifacts_in_turn_order_each_image_once():
     # The analysed frame was already shown by the burst: no second image
     # artifact, only the VLM description. The page reported twice (artifact
     # from the sub-agent, marker in its report) appears once.
-    assert kinds == [KIND_VISION_IMAGES, KIND_VLM_OUTPUT, KIND_COLLAPSIBLE, KIND_SOURCES, KIND_SANDBOX_HTML]
+    assert kinds == [KIND_VISION_IMAGES, KIND_VLM_OUTPUT, KIND_COLLAPSIBLE, KIND_SOURCES, KIND_OUTPUT_HTML]
     assert result.artifacts[0].data["urls"] == BURST
     offsets = [a.offset for a in result.artifacts]
     assert offsets == sorted(offsets)

@@ -718,7 +718,7 @@ fi
 # a systemd service running as a different user accesses it, the
 # permissions clash. Better to set them up once cleanly.
 for sub in sessions images tts_audio html_preview logs documents audio \
-           media sandbox_output scheduler security message_hub; do
+           media chat_output scheduler security message_hub; do
     mkdir -p "$PROJECT_DIR/data/$sub"
 done
 echo -e "${GREEN}✅ data/ subdirectories created${NC}"
@@ -844,7 +844,7 @@ verify_step "data/chromadb/ volume directory exists" \
 # but if e.g. a systemd service writes as a different user, there are
 # permission issues.
 for sub in sessions images tts_audio html_preview logs documents audio \
-           media sandbox_output scheduler security message_hub; do
+           media chat_output scheduler security message_hub; do
     verify_step "data/$sub exists" \
         "[ -d '$PROJECT_DIR/data/$sub' ]" \
         "mkdir -p '$PROJECT_DIR/data/$sub'"

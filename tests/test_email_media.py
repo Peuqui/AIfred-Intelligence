@@ -28,12 +28,12 @@ def sandbox_dir(tmp_path):
     session_dir.mkdir()
     (session_dir / "graph.png").write_bytes(PNG)
     (session_dir / "data.csv").write_text("a;b\n1;2\n")
-    with patch("aifred.lib.config.SANDBOX_OUTPUT_DIR", tmp_path):
+    with patch("aifred.lib.config.CHAT_OUTPUT_DIR", tmp_path):
         yield session_dir
 
 
 def _url(name: str, session: str = SESSION) -> str:
-    return f"/_upload/sandbox_output/{session}/{name}"
+    return f"/_upload/chat_output/{session}/{name}"
 
 
 class TestRenderMail:

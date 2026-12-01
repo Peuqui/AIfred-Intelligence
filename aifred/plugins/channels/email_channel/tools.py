@@ -20,6 +20,7 @@ from textwrap import wrap
 from typing import Any
 
 from ....lib import file_manager
+from ....lib.chat_output import OUTPUT_IMAGE_URL_MARKER, VISION_FOCUS_MARKER
 from ....lib.config import LIST_DEFAULT, READ_MEMORY_GUARD_BYTES
 from ....lib.context_manager import estimate_tokens
 from ....lib.document_store import document_text
@@ -32,7 +33,6 @@ from ....lib.plugin_base import (
     load_tool_description,
     load_tool_parameters,
 )
-from ....lib.sandbox import SANDBOX_IMAGE_URL_MARKER, SANDBOX_VISION_FOCUS_MARKER
 from ....lib.security import (
     TIER_COMMUNICATE,
     TIER_WRITE_DATA,
@@ -176,9 +176,9 @@ def _scanned_pages(data: bytes, msg_id: str, pages: str, session_id: str) -> tup
 
 def _for_the_describer(answer: str, urls: list[str]) -> str:
     """Add the lines the backend acts on: it hands the images to the vision model and
-    appends what it read (sandbox.describe_sandbox_screenshots)."""
+    appends what it read (chat_output.describe_screenshots)."""
     focus = load_tool_description(__file__, "email_attachment_focus").strip()
-    return "\n".join([answer, f"{SANDBOX_VISION_FOCUS_MARKER}{focus}", *(f"{SANDBOX_IMAGE_URL_MARKER}{url}" for url in urls)])
+    return "\n".join([answer, f"{VISION_FOCUS_MARKER}{focus}", *(f"{OUTPUT_IMAGE_URL_MARKER}{url}" for url in urls)])
 
 
 async def _attachment(session_id: str, account: ImapAccount, kwargs: dict[str, Any]) -> str:

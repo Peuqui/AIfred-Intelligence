@@ -24,7 +24,7 @@ from starlette.types import Receive, Scope, Send
 # Reuse the framework-agnostic verifier — keeps the HMAC/secret logic in one
 # place (lib/auth) instead of re-implementing the check here.
 from .auth import USERNAME_COOKIE_NAME, verify_signed_username
-from .config import PAGE_SANDBOX
+from .config import PAGE_CSP
 
 PAGE_SUFFIXES = (".html", ".htm")
 
@@ -48,9 +48,9 @@ class AuthenticatedStaticFiles(StaticFiles):
     def file_response(
         self, full_path: PathLike, stat_result: os.stat_result, scope: Scope, status_code: int = 200
     ) -> Response:
-        """A page opens sandboxed, however it is reached (a link in a chat answer, the tab of an embedded page):
+        """A page opens isolated (``PAGE_CSP``), however it is reached (a link in a chat answer, the tab of an embedded page):
         written by an agent, it must not use AIfred's API with the login cookie (18.11.2026, before it could)."""
         response = super().file_response(full_path, stat_result, scope, status_code)
         if str(full_path).lower().endswith(PAGE_SUFFIXES):
-            response.headers["Content-Security-Policy"] = PAGE_SANDBOX
+            response.headers["Content-Security-Policy"] = PAGE_CSP
         return response

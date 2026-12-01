@@ -4,8 +4,8 @@
 
 **File:** `aifred/plugins/tools/sandbox/` — the tools in `__init__.py`, the execution in bubblewrap in `execution.py`,
 the check browser in `browser_render.py`, their limits in `config.py` (since Paket 6a, 2026-12-01; before, execution and
-rendering lay in the core). The session's output folder stays core (`aifred/lib/sandbox.py`: names and URLs of the
-files, the marker lines `SANDBOX_HTML_URL`/`SANDBOX_IMAGE_URL`, which file a URL means, the description of the
+rendering lay in the core). The session's output folder stays core (`aifred/lib/chat_output.py`: names and URLs of the
+files, the marker lines `OUTPUT_HTML_URL`/`OUTPUT_IMAGE_URL`, which file a URL means, the description of the
 screenshots), as other plugins, channels and the task-run core use it too.
 
 Isolated Python code execution in a bubblewrap-sandboxed subprocess — for
@@ -17,7 +17,7 @@ calculations, data analysis, simulations and (interactive) visualizations.
 |------|------------|------|
 | `execute_code` | Run Python code; `data/documents/` mounted **read-only** | WRITE_DATA |
 | `execute_code_write` | Run Python code with **write access** to `data/documents/` | WRITE_DATA |
-| `render_html` | Render and check an HTML page produced by a sandbox run (`SANDBOX_HTML_URL`) in the headless browser (console messages, screenshot, optional click/input actions and `evaluate`: reads values out of the running page with a JavaScript expression, such as positions and distances, to check a simulation by numbers instead of judging pictures; `{"click": "<css>", "force": true}` skips the stability check that fails on animation-heavy pages; HTML pages only, never an image) | WRITE_DATA |
+| `render_html` | Render and check an HTML page produced by a sandbox run (`OUTPUT_HTML_URL`) in the headless browser (console messages, screenshot, optional click/input actions and `evaluate`: reads values out of the running page with a JavaScript expression, such as positions and distances, to check a simulation by numbers instead of judging pictures; `{"click": "<css>", "force": true}` skips the stability check that fails on animation-heavy pages; HTML pages only, never an image) | WRITE_DATA |
 
 Both tools share the same parameters and run the identical sandbox — they only
 differ in whether the documents directory is writable. The function-calling
@@ -49,7 +49,7 @@ Code runs in a subprocess wrapped by **bubblewrap (`bwrap`)** with
   the work dir, no symlinks; a link to a file of the machine would otherwise be read outside the sandbox
   and copied into the session's output (open until 2026-11-22)
 - **Render browser (`render_html`) only in its own area:** the page loads files only from its area (the
-  documents folder or the session's sandbox output), plus `data:`, `blob:` and the libraries under
+  documents folder or the session's output folder, `data/chat_output/`), plus `data:`, `blob:` and the libraries under
   `/vendor`; every other `file:` URL, localhost and the network are blocked. Before, page script (such as
   an `evaluate` action) could navigate to any file or local service and read it
 - **Resource limits:** RAM via `RLIMIT_AS` (default 2048 MB) and a wall-clock limit of
@@ -85,7 +85,7 @@ If `bwrap` is not installed, execution is refused (no fallback). Install it with
 - For `execute_code_write`, HTML/image artifacts written into `documents/` during
   the run are also surfaced in the chat.
 
-Output files are stored per session under `data/sandbox_output/{session_id}/` and
+Output files are stored per session under `data/chat_output/{session_id}/` and
 cleaned up with the session. Their name is `<name>-<checksum>`, e.g.
 `fibonacci-15f0ff.html` (plots `plot-…`, screenshots `shot-…`): a corrected
 version gets a new checksum, a common name such as `index` does not overwrite
@@ -122,4 +122,4 @@ Defaults in `aifred/plugins/tools/sandbox/config.py` (the first four settable in
 
 In the core (`aifred/lib/config.py`), as the output folder is core:
 
-- `SANDBOX_OUTPUT_DIR` = `data/sandbox_output/`
+- `CHAT_OUTPUT_DIR` = `data/chat_output/`

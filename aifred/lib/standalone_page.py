@@ -1,4 +1,4 @@
-"""A sandbox page as one standalone file: what it loads from /vendor/ written into it, as a file has no server behind it.
+"""A page of a chat's output as one standalone file: what it loads from /vendor/ written into it, as a file has no server behind it.
 
 Three kinds of loading are covered:
 

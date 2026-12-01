@@ -1,7 +1,7 @@
 """Chat bubble artifacts: what a turn's tools produce for the bubble.
 
 The model's text is one part of a bubble. The other parts come from tools:
-sub-agent transcripts, fetched web pages, sandbox pages and plots, and what a
+task-run transcripts, fetched web pages, the pages and plots tools made, and what a
 plugin reads from its own tools' results (``ToolBubble``: pictures, films, a
 VLM's description of them). The LLM pipeline collects them as
 ``BubbleArtifact`` objects, each at the point of the turn where its tool ran,
@@ -22,8 +22,8 @@ from typing import Any
 # Kinds and their ``data``
 KIND_COLLAPSIBLE = "collapsible"      # {"title": str, "sections": [{"kind", "text"}], "icon", "footer": str (optional)}
 KIND_SOURCES = "sources"              # {"urls": [{"url": str, "success": bool | None, "tool": str}]} (see note_*_source)
-KIND_SANDBOX_HTML = "sandbox_html"    # {"url": str}
-KIND_SANDBOX_IMAGE = "sandbox_image"  # {"url": str}
+KIND_OUTPUT_HTML = "output_html"    # {"url": str}
+KIND_OUTPUT_IMAGE = "output_image"  # {"url": str}
 KIND_VISION_IMAGES = "vision_images"  # {"urls": [str], "alt": str}
 KIND_VISION_FILM = "vision_film"      # {"url": str, "label": str} — a recorded film
 KIND_VLM_OUTPUT = "vlm_output"        # {"body": str}
@@ -56,12 +56,12 @@ class BubbleArtifact:
 
     def key(self) -> str | None:
         """Identity of an artifact that must appear only once per turn: for
-        sandbox output the content hash in its file name (the same page saved
+        a chat output the content hash in its file name (the same page saved
         under two names is one page), otherwise the URL."""
-        if self.kind in (KIND_SANDBOX_HTML, KIND_SANDBOX_IMAGE):
-            from .sandbox import sandbox_output_hash
+        if self.kind in (KIND_OUTPUT_HTML, KIND_OUTPUT_IMAGE):
+            from .chat_output import chat_output_hash
             url = self.data["url"]
-            return f"{self.kind}:{sandbox_output_hash(url) or url}"
+            return f"{self.kind}:{chat_output_hash(url) or url}"
         return None
 
     def to_dict(self) -> dict[str, Any]:
@@ -145,12 +145,12 @@ def strip_image_markdown(text: str, urls: list[str]) -> str:
 def _source_block(url: str) -> str:
     """The page's source code, collapsed below the embedded page, so the
     program can be read without the model copying it into its answer.
-    Sandbox output and documents pages alike; "" when the file is gone."""
+    Chat output and documents pages alike; "" when the file is gone."""
+    from .chat_output import chat_output_path, documents_html_path
     from .formatting import build_tool_collapsible, get_ui_locale
     from .i18n import t
-    from .sandbox import documents_html_path, sandbox_output_path
 
-    path = sandbox_output_path(url) or documents_html_path(url)
+    path = chat_output_path(url) or documents_html_path(url)
     if path is None:
         return ""
     label = t("collapsible_source_code", lang=get_ui_locale())
@@ -164,8 +164,8 @@ def render_artifact(artifact: BubbleArtifact, model_name: str | None) -> str:
     """Bubble markup of one artifact."""
     from .formatting import (
         build_film_player,
-        build_sandbox_iframe,
-        build_sandbox_image,
+        build_output_iframe,
+        build_output_image,
         build_sources_collapsible,
         build_thumbnail_row,
         build_tool_collapsible,
@@ -177,10 +177,10 @@ def render_artifact(artifact: BubbleArtifact, model_name: str | None) -> str:
         return build_tool_collapsible(data)
     if kind == KIND_SOURCES:
         return build_sources_collapsible(data["urls"])
-    if kind == KIND_SANDBOX_HTML:
-        return "\n\n".join(filter(None, [build_sandbox_iframe(data["url"]), _source_block(data["url"])]))
-    if kind == KIND_SANDBOX_IMAGE:
-        return build_sandbox_image(data["url"])
+    if kind == KIND_OUTPUT_HTML:
+        return "\n\n".join(filter(None, [build_output_iframe(data["url"]), _source_block(data["url"])]))
+    if kind == KIND_OUTPUT_IMAGE:
+        return build_output_image(data["url"])
     if kind == KIND_VISION_IMAGES:
         return " ".join(image_markdown(data["alt"], url) for url in data["urls"])
     if kind == KIND_VISION_FILM:

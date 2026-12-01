@@ -65,7 +65,7 @@ def change_settings(*, root: str) -> None:
     settings = load_player_settings()
     folder = Path(root.strip()).expanduser()
     if not folder.is_absolute() or not folder.is_dir():
-        raise Invalid("sandbox_not_folder", path=root)
+        raise Invalid("area_not_folder", path=root)
     settings.setdefault("picker", {})["root"] = str(folder)
     save_player_settings(settings)
 
@@ -84,7 +84,7 @@ def add_source(rel_path: str) -> str:
     try:
         folder.resolve().relative_to(Path(root).expanduser().resolve())
     except ValueError as error:
-        raise Invalid("leads_outside_sandbox", path=rel_path) from error
+        raise Invalid("leads_outside_area", path=rel_path) from error
     base = folder.name or "source"
     label, number = base, 1
     while (MEDIA_AUDIO_DIR / label).exists() or (MEDIA_AUDIO_DIR / label).is_symlink():

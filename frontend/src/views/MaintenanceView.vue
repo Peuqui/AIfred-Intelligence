@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The maintenance page: the local files nothing deletes by itself (chat exports and sandbox output: open, take an
+// The maintenance page: the local files nothing deletes by itself (chat exports and the chats' outputs: open, take an
 // export into the GitHub showcase, delete one, several or all after asking) and the audit log of the tools' last
 // runs. Both load when their section is opened.
 import { HardDrive, RefreshCw, ShieldCheck, Trash2, Tv } from "lucide-vue-next";

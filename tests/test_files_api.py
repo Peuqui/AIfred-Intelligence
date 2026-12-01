@@ -135,24 +135,24 @@ def test_the_voices_area_is_the_tts_suites_folder_and_takes_no_links(client: Tes
     assert refused.status_code == 403 and not (voices / "x").exists()
 
 
-def test_a_sessions_sandbox_outputs_open_only_for_its_owner(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_sessions_chat_outputs_open_only_for_its_owner(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from aifred.lib import config, session_storage
 
     monkeypatch.setattr(session_storage, "SESSION_DIR", tmp_path / "sessions")
     (tmp_path / "sessions").mkdir()
     session_storage._session_meta_cache.clear()
-    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", tmp_path / "sandbox_output")
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", tmp_path / "chat_output")
     mine, theirs = "a" * 32, "b" * 32
     session_storage.save_session(mine, {"data": {"chat_history": []}}, owner="ki")
     session_storage.save_session(theirs, {"data": {"chat_history": []}}, owner="anderer")
-    (tmp_path / "sandbox_output" / mine).mkdir(parents=True)
-    (tmp_path / "sandbox_output" / mine / "plot-1a2b3c.png").write_bytes(b"png")
-    listing = client.get(f"/files/sandbox-{mine}").json()
-    assert _names(listing) == ["plot-1a2b3c.png"] and listing["dirname"] == f"sandbox-{mine}://"
-    assert client.get(f"/files/sandbox-{theirs}").status_code == 404          # someone else's session
-    assert client.get("/files/sandbox-keine-sitzung").status_code == 404
-    upload = client.post(f"/files/sandbox-{mine}/upload", data={"path": f"sandbox-{mine}://"}, files={"file": ("x.txt", b"x")})
-    assert upload.status_code == 403                                            # only the sandbox makes outputs
+    (tmp_path / "chat_output" / mine).mkdir(parents=True)
+    (tmp_path / "chat_output" / mine / "plot-1a2b3c.png").write_bytes(b"png")
+    listing = client.get(f"/files/chat-output-{mine}").json()
+    assert _names(listing) == ["plot-1a2b3c.png"] and listing["dirname"] == f"chat-output-{mine}://"
+    assert client.get(f"/files/chat-output-{theirs}").status_code == 404          # someone else's session
+    assert client.get("/files/chat-output-keine-sitzung").status_code == 404
+    upload = client.post(f"/files/chat-output-{mine}/upload", data={"path": f"chat-output-{mine}://"}, files={"file": ("x.txt", b"x")})
+    assert upload.status_code == 403                                            # only the tools make outputs
     session_storage._session_meta_cache.clear()
 
 
@@ -239,12 +239,12 @@ def test_the_text_needs_the_preview_action(client: TestClient, area: Path, monke
     assert client.get("/files/ohne/text", params={"path": "ohne://Notiz.md"}).status_code == 403
 
 
-def test_an_area_shows_a_page_sandboxed_and_media_inline_with_its_type(client: TestClient, area: Path) -> None:
-    from aifred.lib.config import PAGE_SANDBOX
+def test_an_area_shows_a_page_isolated_and_media_inline_with_its_type(client: TestClient, area: Path) -> None:
+    from aifred.lib.config import PAGE_CSP
 
     (area / "Seite.html").write_text("<p>Hallo</p>", encoding="utf-8")
     page = client.get("/files/test/preview", params={"path": "test://Seite.html"})
-    assert page.text == "<p>Hallo</p>" and page.headers["content-security-policy"] == PAGE_SANDBOX
+    assert page.text == "<p>Hallo</p>" and page.headers["content-security-policy"] == PAGE_CSP
     assert page.headers["content-disposition"].startswith("inline")
     music = client.get("/files/test/preview", params={"path": "test://Hörbücher/Kafka/Prozess.mp3"})
     assert music.headers["content-type"] == "audio/mpeg" and music.headers["content-disposition"].startswith("inline")

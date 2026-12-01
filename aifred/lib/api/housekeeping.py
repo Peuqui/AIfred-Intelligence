@@ -1,4 +1,4 @@
-"""What the settings page keeps an eye on: the local files nothing deletes by itself (chat exports, sandbox output;
+"""What the settings page keeps an eye on: the local files nothing deletes by itself (chat exports, the chats' output folders;
 lib/storage_manager.py) and the audit log of the tools' runs (lib/security.py)."""
 
 import asyncio
@@ -12,7 +12,7 @@ from .app import api_app
 
 class ManagedFile(BaseModel):
     id: str = Field(description="<kind>/<path in its folder>")
-    kind: str = Field(description="export or sandbox")
+    kind: str = Field(description="export or chat_output")
     name: str
     filename: str
     url: str

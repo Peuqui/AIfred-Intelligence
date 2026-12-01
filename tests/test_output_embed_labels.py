@@ -1,4 +1,4 @@
-"""The labels of a sandbox output in the bubble (formatting.build_sandbox_iframe / build_sandbox_image) follow the UI
+"""The labels of a tool's output in the bubble (formatting.build_output_iframe / build_output_image) follow the UI
 language; until 08.11.2026 they stood in German in the code."""
 
 from collections.abc import Iterator
@@ -22,7 +22,7 @@ def language() -> Iterator[None]:
 def test_the_labels_follow_the_ui_language(
         language: None, lang: str, iframe_labels: tuple[str, str], image_label: str) -> None:
     formatting.set_ui_locale(lang)
-    iframe = formatting.build_sandbox_iframe("/_upload/sandbox_output/a/b.html")
-    image = formatting.build_sandbox_image("/_upload/sandbox_output/a/b.png")
+    iframe = formatting.build_output_iframe("/_upload/chat_output/a/b.html")
+    image = formatting.build_output_image("/_upload/chat_output/a/b.png")
     assert all(label in iframe for label in iframe_labels)
     assert f">{image_label}</a>" in image

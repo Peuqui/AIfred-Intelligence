@@ -1,5 +1,5 @@
 /* Rendered Markdown (lib/markdown.ts renderMarkdown), the one place for its look: a chat answer (MessageBubble) and a
-   Markdown file in the viewer (FileViewer). What only an answer has (collapsibles, the metrics line, sandbox pages)
+   Markdown file in the viewer (FileViewer). What only an answer has (collapsibles, the metrics line, embedded pages)
    stays in MessageBubble. Colours only as var(--aifred-*) from aifred/theme.py. */
 
 .markdown p { margin: 0.5em 0; }

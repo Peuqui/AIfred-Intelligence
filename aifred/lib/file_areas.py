@@ -66,20 +66,20 @@ AREAS: dict[str, FileArea] = {
 }
 
 
-# A session's sandbox outputs (plots, pages, screenshots the agents made in it): "sandbox-<session id>", only for the
-# session's owner. Looked at, downloaded, renamed, removed; made only by the sandbox.
-SANDBOX_PREFIX = "sandbox-"
+# A session's output folder (plots, pages, screenshots the agents made in it): "chat-output-<session id>", only for the
+# session's owner. Looked at, downloaded, renamed, removed; made only by the tools that write into it.
+CHAT_OUTPUT_PREFIX = "chat-output-"
 # A further document source (lib/document_sources.py) of an enabled plugin: "source-<key>", for every user as the
 # documents page offers it. What it may do, the source says itself.
 SOURCE_PREFIX = "source-"
-SANDBOX_ACTIONS = frozenset({"rename", "delete", "download", "preview", "search"})
+CHAT_OUTPUT_ACTIONS = frozenset({"rename", "delete", "download", "preview", "search"})
 
 
 def file_area(name: str, user: str) -> FileArea:
     """The area ``name`` for ``user``; a session's area only when the session is theirs (404 otherwise, as for a
     session of someone else)."""
-    if name.startswith(SANDBOX_PREFIX):
-        return _session_sandbox(name.removeprefix(SANDBOX_PREFIX), user)
+    if name.startswith(CHAT_OUTPUT_PREFIX):
+        return _chat_output_area(name.removeprefix(CHAT_OUTPUT_PREFIX), user)
     if name.startswith(SOURCE_PREFIX):
         return _document_source(name.removeprefix(SOURCE_PREFIX))
     from .plugin_registry import require_plugin_enabled
@@ -104,7 +104,7 @@ def plugin_areas() -> dict[str, tuple[str, FileArea]]:
     from .plugin_registry import reported_by_tool_plugins
 
     def of_the_core(name: str) -> bool:
-        return name in AREAS or name.startswith((SANDBOX_PREFIX, SOURCE_PREFIX))
+        return name in AREAS or name.startswith((CHAT_OUTPUT_PREFIX, SOURCE_PREFIX))
 
     reported = reported_by_tool_plugins("file_areas", "file area", lambda entry: (entry[0],), taken_by_core=of_the_core)
     return {name: (owner, area) for owner, (name, area) in reported}
@@ -118,8 +118,8 @@ def _document_source(key: str) -> FileArea:
     return SourceArea(lambda: source.label(get_language()), source_actions(source), source=source)
 
 
-def _session_sandbox(session_id: str, user: str) -> FileArea:
-    from .sandbox import session_output_dir
+def _chat_output_area(session_id: str, user: str) -> FileArea:
+    from .chat_output import session_output_dir
     from .session_storage import load_session
 
     try:
@@ -129,4 +129,4 @@ def _session_sandbox(session_id: str, user: str) -> FileArea:
     if session is None or str(session.get("owner", "")).lower() != user:
         raise Missing("no_session")
     folder = str(session_output_dir(session_id))
-    return FileArea(lambda: folder, SANDBOX_ACTIONS)
+    return FileArea(lambda: folder, CHAT_OUTPUT_ACTIONS)

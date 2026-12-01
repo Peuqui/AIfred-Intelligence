@@ -2,7 +2,7 @@
 
 > **Deutsche Version:** [vision-routing.md](../../de/architecture/vision-routing.md)
 
-Who looks at an image — chat upload, Symposion, sandbox screenshot, vision
+Who looks at an image — chat upload, Symposion, chat output screenshot, vision
 tool, Vigilantia — and how the vision model gets next to the loaded chat LLM
 without evicting it from VRAM. Status (2026-10-09): two selection rules in
 [`aifred/lib/vision_routing.py`](../../../aifred/lib/vision_routing.py)
@@ -68,7 +68,7 @@ answering machine no longer has drops out, the entries of a machine that does no
 stored list: this machine, then the main model. Two rules are fixed and no entries (reasons below).
 
 **Rule A — `image_describer(main_model)`** (an image becomes text: blind main model, debate, Symposion,
-sandbox screenshots, the pictures of a conversation in the core tool `describe_image`, `lib/image_describe.py`):
+chat output screenshots, the pictures of a conversation in the core tool `describe_image`, `lib/image_describe.py`):
 
 1. The first entry of the list switched on that can right now (the entry "main model" does not
    count here; "this machine" only through a `-visiond` profile): a model of another machine, if it answers.
@@ -164,7 +164,7 @@ off at the end.
   (`load_in_progress`) while somebody holds its cards. A describer that is already loaded is not used then
   either (`fitting_visiond` and `check_fits` ask for the hold first), and every description request passes
   `vision_analyzer.analyze_sequence`, which has a required argument `while_held`: `"wait"` inside a turn
-  (`describe_image`, `vigilantia_analyze`, sandbox screenshots), `"refuse"` for Vigilantia (watcher, alerts, burst, Casus, describing
+  (`describe_image`, `vigilantia_analyze`, chat output screenshots), `"refuse"` for Vigilantia (watcher, alerts, burst, Casus, describing
   afterwards; `NoVisionModelError`, like "no describer free"). `lib/gpu_hold.py` asks the GPU-Orc of the
   machine the describer runs on.
 - **Failure mid-request:** `describe_with_second_attempt` (every image path). If the machine answers

@@ -29,14 +29,14 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Plugins). Im
   Kern bleibt allgemeine Audio-Technik: die Senken-Schnittstelle `lib/audio_channels` (`AudioOutputChannel`,
   `ResolvedSource`, `channel_sinks()`), `loudness`, `mpv_ipc`, `audio_processing` (Sprachausgabe, Diktat).
-  Entschieden 01.12.2026 (5c-2c): Bilder der Unterhaltung (Uploads, was `read_file` vorbereitet, Sandbox-Screenshots)
+  Entschieden 01.12.2026 (5c-2c): Bilder der Unterhaltung (Uploads, was `read_file` vorbereitet, Screenshots in der Chat-Ausgabe)
   beschreibt das Kern-Werkzeug `describe_image` (`lib/image_describe.py`, Regel A, nur die Ordner der eigenen
   Sitzung), Kamerabilder das Werkzeug `vigilantia_analyze` des Plugins (Regel B, nur seine Ordner). Der Alarmbus
   (`lib/alert_bus.py`) ist Kern: Ein Plugin speist Meldungen als `AlertEvent` ein (Anhänge `envelope.Attachment` mit
   eigener Beschriftung, optional ein eigener Beschreiber); Bus und Kanäle kennen keine Kamera-Begriffe.
   Entschieden 01.12.2026 (Paket 6a): Die Websuche-Pipeline liegt im Plugin `research`, Ausführung (bubblewrap) und
   Rendern (`render_html`) im Plugin `sandbox`, Firebird nur im Plugin `epim`. Kern bleiben der Ausgabeordner der
-  Sitzung (`lib/sandbox.py`, neutraler Name in 6b), das Kontextfenster (`lib/context_window.py`) und die
+  Sitzung (`lib/chat_output.py`, `data/chat_output/`, seit 6b neutral benannt), das Kontextfenster (`lib/context_window.py`) und die
   Teilauftrags-Technik (`lib/task_run.py`, `TaskSession`; Horarium baut darauf, das Plugin `subagent` ist die Hülle).
   Eigene Bestände im Dokumentenordner meldet ein Plugin selbst (`separate_document_folders`).
   Entschieden 01.12.2026: **Die Dateiwerkzeuge des Dokumentenordners sind Kern** (`lib/document_tools.py`, vorher das

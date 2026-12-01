@@ -2,7 +2,7 @@
 
 > **English version:** [vision-routing.md](../../en/architecture/vision-routing.md)
 
-Wer ein Bild ansieht — Chat-Upload, Symposion, Sandbox-Screenshot,
+Wer ein Bild ansieht — Chat-Upload, Symposion, Screenshot in der Chat-Ausgabe,
 Vision-Tool, Vigilantia — und wie das Vision-Modell neben das geladene
 Chat-LLM kommt, ohne es aus dem VRAM zu verdrängen. Stand (2026-10-09): zwei
 Wahlregeln in [`aifred/lib/vision_routing.py`](../../../aifred/lib/vision_routing.py)
@@ -72,7 +72,7 @@ die Einträge eines Rechners, der nicht antwortet, bleiben. Ohne gespeicherte Li
 Hauptmodell. Zwei Regeln sind fest und keine Einträge (Begründung unten).
 
 **Regel A — `image_describer(main_model)`** (ein Bild wird zu Text: blindes Hauptmodell, Debatte, Symposion,
-Sandbox-Screenshots, die Bilder einer Unterhaltung im Kern-Werkzeug `describe_image`, `lib/image_describe.py`):
+Screenshots der Chat-Ausgabe, die Bilder einer Unterhaltung im Kern-Werkzeug `describe_image`, `lib/image_describe.py`):
 
 1. Der erste eingeschaltete Eintrag der Liste, der jetzt kann (der Eintrag „Hauptmodell“ zählt hier
    nicht; „dieser Rechner“ nur über ein `-visiond`-Profil): ein Modell eines anderen Rechners, wenn es antwortet.
@@ -171,7 +171,7 @@ Profil dort erscheint von selbst, ausgeschaltet am Ende.
   Describer dieses Rechners (`load_in_progress`), wenn jemand dessen Karten freihält. Ein schon geladener
   Describer wird dann ebenfalls nicht benutzt (`fitting_visiond`, `check_fits` fragen den Hold zuerst), und
   jede Beschreibungsanfrage geht durch `vision_analyzer.analyze_sequence`, das ein Pflicht-Argument `while_held`
-  hat: im Zug (`describe_image`, `vigilantia_analyze`, Sandbox-Screenshots) `"wait"`, bei Vigilantia (Watcher, Alarme, Burst, Casus,
+  hat: im Zug (`describe_image`, `vigilantia_analyze`, Screenshots der Chat-Ausgabe) `"wait"`, bei Vigilantia (Watcher, Alarme, Burst, Casus,
   Nachbeschreiben) `"refuse"` (`NoVisionModelError`, wie „kein Describer frei“). Die Frage stellt
   `lib/gpu_hold.py` beim GPU-Orc des Rechners, auf dem der Describer läuft.
 - **Ausfall mitten in der Anfrage:** `describe_with_second_attempt` (alle Bildwege). Antwortet der

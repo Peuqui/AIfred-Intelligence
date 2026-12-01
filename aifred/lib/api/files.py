@@ -99,7 +99,7 @@ def _rel(area: str, path: str | None) -> str:
         return ""
     prefix = f"{area}://"
     if not path.startswith(prefix):
-        raise Invalid("leads_outside_sandbox", path=path)
+        raise Invalid("leads_outside_area", path=path)
     return path[len(prefix):].strip("/")
 
 

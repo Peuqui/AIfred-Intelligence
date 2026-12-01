@@ -5,7 +5,7 @@ Provides a single AsyncGenerator that wraps llm_client.chat_stream() with:
 - 500-error retry (1 attempt, 2s delay)
 - TTFT measurement
 - URL tracking (the calls of a page-fetching tool and the pages tools report as read)
-- Sandbox output extraction
+- Extraction of the pages and plots tools made (chat output)
 - Tool-call JSON stripping
 - Thinking block processing
 - Inference metadata building
@@ -21,8 +21,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from .bubble import (
-    KIND_SANDBOX_HTML,
-    KIND_SANDBOX_IMAGE,
+    KIND_OUTPUT_HTML,
+    KIND_OUTPUT_IMAGE,
     KIND_SOURCES,
     KIND_VISION_IMAGES,
     BubbleArtifact,
@@ -381,18 +381,18 @@ async def run_llm_stream(
                 pending_fetch["success"] = not _fetch_err
                 pending_fetch = None
 
-            # Sandbox output URLs (marker SSOT: lib/sandbox.py). A page a
+            # Output URLs of the tools (marker SSOT: lib/chat_output.py). A page a
             # sub-agent built arrives as an artifact first; its marker line in
             # the report is then the same key and not shown twice.
-            from .sandbox import SANDBOX_HTML_URL_MARKER, SANDBOX_IMAGE_URL_MARKER
+            from .chat_output import OUTPUT_HTML_URL_MARKER, OUTPUT_IMAGE_URL_MARKER
             for line in result_text.split("\n"):
-                if line.startswith(SANDBOX_HTML_URL_MARKER):
+                if line.startswith(OUTPUT_HTML_URL_MARKER):
                     add_artifact(BubbleArtifact(
-                        KIND_SANDBOX_HTML, {"url": line[len(SANDBOX_HTML_URL_MARKER):].strip()},
+                        KIND_OUTPUT_HTML, {"url": line[len(OUTPUT_HTML_URL_MARKER):].strip()},
                     ))
-                elif line.startswith(SANDBOX_IMAGE_URL_MARKER):
+                elif line.startswith(OUTPUT_IMAGE_URL_MARKER):
                     add_artifact(BubbleArtifact(
-                        KIND_SANDBOX_IMAGE, {"url": line[len(SANDBOX_IMAGE_URL_MARKER):].strip()},
+                        KIND_OUTPUT_IMAGE, {"url": line[len(OUTPUT_IMAGE_URL_MARKER):].strip()},
                     ))
 
             # SILENT_REPLY (function_calling): a tool that already answered by acting (playback started) says so in

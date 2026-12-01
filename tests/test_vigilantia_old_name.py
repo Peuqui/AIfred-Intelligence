@@ -54,7 +54,7 @@ OLD_PLUGIN = {
 
 # What may stand in a line although a pattern would take it: the core's prompt folder of the image model
 # (prompts/<lang>/vision/…, loaded as "vision/<name>"). Only this span is taken out of the line, not the line.
-ALLOWED = re.compile(r"""["'`]vision/(default_question|task_|sandbox_screenshot|image_|alert_description)""")
+ALLOWED = re.compile(r"""["'`]vision/(default_question|task_|screenshot|image_|alert_description)""")
 # Documentation that is history, kept as it was written.
 HISTORY = ("docs/de/architecture/vue-migration/", "PLUGIN_REVIEW_", "INFRA_ENTSCHLACKUNG_", "TODO.md")
 

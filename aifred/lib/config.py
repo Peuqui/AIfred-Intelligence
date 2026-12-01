@@ -1337,9 +1337,9 @@ DOCUMENT_ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md", ".csv", ".docx", ".xlsx", 
 # Extensions of the text files an agent may create/overwrite in the documents folder — text-based
 # formats only (write_text would corrupt binary formats)
 WRITABLE_TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".xml", ".html", ".htm"}
-# Every HTML page AIfred shows (the viewer, the chat's embedded pages, any link to /_upload/…html) runs its scripts in a
-# sandbox without an origin: it cannot reach AIfred's API with the login cookie. The one definition of that header.
-PAGE_SANDBOX = "sandbox allow-scripts"
+# Every HTML page AIfred shows (the viewer, the chat's embedded pages, any link to /_upload/…html) runs its scripts
+# isolated, without an origin (the CSP directive below): it cannot reach AIfred's API with the login cookie. The one definition of that header.
+PAGE_CSP = "sandbox allow-scripts"
 # Files the viewer shows as their raw text where the search index has no parser for them (an index parser comes first).
 TEXT_PREVIEW_EXTENSIONS = WRITABLE_TEXT_EXTENSIONS | {
     ".py", ".log", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".sh", ".js", ".ts", ".css", ".tsv", ".sql", ".rst", ".vue",
@@ -1401,10 +1401,10 @@ SECURITY_RATE_BREAKER_COOLDOWN_SEC = env_int("SECURITY_RATE_BREAKER_COOLDOWN_SEC
 # ============================================================
 HTML_PREVIEW_MAX_FILES = env_int("HTML_PREVIEW_MAX_FILES", 200)  # LRU cache limit for data/html_preview/
 # A collapsible in an answer (thinking, sources) is a box of its own with this height at most and a scrollbar of its
-# own, as on the Reflex page; a sandbox page has its own limit. Reach the interface through /api/app/theme.css.
+# own, as on the Reflex page; an embedded page or plot has its own limit. Reach the interface through /api/app/theme.css.
 UI_THINKING_MAX_HEIGHT_DESKTOP = "450px"   # ~15-20 lines of text
 UI_THINKING_MAX_HEIGHT_MOBILE = "40vh"     # narrow screens (max-width 760px)
-UI_SANDBOX_MAX_HEIGHT = "60vh"             # details[data-sandbox]
+UI_OUTPUT_MAX_HEIGHT = "60vh"             # details[data-output]
 # A pinned question shows this many lines, a link below it unfolds the rest (so a long question does not cover the chat).
 UI_PINNED_QUESTION_LINES = 2
 # A request in the history (the user's, a job's, a peer's) shows this many lines on the screen, "more" the rest.
@@ -1424,7 +1424,7 @@ UI_SESSIONS_COLUMN_MIN_WINDOW_PX = 1200
 # what accompanies it (time, metrics, status, hints) in the small one; headings larger, thinking 0.9 of the base.
 UI_FONT_SIZE = "15px"
 UI_FONT_SIZE_SMALL = "0.85rem"
-SANDBOX_OUTPUT_DIR = DATA_DIR / "sandbox_output"
+CHAT_OUTPUT_DIR = DATA_DIR / "chat_output"
 # Max size of a file a channel *_send tool may attach. Guards against a
 # huge generated or uploaded file stalling the send or hitting provider limits
 # (bot APIs: 50 MB, most SMTP: ~25 MB). env-overridable.
@@ -1481,8 +1481,8 @@ VISION_MAX_IMAGE_DIMENSION = 3840  # 4K UHD - beste OCR-Qualität bei akzeptable
 # This allows Vision-LLMs with larger context (e.g., 131K for gemma3) to use
 # more context when VRAM allows it.
 
-# Sandbox output in the chat: height of the embedded page (formatting.build_sandbox_iframe)
-SANDBOX_IFRAME_HEIGHT = "57vh"
+# A tool's page in the chat: height of the embedded page (formatting.build_output_iframe)
+OUTPUT_IFRAME_HEIGHT = "57vh"
 
 # ============================================================
 # CONFIG VALIDATION (Safety Checks)

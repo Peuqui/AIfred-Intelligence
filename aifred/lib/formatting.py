@@ -673,7 +673,7 @@ def html_preview_filename(html_code: str) -> str:
     """File name of a code block's HTML preview, from its content hash: the
     same code always gets the same file, so the URL is known from the answer
     text alone — before the bubble is rendered and the file is written."""
-    from .sandbox import output_filename
+    from .chat_output import output_filename
     return output_filename("preview", html_code.strip().encode("utf-8"), ".html")
 
 
@@ -1178,22 +1178,22 @@ def format_thinking_process(
     return result
 
 
-def build_sandbox_iframe(url: str) -> str:
-    """Build a collapsible with embedded iframe for sandbox HTML output."""
-    from .config import SANDBOX_IFRAME_HEIGHT
+def build_output_iframe(url: str) -> str:
+    """Build a collapsible with embedded iframe for a tool's HTML output."""
+    from .config import OUTPUT_IFRAME_HEIGHT
     from .i18n import t
 
     lang = get_ui_locale()
     return (
-        f'<details data-sandbox style="font-size: 0.9em; margin-bottom: 0.5em;">'
+        f'<details data-output style="font-size: 0.9em; margin-bottom: 0.5em;">'
         f'<summary style="cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); '
         f'position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;">'
-        f'{t("collapsible_sandbox_visualization", lang=lang)} — '
+        f'{t("collapsible_output_visualization", lang=lang)} — '
         f'<a href="{url}" target="_blank" rel="noopener noreferrer" '
         f'style="color: var(--aifred-accent-blue); text-decoration: none;" '
-        f'>{t("collapsible_sandbox_open", lang=lang)}</a></summary>'
+        f'>{t("collapsible_output_open", lang=lang)}</a></summary>'
         f'<iframe src="{url}" '
-        f'style="width: 100%; height: {SANDBOX_IFRAME_HEIGHT}; '
+        f'style="width: 100%; height: {OUTPUT_IFRAME_HEIGHT}; '
         f'border: 1px solid var(--aifred-border-light); border-radius: 8px; '
         f'background: var(--aifred-media-bg); margin-top: 0.4em;" '
         f'sandbox="allow-scripts" '
@@ -1235,17 +1235,17 @@ def build_film_player(url: str, label: str) -> str:
     )
 
 
-def build_sandbox_image(url: str) -> str:
-    """Build a collapsible with embedded image for sandbox plot output."""
+def build_output_image(url: str) -> str:
+    """Build a collapsible with embedded image for a tool's plot output."""
     from .i18n import t
 
     return (
-        f'<details data-sandbox style="font-size: 0.9em; margin-bottom: 0.5em;">'
+        f'<details data-output style="font-size: 0.9em; margin-bottom: 0.5em;">'
         f'<summary style="cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary);">'
         f'📊 Plot — '
         f'<a href="{url}" target="_blank" rel="noopener noreferrer" '
         f'style="color: var(--aifred-accent-blue); text-decoration: none;" '
-        f'>{t("collapsible_sandbox_fullscreen", lang=get_ui_locale())}</a></summary>'
+        f'>{t("collapsible_output_fullscreen", lang=get_ui_locale())}</a></summary>'
         f'<img src="{url}" style="max-width: 100%; max-height: 480px; '
         f'border-radius: 8px; border: 1px solid var(--aifred-border-light); margin-top: 0.4em;" '
         f'alt="Plot" />'
