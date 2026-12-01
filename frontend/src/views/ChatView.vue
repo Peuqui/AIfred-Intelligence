@@ -364,7 +364,7 @@ onMounted(() => void start());
         </button>
         <button class="agent-choices" :title="t('agent_choices_title')" @click="choicesOpen = true"><SlidersHorizontal :size="16" /></button>
         <HelpButton topic="chat" />
-        <PluginSlot name="chat-toolbar" class="plugin-tool" />
+        <div class="plugin-tools"><PluginSlot name="chat-toolbar" /></div>
       </div>
       <div class="divider" role="separator" />
       <DebugConsole :lines="chat.debugLines" />
@@ -405,8 +405,9 @@ onMounted(() => void start());
 /* The container of the agent pills' query: on a narrow row they show their emoji only. */
 .who { min-width: 0; container-type: inline-size; }
 .how { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-/* The plugins' controls stand at the right end of the row (PluginSlot: no element of its own, the class is on each). */
-.how :deep(.plugin-tool) { margin-left: auto; }
+/* The plugins' controls stand together at the right end of the row; without one the box takes no room. */
+.how .plugin-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.how .plugin-tools:empty { display: none; }
 h2 { margin: 0; font-size: 1.1rem; }
 .agent-choices, .zoom { padding: 2px 8px; }
 .all-read { padding: 2px 8px; }

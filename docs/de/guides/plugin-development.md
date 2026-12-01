@@ -464,8 +464,8 @@ export default frontend;
   Ausblenden ankommt, darf der Teil nicht mehr schreiben; Klassen `who`, `apart` für den dickeren Trennstrich),
   `audio-voice-hints` (Hinweise `<p class="hint">` unter der Tabelle), `audio-sections` (eine eigene `<section>` am Ende
   der Seite Audio, gestaltet wie die Karten der Seite; z. B. die Quellen des Players), `chat-toolbar` (Bedienelemente
-  rechts am Ende der Chat-Leiste unter dem Eingabefeld; jedes bekommt die Klasse `plugin-tool`, die es nach rechts
-  rückt), `chat-toolbar-help` (Zeilen `<dt>` und `<dd>` am Ende der Chat-Hilfe, die erklären, was das Plugin in die
+  rechts am Ende der Chat-Leiste unter dem Eingabefeld, alle zusammen in einem Behälter `plugin-tools` nebeneinander
+  mit Abstand), `chat-toolbar-help` (Zeilen `<dt>` und `<dd>` am Ende der Chat-Hilfe, die erklären, was das Plugin in die
   Chat-Leiste stellt) und `model-lifecycle-sections` (je Modell, das das Plugin lädt, eine `<section>` mit
   `<h3 class="model">` und Absätzen `<p>`, `<p class="size">`, `<p class="triggers">` vor den Modellen des Kerns in
   der Hilfe zum Modell-Lebenszyklus; die Hilfe nummeriert die Titel selbst). Beispiel für alle drei: Vigilantia

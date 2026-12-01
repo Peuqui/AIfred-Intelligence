@@ -463,8 +463,8 @@ export default frontend;
   be written any more;
   classes `who`, `apart` for the thicker separating line), `audio-voice-hints` (hints `<p class="hint">` below the
   table), `audio-sections` (a `<section>` of its own at the end of the Audio page, styled like the page's cards; e.g.
-  the player's sources), `chat-toolbar` (controls at the right end of the chat's toolbar below the input; each gets the
-  class `plugin-tool`, which moves it to the right), `chat-toolbar-help` (rows `<dt>` and `<dd>` at the end of the chat's
+  the player's sources), `chat-toolbar` (controls at the right end of the chat's toolbar below the input, all together in one box
+  `plugin-tools`, side by side with a gap), `chat-toolbar-help` (rows `<dt>` and `<dd>` at the end of the chat's
   help, explaining what the plugin puts into the toolbar) and `model-lifecycle-sections` (one `<section>` per model
   the plugin loads, with `<h3 class="model">` and paragraphs `<p>`, `<p class="size">`, `<p class="triggers">`, before
   the core's models in the help on the models' lifecycle; the help numbers the titles itself). Example for all three:
