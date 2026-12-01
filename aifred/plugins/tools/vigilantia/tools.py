@@ -248,10 +248,23 @@ class VigilantiaPlugin:
         }
 
     async def on_switched_off(self) -> None:
-        """Switching Vigilantia off disarms the eye first: no watcher may keep watching."""
+        """Off means off: the eye disarmed (the background watchers stop), every other watch ended too (one a tool or
+        the live view started), a run describing every event stopped, the cameras' clients logged out (a Reolink
+        session each) and the face worker ended, on a card or on the CPU (on a card it would keep its CUDA context;
+        the same ending as the GPU release, ``FaceWorker.end``)."""
+        from .casus import cancel_describe_all
         from .eye import set_armed
+        from .vision_snap import close_clients
 
         await set_armed(False)
+        await get_default_watcher().shutdown()
+        cancel_describe_all()
+        await close_clients()
+        detector = face_detect.running_detector()
+        if detector is not None:
+            unproven = await asyncio.to_thread(detector.worker.end, "Vigilantia switched off")
+            if unproven:
+                logger.warning("Vigilantia off: the face worker's end is not proven: %s", unproven)
 
     async def on_startup(self) -> None:
         """The server starts: the background watchers of the cameras with auto_start, before the first request. Runs

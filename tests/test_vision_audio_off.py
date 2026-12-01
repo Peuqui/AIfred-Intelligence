@@ -85,15 +85,39 @@ def test_vision_names_its_supervisor_and_disarms_when_switched_off(monkeypatch: 
     assert list(parts) == ["vigilantia_supervisor", "vigilantia_gc"]
     assert parts["vigilantia_supervisor"].factory is vision_autostart.schedule_supervisor
     assert not parts["vigilantia_supervisor"].privacy
-    disarmed: list[bool] = []
+    ended: list[str] = []
 
     async def set_armed(armed: bool) -> int:
-        disarmed.append(armed)
+        ended.append(f"armed={armed}")
         return 0
 
+    class Watcher:
+        async def shutdown(self) -> None:
+            ended.append("every watch")
+
+    class Worker:
+        def end(self, reason: str) -> str:
+            ended.append(f"face worker: {reason}")
+            return ""
+
+    class Detector:
+        worker = Worker()
+
+    async def close_clients(source_id: str | None = None) -> None:
+        ended.append("camera clients")
+
+    from aifred.plugins.tools.vigilantia import casus, tools, vision_snap
+    from aifred.plugins.tools.vigilantia.vision_filters import face_detect
+
     monkeypatch.setattr(vigilantia, "set_armed", set_armed)
+    monkeypatch.setattr(tools, "get_default_watcher", lambda: Watcher())
+    monkeypatch.setattr(casus, "cancel_describe_all", lambda: ended.append("describing every event"))
+    monkeypatch.setattr(vision_snap, "close_clients", close_clients)
+    monkeypatch.setattr(face_detect, "running_detector", lambda: Detector())
     asyncio.run(plugin.on_switched_off())
-    assert disarmed == [False]
+    # Off means off (Peuqui 01.12.2026): not only the eye; the face worker would keep its CUDA context on a card.
+    assert ended == ["armed=False", "every watch", "describing every event", "camera clients",
+                     "face worker: Vigilantia switched off"]
 
 
 # ── Vision: the garbage collection (aufräumlauf) ────────────

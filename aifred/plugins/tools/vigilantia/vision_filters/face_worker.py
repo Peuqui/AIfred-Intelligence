@@ -116,13 +116,29 @@ class FaceWorker:
                 return GpuReleaseResult(ITEM, "not_running", "it runs on the CPU and holds no card")
             if self._busy and not force:
                 return GpuReleaseResult(ITEM, "busy", "a face detection is running")
-            self._running = None
-            self._ended_by = f"the face worker was released: {reason}"
-        logger.info("face worker: releasing PID %d on %s (%s)", running.process.pid, running.gpu_uuid, reason)
-        unproven = _end(running)
+            self._forget(f"released: {reason}")
+        unproven = _ended(running, f"released: {reason}")
         if unproven:
             return GpuReleaseResult(ITEM, "failed", unproven)
         return GpuReleaseResult(ITEM, "released", f"PID {running.process.pid} ended, nvidia-smi no longer lists it")
+
+    def end(self, reason: str) -> str:
+        """End the worker wherever it runs, on a card or on the CPU, a detection in flight or not: the plugin was
+        switched off (off means off; on a card it would keep its CUDA context). The same ending as ``release``; a
+        detection that waited on it raises ``FaceWorkerEnded`` with ``reason``. Returns what is not proven, "" when
+        it ended (or none ran); the next detection starts a new worker."""
+        with self._state:
+            running = self._running
+            if running is None or running.process.poll() is not None:
+                return ""
+            self._forget(f"ended: {reason}")
+        return _ended(running, f"ended: {reason}")
+
+    def _forget(self, why: str) -> None:
+        """No longer send frames to the running worker; a detection that waited on it learns ``why``. Holding
+        ``_state``."""
+        self._running = None
+        self._ended_by = f"the face worker was {why}"
 
     def _current_worker(self) -> _Running:
         """The worker to send the next frame to: the running one, a new one when none runs or it died, the card
@@ -205,6 +221,12 @@ def _memory_on_card_mib(pid: int, gpu_uuid: str) -> int | None:
         if app["pid"] == str(pid) and app["gpu_uuid"] == gpu_uuid:
             return int(app["used_memory"])
     return None
+
+
+def _ended(running: _Running, why: str) -> str:
+    """End a worker taken out of service (``FaceWorker._forget``), logged: what ``_end`` could not prove."""
+    logger.info("face worker: ending PID %d on %s (%s)", running.process.pid, running.gpu_uuid or "the CPU", why)
+    return _end(running)
 
 
 def _end(running: _Running) -> str:

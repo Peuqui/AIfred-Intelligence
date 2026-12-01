@@ -173,6 +173,41 @@ def test_a_running_detection_is_busy_and_only_force_ends_it(on_card: dict[str, A
     assert len(raised) == 1 and "released: GLM lädt" in str(raised[0])
 
 
+def test_switched_off_ends_the_worker_on_the_cpu_too(workers: list[FaceWorker]) -> None:
+    """Off means off (Peuqui 01.12.2026): ``end`` ends the worker wherever it runs; the GPU release leaves one on the
+    CPU alone (it frees no card), switching Vigilantia off does not."""
+    worker = _cpu_worker(workers)
+    worker.analyze(_frame(), None)
+    running = worker._running
+    assert running is not None and running.gpu_uuid is None
+    assert worker.end("Vigilantia switched off") == ""
+    assert running.process.poll() is not None and worker._running is None
+    assert worker.end("again") == ""                      # nothing runs: nothing to do
+    assert worker.analyze(_frame(), None) == []           # the next detection starts a new one
+
+
+def test_switched_off_ends_a_worker_on_a_card_during_a_detection(on_card: dict[str, Any]) -> None:
+    worker: FaceWorker = on_card["worker"]
+    raised: list[BaseException] = []
+
+    def detect() -> None:
+        try:
+            worker.analyze(_frame(), None)
+        except FaceWorkerEnded as error:
+            raised.append(error)
+
+    thread = threading.Thread(target=detect)
+    thread.start()
+    deadline = time.monotonic() + 5
+    while not worker.holders()[0]["busy"]:
+        assert time.monotonic() < deadline, "the detection never became busy"
+        time.sleep(0.01)
+    assert worker.end("Vigilantia switched off") == ""
+    thread.join(timeout=5)
+    assert on_card["process"].poll() is not None and worker.holders() == []
+    assert len(raised) == 1 and "ended: Vigilantia switched off" in str(raised[0])
+
+
 def test_nothing_running_is_not_running() -> None:
     worker = FaceWorker(AnalyzerSettings(providers=(CPU_PROVIDER,)), card=None)
     assert worker.release(force=True, reason="test").outcome == "not_running"
