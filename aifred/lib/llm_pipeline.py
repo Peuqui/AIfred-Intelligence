@@ -4,7 +4,7 @@ LLM Pipeline — Unified chunk-processing core for all LLM calls.
 Provides a single AsyncGenerator that wraps llm_client.chat_stream() with:
 - 500-error retry (1 attempt, 2s delay)
 - TTFT measurement
-- URL tracking (web_fetch calls and the pages tools report as read)
+- URL tracking (the calls of a page-fetching tool and the pages tools report as read)
 - Sandbox output extraction
 - Tool-call JSON stripping
 - Thinking block processing
@@ -243,7 +243,7 @@ async def run_llm_stream(
     artifacts: list[BubbleArtifact] = []
     artifact_keys: set[str] = set()
     shown_image_urls: set[str] = set()
-    # The pages the turn read (web_fetch calls, pages a tool reported as read) share one sources block; the entry of
+    # The pages the turn read (calls of a page-fetching tool, pages a tool reported as read) share one sources block; the entry of
     # the fetch in flight gets its success flag from the next tool result.
     own_sources: BubbleArtifact | None = None
     pending_fetch: dict[str, Any] | None = None
@@ -316,23 +316,24 @@ async def run_llm_stream(
             interim_spans.extend(round_spans)
             round_spans.clear()
 
-            # Track web_fetch URLs for the turn's sources block
-            if tool_name == "web_fetch":
+            # The page a fetching tool is about to read goes into the turn's sources block (Tool.page_url_argument)
+            called = toolkit.tool(tool_name) if toolkit is not None else None
+            if called is not None and called.page_url_argument:
                 try:
                     tool_args = json.loads(full_args) if full_args else {}
                 except (ValueError, json.JSONDecodeError):
                     tool_args = {}
-                pending_fetch = note_source_call(sources_entries(), tool_args.get("url", ""), tool_name)
+                pending_fetch = note_source_call(sources_entries(), tool_args.get(called.page_url_argument, ""), tool_name)
 
             yield chunk
 
         elif chunk_type == "tool_read":
-            # Pages a tool read itself (web_search reads its best hits): listed like the fetched ones.
+            # Pages a tool read itself (a web search reads its best hits): listed like the fetched ones.
             for read_url in chunk["urls"]:
                 note_source_read(sources_entries(), read_url, chunk["name"])
 
         elif chunk_type == "tool_progress":
-            # Streaming tools (web_search, search_documents, …) emit progress
+            # Streaming tools (a web search, the document search, …) emit progress
             # lines while they run. Forward them so consumers can update the
             # UI immediately instead of seeing a debug-block at tool end.
             yield chunk
@@ -364,12 +365,12 @@ async def run_llm_stream(
                     yield {"type": "debug", "message": line}
 
             # Update last URL success status. Tool errors are always
-            # ``json.dumps({"error": ...})`` (web_fetch + function_calling
+            # ``json.dumps({"error": ...})`` (the fetching tool + function_calling
             # wrappers) — check that structured format instead of
             # substring-matching the content: a success page whose URL
             # contains "error" must not count as a failure. Tool execution
             # is sequential (backends/base.py loops tool_calls), so [-1]
-            # is always the web_fetch this result belongs to.
+            # is always the fetch this result belongs to.
             if pending_fetch is not None:
                 _fetch_err = False
                 if result_text.lstrip().startswith("{"):

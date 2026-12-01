@@ -156,7 +156,7 @@ def test_the_list_of_names_still_carried_only_shrinks() -> None:
 # epim, nextcloud, google_suite and calculator off (moved into their plugins, a hook, neutral comments).
 STILL_NAMED_IN_CODE = {
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
-    "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, task runs, 9 files",
+    "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, task plans, 9 files",
     # The session's output folder stays core (Peuqui 01.12.2026, part B; its neutral name comes in 6b with the
     # interface): data/sandbox_output, its URLs and markers, the bubble kinds, the area sandbox-<id> (16 files: bubble,
     # chat_export, config, file_areas, formatting, llm_pipeline, sandbox, session_storage, standalone_page,
@@ -316,7 +316,6 @@ STILL_NAMING_PLUGIN_TOOLS = {
     ("config.py", "web_search"): "open: RECENSIO_CENSOR_TOOLS",
     ("job_notes.py", "read_file"): "open: a job's notes are read and written with the workspace's tools",
     ("job_notes.py", "write_file"): "open: a job's notes are read and written with the workspace's tools",
-    ("llm_pipeline.py", "web_fetch"): "open: the turn's sources block follows the fetched pages",
 }
 
 

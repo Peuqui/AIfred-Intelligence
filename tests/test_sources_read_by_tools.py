@@ -46,10 +46,19 @@ class _Script:
         yield {"type": "done", "metrics": {"work": InferenceWork().to_dict()}}
 
 
-def _sources(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _tool(name: str, page_url_argument: str = "") -> Tool:
+    return Tool(name=name, description="", parameters={}, executor=lambda: "", page_url_argument=page_url_argument)
+
+
+# The tools of the scripted turns: the fetching one says which argument names its page (Tool.page_url_argument).
+TOOLKIT = ToolKit(tools=[_tool("web_fetch", "url"), _tool("web_search")])
+
+
+def _sources(events: list[dict[str, Any]], toolkit: ToolKit = TOOLKIT) -> list[dict[str, Any]]:
     async def play() -> Any:
         async for event in run_llm_stream(
             _Script(events), "m", [], SimpleNamespace(enable_thinking=False), "AIfred", source="browser",  # type: ignore[arg-type]
+            toolkit=toolkit,
         ):
             if event["type"] == "pipeline_result":
                 return event["result"]
@@ -129,6 +138,30 @@ class TestPipelineCollectsReadPages:
     def test_a_fetch_of_an_address_that_cannot_be_split_is_listed_as_it_is(self):
         entries = _sources(_fetch("http://[broken", ok=False))
         assert [e["url"] for e in entries] == ["http://[broken"]
+
+
+class TestTheToolSaysWhatItFetches:
+    """The core lists a fetch by what the tool reports of itself, not by its name (Paket 6a: before, the pipeline
+    compared the tool's name with the research plugin's web_fetch)."""
+
+    def _fetch_by(self, name: str, toolkit: ToolKit) -> list[dict[str, Any]]:
+        return _sources([
+            {"type": "tool_call", "name": name, "arguments": json.dumps({"adresse": "https://shop.example/a"})},
+            {"type": "tool_result", "name": name, "result": json.dumps({"error": "nicht erreichbar"})},
+        ], toolkit)
+
+    def test_a_failed_fetch_of_any_tool_that_names_its_page_argument_is_listed(self) -> None:
+        entries = self._fetch_by("seite_holen", ToolKit(tools=[_tool("seite_holen", "adresse")]))
+        assert entries == [{"url": "https://shop.example/a", "success": False, "tool": "seite_holen"}]
+
+    def test_a_tool_without_the_attribute_is_not_listed_whatever_its_name(self) -> None:
+        assert self._fetch_by("web_fetch", ToolKit(tools=[_tool("web_fetch")])) == []
+
+    def test_the_research_plugin_s_web_fetch_names_its_url_argument(self) -> None:
+        from aifred.plugins.tools.research import get_research_tools
+
+        (fetch,) = [tool for tool in get_research_tools("de", []) if tool.name == "web_fetch"]
+        assert fetch.page_url_argument == "url"
 
 
 class TestBlockMarkup:

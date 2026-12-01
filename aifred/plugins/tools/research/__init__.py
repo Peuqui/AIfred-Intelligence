@@ -127,6 +127,7 @@ def get_research_tools(
             parameters=load_tool_parameters(__file__, "web_fetch"),
             executor=_execute_web_fetch,
             transcript_without_result=True,  # the page stands in the "Web sources" block (function_calling.Tool)
+            page_url_argument="url",          # the sources block lists the fetch, a failed one too (function_calling.Tool)
         ),
     ]
 

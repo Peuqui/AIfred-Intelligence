@@ -100,6 +100,10 @@ class Tool:
     # sub-agent's transcript does not: the transcript keeps the call with its arguments (queries, address) and leaves
     # the result out; the pages read are listed in the "Web sources" block.
     transcript_without_result: bool = False
+    # The argument that names the web page the tool fetches (empty: it fetches none). The turn's sources block lists the
+    # call at once, a failed fetch as well, and the result sets the entry's success (llm_pipeline); the core knows no
+    # tool by name.
+    page_url_argument: str = ""
 
     @property
     def definition(self) -> dict[str, Any]:
@@ -146,6 +150,10 @@ class ToolKit:
         # Files in the documents the calls changed, path → new/changed/deleted
         # (lib/document_changes.py); kept for the whole turn, the recensio reads it.
         self._changed_documents: dict[str, str] = {}
+
+    def tool(self, name: str) -> Tool | None:
+        """The tool of that name, None when the toolkit has none."""
+        return self._by_name.get(name)
 
     def restricted(self, names: Collection[str]) -> "ToolKit":
         """The same toolkit with only the tools named in ``names`` (the recensio's censor reads and tests)."""
@@ -314,7 +322,7 @@ class ToolKit:
 
         from . import document_changes
 
-        # Every call, not only the writing ones: a read-only tool can still lead to writes (delegate_task's
+        # Every call, not only the writing ones: a read-only tool can still lead to writes (a delegated
         # sub-agent writes with its own tools; 14.11.2026 the recensio saw "0 files" after a delegated build).
         documents_before = document_changes.snapshot()
         t0 = time.perf_counter()
