@@ -1,5 +1,5 @@
 """AIfred as a server: the API (with the Vue app under /api/app/), the folders under /_upload/ and the JS libraries of
-the sandbox artifacts under /vendor/ from one process, with every task of the process
+the pages the agents generate under /vendor/ from one process, with every task of the process
 (``lib/server_startup.SERVER_LIFESPANS``). The systemd unit starts it:
 
     venv/bin/python -m aifred.server
