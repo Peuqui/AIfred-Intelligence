@@ -1,4 +1,4 @@
-"""The live view of the Vigilantia page: the cameras (one list, ``lib/vision_cameras.py``), the view's own settings,
+"""The live view of the Vigilantia page: the cameras (one list, ``vision_cameras.py``), the view's own settings,
 a camera's resolution and briefing, the head of a camera that can move (press, keep alive, release, home) and a
 photo in full resolution. The images themselves come from ``/vigilantia/stream`` and ``/vigilantia/snapshot``
 (``api/vision.py``). Probing a camera opens the device: every call that lists cameras runs in a thread."""

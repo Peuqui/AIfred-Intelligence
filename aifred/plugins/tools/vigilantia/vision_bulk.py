@@ -33,7 +33,7 @@ from ....lib.logging_utils import log_message
 logger = logging.getLogger(__name__)
 
 # progress_cb(events, clusters, processed): how many undescribed events the run found, into how many clusters they
-# fall (0 while it groups them) and how many clusters it has described. The interfaces word it (lib/casus).
+# fall (0 while it groups them) and how many clusters it has described. The interfaces word it (casus).
 ProgressCb = Callable[[int, int, int], Awaitable[None]]
 # cancel_cb() -> True to stop after the current cluster.
 CancelCb = Callable[[], Awaitable[bool]]

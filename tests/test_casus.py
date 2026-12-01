@@ -1,4 +1,4 @@
-"""Vigilantia's events (lib/casus.py, VisionStore, api/casus.py): list, count, slideshow ids and delete-by-filter
+"""Vigilantia's events (plugins/tools/vigilantia/casus.py, VisionStore, api/casus.py): list, count, slideshow ids and delete-by-filter
 treat the same events as matching (07.11.2026: "only unassigned" listed the unsure faces, but counted and deleted
 without them), one row per occurrence counted in SQL (the Reflex Casus grouped at most 5000 events in Python and
 cut the rest silently), the type filter with persons, vehicles and animals (it had none of them), the film of an

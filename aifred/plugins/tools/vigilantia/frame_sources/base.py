@@ -8,7 +8,7 @@ Protocol — der konkrete Source-Typ ist austauschbar.
 Das Datenmodell ist bewusst **Frame**, nicht „Kamera“ (``aifred/lib/frame.py``,
 ein neutrales Kern-Modul ohne Nebenwirkung beim Import).
 
-Implementierungen leben in ``aifred/lib/frame_sources/<name>_source.py``
+Implementierungen leben in ``frame_sources/<name>_source.py``
 und registrieren sich beim Import ihres Moduls per ``register()`` aus
 ``aifred.plugins.tools.vigilantia.frame_sources``.
 """

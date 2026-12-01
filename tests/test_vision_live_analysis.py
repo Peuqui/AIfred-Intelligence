@@ -1,4 +1,4 @@
-"""The live analysis of a camera (lib/vision_live_analysis.py) on the camera's one watcher, and the background watch.
+"""The live analysis of a camera (plugins/tools/vigilantia/vision_live_analysis.py) on the camera's one watcher, and the background watch.
 
 Before 08.11.2026 the live view switched the watcher with its own config and, with both switches off, stopped it —
 the background watch of an armed camera ended with it; when the last viewer left, a second rule (it did not ask

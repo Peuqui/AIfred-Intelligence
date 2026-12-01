@@ -9,14 +9,17 @@ webcams and other image sources, take snapshots, have a VLM describe what it
 sees, recognise enrolled faces, and run a continuous background watch that
 records motion and face events into a persistent chronicle.
 
-The plugin itself is the thin LLM-facing glue. The heavy lifting lives in the
-shared libraries under `aifred/lib/` — `frame_sources` (capture),
-`vision_filters/motion` (motion detection), `vision_filters/face_detect` +
-`face_recognize` (InsightFace), `vision_analyzer` (the VLM call), `vision_watcher`
-(supervisor of the background watch task), and `vision_store` (the SQLite database).
+All of the camera code lives in the plugin's folder (since Paket 5c-4, 01.12.2026; before, under `aifred/lib/`):
+`__init__.py` is the LLM-facing glue (the tools), beside it `frame_sources/` (capture), `vision_filters/` (motion,
+InsightFace faces, YOLO persons, zones), `vision_watcher` (supervisor of the background watch task), `vision_store`
+(the SQLite database), `api/` (the endpoints `/api/vigilantia/…`), `config.py` (its constants: name, data paths under
+`data/vigilantia/`, defaults; "`config.py`" in this text means this file), `prompts/<lang>/camera/` (the prompts of
+the camera descriptions) and `i18n.json` (its texts). From the core it takes only what the chat uses as well: the VLM
+call (`vision_analyzer`), the describer list (`vision_routing`), the image model, `frame.py` and the helpers for image
+files and upload paths (`vision_utils`).
 
 The watcher itself is only lifecycle and wiring. Its building blocks (one module
-each, all in `aifred/lib/`):
+each, in the plugin's folder):
 
 | Module | Job |
 |---|---|
@@ -31,7 +34,7 @@ each, all in `aifred/lib/`):
 | `vision_edge_ai` | edge-AI path: trigger cycle and reaction (snap, confirmation, alerts, pre-roll) |
 | `vision_burst` | face-hunt burst after a person trigger |
 | `vision_continuous_vlm` | continuous VLM of the live teleprompter |
-| `vision_settings` | access to the plugin's `settings.json` |
+| `vision_settings` | access to the plugin's `settings.json` (next to the module in the plugin's folder) |
 | `camera_utils` | folders of the pictures and films, settings per camera (resolution, briefing, alias, name), overlay stamp, JPEG helpers |
 | `camera_prompts` | prompt blocks of the camera descriptions (stamp, IR, persons, head count, live, events) |
 
@@ -103,7 +106,7 @@ There are three ways the plugin uses a camera:
 ## Camera sources (USB & RTSP/IP)
 
 Image sources are organised as `FrameSource` plugins under
-`aifred/lib/frame_sources/` and registered in a registry. Each type ships a
+`aifred/plugins/tools/vigilantia/frame_sources/` and registered in a registry. Each type ships a
 `discover()` function; `rescan()` re-runs them all (e.g. after plugging in a
 webcam).
 
@@ -160,7 +163,7 @@ source for detail shots:
 ```
 
 The brand-specific snap/AI implementation (currently Reolink) is bundled in
-`lib/vision_snap.py` (on-demand snaps, SSOT) and `lib/reolink_ai.py` (edge-AI
+`plugins/tools/vigilantia/vision_snap.py` (on-demand snaps, SSOT) and `plugins/tools/vigilantia/reolink_ai.py` (edge-AI
 API) — the single dispatch point where a second brand would later plug in as
 an additional driver without touching the callers.
 
@@ -208,14 +211,14 @@ the running watcher** (live reload, no restart needed). The "Mask active"
 checkbox is a master switch for a quick counter-check: off = the mask stays
 saved but has no effect.
 
-Implementation: `aifred/lib/vision_filters/zone_mask.py` (model + application),
+Implementation: `aifred/plugins/tools/vigilantia/vision_filters/zone_mask.py` (model + application),
 applied in the `MotionDetector` (motion) and in `vision_output` (blackout
 before save/VLM).
 
 ## PTZ control (ONVIF)
 
 For pan/tilt/zoom IP cameras there is a minimal ONVIF client
-(`aifred/lib/ptz_control.py`, raw SOAP over `requests`, no extra dependency):
+(`aifred/plugins/tools/vigilantia/ptz_control.py`, raw SOAP over `requests`, no extra dependency):
 `continuous_move` / `stop` / `absolute_move` / `goto_preset` plus `nudge` and
 `aim_at_offset` (coarse "follow the bounding box"). Auth goes through the
 CredentialBroker like RTSP; it is configured via the same `rtsp_cameras` entries
@@ -381,7 +384,7 @@ Enrolled people live in the `faces` table of the database (`VisionStore`). The *
 UI modal lists every identity with an avatar (last crop), embedding count and
 last-seen timestamp, and lets you rename a person, delete one, or remove
 individual embeddings; open faces are assigned (and learned), dismissed or
-recognised again. The rules live in `lib/personarium.py`; the
+recognised again. The rules live in `plugins/tools/vigilantia/personarium.py`; the
 persons tab of the Vue page and the REST endpoints under `/api/vigilantia/face/*`
 share them.
 
@@ -441,7 +444,7 @@ firing 30 motion events is described once. Clustering runs on a perceptual hash
 (pHash) plus a time bucket — visually similar frames within the same time window
 land in one cluster, the representative (oldest member) is described, and the
 description is applied idempotently to all members. Implementation:
-`aifred/lib/vision_cluster.py` (clustering) + `aifred/lib/vision_bulk.py`
+`aifred/plugins/tools/vigilantia/vision_cluster.py` (clustering) + `aifred/plugins/tools/vigilantia/vision_bulk.py`
 (`run_bulk_describe` — the shared orchestration). Two knobs in `config.py`:
 
 - `VISION_CLUSTER_BUCKET_SECONDS` (default `300`) — time window within which
@@ -495,7 +498,7 @@ Three paths trigger the same run:
    `retention_days` runs with Vigilantia off as well, so camera pictures
    never stay past their time: the plugin reports the run as a privacy part (`background_parts()` → `vigilantia_gc`,
    `BackgroundPart(…, privacy=True)`). Code: `vision_gc_task` / `run_vision_gc` in
-   `aifred/lib/vision_cleanup.py`.
+   `aifred/plugins/tools/vigilantia/vision_cleanup.py`.
 3. **On-demand** — `vigilantia_query_events` with `describe=true` backfills missing
    descriptions only for the window just queried. This covers fresh same-day data
    the user asks about before the nightly run kicks in. The cost stays bounded by

@@ -445,7 +445,7 @@ only the literal "Off" does — fail-safe towards on.
 
 **Code:** still in `aifred/lib/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`) — belongs to the Vigilantia plugin and moves into its folder in a later step
 
-Continuous camera surveillance — Master Eye, background watchers, Casus event browser, Personarium identity database. Built on the FrameHub pipeline (frame sources: RTSP + V4L2 in `aifred/lib/frame_sources/`); the LLM-side tools are under [Vigilantia (Camera + VLM)](#vigilantia-camera--vlm).
+Continuous camera surveillance — Master Eye, background watchers, Casus event browser, Personarium identity database. Built on the FrameHub pipeline (frame sources: RTSP + V4L2 in `aifred/plugins/tools/vigilantia/frame_sources/`); the LLM-side tools are under [Vigilantia (Camera + VLM)](#vigilantia-camera--vlm).
 
 **Features:**
 - **Master Eye + per-source watchers** in the Message Hub worker process (survives browser disconnects)

@@ -1,4 +1,4 @@
-"""Learning a person from several poses (lib/enrollment.py, /vigilantia/enroll/*): a session in the server, one at a
+"""Learning a person from several poses (plugins/tools/vigilantia/enrollment.py, /vigilantia/enroll/*): a session in the server, one at a
 time; a capture takes the largest face of the camera's picture, cropped like every face crop (the old dialog cut its
 own frame), and keeps its embedding in the server (the old dialog kept it, base64, in the browser's state); undo,
 skip, a page holding an old session told so; finishing makes the person if new, stores every embedding with its crop

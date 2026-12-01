@@ -1,6 +1,6 @@
 """The Vigilantia page's settings: the eye (armed or not), which image model it is, face and person
-detection, the image model loaded or not (``lib/vigilantia.py``); the alert rules per category
-(``vision_alerts``, in the rule file of ``alert_bus``), the RTSP cameras (``lib/rtsp_cameras.py``) and the describer list (``lib/describer_list.py``). The
+detection, the image model loaded or not (``eye.py``); the alert rules per category
+(``vision_alerts``, in the rule file of ``alert_bus``), the RTSP cameras (``rtsp_cameras.py``) and the describer list (``lib/describer_list.py``). The
 cameras' own settings are ``PATCH /vigilantia/cameras/{id}`` (``api/cameras.py``)."""
 
 import asyncio

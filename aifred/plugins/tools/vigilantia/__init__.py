@@ -1,10 +1,10 @@
 """Vigilantia Tool Plugin — Snapshot/Analyze/Watch/Enroll over registered frame sources.
 
 LLM-facing API of the camera pipeline. Heavy lifting (frame capture,
-motion detection, face recognition, VLM call) lives in
-``aifred.plugins.tools.vigilantia.frame_sources`` / ``vision_filters`` / ``vision_analyzer``
-/ ``vision_watcher`` — this plugin is just the glue that wraps those
-in ``Tool``-instances.
+motion detection, face recognition, watching) lives in the plugin's own
+modules (``frame_sources/``, ``vision_filters/``, ``vision_watcher`` …), the
+VLM call in the core (``lib/vision_analyzer``) — this module is the glue that
+wraps those in ``Tool``-instances and reports the plugin's parts to the core.
 
 VLM-calls go via Ollama as a side-channel (independent from the active
 chat backend on llama-swap) so a snapshot-analyse never swaps out the
@@ -246,7 +246,7 @@ class VigilantiaPlugin:
     def background_parts(self) -> dict[str, BackgroundPart]:
         """The supervisor of the cameras' schedules, while the plugin is on; the daily garbage collection, which deletes
         the pictures and events past their retention, with the plugin off too (a privacy part; its describing step
-        checks the switch itself, lib/vision_cleanup.py)."""
+        checks the switch itself, vision_cleanup.py)."""
         from .vision_autostart import schedule_supervisor
         from .vision_cleanup import vision_gc_task
 

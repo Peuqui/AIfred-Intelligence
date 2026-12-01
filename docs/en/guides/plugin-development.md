@@ -425,7 +425,7 @@ display order, each with the label the plugin gives it), `media_gallery` (pictur
 (optional: an own describer `async () -> str | None`, which the bus asks only when a rule wants a description and
 whose failure costs only the description), `session_key`, `session_title`, `timestamp`. What only the plugin knows
 (which cluster, which lens, where the description is written back) goes into its attachments and its describer, not
-into the core. In detail: [Proactive alerts](../architecture/proactive-alerts.md). Example: `lib/vision_alerts.py`
+into the core. In detail: [Proactive alerts](../architecture/proactive-alerts.md). Example: `plugins/tools/vigilantia/vision_alerts.py`
 (Vigilantia).
 
 A channel gets the attachments as `outbound.attachments` in `send_reply`: it sends what its service carries (Telegram
@@ -554,6 +554,6 @@ aifred/
         ├── subagent/          # delegate_task to sub-agents
         ├── system_monitor/    # system_status (CPU, RAM, VRAM, disks, …)
         ├── translator/        # DeepL translate, translate_file
-        ├── vigilantia/        # cameras: snapshots, scene descriptions, watches
+        ├── vigilantia/        # cameras: snapshots, scene descriptions, watches (api/, config.py, frame_sources/, vision_filters/, prompts/<lang>/camera/)
         └── workspace/         # Files in the working directory + ChromaDB document index
 ```

@@ -423,7 +423,7 @@ Voice-Channel für das FreeEcho.2-Gerät (siehe Sprachsteuerungs-Hinweis oben). 
 
 **Code:** noch in `aifred/lib/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`) — gehört zum Plugin Vigilantia und zieht in einem späteren Schritt in seinen Ordner
 
-Kontinuierliche Kamera-Überwachung — Master Eye, Background-Watcher, Casus Event-Browser, Personarium-Identitäten-Datenbank. Baut auf der FrameHub-Pipeline auf (Frame-Quellen: RTSP + V4L2 in `aifred/lib/frame_sources/`); die LLM-seitigen Werkzeuge stehen unter [Vigilantia (Kamera + VLM)](#vigilantia-kamera--vlm).
+Kontinuierliche Kamera-Überwachung — Master Eye, Background-Watcher, Casus Event-Browser, Personarium-Identitäten-Datenbank. Baut auf der FrameHub-Pipeline auf (Frame-Quellen: RTSP + V4L2 in `aifred/plugins/tools/vigilantia/frame_sources/`); die LLM-seitigen Werkzeuge stehen unter [Vigilantia (Kamera + VLM)](#vigilantia-kamera--vlm).
 
 **Features:**
 - **Master Eye + Per-Source Watcher** im Message-Hub-Worker-Prozess (überlebt Browser-Disconnects)

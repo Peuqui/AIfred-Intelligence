@@ -1,6 +1,6 @@
 """Vigilantia's events (the Casus): a page of the list with its filters (every event, or one row per occurrence), the
 choices of the filters, the film of one occurrence (its burst films, else its pictures in order), a stream that says when an event was
-stored, a person assigned to a face event, events deleted one by one or as filtered. Thin over ``lib/casus.py``.
+stored, a person assigned to a face event, events deleted one by one or as filtered. Thin over ``casus.py``.
 
 Under ``/vigilantia/casus/…``: ``/vigilantia/events/{source}`` is the live stream of a camera's image analysis."""
 

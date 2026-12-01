@@ -10,15 +10,17 @@ das Gesehene beschreiben lassen, eingelernte Gesichter erkennen und eine
 kontinuierliche Hintergrund-Überwachung laufen lassen, die Bewegungs- und
 Gesichts-Ereignisse in einer dauerhaften Chronik festhält.
 
-Das Plugin selbst ist nur die dünne, LLM-zugewandte Klammer. Die eigentliche
-Arbeit liegt in den geteilten Bibliotheken unter `aifred/lib/` —
-`frame_sources` (Capture), `vision_filters/motion` (Bewegungserkennung),
-`vision_filters/face_detect` + `face_recognize` (InsightFace), `vision_analyzer`
-(der VLM-Call), `vision_watcher` (Supervisor der Watch-Hintergrundaufgabe)
-und `vision_store` (die SQLite-Datenbank).
+Der ganze Kamera-Code liegt im Ordner des Plugins (seit Paket 5c-4, 01.12.2026; vorher unter `aifred/lib/`):
+`__init__.py` ist die LLM-zugewandte Klammer (die Werkzeuge), daneben `frame_sources/` (Capture),
+`vision_filters/` (Bewegung, InsightFace-Gesichter, YOLO-Personen, Zonen), `vision_watcher` (Supervisor der
+Watch-Hintergrundaufgabe), `vision_store` (die SQLite-Datenbank), `api/` (die Endpunkte `/api/vigilantia/…`),
+`config.py` (seine Konstanten: Name, Datenpfade unter `data/vigilantia/`, Standardwerte; „`config.py`“ meint in
+diesem Text diese Datei), `prompts/<lang>/camera/` (die Prompts der Kamera-Beschreibungen) und `i18n.json` (seine
+Texte). Aus dem Kern nimmt es nur, was auch der Chat nutzt: den VLM-Call (`vision_analyzer`), die Beschreiber-Liste
+(`vision_routing`), das Bildmodell, `frame.py` und die Hilfen für Bilddateien und Upload-Pfade (`vision_utils`).
 
 Der Watcher selbst ist nur Lebenszyklus und Verdrahtung. Seine Bausteine
-(jeweils ein Modul, alle in `aifred/lib/`):
+(jeweils ein Modul im Ordner des Plugins):
 
 | Modul | Aufgabe |
 |---|---|
@@ -33,7 +35,7 @@ Der Watcher selbst ist nur Lebenszyklus und Verdrahtung. Seine Bausteine
 | `vision_edge_ai` | Edge-AI-Pfad: Trigger-Zyklus und Reaktion (Snap, Bestätigung, Alerts, Vorlauf) |
 | `vision_burst` | Face-Hunt-Burst nach einem Personen-Trigger |
 | `vision_continuous_vlm` | Dauer-VLM des Live-Teleprompters |
-| `vision_settings` | Zugriff auf die `settings.json` des Plugins |
+| `vision_settings` | Zugriff auf die `settings.json` des Plugins (neben dem Modul im Plugin-Ordner) |
 | `camera_utils` | Ordner der Bilder und Filme, Einstellungen je Kamera (Auflösung, Briefing, Alias, Name), Overlay-Stempel, JPEG-Helfer |
 | `camera_prompts` | Prompt-Bausteine der Kamera-Beschreibungen (Stempel, IR, Personen, Anzahl, Live, Ereignisse) |
 
@@ -107,7 +109,7 @@ Das Plugin nutzt eine Kamera auf drei Arten:
 
 ## Kamera-Quellen (USB & RTSP/IP)
 
-Bildquellen sind als `FrameSource`-Plugins unter `aifred/lib/frame_sources/`
+Bildquellen sind als `FrameSource`-Plugins unter `aifred/plugins/tools/vigilantia/frame_sources/`
 organisiert und in einer Registry registriert. Jeder Typ bringt eine
 `discover()`-Funktion mit; `rescan()` ruft alle erneut auf (z.B. nach dem
 Einstecken einer Webcam).
@@ -166,7 +168,7 @@ Zoom als eigene Quelle für Detailaufnahmen:
 ```
 
 Die marken-spezifische Snap-/AI-Implementierung (aktuell Reolink) sitzt
-gebündelt in `lib/vision_snap.py` (on-demand Snaps, SSOT) bzw. `lib/reolink_ai.py`
+gebündelt in `plugins/tools/vigilantia/vision_snap.py` (on-demand Snaps, SSOT) bzw. `plugins/tools/vigilantia/reolink_ai.py`
 (Edge-AI-API) — der einzige Dispatch-Punkt, an dem später eine zweite Marke
 als zusätzlicher Treiber andockt, ohne die Aufrufer zu ändern.
 
@@ -216,14 +218,14 @@ und greift **sofort im laufenden Watcher** (Live-Reload, kein Neustart nötig).
 Der Haken „Maske aktiv" ist ein Gesamt-Schalter für die schnelle Gegenprobe:
 aus = die Maske bleibt gespeichert, wirkt aber nicht.
 
-Implementierung: `aifred/lib/vision_filters/zone_mask.py` (Modell + Anwendung),
+Implementierung: `aifred/plugins/tools/vigilantia/vision_filters/zone_mask.py` (Modell + Anwendung),
 angewandt im `MotionDetector` (Bewegung) und in `vision_output` (Schwärzung
 vor Speichern/VLM).
 
 ## PTZ-Steuerung (ONVIF)
 
 Für schwenk-/neig-/zoombare IP-Kameras gibt es einen minimalen ONVIF-Client
-(`aifred/lib/ptz_control.py`, rohes SOAP über `requests`, keine zusätzliche
+(`aifred/plugins/tools/vigilantia/ptz_control.py`, rohes SOAP über `requests`, keine zusätzliche
 Abhängigkeit): `continuous_move` / `stop` / `absolute_move` / `goto_preset`
 plus `nudge` und `aim_at_offset` (grobes „folge der Bounding-Box"). Auth läuft
 wie bei RTSP über den CredentialBroker; konfiguriert wird über dieselben
@@ -397,7 +399,7 @@ Eingelernte Personen liegen in der `faces`-Tabelle der Datenbank (`VisionStore`)
 Embedding-Anzahl und Zeitpunkt der letzten Sichtung und erlaubt, eine Person
 umzubenennen, zu löschen oder einzelne Embeddings zu entfernen; offene Gesichter
 werden zugeordnet (und gelernt), verworfen oder neu erkannt. Die Regeln stehen in
-`lib/personarium.py`; der Reiter Personen der Vue-Seite und die
+`plugins/tools/vigilantia/personarium.py`; der Reiter Personen der Vue-Seite und die
 REST-Endpoints unter `/api/vigilantia/face/*` nutzen sie gemeinsam.
 
 `vigilantia_enroll_face` ist der LLM-zugewandte Single-Shot-Pfad. Erneuter Aufruf mit
@@ -458,8 +460,8 @@ läuft und 30 Motion-Events auslöst, wird einmal beschrieben. Das Clustering l�
 über Perceptual-Hash (pHash) plus ein Zeit-Bucket — visuell ähnliche Frames
 innerhalb desselben Zeitfensters landen in einem Cluster, der Repräsentant
 (ältestes Mitglied) wird beschrieben, und die Beschreibung wird idempotent auf
-alle Mitglieder angewandt. Implementierung: `aifred/lib/vision_cluster.py`
-(Clustering) + `aifred/lib/vision_bulk.py` (`run_bulk_describe` — die geteilte
+alle Mitglieder angewandt. Implementierung: `aifred/plugins/tools/vigilantia/vision_cluster.py`
+(Clustering) + `aifred/plugins/tools/vigilantia/vision_bulk.py` (`run_bulk_describe` — die geteilte
 Orchestrierung). Zwei Stellschrauben in `config.py`:
 
 - `VISION_CLUSTER_BUCKET_SECONDS` (Standard `300`) — Zeitfenster, in dem ähnliche
@@ -515,7 +517,7 @@ Drei Wege lösen denselben Lauf aus:
    und Schalter an), das Löschen nach `retention_days` läuft auch bei
    Vigilantia aus, damit Kamerabilder nicht über die Frist liegen bleiben: Das Plugin meldet den Lauf als
    Datenschutz-Teil (`background_parts()` → `vigilantia_gc`, `BackgroundPart(…, privacy=True)`). Code:
-   `vision_gc_task` / `run_vision_gc` in `aifred/lib/vision_cleanup.py`.
+   `vision_gc_task` / `run_vision_gc` in `aifred/plugins/tools/vigilantia/vision_cleanup.py`.
 3. **On-demand** — `vigilantia_query_events` mit `describe=true` zieht fehlende
    Beschreibungen nur für das gerade abgefragte Zeitfenster vorab. Das deckt
    frische Daten des laufenden Tages ab, die der Nutzer abfragt, bevor der

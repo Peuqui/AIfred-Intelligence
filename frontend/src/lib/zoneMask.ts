@@ -1,6 +1,6 @@
 // The zone mask of a camera as the editor paints it: a grid of cells, each one of the kinds below. The server keeps it
 // as `cells`, one digit per cell, row by row (Vigilantia's settings `zone_masks`, read by the watch in
-// aifred/lib/vision_filters/zone_mask.py); `rows` follows the picture's shape for the chosen number of columns.
+// vision_filters/zone_mask.py of the camera plugin); `rows` follows the picture's shape for the chosen number of columns.
 
 export const NOTHING = 0;
 export const IGNORE = 1;      // motion here raises nothing

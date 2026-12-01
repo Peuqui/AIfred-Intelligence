@@ -69,7 +69,7 @@ producer (Vigilantia only emits when armed) — the core stays agnostic.
 
 1. **Producer** — calls `get_default_dispatcher().emit(...)`. There is no
    formal producer registration (manifest) yet; the Vigilantia producer
-   (`aifred/lib/vision_alerts.py`) emits directly.
+   (`aifred/plugins/tools/vigilantia/vision_alerts.py`) emits directly.
 2. **Sink** — no new sending path: delivery goes through the **existing
    `send_reply` method** of the channel plugins (SSoT), wrapped in
    `message_processor.announce_to_channel(channel, recipient, text, *, sender,

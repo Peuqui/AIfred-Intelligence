@@ -1,4 +1,4 @@
-"""The persons of Vigilantia (lib/personarium.py, /vigilantia/face/*): the open faces one card per crop file and without
+"""The persons of Vigilantia (plugins/tools/vigilantia/personarium.py, /vigilantia/face/*): the open faces one card per crop file and without
 a cap (the Reflex Personarium read at most 2000 although it said "no cap"), a card dismissed or assigned with every
 event behind it, rename and delete checked and making the recognisers load again (renaming over the API did not),
 the embeddings newest first, and recognising the open faces again as a run of the server with its outcome in words.

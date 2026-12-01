@@ -1,4 +1,4 @@
-"""The Vigilantia page's settings (lib/api/vigilantia.py, PATCH /vigilantia/cameras): the eye armed and disarmed with every
+"""The Vigilantia page's settings (plugins/tools/vigilantia/api/vigilantia.py, PATCH /vigilantia/cameras): the eye armed and disarmed with every
 background watcher, arming refused without the plugin, the model shown (the Vision-LLM of the main settings; its mode is the core's setting image_model, not set here), the general settings checked; a camera's alerts, quiet hours, window and event
 interval checked and kept, its background switch and window applied at once; the alert rules, the RTSP cameras and
 the describer list with its burn-in. Cameras, vigilantia.db, the plugin's settings.json, the watcher, the model backend

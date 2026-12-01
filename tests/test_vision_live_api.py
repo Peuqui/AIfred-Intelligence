@@ -1,4 +1,4 @@
-"""The live view of the Vigilantia page (lib/api/cameras.py over lib/vision_cameras.py): one camera list with the stored
+"""The live view of the Vigilantia page (plugins/tools/vigilantia/api/cameras.py over plugins/tools/vigilantia/vision_cameras.py): one camera list with the stored
 name, briefing and resolution, the view's settings checked and kept, the resolutions a camera offers, the head of a
 camera (moved only where it can move) and the photo. Cameras, vigilantia.db and the settings file are stand-ins."""
 

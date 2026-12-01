@@ -1,4 +1,4 @@
-"""Learning a person from several poses (``lib/enrollment.py``): a session in the server, one at a time; the page
+"""Learning a person from several poses (``enrollment.py``): a session in the server, one at a time; the page
 gets each capture's pose, crop address and detection score, never the embedding. The camera's live picture for it
 comes over ``/vigilantia/enroll/preview/{source}`` (the tele lens where the camera has one)."""
 

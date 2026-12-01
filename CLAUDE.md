@@ -23,7 +23,9 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   `table_settings`). Plugin → Kern-Verweise sind erlaubt („…die Stimme ‚Ansagen‘ auf der Seite Audio“).
   Entschieden 30.11.2026: **Horarium ist Kern** (der Kanal `scheduler` trägt auch Alarme und Meldungen;
   abschaltbar darf es bleiben). **Vigilantia und der Audio-Player sind echte Plugins** und ziehen
-  samt ihrem Code unter `aifred/lib` aus dem Kern aus; der Audio-Player ist ausgezogen (Paket 5b, 01.12.2026). Im
+  samt ihrem Code unter `aifred/lib` aus dem Kern aus; der Audio-Player ist ausgezogen (Paket 5b, 01.12.2026), der
+  Code, die Endpunkte, Konstanten (`config.py` des Plugins), Prompts und Texte von Vigilantia ebenso (Paket 5c-4,
+  01.12.2026; seine Seiten `Vision*.vue` folgen in 5c-5). Im
   Kern bleibt allgemeine Audio-Technik: die Senken-Schnittstelle `lib/audio_channels` (`AudioOutputChannel`,
   `ResolvedSource`, `channel_sinks()`), `loudness`, `mpv_ipc`, `audio_processing` (Sprachausgabe, Diktat).
   Entschieden 01.12.2026 (5c-2c): Bilder der Unterhaltung (Uploads, was `read_file` vorbereitet, Sandbox-Screenshots)
@@ -55,8 +57,8 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Umschalten in `plugin_admin`). Ein Kanal ist an, wenn sein Hauptschalter `monitor` in `channel_toggles` an ist
   (`plugin_registry.channel_is_on` / `on_channels` / `require_channel_on`): aus heißt kein Listener, keine
   Werkzeuge, kein Senden, nicht als Ziel angeboten. Endpunkte, die nur einem Plugin gehören, hängen an dessen
-  Router, den das Plugin als `api` meldet (`PluginApi`; eingehängt im Bauschritt `api.build_api`, nicht beim Import; `vision_api`
-  liegt noch im Kern), und antworten bei aus mit 409, nach der Prüfung des Aufrufers (Cookie oder
+  Router, den das Plugin als `api` meldet (`PluginApi`; eingehängt im Bauschritt `api.build_api`, nicht beim Import), und
+  antworten bei aus mit 409, nach der Prüfung des Aufrufers (Cookie oder
   das Token, das der Router als `service_token` meldet). Was mehrere nutzen, ist
   Kern und bleibt (Bildbeschreiber im Chat, Dokumentablage). Einzige Ausnahme, **nur für den Datenschutz** (Peuqui
   01.12.2026: Datenschutz geht vor „aus heißt aus“): Einsicht in gespeicherte Daten über Menschen und ihr Löschen

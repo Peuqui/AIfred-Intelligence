@@ -427,7 +427,7 @@ gibt), `media_gallery` (Bild-URLs für die Sitzung), `describe` (optional: ein e
 `async () -> str | None`, den der Bus nur fragt, wenn eine Regel eine Beschreibung will, und dessen Fehler nur die
 Beschreibung kostet), `session_key`, `session_title`, `timestamp`. Was nur das Plugin weiß (welcher Cluster, welche
 Linse, wohin die Beschreibung zurückgeschrieben wird), steckt es in seine Anhänge und seinen Beschreiber, nicht in
-den Kern. Ausführlich: [Proaktive Alarme](../architecture/proactive-alerts.md). Beispiel: `lib/vision_alerts.py`
+den Kern. Ausführlich: [Proaktive Alarme](../architecture/proactive-alerts.md). Beispiel: `plugins/tools/vigilantia/vision_alerts.py`
 (Vigilantia).
 
 Ein Kanal bekommt die Anhänge als `outbound.attachments` in `send_reply`: Er schickt, was sein Dienst trägt (Telegram
@@ -556,6 +556,6 @@ aifred/
         ├── subagent/          # delegate_task an Sub-Agenten
         ├── system_monitor/    # system_status (CPU, RAM, VRAM, Platten, …)
         ├── translator/        # DeepL translate, translate_file
-        ├── vigilantia/        # Kameras: Snapshots, Szenenbeschreibungen, Watches
+        ├── vigilantia/        # Kameras: Snapshots, Szenenbeschreibungen, Watches (api/, config.py, frame_sources/, vision_filters/, prompts/<lang>/camera/)
         └── workspace/         # Dateien im Arbeitsverzeichnis + ChromaDB-Dokumentenindex
 ```

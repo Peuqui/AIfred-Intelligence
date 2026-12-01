@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The live view: the cameras shown, each with its picture (a stream at the chosen frame rate, or a still image
 // renewed by hand), its resolution and briefing, the head of a camera that can move (held keys, home), photos
-// in full resolution and its live analysis (the image model describing, faces recognised; lib/vision_live_analysis.py),
+// in full resolution and its live analysis (the image model describing, faces recognised; the plugin's vision_live_analysis.py),
 // which lasts while a page follows it. What is shown and how often is kept by the server (data/vigilantia/preview.json).
 import {
   BrushCleaning, Camera, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, RefreshCw, ScanSearch, Sparkles, TriangleAlert, User, X, ZoomIn,

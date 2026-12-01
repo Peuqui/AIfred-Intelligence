@@ -1,5 +1,5 @@
 """One format for the times of day of a camera: "HH:MM" for the quiet hours and the active window alike
-(lib/vision_autostart.clock_minutes / in_clock_window). A whole hour is refused, a window over midnight works to the
+(plugins/tools/vigilantia/vision_autostart.clock_minutes / in_clock_window). A whole hour is refused, a window over midnight works to the
 minute."""
 
 from __future__ import annotations
