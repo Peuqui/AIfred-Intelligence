@@ -152,7 +152,7 @@ async function disconnect(): Promise<void> {
         <div v-else class="grid head-row" :style="{ '--columns': table.columns.length }">
           <span v-for="column in table.columns" :key="column.key" class="label">{{ column.label }}</span>
         </div>
-        <div v-for="(row, index) in tableRows[table.key]" :key="index" class="grid" :style="{ '--columns': table.columns.length }">
+        <div v-for="(row, index) in tableRows[table.key]" :key="index" class="grid card" :style="{ '--columns': table.columns.length }">
           <label v-for="column in table.columns" :key="column.key" class="cell">
             <span class="label cell-label">{{ column.label }}</span>
             <input
@@ -181,7 +181,7 @@ async function disconnect(): Promise<void> {
           <table>
             <thead><tr><th v-for="column in list.columns" :key="column.key">{{ column.label }}</th></tr></thead>
             <tbody>
-              <tr v-for="(row, index) in list.rows" :key="index">
+              <tr v-for="(row, index) in list.rows" :key="index" class="card">
                 <td v-for="column in list.columns" :key="column.key"><span class="cell-name">{{ column.label }}</span><span class="cell-value">{{ cell(column, row[column.key]) }}</span></td>
               </tr>
             </tbody>
@@ -231,11 +231,6 @@ button.primary { font-weight: 600; }
 /* Shown only where the column heads are not (a phone); the inputs carry their name as aria-label on every width. */
 .cell-label { display: none; }
 .delete { white-space: nowrap; }
-@media (max-width: 640px) {
-  .head-row { display: none; }
-  .grid { grid-template-columns: 1fr; }
-  .cell-label { display: inline; }
-}
 .status { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
 .status-head { display: flex; align-items: center; gap: 10px; }
 .status-head strong { color: var(--aifred-primary); margin-right: auto; }
@@ -245,14 +240,19 @@ button.primary { font-weight: 600; }
 .status th, .status td { padding: 2px 14px 2px 0; white-space: nowrap; }
 /* The column name inside a cell shows only in the card view below, where the column heads are gone. */
 .cell-name { display: none; }
-/* A phone (the interface's breakpoint, as App.vue and devicePrefs.ts count it): a wide list would scroll sideways and
-   hide its right columns, so every row becomes a card with "column: value" one below the other. The same rows and
-   cells as the table, only drawn differently. */
+/* A phone (the interface's breakpoint, as App.vue and devicePrefs.ts count it). A wide status list would scroll sideways
+   and hide its right columns, and a table row of inputs would be squeezed, so every row becomes a card (``.card``: the
+   same look for both kinds): the status list with "column: value" one below the other (the same rows and cells as the
+   table, only drawn differently), the editable table with its inputs one below the other, each under its column name. */
 @media (max-width: 760px) {
+  .card { padding: 8px 10px; background: var(--aifred-input-bg); border: 1px solid var(--aifred-border); border-radius: 8px; }
+  .head-row { display: none; }
+  .grid { grid-template-columns: 1fr; }
+  .cell-label { display: inline; }
   .status-scroll { overflow-x: visible; }
   .status thead { display: none; }
-  .status table, .status tbody, .status tr, .status td { display: block; }
-  .status tr { padding: 8px 10px; margin-bottom: 8px; background: var(--aifred-input-bg); border: 1px solid var(--aifred-border); border-radius: 8px; }
+  .status table, .status td { display: block; }
+  .status tbody { display: flex; flex-direction: column; gap: 6px; }
   .status td { display: flex; gap: 8px; padding: 2px 0; white-space: normal; overflow-wrap: anywhere; }
   .cell-name { display: inline; flex: 0 0 40%; color: var(--aifred-text-secondary); }
   .cell-name::after { content: ":"; }
