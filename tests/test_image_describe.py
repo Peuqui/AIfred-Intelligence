@@ -158,11 +158,11 @@ def test_no_way_out_of_the_own_folder(folders: dict[str, Path], describer: list[
     assert result["success"] is False and describer == []
 
 
-def test_it_is_offered_where_every_sender_is_verified_as_before() -> None:
-    """As vigilantia_analyze was before the split (security.senders_verified): the browser yes, e-mail no."""
-    assert [tool.name for tool in image_describe.describe_image_tools(CTX)] == ["describe_image"]
-    mail = PluginContext(agent_id="aifred", lang="de", session_id=SESSION, source="email")
-    assert image_describe.describe_image_tools(mail) == []
+@pytest.mark.parametrize("source", ["browser", "email", "scheduler", "webhook"])
+def test_it_is_offered_in_every_source(source: str) -> None:
+    """It reaches only the session's own pictures, so an unverified sender (a mail) gets it too (Peuqui 01.12.2026)."""
+    context = PluginContext(agent_id="aifred", lang="de", session_id=SESSION, source=source)
+    assert [tool.name for tool in image_describe.describe_image_tools(context)] == ["describe_image"]
 
 
 def test_it_is_in_the_toolkit_with_every_plugin_off(monkeypatch: pytest.MonkeyPatch) -> None:

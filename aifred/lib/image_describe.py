@@ -24,7 +24,7 @@ from .bubble import KIND_VISION_IMAGES, KIND_VLM_OUTPUT, BubbleArtifact, ToolBub
 from .config import PROJECT_ROOT, VISION_DESCRIBE_MAX_FRAMES
 from .function_calling import Tool
 from .plugin_base import PluginContext, load_tool_description, load_tool_parameters
-from .security import TIER_READONLY, senders_verified
+from .security import TIER_READONLY
 
 if TYPE_CHECKING:
     from .frame import Frame
@@ -115,9 +115,10 @@ async def describe_pictures(
 
 
 def describe_image_tools(ctx: PluginContext) -> list[Tool]:
-    """The tool for ``ctx``: only where every sender is verified (``security.senders_verified``), as the describing
-    tool was offered before the split from the camera's (5c-2c)."""
-    return [_describe_image_tool(ctx)] if senders_verified(ctx.source) else []
+    """The tool for ``ctx``, in every source (e-mail, schedule and webhook too; Peuqui 01.12.2026): it reaches only the
+    pictures of its own session, which the same sender brought in, and what the image model makes of them is text
+    like the message itself, so an unverified sender gains nothing by it."""
+    return [_describe_image_tool(ctx)]
 
 
 def _describe_image_tool(ctx: PluginContext) -> Tool:
