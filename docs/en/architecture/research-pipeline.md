@@ -162,7 +162,7 @@ main model without extra VRAM.
   embedding functions (index/query mode), folder filter + chunk-neighbour
   retrieval in `search()`
 - `aifred/lib/file_manager.py` — single source of truth for file-system +
-  ChromaDB operations (Document UI and Workspace plugin)
+  ChromaDB operations (Document UI and the core's document tools, `lib/document_tools.py`)
 
 **Supporting modules**
 - `aifred/lib/embeddings.py` — bge-m3 embedding function (llama-swap embed

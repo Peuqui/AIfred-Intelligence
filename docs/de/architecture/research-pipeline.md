@@ -164,7 +164,7 @@ mit.
   Embedding-Functions (Index-/Query-Modus), Ordner-Filter +
   Chunk-Nachbar-Retrieval in `search()`
 - `aifred/lib/file_manager.py` — Single Source of Truth für Dateisystem- +
-  ChromaDB-Operationen (Dokument-UI und Workspace-Plugin)
+  ChromaDB-Operationen (Dokument-UI und die Dateiwerkzeuge des Kerns, `lib/document_tools.py`)
 
 **Unterstützende Module**
 - `aifred/lib/embeddings.py` — bge-m3-Embedding-Function (zuerst das

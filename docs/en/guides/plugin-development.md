@@ -88,7 +88,7 @@ The core knows no tool by name; what it has to know of a tool, the tool says its
 | `observes` | Looks anew each call (a camera, an event log): the same answer again is no loop |
 | `transcript_without_result` | A sub-agent's transcript shows the call without the (bulky) result |
 | `page_url_argument` | The argument that names the web page the tool fetches: the turn's sources block lists the fetch, a failed one too (example: `web_fetch` → `"url"`) |
-| `checks_work` | Reads or tests work without changing it: the recensio's reviewer (censor) keeps exactly these tools (`ToolKit.for_checking`). Set on `read_file`, `search_in_file`, `list_files`, `execute_code`, `render_html`, `web_search`, `web_fetch`, `calculate` and in the core on `describe_image`, `read_memory` |
+| `checks_work` | Reads or tests work without changing it: the recensio's reviewer (censor) keeps exactly these tools (`ToolKit.for_checking`). Set in plugins on `execute_code`, `render_html`, `web_search`, `web_fetch`, `calculate` and in the core on `read_file`, `search_in_file`, `list_files`, `describe_image`, `read_memory` |
 
 ## Plugin Directory Layout
 

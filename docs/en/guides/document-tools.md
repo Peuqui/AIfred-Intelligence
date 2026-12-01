@@ -20,7 +20,7 @@ The document tools give the LLM direct file access to the documents directory (`
 |------|------------|------|
 | `list_files` | List files and folders in the documents directory | READONLY |
 | `read_file` | Read a file (PDFs page-by-page, text with line ranges) | READONLY |
-| `write_file` | Write or edit a text file (with verify) | WRITE_DATA |
+| `write_file` | Write a text file (an existing one is overwritten) | WRITE_DATA |
 | `patch_file` | Replace one exact passage (unique, or every one with `replace_all`) | WRITE_DATA |
 | `search_in_file` | Find the lines with a literal text in a file (with line numbers for `read_file`) | READONLY |
 | `create_folder` | Create a subfolder | WRITE_DATA |
@@ -48,8 +48,8 @@ The document tools give the LLM direct file access to the documents directory (`
 - **Line-range reading for large files:** `read_file(filename="log.txt", line_start=100, line_end=200)`; from `READ_FILE_CHUNK_THRESHOLD_KB` (30 KB) the description tells the model to read in line ranges
 - **Paths are relative to the documents folder:** every tool refuses a path starting with `documents/` (it would land in `documents/documents/`) instead of silently trimming it
 - **Path traversal protection:** All paths validated against `data/documents/` — no escape possible
-- **Write verify:** Every written file is read back and length compared
-- **Allowed write formats:** .txt, .md, .csv, .json, .xml, .html
+- **Answer on writing:** `write_file` and `patch_file` report characters and size (`chars` or `old_chars`/`new_chars`, `size_kb`); the file is not read back. An HTML file shows up embedded in the chat
+- **Allowed write formats:** .txt, .md, .csv, .json, .xml, .html, .htm (`WRITABLE_TEXT_EXTENSIONS`)
 
 ### ChromaDB Management
 - **Index:** Supports PDF, TXT, MD, CSV, DOCX, XLSX, PPTX, ODT, ODS, ODP

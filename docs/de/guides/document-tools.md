@@ -20,7 +20,7 @@ Die Dateiwerkzeuge geben dem LLM direkten Dateizugriff auf das Dokumenten-Verzei
 |------|-------------|------|
 | `list_files` | Dateien und Ordner im Dokumenten-Verzeichnis auflisten | READONLY |
 | `read_file` | Datei lesen (PDFs seitenweise, Text mit Zeilenbereichen) | READONLY |
-| `write_file` | Textdatei schreiben oder bearbeiten (mit Verify) | WRITE_DATA |
+| `write_file` | Textdatei schreiben (eine vorhandene wird überschrieben) | WRITE_DATA |
 | `patch_file` | Eine genaue Textstelle ersetzen (eindeutig, oder alle mit `replace_all`) | WRITE_DATA |
 | `search_in_file` | Zeilen mit einem wörtlichen Text in einer Datei finden (mit Zeilennummern für `read_file`) | READONLY |
 | `create_folder` | Unterordner anlegen | WRITE_DATA |
@@ -48,8 +48,8 @@ Die Dateiwerkzeuge geben dem LLM direkten Dateizugriff auf das Dokumenten-Verzei
 - **Große Textdateien abschnittweise:** `read_file(filename="log.txt", line_start=100, line_end=200)`; ab `READ_FILE_CHUNK_THRESHOLD_KB` (30 KB) sagt die Beschreibung dem Modell, in Zeilenbereichen zu lesen
 - **Pfade gelten ab dem Dokumentenordner:** ein Pfad, der mit `documents/` beginnt, wird von jedem Werkzeug abgelehnt (er landete sonst in `documents/documents/`), nicht stillschweigend gekürzt
 - **Path-Traversal-Schutz:** Alle Pfade werden gegen `data/documents/` validiert — kein Ausbruch möglich
-- **Write-Verify:** Jede geschriebene Datei wird zurückgelesen und die Länge verglichen
-- **Erlaubte Schreibformate:** .txt, .md, .csv, .json, .xml, .html
+- **Antwort beim Schreiben:** `write_file` und `patch_file` melden Zeichenzahl und Größe (`chars` bzw. `old_chars`/`new_chars`, `size_kb`); zurückgelesen wird die Datei nicht. Eine HTML-Datei erscheint eingebettet im Chat
+- **Erlaubte Schreibformate:** .txt, .md, .csv, .json, .xml, .html, .htm (`WRITABLE_TEXT_EXTENSIONS`)
 
 ### ChromaDB-Verwaltung
 - **Index:** Unterstützt PDF, TXT, MD, CSV, DOCX, XLSX, PPTX, ODT, ODS, ODP

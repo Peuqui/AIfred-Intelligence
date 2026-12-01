@@ -88,7 +88,7 @@ Der Kern kennt kein Werkzeug beim Namen; was er von einem Werkzeug wissen muss, 
 | `observes` | Schaut bei jedem Aufruf neu hin (Kamera, Ereignisprotokoll): dieselbe Antwort ist keine Schleife |
 | `transcript_without_result` | Das Transkript eines Sub-Agenten zeigt den Aufruf ohne das (umfangreiche) Ergebnis |
 | `page_url_argument` | Das Argument, das die Webseite nennt, die das Werkzeug abruft: Der Quellenblock des Zugs führt den Abruf, auch einen fehlgeschlagenen (Beispiel: `web_fetch` → `"url"`) |
-| `checks_work` | Liest oder prüft fremde Arbeit, ohne etwas zu ändern: Der Prüfer der Rezension (Censor) behält genau diese Werkzeuge (`ToolKit.for_checking`). Gesetzt an `read_file`, `search_in_file`, `list_files`, `execute_code`, `render_html`, `web_search`, `web_fetch`, `calculate` und im Kern an `describe_image`, `read_memory` |
+| `checks_work` | Liest oder prüft fremde Arbeit, ohne etwas zu ändern: Der Prüfer der Rezension (Censor) behält genau diese Werkzeuge (`ToolKit.for_checking`). Gesetzt in Plugins an `execute_code`, `render_html`, `web_search`, `web_fetch`, `calculate` und im Kern an `read_file`, `search_in_file`, `list_files`, `describe_image`, `read_memory` |
 
 ## Verzeichnisaufbau eines Plugins
 

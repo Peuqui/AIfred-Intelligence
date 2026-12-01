@@ -972,8 +972,8 @@ Iteration:
     (`fm.list_orphaned()` + Bulk-Delete-Button, gruppiert pro
     Dokument)
   - File-Manager als Single Source of Truth für FS+ChromaDB-Operationen
-    (`aifred/lib/file_manager.py` — wird vom Workspace-Plugin und
-    Document-UI genutzt)
+    (`aifred/lib/file_manager.py` — wird von den Dateiwerkzeugen des Kerns,
+    `lib/document_tools.py`, und der Document-UI genutzt)
 
 - [ ] **Embedding-Modell-Strategie verfeinern.** Aktuell: GPU bei Index,
   CPU bei Query — global konfiguriert. Verbesserungen:

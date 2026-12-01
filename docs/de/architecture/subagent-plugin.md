@@ -17,11 +17,11 @@ kommt nur sein Abschlussbericht, als gewöhnliches Werkzeug-Ergebnis. Der
 innere Ablauf bleibt dem Hauptmodell verborgen und wird dem User als
 aufklappbarer Block in der Chat-Bubble gezeigt.
 
-Das Ganze ist ein Plugin wie Calculator oder Workspace: ein Verzeichnis
+Das Ganze ist ein Plugin wie Calculator oder Narrator: ein Verzeichnis
 unter `aifred/plugins/tools/`, ein- und ausschaltbar im Plugin-Modal, keine
 Sonderarchitektur. Leitbild ist das Manager-Arbeiter-Muster aus dem
 GVS5H-Paper: Planung oben, Teilaufgaben mit frischem Kontext unten,
-gemeinsames Gedächtnis über Dateien im Workspace.
+gemeinsames Gedächtnis über Dateien im Dokumentenordner.
 
 ## Was AIfred schon hat und was der Entwurf wiederverwendet
 
@@ -257,7 +257,7 @@ die Referenzen aus, das Bild zeigt sein Artefakt.
 Codine ist heute ein normaler Agent mit 32 Werkzeugen (Whitelist in `data/agents.json`). Sie wird nicht
 umgebaut. Bekommt sie `delegate_task` in ihre Whitelist, kann sie eine
 Aufgabe zerlegen, Teilaufgaben an Arbeiter mit frischem Kontext und ihrer
-eigenen Werkzeugliste geben, das Ergebnis in Workspace-Dateien halten und
+eigenen Werkzeugliste geben, das Ergebnis in Dateien des Dokumentenordners halten und
 mit der Sandbox prüfen. Das ist das Manager-Arbeiter-Muster aus dem Paper,
 ohne dass Codine ein neuer Agententyp wird.
 
