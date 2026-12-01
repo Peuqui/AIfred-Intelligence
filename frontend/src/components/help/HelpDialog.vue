@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// A help over the page: the text of its topic. A topic can lead to another (OPEN_HELP), the dialog then shows that one.
+// A help over the page: the text of its topic, or the body a plugin's help brings. A help can lead to another
+// (OPEN_HELP), the dialog then shows that one.
 import { Lightbulb } from "lucide-vue-next";
-import { type Component, provide, ref } from "vue";
+import { type Component, computed, provide, shallowRef } from "vue";
 import { t } from "../../i18n";
 import ModalDialog from "../ModalDialog.vue";
 import CasusHelp from "./CasusHelp.vue";
@@ -10,26 +11,28 @@ import LifecycleHelp from "./LifecycleHelp.vue";
 import ThinkingHelp from "./ThinkingHelp.vue";
 import ChatToolbarHelp from "./ChatToolbarHelp.vue";
 import VigilantiaHelp from "./VigilantiaHelp.vue";
-import { HELP_TOPICS, type HelpTopic, OPEN_HELP } from "./topics";
+import { type Help, type HelpTopic, OPEN_HELP, helpTexts } from "./topics";
 
-const props = defineProps<{ topic: HelpTopic }>();
+const props = defineProps<{ topic: Help }>();
 const emit = defineEmits<{ close: [] }>();
-const current = ref<HelpTopic>(props.topic);
-provide(OPEN_HELP, (topic) => (current.value = topic));
+// Shallow: a plugin's help carries its body, a component, which must not be made reactive.
+const current = shallowRef<Help>(props.topic);
+provide(OPEN_HELP, (help) => (current.value = help));
 
 const BODIES: Record<HelpTopic, Component> = {
   chat: ChatToolbarHelp, debate: DebateHelp, thinking: ThinkingHelp, lifecycle: LifecycleHelp, vigilantia: VigilantiaHelp, casus: CasusHelp,
 };
+const body = computed(() => (typeof current.value === "string" ? BODIES[current.value] : current.value.body));
 </script>
 
 <template>
   <ModalDialog size="medium" @close="emit('close')">
     <div class="help">
       <header class="head">
-        <strong><Lightbulb :size="16" /> {{ HELP_TOPICS[current].title() }}</strong>
+        <strong><Lightbulb :size="16" /> {{ helpTexts(current).title() }}</strong>
         <button class="close" :title="t('dialog_close')" @click="emit('close')">×</button>
       </header>
-      <component :is="BODIES[current]" />
+      <component :is="body" />
       <button class="done" @click="emit('close')">{{ t("dialog_close") }}</button>
     </div>
   </ModalDialog>

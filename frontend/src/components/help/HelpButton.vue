@@ -3,14 +3,14 @@
 import { Lightbulb } from "lucide-vue-next";
 import { ref } from "vue";
 import HelpDialog from "./HelpDialog.vue";
-import { HELP_TOPICS, type HelpTopic } from "./topics";
+import { type Help, helpTexts } from "./topics";
 
-defineProps<{ topic: HelpTopic }>();
+defineProps<{ topic: Help }>();
 const open = ref(false);
 </script>
 
 <template>
-  <button class="help" type="button" :title="HELP_TOPICS[topic].tooltip()" @click="open = true"><Lightbulb :size="14" /></button>
+  <button class="help" type="button" :title="helpTexts(topic).tooltip()" @click="open = true"><Lightbulb :size="14" /></button>
   <HelpDialog v-if="open" :topic="topic" @close="open = false" />
 </template>
 

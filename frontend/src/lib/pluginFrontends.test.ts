@@ -19,6 +19,15 @@ test("each part belongs to the plugin its folder names, a place gathers the part
   expect(gathered.pages).toEqual([{ plugin: "b", part: page }]);
 });
 
+test("the film folders of every plugin are gathered in folder order", () => {
+  const gathered = gather({
+    "../../../aifred/plugins/tools/b/frontend/plugin.ts": { filmFolders: ["/_upload/b/films"] },
+    "../../../aifred/plugins/tools/a/frontend/plugin.ts": { filmFolders: ["/_upload/a/films", "/_upload/a/clips"] },
+    "../../../aifred/plugins/tools/c/frontend/plugin.ts": {},
+  });
+  expect(gathered.filmFolders).toEqual(["/_upload/a/films", "/_upload/a/clips", "/_upload/b/films"]);
+});
+
 test("a file that is no plugin's manifest is an error, not a part without a plugin", () => {
   expect(() => gather({ "../../../aifred/lib/plugin.ts": {} })).toThrow("not a plugin's frontend manifest");
 });

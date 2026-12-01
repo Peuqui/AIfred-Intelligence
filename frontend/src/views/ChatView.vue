@@ -26,6 +26,7 @@ import { useChatScroll } from "../lib/useChatScroll";
 import { type Press, isPlainClick, isUnread, lineBeforeIndex } from "../lib/unread";
 import { useSessionsColumn } from "../lib/sessionsColumn";
 import HelpButton from "../components/help/HelpButton.vue";
+import PluginSlot from "../components/PluginSlot.vue";
 import { saveAs } from "../lib/download";
 import { type StreamSection, renderStream } from "../lib/streamBlocks";
 import { successorSession } from "../lib/sessionSuccessor";
@@ -365,6 +366,7 @@ onMounted(() => void start());
         <button class="agent-choices" :title="t('agent_choices_title')" @click="choicesOpen = true"><SlidersHorizontal :size="16" /></button>
         <HelpButton topic="chat" />
         <VisionBadge class="watch" />
+        <PluginSlot name="chat-toolbar" class="plugin-tool" />
       </div>
       <div class="divider" role="separator" />
       <DebugConsole :lines="chat.debugLines" />
@@ -406,6 +408,8 @@ onMounted(() => void start());
 .who { min-width: 0; container-type: inline-size; }
 .how { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .how .watch { margin-left: auto; }
+/* The plugins' controls stand at the right end of the row (PluginSlot: no element of its own, the class is on each). */
+.how :deep(.plugin-tool) { margin-left: auto; }
 h2 { margin: 0; font-size: 1.1rem; }
 .agent-choices, .zoom { padding: 2px 8px; }
 .all-read { padding: 2px 8px; }

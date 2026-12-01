@@ -23,14 +23,18 @@ declare module "vue-router" {
   }
 }
 
-// Each plugin page as a route that names its plugin. A path a core route or another plugin's page holds already is an
+// Each plugin page as a route that names its plugin (the parent of sub-pages carries it for them and for the menu's
+// link to the page: resolve takes no redirect). A path a core route or another plugin's page holds already is an
 // error, never one page silently hiding the other.
 export function pluginRoutes(core: RouteRecordRaw[], pages: PluginPart<PluginPage>[]): RouteRecordRaw[] {
   const taken = new Set(core.map((route) => route.path));
   return pages.map(({ plugin, part: page }) => {
     if (taken.has(page.path)) throw new Error(`page ${page.path} of plugin ${plugin}: the path is taken`);
     taken.add(page.path);
-    return { path: page.path, component: page.component, meta: { plugin } };
+    const meta = page.whileOff ? { plugin, whileOff: markRaw(page.whileOff) } : { plugin };
+    return "children" in page
+      ? { path: page.path, meta, redirect: page.redirect, children: page.children }
+      : { path: page.path, meta, component: page.component };
   });
 }
 
