@@ -174,12 +174,13 @@ class VigilantiaPlugin:
     def upload_folders(self) -> list[UploadFolder]:
         """The camera's pictures and films, each kind's folder of data/vigilantia/ on its own (toolcall/<session>/ goes
         with the session's chat; a channel may send them), and the face crops of the recognized persons (shown side by
-        side in a message's gallery). Folder by folder, not data/vigilantia/ as a whole: it also holds the database
+        side in a message's gallery). The burst films and recordings play in a chat bubble where a text names them
+        (``films``). Folder by folder, not data/vigilantia/ as a whole: it also holds the database
         with the persons' face embeddings, which must never be served or sent (camera_utils)."""
         from .face_crop_store import FaceCropStore, get_default_store
 
         media = [UploadFolder(f"{VIGILANTIA_URL}/{folder.name}", folder, f"vigilantia_{folder.name}", True,
-                              sendable=True)
+                              sendable=True, films=folder in (FILMS_DIR, RECORDINGS_DIR))
                  for folder in (MOTION_DIR, PHOTOS_DIR, FILMS_DIR, RECORDINGS_DIR)]
         return [
             UploadFolder(f"{VIGILANTIA_URL}/{TOOLCALL_IMAGES_DIR.name}", TOOLCALL_IMAGES_DIR, "vigilantia_toolcall", True,

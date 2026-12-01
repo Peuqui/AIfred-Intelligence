@@ -9,12 +9,14 @@ const api = vi.fn(async () => answer);
 vi.mock("../api/client", () => ({ ApiError: class extends Error {}, api: () => api() }));
 
 const { usePlugins } = await import("./plugins");
+const { filmFolders } = await import("../lib/filmFolders");
 
 const overview = (demoOn: boolean, mailOn: boolean): PluginOverview =>
   ({
     tools: [{ name: "demo", label: "Demo", enabled: demoOn }],
     channels: [{ name: "mail", label: "Mail", monitor: mailOn }],
     tiers: [],
+    film_folders: demoOn ? ["/_upload/demo/films"] : [],
   }) as unknown as PluginOverview;
 
 beforeEach(() => {
@@ -39,4 +41,13 @@ test("the event \"plugins\" loads the list anew", async () => {
   resourceChanged("plugins");
   await vi.advanceTimersByTimeAsync(400);
   expect([plugins.toolOn("demo"), plugins.channelOn("mail")]).toEqual([false, true]);
+});
+
+test("each load hands the server's film folders to the Markdown (lib/filmFolders.ts)", async () => {
+  const plugins = usePlugins();
+  await plugins.load();
+  expect(filmFolders.value).toEqual(["/_upload/demo/films"]);
+  answer = overview(false, false);
+  await plugins.load();
+  expect(filmFolders.value).toEqual([]);
 });

@@ -398,7 +398,7 @@ core and the other plugins run on.
 | `on_shutdown()` (async) | Tool plugin (optional) | What the plugin closes when the server ends (a login at a device): `plugin_background.shut_down_plugins` awaits every tool plugin in turn after the Message Hub stopped, on or off (what it opened while on can outlive its switch); a failure is logged and the others' hooks still run. Example: Vigilantia ends every watch and logs the camera clients out |
 | `file_areas` → `{name: FileArea}` | Tool plugin attribute (optional) | Areas of the file requester the plugin brings (`/api/files/{area}`); `lib/file_areas.file_area` asks every tool plugin, on or off, and answers 409 while the owner is off; a name of two plugins or one of the core's (`voices`, `documents`, `sandbox-…`, `source-…`) is an error. Example: the player's `audio` (the sources' sandbox) |
 | `tool_bubble(tool_name, result)` → `ToolBubble \| None` | Tool plugin (optional) | What one result of its own tool adds to the bubble (`lib/bubble.ToolBubble`): `artifacts` (bubble artifacts, e.g. the gallery `vision_images` or the film `vision_film`, at the point of the turn where the tool ran; each picture once per turn), `image_descriptions` (URL → label, text: one `<image_descriptions>` block over the pictures and films the answer actually shows) and `debug_lines` (lines for the debug console). `None` for a tool not its own. `llm_pipeline` asks every tool plugin that is on at each `tool_result`; of a result the core reads only its own protocol: `function_calling.SILENT_REPLY` (`"silent_reply": true` = the tool already answered by acting, e.g. started playback; a channel then says nothing more) and the error form `{"error": …}`. Example: `plugins/tools/vigilantia/bubble.py` (photo, burst, film, VLM description with its footer, event descriptions) |
-| `upload_folders` → `[UploadFolder]` | Tool plugin attribute (optional) | Folders the plugin serves under `/_upload/` (`lib/upload_files.py`: URL path, folder, route name, login needed). `upload_files.mount_upload_folders` mounts them, on or off, when the server app is built, like the core's folders, before the first request; the same report feeds the path tables of `vision_utils` (path ↔ URL; a plugin's folder is system-wide, not per session) and the cleanup of a session: `session_parent` = a folder with a subfolder per session that goes with the session's chat; `sendable` = a channel's send tool may attach its files; `thumbnails` = small pictures a message's gallery puts side by side in one paragraph. A URL path or route name of the core's or another plugin's is an error. Example: Vigilantia's `/_upload/vigilantia` and `/_upload/face_crops` |
+| `upload_folders` → `[UploadFolder]` | Tool plugin attribute (optional) | Folders the plugin serves under `/_upload/` (`lib/upload_files.py`: URL path, folder, route name, login needed). `upload_files.mount_upload_folders` mounts them, on or off, when the server app is built, like the core's folders, before the first request; the same report feeds the path tables of `vision_utils` (path ↔ URL; a plugin's folder is system-wide, not per session) and the cleanup of a session: `session_parent` = a folder with a subfolder per session that goes with the session's chat; `sendable` = a channel's send tool may attach its files; `thumbnails` = small pictures a message's gallery puts side by side in one paragraph; `films` = a chat bubble plays its films (`.mp4`) where its text names them (on or off, `GET /plugins` → `film_folders`). A URL path or route name of the core's or another plugin's is an error. Example: Vigilantia's `/_upload/vigilantia` and `/_upload/face_crops` |
 | `gpu_release_items` → `{name: GpuReleaseItem}` | Tool plugin attribute (optional) | What of the plugin can hold a graphics card, as an item of the release API for GPU-Orc (`GET /api/gpu/holders`, `POST /api/gpu/release`, token `GPU_RELEASE_API_TOKEN`): `holders()` names what it holds on the cards right now (starting nothing), `release(force=, reason=)` ends it and proves the card free (`GpuReleaseResult`); both block and run in a thread. `lib/gpu_release.gpu_release_items` asks every tool plugin, on or off (one switched off can still hold a card); a name of two plugins is an error. Example: Vigilantia's `face-worker` |
 | `needs_image_model` | Tool plugin attribute (optional, default `False`) | Whether the plugin, while it is on, needs the image model at any moment (a tool looks at a camera in the middle of an answer). The core then holds the image model's space on the cards (`lib/image_model.space_held`: the core setting `image_model.reserve` or a plugin that is on with this need; the calibration then picks the `-vlm-<key>` variants, "Always loaded" loads). A plugin that is off does not count; the settings name the plugins that hold the space. How the image model stays (mode, host, keep-alive, context) is a setting of the core, not the plugin's. Example: Vigilantia |
 | `default_tier` | `BaseChannel` attribute (default `TIER_COMMUNICATE`) | The highest tool tier of a message on this channel unless the user sets another one in the Plugin Manager (`security.default_tier`). The core knows only the tiers of its own sources (`DEFAULT_TIER_BY_CORE_SOURCE`: browser, scheduler, webhook). Example: AI-Connect `TIER_READONLY` |
@@ -451,8 +451,6 @@ const frontend: PluginFrontend = {
   slots: { "audio-voice-rows": Row },
   // pages of its own: route and menu entry (after = path of the core entry before it; without it, last)
   pages: [{ path: "/<page>", component: () => import("./Page.vue"), menu: { icon: SomeIcon, label: "<name>.nav", after: "/documents" } }],
-  // folders of its own under /_upload/ whose films (.mp4) a chat bubble plays in place
-  filmFolders: ["/_upload/<name>/films"],
 };
 export default frontend;
 ```
@@ -481,10 +479,13 @@ export default frontend;
 - **Helps:** a help of its own the plugin reports as a `PluginHelp` (`@core/components/help/topics`: `title`,
   `tooltip`, `body` = the component with the text) and hands it to the core's button, `<HelpButton :topic="…" />`;
   the core's dialog shows it, and a link in it (`inject(OPEN_HELP)`) leads on to a core topic.
-- **Films:** `filmFolders` names folders of the plugin under `/_upload/` (which it reports on the server as
-  `upload_folders`). A film (`.mp4`) in one of them that a bubble's text names as a link or a path plays there
-  (`lib/markdown.ts`); without a folder reported no text is a film. Like the folders themselves this holds whether
-  the plugin is on or off: it only concerns how a text already written looks.
+- **Films:** they do not belong in `plugin.ts`. A folder of the plugin with films carries `UploadFolder(…, films=True)`
+  in its `upload_folders` on the server; the server hands out the URL paths of such folders with the plugins' overview
+  (`GET /plugins` → `film_folders`, `upload_files.film_folders`), `stores/plugins.ts` puts them into
+  `lib/filmFolders.ts`. A film (`.mp4`) in one of them that a bubble's text names as a link or a path plays there
+  (`lib/markdown.ts`, the path resolved like every link: `..` leads nowhere else); without a folder named no text is a
+  film. The one exception to "only while the plugin is on": like the folders themselves this holds whether the plugin
+  is on or off, since it only concerns how a text already written looks.
 - **Texts:** the plugin's `i18n.json` is the only source. `GET /api/app/i18n/{lang}` hands out every text of a tool
   plugin as `<plugin>.<key>` beside the core's texts; in the frontend `t("<name>.<key>")`. No core key has a dot (a test
   checks it), so no plugin text can hide a core text; between plugins the name keeps them apart. A text the core's
@@ -501,7 +502,7 @@ export default frontend;
 - **Tests:** `*.test.ts` in the plugin's `frontend/` folder; `npm test` finds them.
 
 Examples: the narrator (`plugins/tools/narrator/frontend/`, places only), Vigilantia
-(`plugins/tools/vigilantia/frontend/`, a page with tabs, the data protection part, helps, places at the chat, films).
+(`plugins/tools/vigilantia/frontend/`, a page with tabs, the data protection part, helps, places at the chat).
 
 ## Debug Messages
 

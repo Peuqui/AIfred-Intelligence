@@ -10,7 +10,7 @@ window.matchMedia = ((query: string) => ({ matches: false, media: query, addEven
 
 vi.mock("./i18n", () => ({ t: (key: string) => key, tCount: (key: string) => key, loadLanguage: () => Promise.resolve() }));
 vi.mock("./api/client", () => ({
-  api: () => Promise.resolve({ user: "ki", ui_language: "de", tools: [], channels: [] }),
+  api: () => Promise.resolve({ user: "ki", ui_language: "de", tools: [], channels: [], film_folders: [] }),
   checkForUpdate: () => Promise.resolve(),
   UPDATE_CHECK_MS: 60_000,
   ApiError: class extends Error {},

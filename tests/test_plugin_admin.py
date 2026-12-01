@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import browser_push, config, plugin_admin, plugin_background, plugin_registry, settings
+from aifred.lib import browser_push, config, plugin_admin, plugin_background, plugin_registry, settings, upload_files
 from aifred.lib.plugin_base import CredentialField, NumberRange, StatusColumn, StatusTable, TableColumn, TableSetting
 from aifred.lib.security import TIER_COMMUNICATE
 from aifred.lib.user_error import Conflict, Invalid, Missing
@@ -234,6 +234,7 @@ def test_the_page_lists_switches_and_fills_the_form(world: dict[str, Any]) -> No
         listed = client.get("/plugins").json()
         assert [tool["name"] for tool in listed["tools"]] == ["rechner", "wetter"]
         assert [channel["tier"] for channel in listed["channels"]] == [1, 1] and listed["tiers"][0]["label"].startswith("T0 — ")
+        assert listed["film_folders"] == upload_files.film_folders()   # the frontend's films (test_film_folders.py)
         assert client.put("/plugins/tools/wetter", json={"enabled": True}).json()["tools"][1]["enabled"] is True
         assert client.patch("/plugins/channels/mail", json={"monitor": True}).status_code == 409
         saved = client.put("/plugins/mail/form", json={"values": {"MAIL_USER": "a", "MAIL_PASSWORD": "b", "MAIL_MODE": "imap"}}).json()

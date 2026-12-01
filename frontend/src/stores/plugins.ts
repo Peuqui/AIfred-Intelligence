@@ -5,6 +5,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { api } from "../api/client";
 import type { PluginOverview } from "../api/types";
+import { filmFolders } from "../lib/filmFolders";
 import { onResourceChanged } from "../lib/resourceChanges";
 
 export const usePlugins = defineStore("plugins", () => {
@@ -12,6 +13,7 @@ export const usePlugins = defineStore("plugins", () => {
 
   async function load(): Promise<void> {
     overview.value = await api<PluginOverview>("plugins");
+    filmFolders.value = overview.value.film_folders;
   }
 
   const loaded = computed(() => overview.value !== null);

@@ -1,8 +1,10 @@
 // What tool plugins bring to the interface from their own folders: each may have `frontend/plugin.ts` beside its
 // code (default export: a PluginFrontend), with its pages (route and menu entry) and its parts for the named places of
 // core pages (PluginSlot.vue). The build gathers every such file by its folder; the core never names a plugin, the
-// folder names it. A plugin's page and parts show only while it is on (stores/plugins.ts: off means off). Its texts
-// are its own i18n.json, which the server hands out as "<plugin>.<key>" (GET /app/i18n/{lang}).
+// folder names it. A plugin's page and parts show only while it is on (stores/plugins.ts: off means off), but for the
+// page's part for data protection (whileOff). Its texts are its own i18n.json, which the server hands out as
+// "<plugin>.<key>" (GET /app/i18n/{lang}). Its films are no part of this: the server names their folders
+// (UploadFolder.films, lib/filmFolders.ts), and they play in a bubble whether the plugin is on or off.
 import type { Component } from "vue";
 import type { RouteComponent } from "vue-router";
 
@@ -46,9 +48,6 @@ export type SlotName =
 export interface PluginFrontend {
   pages?: PluginPage[];
   slots?: Partial<Record<SlotName, Component>>;   // place → the plugin's part there
-  // Folders of the plugin's own under /_upload/ (upload_folders on the server) whose films (.mp4) a chat bubble plays
-  // where its text names them, instead of a link (lib/markdown.ts).
-  filmFolders?: string[];
 }
 
 export interface PluginPart<T> {
@@ -59,7 +58,6 @@ export interface PluginPart<T> {
 export interface GatheredFrontends {
   pages: PluginPart<PluginPage>[];
   slots: Map<SlotName, PluginPart<Component>[]>;
-  filmFolders: string[];
 }
 
 const PLUGIN_OF_FILE = /\/plugins\/tools\/([^/]+)\/frontend\/plugin\.ts$/;
@@ -73,7 +71,7 @@ function pluginOf(file: string): string {
 
 // A manifest without its default export is an error that names the file, not a plugin that brings nothing.
 export function gather(manifests: Record<string, PluginFrontend | undefined>): GatheredFrontends {
-  const gathered: GatheredFrontends = { pages: [], slots: new Map(), filmFolders: [] };
+  const gathered: GatheredFrontends = { pages: [], slots: new Map() };
   for (const [file, manifest] of Object.entries(manifests).sort(([a], [b]) => a.localeCompare(b))) {
     const plugin = pluginOf(file);
     if (!manifest) throw new Error(`${file}: no default export (a PluginFrontend)`);
@@ -81,7 +79,6 @@ export function gather(manifests: Record<string, PluginFrontend | undefined>): G
     for (const [place, part] of Object.entries(manifest.slots ?? {}) as [SlotName, Component][]) {
       gathered.slots.set(place, [...(gathered.slots.get(place) ?? []), { plugin, part }]);
     }
-    gathered.filmFolders.push(...(manifest.filmFolders ?? []));
   }
   return gathered;
 }
@@ -91,7 +88,6 @@ const gathered = gather(
 );
 
 export const pluginPages = gathered.pages;
-export const pluginFilmFolders = gathered.filmFolders;
 
 export function slotParts(place: SlotName): PluginPart<Component>[] {
   return gathered.slots.get(place) ?? [];

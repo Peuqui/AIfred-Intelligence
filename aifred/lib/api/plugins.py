@@ -42,6 +42,8 @@ class PluginOverview(BaseModel):
     tools: list[ToolPluginRow]
     channels: list[ChannelRow]
     tiers: list[ChoiceOption]
+    film_folders: list[str] = Field(description="URL paths of the plugins' folders (on or off) whose films a chat "
+                                                "bubble plays where its text names them (upload_files.film_folders)")
 
 
 class ToolSwitch(BaseModel):
@@ -136,12 +138,14 @@ class OAuthLink(BaseModel):
 def _overview() -> PluginOverview:
     from ..plugin_admin import channels, tier_choices, tools
     from ..prompt_loader import get_language
+    from ..upload_files import film_folders
 
     lang = get_language()
     return PluginOverview(
         tools=[ToolPluginRow(**asdict(row)) for row in tools(lang)],
         channels=[ChannelRow(**asdict(row)) for row in channels(lang)],
         tiers=[ChoiceOption(id=str(tier), label=label) for tier, label in tier_choices(lang)],
+        film_folders=film_folders(),
     )
 
 

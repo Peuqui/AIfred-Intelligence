@@ -12,7 +12,7 @@ window.matchMedia = ((query: string) => ({ matches: false, media: query, addEven
 
 let vigilantiaOn = true;
 const overview = (): PluginOverview =>
-  ({ tools: [{ name: "vigilantia", label: "Vigilantia", enabled: vigilantiaOn }], channels: [], tiers: [] }) as unknown as PluginOverview;
+  ({ tools: [{ name: "vigilantia", label: "Vigilantia", enabled: vigilantiaOn }], channels: [], tiers: [], film_folders: [] }) as unknown as PluginOverview;
 const answers = (path: string): unknown =>
   path === "plugins" ? overview()
     : path === "vigilantia/stored" ? { events: 2, persons: [] }

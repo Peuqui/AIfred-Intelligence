@@ -6,7 +6,7 @@ import hljs from "highlight.js/lib/common";
 import MarkdownIt, { type StateCore, type Token } from "markdown-it";
 import texmath from "markdown-it-texmath";
 import katex from "katex";
-import { pluginFilmFolders } from "./pluginFrontends";
+import { filmFolders } from "./filmFolders";
 
 const markdown = new MarkdownIt({ html: true, linkify: true, breaks: true }).use(texmath, {
   engine: katex,
@@ -32,13 +32,19 @@ markdown.renderer.rules.link_open = (tokens, index, options, env, self) => {
   return defaultLinkOpen ? defaultLinkOpen(tokens, index, options, env, self) : self.renderToken(tokens, index, options);
 };
 
-// A film (.mp4) in one of the folders the plugins name for their films (filmFolders, lib/pluginFrontends.ts) that the
-// text names, as a link or as a bare path, plays right there instead of being a link to open (the page's markup only:
-// a chat channel gets the text with its link). The link's words stay as a line above the player. Without such a
-// folder no text is a film.
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const FILM_PATH = new RegExp(`(?:${pluginFilmFolders.map(escaped).join("|")})/[^\\s)"'<>]+\\.mp4`, "g");
-const FILM_PATH_ONLY = new RegExp(`^${FILM_PATH.source}$`);
+// A film (.mp4) in one of the film folders the server names (lib/filmFolders.ts) that the text names, as a link or as
+// a bare path, plays right there instead of being a link to open (the page's markup only: a chat channel gets the text
+// with its link). The link's words stay as a line above the player. The folders are read at each rendering, not when
+// this module loads: they come from the server after the login. Without such a folder no text is a film.
+const FILM_IN_TEXT = /\/_upload\/[^\s)"'<>]+\.mp4/g;   // the candidates in a text; filmPath decides
+
+// The film's path on this server, resolved like every link ("../" and "%2e%2e" lead nowhere else), when it lies in a
+// film folder; otherwise null.
+function filmPath(address: string): string | null {
+  const url = new URL(address, window.location.origin);
+  const inFolder = filmFolders.value.some((folder) => url.pathname.startsWith(`${folder}/`));
+  return url.origin === window.location.origin && inFolder && url.pathname.endsWith(".mp4") ? url.pathname : null;
+}
 
 function inlineToken(state: StateCore, type: "html_inline" | "text", content: string): Token {
   const token = new state.Token(type, "", 0);
@@ -54,32 +60,34 @@ function filmTokens(state: StateCore, url: string, label: string): Token[] {
   return [inlineToken(state, "html_inline", caption + player)];
 }
 
-if (pluginFilmFolders.length) markdown.core.ruler.push("films", (state) => {
+markdown.core.ruler.push("films", (state) => {
+  if (!filmFolders.value.length) return;
   for (const block of state.tokens) {
     if (block.type !== "inline" || !block.children) continue;
     const children: Token[] = [];
     for (let at = 0; at < block.children.length; at++) {
       const token = block.children[at] as Token;
-      const href = token.type === "link_open" ? String(token.attrGet("href") ?? "") : "";
-      if (FILM_PATH_ONLY.test(new URL(href || "x:", window.location.origin).pathname)) {
+      const linked = token.type === "link_open" ? filmPath(String(token.attrGet("href") ?? "")) : null;
+      if (linked) {
         let close = at + 1;
         while (close < block.children.length && block.children[close]?.type !== "link_close") close++;
         const label = block.children.slice(at + 1, close).map((word) => word.content).join("");
-        children.push(...filmTokens(state, new URL(href, window.location.origin).pathname, label));
+        children.push(...filmTokens(state, linked, label));
         at = close;
-      } else if (token.type === "text" && FILM_PATH.test(token.content)) {
-        FILM_PATH.lastIndex = 0;
+      } else if (token.type === "text") {
         let rest = 0;
-        for (const found of token.content.matchAll(FILM_PATH)) {
+        for (const found of token.content.matchAll(FILM_IN_TEXT)) {
+          const path = filmPath(found[0]);
+          if (!path) continue;
           if (found.index > rest) children.push(inlineToken(state, "text", token.content.slice(rest, found.index)));
-          children.push(...filmTokens(state, found[0], ""));
+          children.push(...filmTokens(state, path, ""));
           rest = found.index + found[0].length;
         }
-        if (rest < token.content.length) children.push(inlineToken(state, "text", token.content.slice(rest)));
+        if (rest === 0) children.push(token);
+        else if (rest < token.content.length) children.push(inlineToken(state, "text", token.content.slice(rest)));
       } else {
         children.push(token);
       }
-      FILM_PATH.lastIndex = 0;
     }
     block.children = children;
   }

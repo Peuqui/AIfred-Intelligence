@@ -22,7 +22,7 @@ from .config import DATA_DIR
 
 
 class UploadFolder(NamedTuple):
-    """A folder served under ``/_upload/``. The last three fields say what the core does with a plugin's folder; the
+    """A folder served under ``/_upload/``. The last four fields say what the core does with a plugin's folder; the
     core's own folders are in the path tables of ``vision_utils`` by hand (their URLs name the session).
 
     A plugin's folder is system-wide: any session resolves its URLs (``vision_utils.url_to_file_path``)."""
@@ -34,6 +34,7 @@ class UploadFolder(NamedTuple):
     session_parent: Path | None = None  # holds a folder per session (<session id>/), which goes with the session's chat
     sendable: bool = False              # a channel's send tool may attach its files (resolve_outbound_attachment)
     thumbnails: bool = False            # small pictures: a message's gallery shows them side by side in one paragraph
+    films: bool = False                 # its films (.mp4): a chat bubble plays one where its text names it (film_folders)
 
 
 # Where every folder is served: the reverse proxy has its rule for this path.
@@ -83,6 +84,13 @@ def plugin_upload_folders() -> list[UploadFolder]:
                 raise RuntimeError(f"upload folder '{folder.path}' overlaps '{other}'")
         served.append(folder.path)
     return folders
+
+
+def film_folders() -> list[str]:
+    """The URL paths of the plugins' folders whose films a chat bubble plays in place (``UploadFolder.films``), on or
+    off like the folders themselves: a text already written shows its film whether the plugin is on or not. The
+    frontend reads them with the plugins' overview (``GET /plugins``)."""
+    return [folder.path for folder in plugin_upload_folders() if folder.films]
 
 
 def mount_upload_folders(app: Starlette) -> None:

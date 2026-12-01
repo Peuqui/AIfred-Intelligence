@@ -1,8 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { filmFolders } from "./filmFolders";
 import { renderMarkdown } from "./markdown";
 
-// The folders whose films play in place are the plugins' (filmFolders); here two of a plugin that is none.
-vi.mock("./pluginFrontends", () => ({ pluginFilmFolders: ["/_upload/demo/films", "/_upload/demo/clips"] }));
+// The Markdown needs nothing of the plugins' manifests: their parts may import it, and a manifest gathered first would
+// otherwise meet a half-loaded module (S1 of the review of 5c-5). Loading the manifests here fails the import.
+vi.mock("./pluginFrontends", () => {
+  throw new Error("lib/markdown.ts must not import lib/pluginFrontends.ts");
+});
 
 describe("renderMarkdown", () => {
   it("removes what could run script, from a model's answer", () => {
@@ -59,8 +63,13 @@ describe("renderMarkdown", () => {
   });
 });
 
-describe("films of a plugin's folders", () => {
+describe("films of the folders the server names", () => {
   const film = "/_upload/demo/films/source/2026-11-09/c-1_wide.mp4";
+
+  // The server's list as stores/plugins.ts sets it; here two folders of a plugin that is none.
+  beforeEach(() => {
+    filmFolders.value = ["/_upload/demo/films", "/_upload/demo/clips"];
+  });
 
   it("plays a film named as a link, with the link's words above", () => {
     const html = renderMarkdown(`Hier: [Weitwinkel](${film})`);
@@ -82,5 +91,26 @@ describe("films of a plugin's folders", () => {
     const other = renderMarkdown("[x](https://example.org/film.mp4) [y](/_upload/images/abc/film.mp4) [z](/_upload/demo/filmsx/a.mp4)");
     expect(other).not.toContain("<video");
     expect(other).toContain("<a ");
+  });
+
+  it("resolves the path first: a way out of the folder by .. or %2e%2e plays nothing, as a link or bare", () => {
+    for (const away of ["/_upload/demo/films/../../documents/a.mp4", "/_upload/demo/films/%2e%2e/%2e%2e/documents/a.mp4"]) {
+      expect(renderMarkdown(`[x](${away})`)).not.toContain("<video");
+      const bare = renderMarkdown(`Hier ${away} ist es.`);
+      expect(bare).not.toContain("<video");
+      expect(bare).toContain("documents/a.mp4");
+    }
+    expect(renderMarkdown("Hier /_upload/demo/films/a/../b.mp4 ist es.")).toContain('src="/_upload/demo/films/b.mp4"');
+    expect(renderMarkdown("[x](https://example.org/_upload/demo/films/a.mp4)")).not.toContain("<video");
+  });
+
+  it("without a folder named no text is a film, and a text renders anew once they come", async () => {
+    filmFolders.value = [];
+    expect(renderMarkdown(`[x](${film})`)).not.toContain("<video");
+    const { computed } = await import("vue");
+    const html = computed(() => renderMarkdown(`[x](${film})`));
+    expect(html.value).not.toContain("<video");
+    filmFolders.value = ["/_upload/demo/films"];
+    expect(html.value).toContain("<video");
   });
 });

@@ -37,10 +37,11 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
 - **Die Oberfläche eines Plugins liegt in seinem Ordner** (Peuqui 30.11.2026, seit Paket 5a): `frontend/plugin.ts`
   meldet Seiten (Route und Menüeintrag, `after` = der Kern-Eintrag davor; auch mit Reitern als Unterseiten) und Teile
   für benannte Steckplätze der Kern-Seiten (`<PluginSlot name="…">`, der Kern nennt nur den Platz), dazu seine Hilfen
-  (`PluginHelp` für den Kern-Knopf `HelpButton`) und Film-Ordner (`filmFolders`); `frontend/src/lib/pluginFrontends.ts`
-  sammelt sie beim Bauen per `import.meta.glob` ein, der Ordnername ist der Plugin-Name. Gezeigt wird alles nur, solange
-  das Plugin an ist; einzig ein Datenschutz-Teil der Seite (`whileOff`: gespeicherte Daten über Menschen einsehen und
-  löschen) bleibt bei aus unter dem Hinweis. Seine Texte stehen in seiner `i18n.json` und kommen im Frontend als
+  (`PluginHelp` für den Kern-Knopf `HelpButton`); `frontend/src/lib/pluginFrontends.ts` sammelt sie beim Bauen per
+  `import.meta.glob` ein, der Ordnername ist der Plugin-Name. Gezeigt wird alles nur, solange das Plugin an ist, mit
+  zwei Ausnahmen: ein Datenschutz-Teil der Seite (`whileOff`: gespeicherte Daten über Menschen einsehen und löschen)
+  bleibt bei aus unter dem Hinweis, und Filme spielen in Sprechblasen weiter (schon geschriebener Text; die Film-Ordner
+  meldet das Plugin auf dem Server, `UploadFolder.films`, der Plugin-Überblick liefert sie, an oder aus). Seine Texte stehen in seiner `i18n.json` und kommen im Frontend als
   `<plugin>.<key>` an (`GET /app/i18n/{lang}`; kein Kern-Schlüssel hat einen Punkt; die Texte eines kaputten Plugins
   fallen weg, laut im Log, statt die ganze Oberfläche samt Login zu sperren); Texte, die auch Kern-Seiten nutzen, liest
   es mit dem Kern-Schlüssel. Plugin-Dateien holen Kern-Module als

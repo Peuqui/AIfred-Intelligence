@@ -398,7 +398,7 @@ GPU-Elemente, Hooks), geloggt, während der Kern und die anderen Plugins weiterl
 | `on_shutdown()` (async) | Tool-Plugin (optional) | Was das Plugin schließt, wenn der Server endet (eine Anmeldung an einem Gerät): `plugin_background.shut_down_plugins` wartet nach dem Stopp des Message Hubs der Reihe nach auf jedes Tool-Plugin, an oder aus (was es an geöffnet hat, kann seinen Schalter überdauern); ein Fehler wird geloggt, die Hooks der anderen laufen weiter. Beispiel: Vigilantia beendet jede Beobachtung und meldet die Kamera-Clients ab |
 | `file_areas` → `{name: FileArea}` | Tool-Plugin-Attribut (optional) | Bereiche des Dateiauswählers, die das Plugin mitbringt (`/api/files/{bereich}`); `lib/file_areas.file_area` fragt jedes Tool-Plugin, an oder aus, und antwortet mit 409, solange der Eigentümer aus ist; ein Name zweier Plugins oder einer des Kerns (`voices`, `documents`, `sandbox-…`, `source-…`) ist ein Fehler. Beispiel: `audio` des Players (die Sandbox der Quellen) |
 | `tool_bubble(tool_name, result)` → `ToolBubble \| None` | Tool-Plugin (optional) | Was ein Ergebnis eines eigenen Werkzeugs zur Sprechblase beiträgt (`lib/bubble.ToolBubble`): `artifacts` (Bubble-Artefakte, z. B. die Galerie `vision_images` oder der Film `vision_film`, an der Stelle des Zugs, an der das Werkzeug lief; jedes Bild einmal je Zug), `image_descriptions` (URL → Beschriftung, Text: ein `<image_descriptions>`-Block über den Bildern und Filmen, die die Antwort tatsächlich zeigt) und `debug_lines` (Zeilen für die Debug-Konsole). `None` für ein fremdes Werkzeug. `llm_pipeline` fragt bei jedem `tool_result` jedes eingeschaltete Tool-Plugin; aus einem Ergebnis liest der Kern nur sein eigenes Protokoll: `function_calling.SILENT_REPLY` (`"silent_reply": true` = das Werkzeug hat schon durch Handeln geantwortet, etwa eine Wiedergabe gestartet; ein Kanal sagt dann nichts mehr) und die Fehlerform `{"error": …}`. Beispiel: `plugins/tools/vigilantia/bubble.py` (Foto, Serie, Film, VLM-Beschreibung mit Fußzeile, Ereignis-Beschreibungen) |
-| `upload_folders` → `[UploadFolder]` | Tool-Plugin-Attribut (optional) | Ordner, die das Plugin unter `/_upload/` ausliefert (`lib/upload_files.py`: URL-Pfad, Ordner, Routenname, Login nötig). `upload_files.mount_upload_folders` hängt sie, an oder aus, beim Bau der Server-App ein, wie die Kern-Ordner, bevor die erste Anfrage kommt; dieselbe Meldung speist die Pfadtabellen von `vision_utils` (Pfad ↔ URL, ein Ordner des Plugins gilt systemweit, nicht je Sitzung) und die Aufräumung einer Sitzung: `session_parent` = Ordner mit einem Unterordner je Sitzung, der mit dem Chat der Sitzung geht; `sendable` = ein Sende-Werkzeug eines Kanals darf seine Dateien anhängen; `thumbnails` = kleine Bilder, die die Galerie einer Meldung nebeneinander in einen Absatz stellt. Ein URL-Pfad oder Routenname des Kerns oder eines anderen Plugins ist ein Fehler. Beispiel: `/_upload/vigilantia` und `/_upload/face_crops` von Vigilantia |
+| `upload_folders` → `[UploadFolder]` | Tool-Plugin-Attribut (optional) | Ordner, die das Plugin unter `/_upload/` ausliefert (`lib/upload_files.py`: URL-Pfad, Ordner, Routenname, Login nötig). `upload_files.mount_upload_folders` hängt sie, an oder aus, beim Bau der Server-App ein, wie die Kern-Ordner, bevor die erste Anfrage kommt; dieselbe Meldung speist die Pfadtabellen von `vision_utils` (Pfad ↔ URL, ein Ordner des Plugins gilt systemweit, nicht je Sitzung) und die Aufräumung einer Sitzung: `session_parent` = Ordner mit einem Unterordner je Sitzung, der mit dem Chat der Sitzung geht; `sendable` = ein Sende-Werkzeug eines Kanals darf seine Dateien anhängen; `thumbnails` = kleine Bilder, die die Galerie einer Meldung nebeneinander in einen Absatz stellt; `films` = seine Filme (`.mp4`) spielt eine Sprechblase ab, wo ihr Text sie nennt (an oder aus, `GET /plugins` → `film_folders`). Ein URL-Pfad oder Routenname des Kerns oder eines anderen Plugins ist ein Fehler. Beispiel: `/_upload/vigilantia` und `/_upload/face_crops` von Vigilantia |
 | `gpu_release_items` → `{name: GpuReleaseItem}` | Tool-Plugin-Attribut (optional) | Was vom Plugin eine Grafikkarte belegen kann, als Element der Freigabe-API für GPU-Orc (`GET /api/gpu/holders`, `POST /api/gpu/release`, Token `GPU_RELEASE_API_TOKEN`): `holders()` nennt, was es gerade auf den Karten hält (nichts starten), `release(force=, reason=)` beendet es und weist die Karte frei (`GpuReleaseResult`); beide blockieren und laufen in einem Thread. `lib/gpu_release.gpu_release_items` fragt jedes Tool-Plugin, an oder aus (ein abgeschaltetes kann noch eine Karte halten); ein Name zweier Plugins ist ein Fehler. Beispiel: `face-worker` von Vigilantia |
 | `needs_image_model` | Tool-Plugin-Attribut (optional, Default `False`) | Ob das Plugin, solange es an ist, das Bildmodell jederzeit braucht (ein Werkzeug sieht mitten in einer Antwort eine Kamera an). Der Kern hält dann den Platz des Bildmodells auf den Karten frei (`lib/image_model.space_held`: die Kern-Einstellung `image_model.reserve` oder ein eingeschaltetes Plugin mit diesem Bedarf; die Kalibrierung wählt dann die `-vlm-<key>`-Varianten, „Immer geladen“ lädt). Ein abgeschaltetes Plugin zählt nicht; die Einstellungen nennen die Plugins, die den Platz halten. Wie das Bildmodell bleibt (Modus, Host, Keep-Alive, Kontext), ist Kern-Einstellung, nicht Sache des Plugins. Beispiel: Vigilantia |
 | `default_tier` | `BaseChannel`-Attribut (Default `TIER_COMMUNICATE`) | Die höchste Werkzeug-Stufe einer Nachricht auf diesem Kanal, solange der Nutzer im Plugin Manager keine andere einstellt (`security.default_tier`). Der Kern kennt nur die Stufen seiner eigenen Quellen (`DEFAULT_TIER_BY_CORE_SOURCE`: Browser, Scheduler, Webhook). Beispiel: AI-Connect `TIER_READONLY` |
@@ -452,8 +452,6 @@ const frontend: PluginFrontend = {
   slots: { "audio-voice-rows": Row },
   // eigene Seiten: Route und Menüeintrag (after = Pfad des Kern-Eintrags davor, ohne: ans Ende)
   pages: [{ path: "/<seite>", component: () => import("./Page.vue"), menu: { icon: SomeIcon, label: "<name>.nav", after: "/documents" } }],
-  // eigene Ordner unter /_upload/, deren Filme (.mp4) eine Sprechblase an Ort und Stelle abspielt
-  filmFolders: ["/_upload/<name>/films"],
 };
 export default frontend;
 ```
@@ -482,10 +480,13 @@ export default frontend;
 - **Hilfen:** Eine eigene Hilfe meldet das Plugin als `PluginHelp` (`@core/components/help/topics`: `title`,
   `tooltip`, `body` = die Komponente mit dem Text) und übergibt sie dem Kern-Knopf, `<HelpButton :topic="…" />`; der
   Dialog des Kerns zeigt sie, und ein Verweis darin (`inject(OPEN_HELP)`) führt auf ein Thema des Kerns weiter.
-- **Filme:** `filmFolders` nennt Ordner des Plugins unter `/_upload/` (die es auf dem Server als `upload_folders`
-  meldet). Ein Film (`.mp4`) daraus, den der Text einer Sprechblase als Link oder Pfad nennt, spielt dort ab
-  (`lib/markdown.ts`); ohne gemeldeten Ordner ist kein Text ein Film. Das gilt, wie die Ordner selbst, ob das Plugin an
-  oder aus ist: Es betrifft nur, wie ein schon geschriebener Text aussieht.
+- **Filme:** Sie gehören nicht in `plugin.ts`. Ein Ordner des Plugins mit Filmen trägt auf dem Server
+  `UploadFolder(…, films=True)` in seinen `upload_folders`; der Server gibt die URL-Pfade solcher Ordner mit dem
+  Plugin-Überblick aus (`GET /plugins` → `film_folders`, `upload_files.film_folders`), `stores/plugins.ts` legt sie in
+  `lib/filmFolders.ts` ab. Ein Film (`.mp4`) daraus, den der Text einer Sprechblase als Link oder Pfad nennt, spielt dort
+  ab (`lib/markdown.ts`, der Pfad aufgelöst wie jeder Link: `..` führt nicht hinaus); ohne genannten Ordner ist kein
+  Text ein Film. Einzige Ausnahme von „nur, solange das Plugin an ist“: Das gilt, wie die Ordner selbst, ob das Plugin an
+  oder aus ist, denn es betrifft nur, wie ein schon geschriebener Text aussieht.
 - **Texte:** Die `i18n.json` des Plugins ist die einzige Quelle. `GET /api/app/i18n/{lang}` liefert jeden Text eines
   Tool-Plugins als `<plugin>.<key>` neben den Kern-Texten; im Frontend also `t("<name>.<key>")`. Kein Kern-Schlüssel
   enthält einen Punkt (Test), daher kann kein Plugin-Text einen Kern-Text verdecken; zwischen Plugins trennt der Name.
@@ -503,7 +504,7 @@ export default frontend;
 - **Tests:** `*.test.ts` im Ordner `frontend/` des Plugins; `npm test` findet sie.
 
 Beispiele: der Narrator (`plugins/tools/narrator/frontend/`, nur Steckplätze), Vigilantia
-(`plugins/tools/vigilantia/frontend/`, Seite mit Reitern, Datenschutz-Teil, Hilfen, Steckplätze am Chat, Filme).
+(`plugins/tools/vigilantia/frontend/`, Seite mit Reitern, Datenschutz-Teil, Hilfen, Steckplätze am Chat).
 
 ## Debug-Meldungen
 
