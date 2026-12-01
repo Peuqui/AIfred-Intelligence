@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
+import { existsSync, readdirSync } from "node:fs";
 
 // Identifies this build: baked into the app and written next to it, where the server reads it and sends it with
 // every API answer (X-Build-Id), so an open page notices a newer build and loads it (as Agent-Orc does). The server
@@ -13,6 +14,11 @@ const BUILD_ID_FILE = "build-id.txt";
 // no node_modules is: "plugin-packages" resolves a bare import of a plugin's file as if the core's src imported it.
 const PLUGINS_DIR = decodeURIComponent(new URL("../aifred/plugins/tools", import.meta.url).pathname);
 const CORE_DIR = decodeURIComponent(new URL("./src", import.meta.url).pathname);
+// The dev server serves only the plugins' frontend folders, never the rest of a plugin's folder (its code, its
+// machine-local settings.json with addresses and accounts).
+const PLUGIN_FRONTEND_DIRS = readdirSync(PLUGINS_DIR)
+  .map((name) => `${PLUGINS_DIR}/${name}/frontend`)
+  .filter((dir) => existsSync(dir));
 
 // Relative asset paths: the same build runs under /api/app/ (beside Reflex) and later /aifred/.
 // The dev server forwards the API to the running backend.
@@ -70,7 +76,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    fs: { allow: [".", PLUGINS_DIR] },
+    fs: { allow: [".", ...PLUGIN_FRONTEND_DIRS] },
     proxy: {
       "/api": { target: "http://127.0.0.1:8002", changeOrigin: false },
       "/_upload": { target: "http://127.0.0.1:8002", changeOrigin: false },
