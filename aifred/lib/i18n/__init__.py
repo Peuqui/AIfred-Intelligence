@@ -9,6 +9,7 @@ en.json, ...) — one file per language, filename = language code.
 import json
 from pathlib import Path
 
+from ..config import DEFAULT_LANGUAGE
 from ..prompt_loader import get_language
 
 
@@ -27,6 +28,16 @@ class TranslationManager:
     _translations: dict[str, dict[str, str]] = _load_translations()
 
     @staticmethod
+    def texts_of(lang: str) -> dict[str, str] | None:
+        """The core's texts in ``lang``; None when it is no UI language."""
+        return TranslationManager._translations.get(lang)
+
+    @staticmethod
+    def known_or_default(lang: str | None) -> str:
+        """``lang`` when it is a UI language, else the default language of config.py."""
+        return lang if lang is not None and lang in TranslationManager._translations else DEFAULT_LANGUAGE
+
+    @staticmethod
     def resolve_lang(lang: str | None) -> str:
         """Normalize a language argument to a key of ``_translations``."""
         if lang is None:
@@ -34,9 +45,7 @@ class TranslationManager:
             # If language is auto, default to German for now
             if lang == "auto":
                 lang = "de"
-        if lang not in TranslationManager._translations:
-            lang = "de"
-        return lang
+        return TranslationManager.known_or_default(lang)
 
     @staticmethod
     def get_text(key: str, lang: str | None = None) -> str:

@@ -104,7 +104,7 @@ async def app_texts(lang: str) -> JSONResponse:
     them, frontend/src/lib/pluginFrontends.ts). No core key has a dot, so neither hides the other."""
     from ..plugin_registry import plugin_ui_texts
 
-    texts = TranslationManager._translations.get(lang)
+    texts = TranslationManager.texts_of(lang)
     if texts is None:
         raise Missing("no_ui_texts", language=lang)
     return JSONResponse({**texts, **plugin_ui_texts(lang)})
