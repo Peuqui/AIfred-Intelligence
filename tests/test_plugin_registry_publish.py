@@ -94,3 +94,43 @@ def test_the_channels_are_known_only_when_complete(tree: Path, monkeypatch: pyte
     plugin_registry._discover_channels()
     assert seen == [(False, 0), (False, 0)]
     assert plugin_registry._channels_discovered is True
+
+
+# A switch while a list is being built (5c-2a, finding A2): another thread switches a plugin (``_reload_tools``) while
+# this one still imports; before, the builder then made its list of before the switch known again, and the switch did
+# not reach the tools until the next one.
+
+
+def _switch_once_while_importing(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    switched: list[bool] = []
+
+    def load(name: str, package: str | None = None) -> object:
+        if not switched:
+            switched.append(True)
+            plugin_registry._reload_tools()            # the other thread's switch, in the middle of the build
+        return SimpleNamespace(plugin=_Tool(name.rsplit(".", 1)[-1]))
+
+    monkeypatch.setattr(plugin_registry.importlib, "import_module", load)
+    for name, module in [(k, v) for k, v in sys.modules.items() if k.startswith("aifred.plugins.tools.")]:
+        monkeypatch.setitem(sys.modules, name, module)   # the reload drops this process's tool modules: back after
+
+
+def test_a_tool_list_built_across_a_switch_is_not_kept(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(plugin_registry, "_tools", None)
+    monkeypatch.setattr(plugin_registry, "_tools_on_or_off", None)
+    _switch_once_while_importing(monkeypatch)
+    built_across = plugin_registry.discover_tools()
+    assert [plugin.name for plugin in built_across] == ["alpha", "beta"]           # the caller gets it all the same
+    assert plugin_registry._tools is not built_across and plugin_registry._tools is not None   # the switch's own
+
+
+def test_a_list_of_every_tool_plugin_built_across_a_switch_is_not_kept(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(plugin_registry, "_tools", None)
+    monkeypatch.setattr(plugin_registry, "_tools_on_or_off", None)
+    _switch_once_while_importing(monkeypatch)
+    built_across = plugin_registry.tool_plugins_on_or_off()
+    assert [plugin.name for plugin in built_across] == ["alpha", "beta"]
+    assert plugin_registry._tools_on_or_off is None                                # the next call builds it anew
+

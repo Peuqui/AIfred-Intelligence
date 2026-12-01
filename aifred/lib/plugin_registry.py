@@ -147,6 +147,10 @@ def require_channel_on(name: str) -> None:
 _tools: list[ToolPlugin] | None = None
 # Every tool plugin, switched on or off (``tool_plugins_on_or_off``); forgotten with ``_tools`` at every reload.
 _tools_on_or_off: list[ToolPlugin] | None = None
+# Counted up by every reload (``_reload_tools``). Who builds one of the lists above notes it at the start and keeps the
+# list only if no reload came meanwhile (another thread switched a plugin): otherwise the list holds the plugins of
+# before the switch, and keeping it would undo the switch until the next one.
+_tools_generation = 0
 
 
 def get_tool_plugin(name: str) -> ToolPlugin | None:
@@ -176,12 +180,15 @@ def tool_plugins_on_or_off() -> list[ToolPlugin]:
 
     Cached like ``discover_tools`` (the path tables of ``vision_utils`` ask for every path they resolve) and forgotten
     with it at every switch (``_reload_tools``); the list is built aside and made known at once at the end: a call
-    meanwhile (another thread) must not see half of it."""
+    meanwhile (another thread) must not see half of it, and it is kept only if no switch came meanwhile
+    (``_tools_generation``)."""
     global _tools_on_or_off
     if _tools_on_or_off is not None:
         return _tools_on_or_off
 
     from .logging_utils import log_exception
+
+    generation = _tools_generation
 
     plugins: list[ToolPlugin] = []
     for plugin_dir in _plugin_dirs("tool"):
@@ -192,19 +199,22 @@ def tool_plugins_on_or_off() -> list[ToolPlugin]:
             continue
         if plugin is not None:
             plugins.append(plugin)
-    _tools_on_or_off = plugins
+    if generation == _tools_generation:
+        _tools_on_or_off = plugins
     return plugins
 
 
 def discover_tools() -> list[ToolPlugin]:
     """All ToolPlugin instances that are not switched off. Cached; the list is built aside and made known at once at
-    the end: a call meanwhile (another thread) must not see half of it."""
+    the end: a call meanwhile (another thread) must not see half of it, and it is kept only if no switch came
+    meanwhile (``_tools_generation``)."""
     global _tools
     if _tools is not None:
         return _tools
 
     from .logging_utils import log_exception, log_message
 
+    generation = _tools_generation
     found: list[ToolPlugin] = []
     for plugin_dir in _plugin_dirs("tool"):
         if _is_switched_off(plugin_dir):
@@ -230,7 +240,8 @@ def discover_tools() -> list[ToolPlugin]:
             found.append(plugin)
 
     log_message(f"Plugin Registry: {len(found)} tool plugins: {[p.name for p in found]}")
-    _tools = found
+    if generation == _tools_generation:
+        _tools = found
     return found
 
 
@@ -296,7 +307,8 @@ def _reload_tools() -> None:
     the speaking ones, AI-Connect) off the air until the next restart. Channels go on and off through their own
     toggles (``channel_toggles``), which start and stop their workers.
     """
-    global _tools, _tools_on_or_off
+    global _tools, _tools_on_or_off, _tools_generation
+    _tools_generation += 1          # a list being built now holds the plugins of before the switch: not kept
     for name in [k for k in sys.modules if k.startswith("aifred.plugins.tools.")]:
         del sys.modules[name]
     _tools = None
