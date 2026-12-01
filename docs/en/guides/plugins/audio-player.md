@@ -101,7 +101,10 @@ position reports go nowhere.
   `config.AUDIO_PICKER_ROOT_DEFAULT`, `/mnt`).
 - `targets.default` — `"auto"` or a fixed target id.
 - `resume` — `pre_roll_sec`, `pre_roll_for_streams`,
-  `min_audio_duration_for_pre_roll_sec`, `position_save_interval_sec`.
+  `min_audio_duration_for_pre_roll_sec`, `position_save_interval_sec`. The
+  `audio_resume` tool and "go on" at the puck take the same place
+  (`playback.resume_saved`): `pre_roll_for_streams` and the minimum length apply to
+  both, only the pre-roll's length differs (tool `pre_roll_sec`, puck a fixed 3 s).
 
 Further values live in the plugin's `config.py` (finished positions removed
 after 7 days, index sync every 24 h, pre-roll and save interval in the browser).

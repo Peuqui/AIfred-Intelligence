@@ -220,7 +220,8 @@ def _reading(session_id: str, voice: str, label: str, language: str, ui_language
         push=browser_push,
         report=debug,
         notify=lambda level, text: session_events.publish(session_id, "notice", {"level": level, "text": text}),
-        # Pausing the media player for the reading belongs to the audio page, which is not served yet.
+        # Nothing to pause here: the page itself halts its music while the reading speaks and goes on afterwards
+        # (frontend/src/lib/media.ts follows lib/speech.ts's `speaking`).
         on_first_output=lambda: None,
     )
 

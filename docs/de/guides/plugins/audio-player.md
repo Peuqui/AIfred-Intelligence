@@ -103,7 +103,11 @@ seine Positionsmeldungen gehen nirgends hin.
   `config.AUDIO_PICKER_ROOT_DEFAULT`, `/mnt`).
 - `targets.default` — `"auto"` oder eine feste Target-id.
 - `resume` — `pre_roll_sec`, `pre_roll_for_streams`,
-  `min_audio_duration_for_pre_roll_sec`, `position_save_interval_sec`.
+  `min_audio_duration_for_pre_roll_sec`, `position_save_interval_sec`. Das Werkzeug
+  `audio_resume` und „Bitte weiter“ am Puck nehmen dieselbe Stelle
+  (`playback.resume_saved`): `pre_roll_for_streams` und die Mindestdauer gelten an
+  beiden, nur die Länge des Pre-Rolls ist verschieden (Werkzeug `pre_roll_sec`, Puck
+  fest 3 s).
 
 Weitere Werte stehen in `config.py` des Plugins (Aufräumen fertiger Positionen
 nach 7 Tagen, Abgleich des Index alle 24 h, Pre-Roll und Speicher-Takt im

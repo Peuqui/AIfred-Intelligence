@@ -115,7 +115,7 @@ FIFO. The HTML5 `<audio>` component loads the file directly via HTTP
 range requests from the REST endpoint `/api/audio/file?key=<state_key>`.
 The server only sends the `media` event (`url`, `state_key`,
 `start_pos_sec`, `queue` …) over the session's event stream
-([browser-push-bus.md](browser-push-bus.md), `audio_channels/browser.py`
+([browser-push-bus.md](browser-push-bus.md), `audio_player/browser_sink.py`
 `_push_media`); `frontend/src/lib/media.ts` loads, decodes and plays by itself
 and reports the position back via `POST /api/audio/position`.
 
@@ -359,7 +359,7 @@ Write rules:
 ## Audio Index (SQLite/FTS5)
 
 [audio_player/audio_index.py](../../../aifred/plugins/tools/audio_player/audio_index.py) maintains a local index over all
-items in `local_folder` sources, persisted in `data/audio_index.db` (runtime file):
+items in `local_folder` sources, persisted in `data/audio_index.sqlite` (runtime file):
 
 - **Schema:** `(source, rel_path)` as composite PK, plus
   tag columns (`artist`, `album`, `title`, `year`, `genre`,
@@ -662,6 +662,17 @@ flag in the state pauses the HTML5 player while TTS is speaking.
 Example: "Play that in the living room and bedroom in parallel."
 Requires mpv multi-output or two mpv instances with
 synchronized position save. In the backlog.
+
+### ✅ Package 5b — The player moves into its plugin (2026-12-01)
+
+All of the player's code lives in `aifred/plugins/tools/audio_player/` (tools, endpoints `api.py`, sinks
+`local_sink.py`/`browser_sink.py`/`sinks.py`, index, positions, library, settings, texts, the audio page's box in
+`frontend/`). The core keeps the sink interface (`lib/audio_channels`: `AudioOutputChannel` with `target_for`,
+`ResolvedSource`, `channel_sinks()`), `lib/media_library.py` (channel ↔ player without an import, result
+`ResumeResult`), `loudness`, `mpv_ipc` and `audio_processing`. The target of a request is named by the sink it came
+from (`target_for`); the player knows no channel by name. "Go on" at the puck takes the same place as the
+`audio_resume` tool (`playback.resume_saved`), with a 3 s pre-roll; `resume.pre_roll_for_streams` therefore applies at
+the puck too (shipped: off). While the player is off the puck plays nothing.
 
 ## Audio Bus Refactor (FreeEcho.2 = dumb sink) — Phase 5.0
 

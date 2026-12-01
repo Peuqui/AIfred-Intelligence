@@ -359,6 +359,16 @@ class ToolPlugin(Protocol):
     **Optional** ``api: PluginApi``: the HTTP endpoints only this plugin serves. Behind the caller's check they answer
     409 while the plugin is off (``api/app.mount_plugin_routers``, run by ``api.build_api``).
 
+    **Optional** ``media_library: MediaLibrary``: the library the plugin plays media from, offered by the core to the
+    channels while the plugin is on and available (``lib/media_library.media_library``): a channel's sink reports
+    positions there, a channel's command resumes there, without importing the plugin. At most one plugin reports one.
+
+    **Optional** ``file_areas: dict[str, FileArea]``: areas of the file requester the plugin brings (name → area,
+    ``lib/file_areas.file_area``), 409 while the plugin is off. A name may be neither the core's nor another plugin's.
+
+    **Optional** ``document_source`` / ``document_source_key``: a source of the documents page
+    (``lib/document_sources``).
+
     **Optional class attribute** ``oauth_provider: str = "<provider_name>"``
     (e.g. ``"google"``) — when set on the plugin instance, the plugin manager
     auto-triggers the OAuth flow via the Connect-Button in the credentials

@@ -116,7 +116,7 @@ FIFO. Die HTML5 `<audio>`-Komponente lädt die Datei direkt per HTTP-
 Range-Request vom REST-Endpoint `/api/audio/file?key=<state_key>`.
 Der Server schickt nur das Ereignis `media` (`url`, `state_key`,
 `start_pos_sec`, `queue` …) über den Ereignisstrom der Sitzung
-([browser-push-bus.md](browser-push-bus.md), `audio_channels/browser.py`
+([browser-push-bus.md](browser-push-bus.md), `audio_player/browser_sink.py`
 `_push_media`); `frontend/src/lib/media.ts` lädt, dekodiert und spielt selbst
 und meldet die Position über `POST /api/audio/position` zurück.
 
@@ -361,7 +361,7 @@ Schreibregeln:
 ## Audio-Index (SQLite/FTS5)
 
 [audio_player/audio_index.py](../../../aifred/plugins/tools/audio_player/audio_index.py) führt einen lokalen Index über alle
-Items in `local_folder`-Sources, persistiert in `data/audio_index.db` (Laufzeit-Datei):
+Items in `local_folder`-Sources, persistiert in `data/audio_index.sqlite` (Laufzeit-Datei):
 
 - **Schema:** `(source, rel_path)` als zusammengesetzter PK, plus
   Tag-Spalten (`artist`, `album`, `title`, `year`, `genre`,
@@ -664,6 +664,17 @@ Flag im State pausiert den HTML5-Player während TTS spricht.
 Beispiel: „Spiel das in Wohnzimmer und Schlafzimmer parallel."
 Erfordert mpv-Multi-Output oder zwei mpv-Instanzen mit
 synchronisiertem Position-Save. Im Backlog.
+
+### ✅ Paket 5b — Der Player zieht ins Plugin (01.12.2026)
+
+Der ganze Code des Players liegt in `aifred/plugins/tools/audio_player/` (Werkzeuge, Endpunkte `api.py`, Senken
+`local_sink.py`/`browser_sink.py`/`sinks.py`, Index, Positionen, Bibliothek, Einstellungen, Texte, Box der Seite Audio
+in `frontend/`). Im Kern bleiben die Senken-Schnittstelle (`lib/audio_channels`: `AudioOutputChannel` mit
+`target_for`, `ResolvedSource`, `channel_sinks()`), `lib/media_library.py` (Kanal ↔ Player ohne Import, Ergebnis
+`ResumeResult`), `loudness`, `mpv_ipc` und `audio_processing`. Das Ziel einer Anfrage nennt die Senke, von der sie
+kommt (`target_for`), der Player kennt keinen Kanal beim Namen. „Bitte weiter“ am Puck nimmt dieselbe Stelle wie das
+Werkzeug `audio_resume` (`playback.resume_saved`), mit 3 s Pre-Roll; `resume.pre_roll_for_streams` gilt damit auch am
+Puck (ausgeliefert: aus). Ist der Player aus, spielt der Puck nichts.
 
 ## Audio-Bus-Refactor (FreeEcho.2 = dumb sink) — Phase 5.0
 
