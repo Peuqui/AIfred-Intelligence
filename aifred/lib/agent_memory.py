@@ -460,7 +460,6 @@ async def prepare_agent_toolkit(
     user_query: str,
     lang: str = "de",
     memory_enabled: bool = True,
-    research_tools_enabled: bool = True,
     session_id: str | None = None,
     llm_history: list | None = None,
     max_tier: int = 4,
@@ -468,14 +467,13 @@ async def prepare_agent_toolkit(
     metadata: dict | None = None,
     trust: str = "external",
 ) -> tuple[str, Optional["ToolKit"]]:
-    """Prepare combined toolkit (memory + research tools) for an agent.
+    """Prepare combined toolkit (memory + the plugins' tools + the core's own) for an agent.
 
     Args:
         agent_id: Agent identifier
         user_query: User's question (for memory recall)
         lang: Language for memory context
         memory_enabled: Include memory tools (store_memory)
-        research_tools_enabled: Include the plugin tools (web_search, web_fetch, …)
         session_id: If set, memories from this session are excluded (already in chat history)
         max_tier: Maximum security tier for tools in this context
         source: Origin of the request (browser/email/discord/cron/webhook)
@@ -510,32 +508,31 @@ async def prepare_agent_toolkit(
             memory_tools = memory.make_toolkit(agent_id, session_id=session_id or "").tools
 
     # All other tools via plugin system
-    if research_tools_enabled:
-        from .plugin_base import PluginContext
-        from .plugin_registry import collect_plugin_tools
+    from .plugin_base import PluginContext
+    from .plugin_registry import collect_plugin_tools
 
-        ctx = PluginContext(
-            agent_id=agent_id,
-            lang=lang,
-            session_id=session_id or "",
-            user_query=user_query,
-            max_tier=max_tier,
-            source=source,
-            trust=trust,
-            llm_history=llm_history or [],
-            metadata=metadata or {},
-        )
+    ctx = PluginContext(
+        agent_id=agent_id,
+        lang=lang,
+        session_id=session_id or "",
+        user_query=user_query,
+        max_tier=max_tier,
+        source=source,
+        trust=trust,
+        llm_history=llm_history or [],
+        metadata=metadata or {},
+    )
 
-        # Tool plugins and channel plugin tools (e.g. discord_send)
-        for _owner, plugin_tools in collect_plugin_tools(ctx):
-            all_tools.extend(plugin_tools)
-        # The core's own tools: there with every plugin off
-        from .image_describe import describe_image_tools
-        all_tools.extend(describe_image_tools(ctx))
+    # Tool plugins and channel plugin tools (e.g. discord_send)
+    for _owner, plugin_tools in collect_plugin_tools(ctx):
+        all_tools.extend(plugin_tools)
+    # The core's own tools: there with every plugin off
+    from .image_describe import describe_image_tools
+    all_tools.extend(describe_image_tools(ctx))
 
-        # Document-RAG-Auto-Inject wurde bewusst entfernt: Agenten suchen
-        # selbst via search_documents (mit Folder-Filter). Das vermeidet
-        # Anchoring-Bias und gibt dem Modell volle Recherche-Hoheit.
+    # Document-RAG-Auto-Inject wurde bewusst entfernt: Agenten suchen
+    # selbst via search_documents (mit Folder-Filter). Das vermeidet
+    # Anchoring-Bias und gibt dem Modell volle Recherche-Hoheit.
 
     # Security: filter tools by tier before building toolkit
     from .security import (

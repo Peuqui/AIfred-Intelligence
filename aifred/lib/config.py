@@ -1093,11 +1093,11 @@ WHISPER_RELEASE_TIMEOUT_S = 60
 WHISPER_START_TIMEOUT_S = 60
 WHISPER_START_POLL_S = 1
 
-# Transcripts longer than this are written to the workspace (data/documents/)
+# Transcripts longer than this are written to the documents folder (data/documents/)
 # as a text file instead of flooding the input field or a chat bubble — the
 # agent can then process them with its file tools (translate_file, read_file,
 # …). Below the threshold, file uploads show the full text in a chat bubble.
-TRANSCRIPT_TO_WORKSPACE_THRESHOLD_CHARS = 4000
+TRANSCRIPT_TO_DOCUMENTS_THRESHOLD_CHARS = 4000
 
 # Draft-sidecar headroom for calibration projection (--model-draft profiles,
 # e.g. DSpark). The sidecar weights are exact (file size); this covers the
@@ -1248,7 +1248,7 @@ SCHEDULER_CHECK_INTERVAL_SECONDS = 60     # how often the scheduler looks for du
 SCHEDULER_WEBHOOK_TIMEOUT_SECONDS = 30   # a job's webhook POST gives up after this long
 PLAN_PART_TIMEOUT_SECONDS = env_int("PLAN_PART_TIMEOUT_SECONDS", 1800)  # one plan part (run + reminder) fails after this long; a hanging part blocked the serial scheduler loop and so every job (30 min ≈ 3x the average part, run 155: 4 parts in 33:47 min)
 READER_PROXY_HOST = "r.jina.ai"          # reading proxy: https://<host>/<address> is the page <address> (not part of its identity, lib/url_utils.py)
-SCHEDULER_JOBS_FOLDER = "jobs"         # workspace folder with one folder per job: its notes and the data it keeps (lib/job_notes.py)
+SCHEDULER_JOBS_FOLDER = "jobs"         # documents folder with one folder per job: its notes and the data it keeps (lib/job_notes.py)
 # File endings of the data tables a job keeps in its folder: when one lies there, the run is told to compute what it needs from
 # it with a script it keeps beside it (prompts/<lang>/scheduler/notes_data.txt); the notes prompts ask for CSV.
 SCHEDULER_DATA_TABLE_SUFFIXES = (".csv", ".tsv")
@@ -1297,7 +1297,7 @@ READ_FILE_RENDER_DPI = 150           # read_file: PDF pages without a text layer
 READ_FILE_RENDER_MAX_PAGES = 12      # read_file: at most this many pages rendered per
                                      # call (= MAX_IMAGES_PER_MESSAGE); the model asks
                                      # for further pages via 'pages'.
-# ChromaDB vector store endpoint (workspace ChromaDB tools, documents, agent memory).
+# ChromaDB vector store endpoint (the documents' search index, agent memory, a plugin's own collections).
 CHROMA_HOST = os.environ.get("CHROMA_HOST", "localhost")
 CHROMA_PORT = int(os.environ.get("CHROMA_PORT", "8000"))
 EMBEDDING_USE_GPU = True           # True = GPU (~900MB VRAM, ~10× faster — needed for large docs), False = CPU
@@ -1341,14 +1341,14 @@ TOOL_OUTPUT_MIN_TOKENS = 2000          # floor — even on tight contexts the to
                                         # may still emit at least this much, otherwise
                                         # results would be useless
 DOCUMENT_ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md", ".csv", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp"}
-# Extensions the workspace write_file tool may create/overwrite — text-based
+# Extensions of the text files an agent may create/overwrite in the documents folder — text-based
 # formats only (write_text would corrupt binary formats)
-WORKSPACE_WRITE_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".xml", ".html", ".htm"}
-# Files the viewer shows as their raw text where the search index has no parser for them (an index parser comes first).
+WRITABLE_TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".xml", ".html", ".htm"}
 # Every HTML page AIfred shows (the viewer, the chat's embedded pages, any link to /_upload/…html) runs its scripts in a
 # sandbox without an origin: it cannot reach AIfred's API with the login cookie. The one definition of that header.
 PAGE_SANDBOX = "sandbox allow-scripts"
-TEXT_PREVIEW_EXTENSIONS = WORKSPACE_WRITE_EXTENSIONS | {
+# Files the viewer shows as their raw text where the search index has no parser for them (an index parser comes first).
+TEXT_PREVIEW_EXTENSIONS = WRITABLE_TEXT_EXTENSIONS | {
     ".py", ".log", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".sh", ".js", ".ts", ".css", ".tsv", ".sql", ".rst", ".vue",
 }
 

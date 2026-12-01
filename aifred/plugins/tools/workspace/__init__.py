@@ -15,7 +15,7 @@ from collections.abc import AsyncGenerator
 from ....lib.config import (
     DOCUMENTS_DIR,
     DOCUMENT_SEARCH_DISTANCE_STRONG, READ_FILE_CHUNK_THRESHOLD_KB, READ_MEMORY_GUARD_BYTES,
-    WORKSPACE_WRITE_EXTENSIONS,
+    WRITABLE_TEXT_EXTENSIONS,
 )
 from ....lib import file_manager as fm
 from ....lib.bubble import KIND_DOCUMENT_PAGES, BubbleArtifact
@@ -281,9 +281,9 @@ class WorkspacePlugin:
 
             # Only allow text-based writes (tool-level policy; the write
             # itself goes through the fm.write_file SSOT below)
-            if file_path.suffix.lower() not in WORKSPACE_WRITE_EXTENSIONS:
+            if file_path.suffix.lower() not in WRITABLE_TEXT_EXTENSIONS:
                 return json.dumps({
-                    "error": f"Cannot write {file_path.suffix} files. Allowed: {', '.join(sorted(WORKSPACE_WRITE_EXTENSIONS))}"
+                    "error": f"Cannot write {file_path.suffix} files. Allowed: {', '.join(sorted(WRITABLE_TEXT_EXTENSIONS))}"
                 })
 
             result = fm.write_file(filename, content)
@@ -321,9 +321,9 @@ class WorkspacePlugin:
 
             # Same tool-level text-only policy as write_file (write goes
             # through the fm.write_file SSOT below)
-            if file_path.suffix.lower() not in WORKSPACE_WRITE_EXTENSIONS:
+            if file_path.suffix.lower() not in WRITABLE_TEXT_EXTENSIONS:
                 return json.dumps({
-                    "error": f"Cannot patch {file_path.suffix} files. Allowed: {', '.join(sorted(WORKSPACE_WRITE_EXTENSIONS))}"
+                    "error": f"Cannot patch {file_path.suffix} files. Allowed: {', '.join(sorted(WRITABLE_TEXT_EXTENSIONS))}"
                 })
             if not file_path.is_file():
                 return json.dumps({"error": f"File not found: {filename}"})

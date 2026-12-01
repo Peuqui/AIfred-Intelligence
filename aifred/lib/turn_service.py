@@ -726,11 +726,11 @@ async def agent_toolkit(ctx: TurnContext, agent: str) -> tuple[str, Any]:
     if origin is None:
         return await prepare_agent_toolkit(
             agent, ctx.user_text, lang=ctx.intent.language, memory_enabled=ctx.memory_enabled,
-            research_tools_enabled=True, session_id=ctx.session_id, llm_history=history, source=ctx.source,
+            session_id=ctx.session_id, llm_history=history, source=ctx.source,
         )
     return await prepare_agent_toolkit(
         agent, ctx.user_text, lang=ctx.intent.language, memory_enabled=ctx.memory_enabled,
-        research_tools_enabled=True, session_id=ctx.session_id, llm_history=history, source=ctx.source,
+        session_id=ctx.session_id, llm_history=history, source=ctx.source,
         max_tier=origin.max_tier, metadata=origin.metadata, trust=origin.trust,
     )
 

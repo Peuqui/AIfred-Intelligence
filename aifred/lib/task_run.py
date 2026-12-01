@@ -139,7 +139,6 @@ async def build_task_toolkit(
         task,
         lang=ctx.lang,
         memory_enabled=False,
-        research_tools_enabled=True,
         session_id=ctx.session_id,
         llm_history=[],
         max_tier=ctx.max_tier,

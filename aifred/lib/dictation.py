@@ -238,11 +238,11 @@ async def _transcribe(job: DictationJob) -> str | None:
 
 
 async def _deliver(job: DictationJob, text: str) -> None:
-    from .config import TRANSCRIPT_TO_WORKSPACE_THRESHOLD_CHARS
+    from .config import TRANSCRIPT_TO_DOCUMENTS_THRESHOLD_CHARS
     from .logging_utils import CONSOLE_SEPARATOR
     from .turn_service import post_bubble
 
-    if len(text) > TRANSCRIPT_TO_WORKSPACE_THRESHOLD_CHARS:
+    if len(text) > TRANSCRIPT_TO_DOCUMENTS_THRESHOLD_CHARS:
         _save_long_transcript(job, text)
     elif job.source == "file":
         # In the history too: the agent can work with it.
@@ -280,11 +280,11 @@ def _save_long_transcript(job: DictationJob, text: str) -> None:
     name = f"transcript-{stem}-{datetime.now().strftime('%Y-%m-%d-%H%M')}.txt"
     result = file_manager.write_file(name, text)
     if not result.success:
-        debug(f"❌ Workspace write failed: {result.detail}")
+        debug(f"❌ Writing to the documents folder failed: {result.detail}")
         _notice(job, "error", _t(job, "stt_transcript_save_failed", reason=result.detail))
         return
     chars = format_number(len(text) / 1000, 1)
-    debug(f"📄 Transcript saved to workspace: {name} ({chars}k chars)")
+    debug(f"📄 Transcript saved to the documents folder: {name} ({chars}k chars)")
     # A Markdown link, not raw HTML: the model imitates the pattern it sees here.
     link = f"[{name}](/_upload/documents/{name})"
     # A transcript with speaker labels gets the text that explains the anonymous [SPEAKER_xx] markers.

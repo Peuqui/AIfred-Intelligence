@@ -489,9 +489,11 @@ class TestMemoryOwnerGate:
                 return agent_memory.ToolKit(tools=[_tool("store_memory", tier=2, owner_gated=True)])
 
         monkeypatch.setattr(agent_memory, "get_agent_memory", lambda: FakeMemory())
+        # Only the memory tools are under test: no plugin's and none of the core's own.
+        monkeypatch.setattr("aifred.lib.plugin_registry.collect_plugin_tools", lambda ctx: [])
+        monkeypatch.setattr("aifred.lib.image_describe.describe_image_tools", lambda ctx: [])
         memory_ctx, toolkit = asyncio.run(agent_memory.prepare_agent_toolkit(
-            "aifred", "q", research_tools_enabled=False,
-            max_tier=max_tier, source=source, trust=trust,
+            "aifred", "q", max_tier=max_tier, source=source, trust=trust,
         ))
         self.memory_ctx = memory_ctx
         return toolkit

@@ -129,7 +129,7 @@ def test_an_audio_file_gets_its_transcript_as_a_bubble_the_agent_knows(stt: dict
 
 
 def test_a_long_transcript_becomes_a_document_with_a_link(stt: dict[str, Any]) -> None:
-    stt["text"] = "Wort " * (config.TRANSCRIPT_TO_WORKSPACE_THRESHOLD_CHARS // 4)
+    stt["text"] = "Wort " * (config.TRANSCRIPT_TO_DOCUMENTS_THRESHOLD_CHARS // 4)
     _dictate()
     [name] = stt["written"]
     assert name.startswith("transcript-aufnahme-") and stt["sent"] == []

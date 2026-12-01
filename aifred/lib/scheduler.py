@@ -486,7 +486,7 @@ def _now_iso() -> str:
 
 
 async def delete_job(job_id: int) -> bool:
-    """Delete a job with its run history and its folder in the workspace (lib/job_notes.py). Returns True if deleted."""
+    """Delete a job with its run history and its folder in the documents folder (lib/job_notes.py). Returns True if deleted."""
     from . import job_notes
 
     await job_notes.remove(job_id)

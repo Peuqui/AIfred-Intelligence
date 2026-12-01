@@ -1,6 +1,6 @@
 """A scheduled job's notes (its "Akte") and the folder it keeps its data in.
 
-Every job has a folder in the workspace, ``SCHEDULER_JOBS_FOLDER/<name>_job-<id>``, with its notes file of the same name
+Every job has a folder in the documents folder, ``SCHEDULER_JOBS_FOLDER/<name>_job-<id>``, with its notes file of the same name
 inside. The model reads the notes at the start of a run and writes them at the end (its memory for the job: what it
 reported, what it used, numbers and names it needs again) and keeps the data it holds on disk beside them. The folder
 carries the job's name and its id: easy to find in the file tree, and the id finds it again when the job is renamed
@@ -31,7 +31,7 @@ def _checked(result: file_manager.FileOpResult) -> None:
 
 
 def _existing(job_id: int) -> str | None:
-    """The name of the job's folder as it lies in the workspace, whatever the job was called when it was made."""
+    """The name of the job's folder as it lies in the documents folder, whatever the job was called when it was made."""
     root = file_manager.DOCUMENTS_DIR / SCHEDULER_JOBS_FOLDER
     if not root.is_dir():
         return None
@@ -43,7 +43,7 @@ def _existing(job_id: int) -> str | None:
 
 
 def sync(job_id: int, name: str) -> tuple[str, str]:
-    """The job's folder and its notes file, both relative to the workspace: the folder made, or renamed after the
+    """The job's folder and its notes file, both relative to the documents folder: the folder made, or renamed after the
     job's present name (and its notes file with it)."""
     wanted = f"{_slug(name)}_job-{job_id}"
     existing = _existing(job_id)

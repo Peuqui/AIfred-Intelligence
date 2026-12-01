@@ -93,7 +93,7 @@ def documents_html_path(url: str) -> Path | None:
     """The HTML file behind a documents URL (``/_upload/documents/<path>.html``
     or bare ``documents/<path>.html``, with or without scheme and host), or
     None when the URL is none, escapes the documents root or the file is gone.
-    The documents workspace is shared by all agents and sessions."""
+    The documents folder is shared by all agents and sessions."""
     from urllib.parse import unquote
 
     from .config import DOCUMENTS_DIR

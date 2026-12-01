@@ -1,6 +1,6 @@
 """Single source of truth for document filesystem + ChromaDB operations.
 
-Both the workspace tool plugin (LLM-facing API) and the document-manager
+Both the agents' file tools (a plugin, LLM-facing API) and the document-manager
 UI (the document-manager API) call into this module — there is no second copy
 of any path-resolution, index-sync, or write logic anywhere else.
 
