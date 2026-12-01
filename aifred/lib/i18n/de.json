@@ -136,7 +136,6 @@
   "aifred_restart_info": "AIfred-Neustart: Debug-Logs werden geleert, Sessions bleiben erhalten",
   "subtitle": "AI at your service • Benannt nach Alfred (Großvater) und Wolfgang Alfred (Vater)",
   "recording": "Aufnahme",
-  "camera": "Kamera",
   "images_attached": "{count} Bilder: {names}",
   "vision_no_describer": "Kein Modell kann das Bild gerade ansehen — die Nachricht geht ohne Bildbeschreibung weiter.",
   "remove_image": "Bild entfernen",

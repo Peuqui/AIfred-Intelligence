@@ -136,7 +136,6 @@
   "aifred_restart_info": "AIfred restart: Debug logs cleared, sessions preserved",
   "subtitle": "AI at your service • Named after Alfred (grandfather) and Wolfgang Alfred (father)",
   "recording": "Recording",
-  "camera": "Camera",
   "images_attached": "{count} images: {names}",
   "vision_no_describer": "No model can look at the image right now — the message goes on without a description of it.",
   "remove_image": "Remove image",
