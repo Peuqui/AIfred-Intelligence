@@ -22,6 +22,7 @@ vi.mock("./lib/pluginFrontends", () => ({
     { plugin: "other", part: { path: "/other", component: { template: "<main />" }, menu: { icon: { template: "<i />" }, label: "other.nav" } } },
   ],
   slotParts: () => [],
+  pluginFilmFolders: [],
 }));
 
 const { menuEntries } = await import("./lib/menuEntries");

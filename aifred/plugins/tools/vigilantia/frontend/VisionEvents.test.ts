@@ -4,18 +4,18 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, expect, test, vi } from "vitest";
 
 const api = vi.fn();
-vi.mock("../api/client", () => ({
+vi.mock("@core/api/client", () => ({
   ApiError: class extends Error {},
   PROGRESS_POLL_MS: 1000,
   api: (path: string) => api(path),
   apiUrl: (path: string) => `/api/${path}`,
 }));
-vi.mock("../i18n", () => ({ t: (key: string) => key, tCount: (key: string) => key, formatNumber: (value: number) => String(value) }));
+vi.mock("@core/i18n", () => ({ t: (key: string) => key, tCount: (key: string) => key, formatNumber: (value: number) => String(value) }));
 vi.mock("vue-router", () => ({ useRoute: () => ({ query: {} }) }));
-vi.mock("./help/HelpButton.vue", () => ({ default: { template: "<i />" } }));
-vi.mock("./ImageLightbox.vue", () => ({ default: { template: "<i class='lightbox' />" } }));
+vi.mock("@core/components/help/HelpButton.vue", () => ({ default: { template: "<i />" } }));
+vi.mock("@core/components/ImageLightbox.vue", () => ({ default: { template: "<i class='lightbox' />" } }));
 const viewFile = vi.fn();
-vi.mock("../lib/fileViewer", () => ({ viewFile: (place: unknown) => viewFile(place) }));
+vi.mock("@core/lib/fileViewer", () => ({ viewFile: (place: unknown) => viewFile(place) }));
 vi.stubGlobal("EventSource", class { addEventListener(): void {} close(): void {} });
 
 const { default: VisionEvents } = await import("./VisionEvents.vue");
@@ -50,9 +50,9 @@ test("a row without a single picture renders no vigilantia/frame image and no an
   const [burstRow, pictureRow] = wrapper.findAll(".event");
   expect(burstRow?.findAll("img")).toHaveLength(0);
   expect(burstRow?.find(".none").exists()).toBe(true);
-  expect(burstRow?.find("button[title*='casus_analyze']").exists()).toBe(false);
+  expect(burstRow?.find("button[title*='vigilantia.casus_analyze']").exists()).toBe(false);
   expect(pictureRow?.find("img").attributes("src")).toBe("/api/vigilantia/frame?id=8&w=80");
-  expect(pictureRow?.find("button[title*='casus_analyze']").exists()).toBe(true);
+  expect(pictureRow?.find("button[title*='vigilantia.casus_analyze']").exists()).toBe(true);
 });
 
 test("a burst event without pictures shows the preview it kept, wide and tele, as the thumb address", async () => {
@@ -75,15 +75,15 @@ test("the film button shows only where there is something to play", async () => 
   const wrapper = mount(VisionEvents, { global: { stubs: { teleport: true } } });
   await flushPromises();
   const [burstRow, pictureRow] = wrapper.findAll(".event");
-  expect(burstRow?.find("button[title='casus_film_tooltip']").exists()).toBe(true);
-  expect(pictureRow?.find("button[title='casus_film_tooltip']").exists()).toBe(false);
+  expect(burstRow?.find("button[title='vigilantia.casus_film_tooltip']").exists()).toBe(true);
+  expect(pictureRow?.find("button[title='vigilantia.casus_film_tooltip']").exists()).toBe(false);
 });
 
 test("a burst's film opens in the file viewer with its URL", async () => {
   serve({ clips: [{ label: "Weitwinkel", url: FILM }], pictures: [] });
   const wrapper = mount(VisionEvents, { global: { stubs: { teleport: true } } });
   await flushPromises();
-  await wrapper.find("button[title='casus_film_tooltip']").trigger("click");
+  await wrapper.find("button[title='vigilantia.casus_film_tooltip']").trigger("click");
   await flushPromises();
   expect(viewFile).toHaveBeenCalledTimes(1);
   expect(viewFile.mock.calls[0]?.[0]).toMatchObject({ name: "c1_140300_wide.mp4", viewUrl: FILM });
@@ -95,7 +95,7 @@ test("several burst films ask which one, then open it", async () => {
   serve({ clips: [{ label: "Weitwinkel", url: FILM }, { label: "Zoom", url: zoom }], pictures: [] });
   const wrapper = mount(VisionEvents, { global: { stubs: { teleport: true } } });
   await flushPromises();
-  await wrapper.find("button[title='casus_film_tooltip']").trigger("click");
+  await wrapper.find("button[title='vigilantia.casus_film_tooltip']").trigger("click");
   await flushPromises();
   expect(viewFile).not.toHaveBeenCalled();
   const zoomButton = wrapper.findAll(".actions button").find((button) => button.text() === "Zoom");
@@ -107,7 +107,7 @@ test("an occurrence without films runs its pictures as the slideshow", async () 
   serve({ clips: [], pictures: [{ id: 1, has_zoom: false }, { id: 2, has_zoom: true }] });
   const wrapper = mount(VisionEvents, { global: { stubs: { teleport: true } } });
   await flushPromises();
-  await wrapper.find("button[title='casus_film_tooltip']").trigger("click");
+  await wrapper.find("button[title='vigilantia.casus_film_tooltip']").trigger("click");
   await flushPromises();
   expect(viewFile).not.toHaveBeenCalled();
   expect(wrapper.find(".lightbox").exists()).toBe(true);

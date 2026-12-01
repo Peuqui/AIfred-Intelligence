@@ -3,21 +3,20 @@
 // eye's state while there is none), a click shows the newest events above the card (it sits at the page's foot), the
 // step into Casus last. Next to the card the eye (VigilantiaEye.vue) arms the background watch or disarms it, the 💡
 // outermost explains it (Peuqui 13.11.2026: eye inside, bulb at the edge). New events arrive over the events' stream;
-// once a minute it asks again after the time the server names, so older events leave the window. Away while the
-// Vigilantia plugin is off: it neither asks nor holds the stream then (stores/plugins.ts, live), and starts again when it is on.
+// once a minute it asks again after the time the server names, so older events leave the window. It stands in the
+// chat's toolbar (PluginSlot "chat-toolbar"), which shows it only while the plugin is on: switched off, it is unmounted
+// and neither asks nor holds the stream; on again, it starts anew.
 import { ScrollText } from "lucide-vue-next";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
-import { ApiError, api, apiUrl } from "../api/client";
-import type { CasusRecent } from "../api/types";
-import { formatNumber, t, tCount } from "../i18n";
-import { closeWhenBeside } from "../lib/dismiss";
-import { usePlugins } from "../stores/plugins";
+import { ApiError, api, apiUrl } from "@core/api/client";
+import type { CasusRecent } from "./types";
+import { formatNumber, t, tCount } from "@core/i18n";
+import { closeWhenBeside } from "@core/lib/dismiss";
+import HelpButton from "@core/components/help/HelpButton.vue";
+import { VIGILANTIA_HELP } from "./helps";
 import VigilantiaEye from "./VigilantiaEye.vue";
-import HelpButton from "./help/HelpButton.vue";
 
-const plugins = usePlugins();
-const on = computed(() => plugins.toolOn("vigilantia"));
 const state = ref<CasusRecent | null>(null);
 const open = ref(false);
 const arming = ref(false);
@@ -25,11 +24,12 @@ const box = ref<HTMLElement | null>(null);
 closeWhenBeside(open, box);
 let stream: EventSource | null = null;
 let refreshing: number | null = null;
+let gone = false;
 
 const latest = computed(() => state.value?.events[0] ?? null);
 // What the card says while no event is in the window: off, armed without a watched camera, or quiet.
 const idle = computed(() =>
-  !state.value?.armed ? t("vigilantia_feed_disarmed") : state.value.has_watched_camera ? t("vigilantia_feed_idle") : t("vigilantia_feed_no_sources"),
+  !state.value?.armed ? t("vigilantia.vigilantia_feed_disarmed") : state.value.has_watched_camera ? t("vigilantia.vigilantia_feed_idle") : t("vigilantia.vigilantia_feed_no_sources"),
 );
 
 async function load(): Promise<void> {
@@ -51,30 +51,25 @@ async function arm(): Promise<void> {
 
 async function start(): Promise<void> {
   await load();
-  if (!on.value) return;     // switched off while the first answer was on its way
+  if (gone) return;     // switched off (unmounted) while the first answer was on its way
   stream = new EventSource(apiUrl("vigilantia/casus/stream"));
   stream.addEventListener("stored", () => void load());
   refreshing = window.setInterval(() => void load(), (state.value?.refresh_seconds ?? 0) * 1000);
 }
-function stop(): void {
+onMounted(() => void start());
+onBeforeUnmount(() => {
+  gone = true;
   stream?.close();
-  stream = null;
   if (refreshing !== null) window.clearInterval(refreshing);
-  refreshing = null;
-  state.value = null;
-  open.value = false;
-}
-
-watch(on, (isOn) => (isOn ? void start() : stop()), { immediate: true });
-onBeforeUnmount(stop);
+});
 </script>
 
 <template>
-  <span v-if="on && state" ref="box" class="vigilantia">
+  <span v-if="state" ref="box" class="vigilantia">
     <button
       class="card"
       :class="{ fresh: state.recent > 0, off: !state.armed }"
-      :title="tCount('vision_badge_title', state.recent, { minutes: formatNumber(state.window_minutes) })"
+      :title="tCount('vigilantia.vision_badge_title', state.recent, { minutes: formatNumber(state.window_minutes) })"
       @click="open = !open"
     >
       <template v-if="latest">
@@ -82,7 +77,7 @@ onBeforeUnmount(stop);
         <img v-else-if="latest.has_frame" :src="apiUrl(`vigilantia/frame?id=${latest.id}&w=64`)" alt="" />
         <img v-else-if="latest.has_thumb" :src="apiUrl(`vigilantia/frame?id=${latest.id}&thumb=1`)" alt="" />
         <span class="when">{{ latest.time_display }}</span>
-        <span class="kind">{{ t(`casus_badge_${latest.event_type}`) }}</span>
+        <span class="kind">{{ t(`vigilantia.casus_badge_${latest.event_type}`) }}</span>
         <span class="what">{{ latest.face_name || latest.matched_name || latest.description || latest.source_name }}</span>
         <span v-if="state.recent" class="count">{{ formatNumber(state.recent) }}</span>
       </template>
@@ -91,12 +86,12 @@ onBeforeUnmount(stop);
     <VigilantiaEye
       :armed="state.armed"
       :disabled="arming"
-      :title="t(state.armed ? 'vigilantia_disarm_tooltip' : 'vigilantia_arm_tooltip')"
+      :title="t(state.armed ? 'vigilantia.vigilantia_disarm_tooltip' : 'vigilantia.vigilantia_arm_tooltip')"
       @toggle="arm"
     />
-    <HelpButton topic="vigilantia" />
+    <HelpButton :topic="VIGILANTIA_HELP" />
     <div v-if="open" class="popover">
-      <p v-if="!state.events.length" class="hint">{{ t("vision_badge_empty") }}</p>
+      <p v-if="!state.events.length" class="hint">{{ t("vigilantia.vision_badge_empty") }}</p>
       <RouterLink
         v-for="event in state.events"
         :key="event.id"
@@ -109,11 +104,11 @@ onBeforeUnmount(stop);
         <img v-else-if="event.has_thumb" :src="apiUrl(`vigilantia/frame?id=${event.id}&thumb=1`)" alt="" loading="lazy" />
         <span v-else class="none">∿</span>
         <span class="text">
-          <span class="kind">{{ t(`casus_badge_${event.event_type}`) }}</span>
+          <span class="kind">{{ t(`vigilantia.casus_badge_${event.event_type}`) }}</span>
           <span class="meta">{{ event.time_display }} · {{ event.source_name }}<template v-if="event.face_name || event.matched_name"> · {{ event.face_name || event.matched_name }}</template></span>
         </span>
       </RouterLink>
-      <RouterLink class="all" to="/vigilantia/events" @click="open = false"><ScrollText :size="14" /> {{ t("vigilantia_feed_open_casus") }}</RouterLink>
+      <RouterLink class="all" to="/vigilantia/events" @click="open = false"><ScrollText :size="14" /> {{ t("vigilantia.vigilantia_feed_open_casus") }}</RouterLink>
     </div>
   </span>
 </template>

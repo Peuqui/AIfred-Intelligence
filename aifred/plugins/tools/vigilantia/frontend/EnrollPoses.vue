@@ -5,10 +5,10 @@
 // or cancel. The session, its crops and embeddings live in the server; this dialog shows them.
 import { Camera, Hourglass, TriangleAlert } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { ApiError, api, apiUrl } from "../api/client";
-import type { CameraRow, EnrollSession, LiveView } from "../api/types";
-import { formatNumber, t } from "../i18n";
-import ModalDialog from "./ModalDialog.vue";
+import { ApiError, api, apiUrl } from "@core/api/client";
+import type { CameraRow, EnrollSession, LiveView } from "./types";
+import { formatNumber, t } from "@core/i18n";
+import ModalDialog from "@core/components/ModalDialog.vue";
 
 const props = defineProps<{ faceId: number; name: string }>();
 const emit = defineEmits<{ close: []; saved: [message: string] }>();
@@ -55,7 +55,7 @@ function arrived(): void {
 }
 const instruction = computed(() => {
   const at = session.value?.poses[session.value.step];
-  return at ? at.label : t("multipose_pose_done");
+  return at ? at.label : t("vigilantia.multipose_pose_done");
 });
 const progress = computed(() => session.value ? `${formatNumber(Math.min(session.value.step + 1, session.value.poses.length))} / ${formatNumber(session.value.poses.length)}` : "");
 
@@ -89,31 +89,31 @@ const canSave = computed(() => Boolean(session.value?.captures.length) && (props
   <ModalDialog size="medium" @close="cancel">
     <div class="enroll">
       <header>
-        <strong>{{ t("multipose_title") }}</strong>
+        <strong>{{ t("vigilantia.multipose_title") }}</strong>
         <span v-if="faceId" class="who">{{ name }}</span>
       </header>
-      <p class="hint">{{ t("multipose_subtitle") }}</p>
-      <label v-if="!faceId" class="line">{{ t("multipose_name_label") }}<input v-model="name" :placeholder="t('multipose_name_placeholder')" /></label>
-      <label class="line">{{ t("multipose_source_label") }}
+      <p class="hint">{{ t("vigilantia.multipose_subtitle") }}</p>
+      <label v-if="!faceId" class="line">{{ t("vigilantia.multipose_name_label") }}<input v-model="name" :placeholder="t('vigilantia.multipose_name_placeholder')" /></label>
+      <label class="line">{{ t("vigilantia.multipose_source_label") }}
         <select v-model="source">
           <option v-for="camera in cameras" :key="camera.id" :value="camera.id" :disabled="!camera.available">{{ camera.label }}</option>
         </select>
       </label>
       <img v-if="preview" class="live" :src="preview" alt="" @load="arrived" @error="arrived" />
-      <p v-else class="hint">{{ t("multipose_no_preview") }}</p>
+      <p v-else class="hint">{{ t("vigilantia.multipose_no_preview") }}</p>
       <p v-if="session" class="pose"><span class="step">{{ progress }}</span> {{ instruction }}</p>
       <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
       <div v-if="session?.captures.length" class="captures">
-        <span class="hint">{{ t("multipose_captures_label") }}</span>
+        <span class="hint">{{ t("vigilantia.multipose_captures_label") }}</span>
         <img v-for="taken in session.captures" :key="taken.url" :src="apiUrl(taken.url)" :title="`${taken.pose} · ${formatNumber(taken.score, 2)}`" alt="" />
       </div>
       <div class="actions">
-        <button :disabled="busy || !source || !session" @click="capture"><Hourglass v-if="busy" :size="16" /><Camera v-else :size="16" /> {{ t("multipose_capture") }}</button>
-        <button :disabled="busy || !session?.captures.length" @click="undo">{{ t("multipose_retry") }}</button>
-        <button :disabled="busy || !session || session.step >= session.poses.length" @click="call(() => post('/skip'))">{{ t("multipose_skip") }}</button>
+        <button :disabled="busy || !source || !session" @click="capture"><Hourglass v-if="busy" :size="16" /><Camera v-else :size="16" /> {{ t("vigilantia.multipose_capture") }}</button>
+        <button :disabled="busy || !session?.captures.length" @click="undo">{{ t("vigilantia.multipose_retry") }}</button>
+        <button :disabled="busy || !session || session.step >= session.poses.length" @click="call(() => post('/skip'))">{{ t("vigilantia.multipose_skip") }}</button>
         <span class="grow"></span>
-        <button @click="cancel">{{ t("multipose_cancel") }}</button>
-        <button class="primary" :disabled="busy || !canSave" @click="save">{{ t("multipose_save") }}</button>
+        <button @click="cancel">{{ t("vigilantia.multipose_cancel") }}</button>
+        <button class="primary" :disabled="busy || !canSave" @click="save">{{ t("vigilantia.multipose_save") }}</button>
       </div>
     </div>
   </ModalDialog>

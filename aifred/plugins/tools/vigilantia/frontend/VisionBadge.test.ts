@@ -1,14 +1,14 @@
-// The chat's Vigilantia badge follows the Vigilantia plugin's switch: off, it is gone, asks for nothing and holds no stream;
-// on, it loads and listens again.
+// The chat's Vigilantia badge stands in the chat's toolbar (PluginSlot "chat-toolbar", plugin.ts) and follows the
+// plugin's switch: off, it is gone, asks for nothing and holds no stream; on, it loads and listens again.
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
-import type { PluginOverview } from "../api/types";
+import type { PluginOverview } from "@core/api/types";
 
 const api = vi.fn();
-vi.mock("../api/client", () => ({ ApiError: class extends Error {}, api: (path: string) => api(path), apiUrl: (path: string) => `/api/${path}` }));
-vi.mock("../i18n", () => ({ t: (key: string) => key, tCount: (key: string) => key, formatNumber: (value: number) => String(value) }));
-vi.mock("./help/HelpButton.vue", () => ({ default: { template: "<i />" } }));
+vi.mock("@core/api/client", () => ({ ApiError: class extends Error {}, api: (path: string) => api(path), apiUrl: (path: string) => `/api/${path}` }));
+vi.mock("@core/i18n", () => ({ t: (key: string) => key, tCount: (key: string) => key, formatNumber: (value: number) => String(value) }));
+vi.mock("@core/components/help/HelpButton.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("./VigilantiaEye.vue", () => ({ default: { template: "<i />" } }));
 
 const opened: { url: string; closed: boolean }[] = [];
@@ -24,8 +24,8 @@ class FakeEventSource {
 }
 vi.stubGlobal("EventSource", FakeEventSource);
 
-const { default: VisionBadge } = await import("./VisionBadge.vue");
-const { usePlugins } = await import("../stores/plugins");
+const { default: PluginSlot } = await import("@core/components/PluginSlot.vue");
+const { usePlugins } = await import("@core/stores/plugins");
 
 const overview = (enabled: boolean): PluginOverview =>
   ({ tools: [{ name: "vigilantia", label: "Vigilantia", enabled }], channels: [], tiers: [] }) as unknown as PluginOverview;
@@ -40,7 +40,7 @@ beforeEach(() => {
 
 test("off: nothing shown, nothing asked, no stream", async () => {
   usePlugins().overview = overview(false);
-  const wrapper = mount(VisionBadge);
+  const wrapper = mount(PluginSlot, { props: { name: "chat-toolbar" } });
   await flushPromises();
   expect(wrapper.find(".vigilantia").exists()).toBe(false);
   expect(api).not.toHaveBeenCalled();
@@ -49,7 +49,7 @@ test("off: nothing shown, nothing asked, no stream", async () => {
 
 test("on: loads, shows itself and listens", async () => {
   usePlugins().overview = overview(true);
-  const wrapper = mount(VisionBadge);
+  const wrapper = mount(PluginSlot, { props: { name: "chat-toolbar" } });
   await flushPromises();
   expect(api).toHaveBeenCalledWith("vigilantia/casus/recent");
   expect(wrapper.find(".vigilantia").exists()).toBe(true);
@@ -59,7 +59,7 @@ test("on: loads, shows itself and listens", async () => {
 test("switched off live: the stream closes and the badge goes; on again: a new stream", async () => {
   const plugins = usePlugins();
   plugins.overview = overview(true);
-  const wrapper = mount(VisionBadge);
+  const wrapper = mount(PluginSlot, { props: { name: "chat-toolbar" } });
   await flushPromises();
   plugins.overview = overview(false);
   await flushPromises();

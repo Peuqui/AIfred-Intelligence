@@ -1,14 +1,12 @@
 <script setup lang="ts">
-// When which model loads and what unloads it: the models of the plugins (PluginSlot "model-lifecycle-sections"), image
-// describers, TTS, STT, language models, then the practice with the cards and the calibration. The models are numbered
-// here, the plugins' among them, whichever are on.
+// When which model loads and what unloads it: the models of the plugins that are on (PluginSlot
+// "model-lifecycle-sections"), image describers, TTS, STT, language models, then the practice with the cards and the
+// calibration. The models are numbered here, the plugins' among them.
 import { t } from "../../i18n";
 import PluginSlot from "../PluginSlot.vue";
 
 // Each section: title, a line of size and backend (or none), what it does, what starts it (or none).
 const MODELS = [
-  [t("model_lifecycle_help_base_title"), t("model_lifecycle_help_base_size"), t("model_lifecycle_help_base_body"), t("model_lifecycle_help_base_triggers")],
-  [t("model_lifecycle_help_person_title"), "", t("model_lifecycle_help_person_body"), ""],
   [t("model_lifecycle_help_vlm_title"), t("model_lifecycle_help_vlm_size"), t("model_lifecycle_help_vlm_body"), t("model_lifecycle_help_vlm_triggers")],
   [t("model_lifecycle_help_tts_title"), t("model_lifecycle_help_tts_size"), t("model_lifecycle_help_tts_body"), t("model_lifecycle_help_tts_triggers")],
   [t("model_lifecycle_help_stt_title"), "", t("model_lifecycle_help_stt_body"), t("model_lifecycle_help_stt_triggers")],

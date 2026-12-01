@@ -91,8 +91,23 @@ def test_credential_texts_come_from_every_plugins_own_i18n() -> None:
 
 # A plugin's frontend parts (aifred/plugins/tools/<p>/frontend) read their texts as "<p>.<key>" (the server hands them
 # out so, plugin_registry.plugin_ui_texts): each key is in the plugin's own i18n.json, in de and en, under its own name.
-_TEXT_CALL = re.compile(r"""\b(?:t|tCount)\(\s*["'`]([^"'`]+)["'`]""")
+# A text the core's pages share (e.g. "delete_all") a plugin reads by the core's key (Plugin → Kern is allowed); the core
+# must have it in de and en. Another plugin's text it never reads (Plugin → Plugin is not).
+_TEXT_CALL = re.compile(r"""\b(t|tCount)\(\s*["'`]([^"'`]+)["'`]""")
 _MENU_LABEL = re.compile(r"""\blabel:\s*["'`]([^"'`]+)["'`]""")
+_CORE_TEXTS = _PLUGINS_ROOT.parent / "lib" / "i18n"
+
+
+def _own_keys(plugin: str) -> re.Pattern[str]:
+    """Any string of the plugin's frontend that is one of its text keys, wherever it stands (a table of tabs, a tooltip
+    chosen at run time); a key built at run time (`<p>.<prefix>${…}`) as its prefix, ending in ``${``. Not a Vue
+    attribute's expression (``:value="narrator.voice"``: right after ``=``), which reads a variable."""
+    return re.compile(r"""(?<!=)["'`](""" + re.escape(plugin) + r"""\.[a-z0-9_]+(?:\$\{)?)""")
+
+
+def _as_built(key: str) -> str:
+    """A key built at run time (``a.badge_${kind}``) as its prefix with ``${``, as _own_keys gives it."""
+    return key.split("${")[0] + "${" if "${" in key else key
 
 
 def _frontend_parts() -> list[Path]:
@@ -100,30 +115,45 @@ def _frontend_parts() -> list[Path]:
 
 
 def _text_keys(frontend: Path) -> set[str]:
+    """Every key the plugin's frontend reads; for tCount the key and its plural (frontend/src/i18n.ts)."""
     keys: set[str] = set()
+    own = _own_keys(frontend.parent.name)
     for path in sorted([*frontend.rglob("*.ts"), *frontend.rglob("*.vue")]):
         if path.name.endswith(".test.ts"):
             continue
         source = path.read_text(encoding="utf-8")
-        keys |= set(_TEXT_CALL.findall(source)) | set(_MENU_LABEL.findall(source))
+        for function, called in _TEXT_CALL.findall(source):
+            key = _as_built(called)
+            keys |= {key, f"{key}_plural"} if function == "tCount" and not key.endswith("${") else {key}
+        keys |= set(_MENU_LABEL.findall(source)) | set(own.findall(source))
     return keys
 
 
-def test_the_text_check_sees_calls_and_menu_labels() -> None:
-    assert _TEXT_CALL.findall('{{ t("a.b") }} {{ tCount(\'a.c\', n) }} expect(x)') == ["a.b", "a.c"]
+def test_the_text_check_sees_calls_menu_labels_and_keys_in_tables() -> None:
+    assert _TEXT_CALL.findall('{{ t("a.b") }} {{ tCount(\'a.c\', n) }} expect(x)') == [("t", "a.b"), ("tCount", "a.c")]
     assert _MENU_LABEL.findall('menu: { icon: X, label: "a.nav" }') == ["a.nav"]
+    source = '{ id: "live", tip: "a.tab_live" } t(`a.badge_${kind}`) api("a/stored") "ab.x" <i :value="a.voice" />'
+    assert _own_keys("a").findall(source) == ["a.tab_live", "a.badge_${"]
+    assert _as_built("a.badge_${kind}") == "a.badge_${" and _as_built("a.nav") == "a.nav"
 
 
 @pytest.mark.parametrize("frontend", _frontend_parts(), ids=lambda p: p.parent.name)
-def test_every_text_a_plugins_frontend_reads_is_its_own_in_de_and_en(frontend: Path) -> None:
+def test_every_text_a_plugins_frontend_reads_is_its_own_or_the_cores_in_de_and_en(frontend: Path) -> None:
     plugin = frontend.parent
     keys = _text_keys(frontend)
     assert keys, f"{plugin.name}: no text found"
-    foreign = sorted(key for key in keys if not key.startswith(f"{plugin.name}."))
-    assert foreign == [], f"{plugin.name}: texts under another name {foreign}"
+    own = {key.removeprefix(f"{plugin.name}.") for key in keys if key.startswith(f"{plugin.name}.")}
+    foreign = sorted(key for key in keys - {f"{plugin.name}.{key}" for key in own} if "." in key or "${" in key)
+    assert foreign == [], f"{plugin.name}: texts of another plugin {foreign}"
     texts = {lang: plugin_i18n_texts(plugin, lang) for lang in ("de", "en")}
-    missing = sorted(key for key in keys for lang in ("de", "en") if key.removeprefix(f"{plugin.name}.") not in texts[lang])
+    built = {key.removesuffix("${") for key in own if key.endswith("${")}
+    missing = sorted(key for key in own - {f"{prefix}${{" for prefix in built} for lang in ("de", "en") if key not in texts[lang])
+    missing += sorted(prefix for prefix in built for lang in ("de", "en") if not any(key.startswith(prefix) for key in texts[lang]))
     assert missing == [], f"{plugin.name}: not in its i18n.json {missing}"
+    core = {lang: json.loads((_CORE_TEXTS / f"{lang}.json").read_text(encoding="utf-8")) for lang in ("de", "en")}
+    shared = keys - {f"{plugin.name}.{key}" for key in own}
+    not_core = sorted(key for key in shared for lang in ("de", "en") if key not in core[lang])
+    assert not_core == [], f"{plugin.name}: neither its own nor a text of the core {not_core}"
 
 
 def test_plugin_text_fills_values_and_counts_like_the_core_t(tmp_path: Path) -> None:

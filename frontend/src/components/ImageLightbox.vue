@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One position of a row large, the neighbours one key or click away (← →, Esc closes; it stops at both ends):
-// photos of a camera, the events of the Casus over every page, the film of an occurrence, faces. A position may
+// photos, the events of a list over every page, the film of an occurrence, faces. A position may
 // hold several pictures of the same moment (the wide and the tele picture of an event), shown side by side. The
 // pictures of a position are asked for when it is shown, so a long row never travels to the browser as a whole.
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";

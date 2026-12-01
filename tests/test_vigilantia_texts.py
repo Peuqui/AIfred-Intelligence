@@ -1,6 +1,7 @@
 """Vigilantia's code reads its texts from its own i18n.json (Paket 5c-4): no module of the plugin uses the core's
-``t()``, each of its refusals names the catalog that holds its text, and no text stands in both places. The texts
-the core's pages of the camera still read (Vision*.vue, until those move in 5c-5) stay in the core's i18n."""
+``t()``, each of its refusals names the catalog that holds its text, and no text stands in both places. Its pages
+(``frontend/``, Paket 5c-5) read theirs from there too; a text the core's pages share they read by the core's key
+(test_plugin_i18n)."""
 
 from __future__ import annotations
 

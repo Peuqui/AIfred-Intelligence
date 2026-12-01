@@ -5,9 +5,9 @@
 // password manager would write the login's user name into the field before the password.
 import { Trash2, TriangleAlert } from "lucide-vue-next";
 import { reactive, ref } from "vue";
-import { ApiError, api } from "../api/client";
-import type { RtspCamera, RtspCameras } from "../api/types";
-import { t } from "../i18n";
+import { ApiError, api } from "@core/api/client";
+import type { RtspCamera, RtspCameras } from "./types";
+import { t } from "@core/i18n";
 
 const props = defineProps<{ camera: RtspCamera | null; profiles: string[] }>();
 const emit = defineEmits<{ saved: [RtspCameras]; cancel: [] }>();
@@ -62,40 +62,40 @@ const optional = (event: Event): number | null => ((event.target as HTMLInputEle
 
 <template>
   <form class="rtsp" @submit.prevent="save">
-    <strong>{{ t(camera ? "vision_rtsp_form_edit_header" : "vision_rtsp_form_new_header") }}</strong>
+    <strong>{{ t(camera ? "vigilantia.vision_rtsp_form_edit_header" : "vigilantia.vision_rtsp_form_new_header") }}</strong>
     <div class="grid">
-      <label v-if="!camera">{{ t("vision_rtsp_field_name") }}<input autocomplete="off" v-model="form.name" required /></label>
-      <label>{{ t("vision_rtsp_field_host") }}<input autocomplete="off" v-model="form.host" required /></label>
-      <label>{{ t("vision_rtsp_field_port") }}<input autocomplete="off" v-model.number="form.port" type="number" min="1" max="65535" /></label>
-      <label>{{ t("vision_rtsp_field_path") }}<input autocomplete="off" v-model="form.path" /></label>
-      <label>{{ t("vision_rtsp_field_profile") }}
+      <label v-if="!camera">{{ t("vigilantia.vision_rtsp_field_name") }}<input autocomplete="off" v-model="form.name" required /></label>
+      <label>{{ t("vigilantia.vision_rtsp_field_host") }}<input autocomplete="off" v-model="form.host" required /></label>
+      <label>{{ t("vigilantia.vision_rtsp_field_port") }}<input autocomplete="off" v-model.number="form.port" type="number" min="1" max="65535" /></label>
+      <label>{{ t("vigilantia.vision_rtsp_field_path") }}<input autocomplete="off" v-model="form.path" /></label>
+      <label>{{ t("vigilantia.vision_rtsp_field_profile") }}
         <select v-model="form.profile"><option v-for="profile in profiles" :key="profile" :value="profile">{{ profile }}</option></select>
       </label>
-      <label>{{ t("vision_rtsp_field_cred") }}<input autocomplete="off" v-model="form.cred" pattern="[a-z0-9_]*" /></label>
-      <label>{{ t("vision_rtsp_field_user") }}<input v-model="form.user" autocomplete="off" :placeholder="camera?.user_set ? '••••' : ''" /></label>
-      <label>{{ t("vision_rtsp_field_password") }}<input v-model="form.password" type="password" autocomplete="new-password" :placeholder="camera?.password_set ? '••••' : ''" /></label>
+      <label>{{ t("vigilantia.vision_rtsp_field_cred") }}<input autocomplete="off" v-model="form.cred" pattern="[a-z0-9_]*" /></label>
+      <label>{{ t("vigilantia.vision_rtsp_field_user") }}<input v-model="form.user" autocomplete="off" :placeholder="camera?.user_set ? '••••' : ''" /></label>
+      <label>{{ t("vigilantia.vision_rtsp_field_password") }}<input v-model="form.password" type="password" autocomplete="new-password" :placeholder="camera?.password_set ? '••••' : ''" /></label>
       <template v-if="form.profile === 'ai_camera'">
-        <label>{{ t("vision_rtsp_field_apiport") }}<input autocomplete="off" v-model.number="form.api_port" type="number" min="1" max="65535" /></label>
-        <label>{{ t("vision_rtsp_field_facechannel") }}<input autocomplete="off" :value="form.face_channel ?? ''" type="number" min="0" max="15" @input="form.face_channel = optional($event)" /></label>
-        <label>{{ t("vision_rtsp_field_snapchannel") }}<input autocomplete="off" :value="form.snap_channel ?? ''" type="number" min="0" max="15" @input="form.snap_channel = optional($event)" /></label>
-        <label>{{ t("vision_rtsp_field_onvifport") }}<input autocomplete="off" :value="form.onvif_port ?? ''" type="number" min="1" max="65535" @input="form.onvif_port = optional($event)" /></label>
+        <label>{{ t("vigilantia.vision_rtsp_field_apiport") }}<input autocomplete="off" v-model.number="form.api_port" type="number" min="1" max="65535" /></label>
+        <label>{{ t("vigilantia.vision_rtsp_field_facechannel") }}<input autocomplete="off" :value="form.face_channel ?? ''" type="number" min="0" max="15" @input="form.face_channel = optional($event)" /></label>
+        <label>{{ t("vigilantia.vision_rtsp_field_snapchannel") }}<input autocomplete="off" :value="form.snap_channel ?? ''" type="number" min="0" max="15" @input="form.snap_channel = optional($event)" /></label>
+        <label>{{ t("vigilantia.vision_rtsp_field_onvifport") }}<input autocomplete="off" :value="form.onvif_port ?? ''" type="number" min="1" max="65535" @input="form.onvif_port = optional($event)" /></label>
       </template>
-      <label class="check"><input v-model="form.ptz" type="checkbox" /> {{ t("vision_rtsp_field_ptz") }}</label>
+      <label class="check"><input v-model="form.ptz" type="checkbox" /> {{ t("vigilantia.vision_rtsp_field_ptz") }}</label>
     </div>
-    <p class="hint">{{ t("vision_rtsp_cred_hint") }}</p>
+    <p class="hint">{{ t("vigilantia.vision_rtsp_cred_hint") }}</p>
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
     <div class="actions">
       <template v-if="camera">
-        <button v-if="!deleting" type="button" class="danger" @click="deleting = true"><Trash2 :size="16" /> {{ t("vision_rtsp_delete") }}</button>
+        <button v-if="!deleting" type="button" class="danger" @click="deleting = true"><Trash2 :size="16" /> {{ t("vigilantia.vision_rtsp_delete") }}</button>
         <template v-else>
-          <span class="confirm">{{ t("vision_rtsp_delete_confirm") }}</span>
-          <button type="button" @click="deleting = false">{{ t("vision_rtsp_cancel") }}</button>
-          <button type="button" class="danger" @click="remove">{{ t("vision_rtsp_delete") }}</button>
+          <span class="confirm">{{ t("vigilantia.vision_rtsp_delete_confirm") }}</span>
+          <button type="button" @click="deleting = false">{{ t("vigilantia.vision_rtsp_cancel") }}</button>
+          <button type="button" class="danger" @click="remove">{{ t("vigilantia.vision_rtsp_delete") }}</button>
         </template>
       </template>
       <span class="space"></span>
-      <button type="button" @click="emit('cancel')">{{ t("vision_rtsp_cancel") }}</button>
-      <button type="submit">{{ t("vision_rtsp_save") }}</button>
+      <button type="button" @click="emit('cancel')">{{ t("vigilantia.vision_rtsp_cancel") }}</button>
+      <button type="submit">{{ t("vigilantia.vision_rtsp_save") }}</button>
     </div>
   </form>
 </template>

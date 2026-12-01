@@ -558,5 +558,1057 @@
   "error_zone_grid": {
     "de": "Das Zonenraster passt nicht zu seinen Spalten und Zeilen.",
     "en": "The zone grid does not match its columns and rows."
+  },
+  "nav_vision": {
+    "de": "Vigilantia",
+    "en": "Vigilantia"
+  },
+  "vision_tab_live": {
+    "de": "Live",
+    "en": "Live"
+  },
+  "vision_tab_settings": {
+    "de": "Einstellungen",
+    "en": "Settings"
+  },
+  "vision_tab_events": {
+    "de": "Casus",
+    "en": "Casus"
+  },
+  "vision_tab_persons": {
+    "de": "Personen",
+    "en": "Persons"
+  },
+  "vision_badge_title": {
+    "de": "Vigilantia: {count} Ereignis in den letzten {minutes} Minuten",
+    "en": "Vigilantia: {count} event in the last {minutes} minutes"
+  },
+  "vision_badge_title_plural": {
+    "de": "Vigilantia: {count} Ereignisse in den letzten {minutes} Minuten",
+    "en": "Vigilantia: {count} events in the last {minutes} minutes"
+  },
+  "vision_badge_empty": {
+    "de": "Noch keine Ereignisse.",
+    "en": "No events yet."
+  },
+  "vision_model_load": {
+    "de": "Bildmodell jetzt laden (belegt eine Grafikkarte)",
+    "en": "Load the image model now (takes a graphics card)"
+  },
+  "vision_model_unload": {
+    "de": "Bildmodell entladen",
+    "en": "Unload the image model"
+  },
+  "vision_settings_model_label": {
+    "de": "Bildmodell",
+    "en": "Image model"
+  },
+  "vision_settings_model_help": {
+    "de": "Das Bildmodell ist das Vision-LLM der Agenten (Kamera, Watch-Mode und Chat-Bilder nutzen dasselbe). Ändern auf der Hauptseite unter „Agenten und Modelle“ (Regler-Knopf unter dem Eingabefeld) → Vision-LLM. Modus („Bei Bedarf“ oder „Immer geladen“), Platz auf den Grafikkarten und die Reihenfolge der Beschreiber stehen in den Einstellungen.",
+    "en": "The image model is the Vision-LLM of the agents (camera, watch mode and chat images use the same one). Change it on the main page under “Agents and models” (slider button below the input) → Vision-LLM. The mode (“On demand” or “Always loaded”), the space on the graphics cards and the order of the describers are in the settings."
+  },
+  "vision_settings_model_link": {
+    "de": "Zur Hauptseite",
+    "en": "To the main page"
+  },
+  "vision_preview_watch_start": {
+    "de": "Vision-Analyse",
+    "en": "Vision analysis"
+  },
+  "vision_preview_face_button": {
+    "de": "Gesichtserkennung",
+    "en": "Face recognition"
+  },
+  "vision_preview_ptz_left": {
+    "de": "Kamera nach links schwenken",
+    "en": "Pan camera left"
+  },
+  "vision_preview_ptz_right": {
+    "de": "Kamera nach rechts schwenken",
+    "en": "Pan camera right"
+  },
+  "vision_preview_ptz_up": {
+    "de": "Kamera nach oben neigen",
+    "en": "Tilt camera up"
+  },
+  "vision_preview_ptz_down": {
+    "de": "Kamera nach unten neigen",
+    "en": "Tilt camera down"
+  },
+  "vision_preview_ptz_zoom_in": {
+    "de": "Hineinzoomen",
+    "en": "Zoom in"
+  },
+  "vision_preview_ptz_zoom_out": {
+    "de": "Herauszoomen",
+    "en": "Zoom out"
+  },
+  "vision_preview_ptz_home": {
+    "de": "Zur Ausgangsposition fahren",
+    "en": "Go to home position"
+  },
+  "vision_preview_photo": {
+    "de": "Foto in voller Auflösung aufnehmen",
+    "en": "Take a full-resolution photo"
+  },
+  "vision_preview_photo_open": {
+    "de": "Foto in voller Größe öffnen",
+    "en": "Open photo in full size"
+  },
+  "vision_preview_focus_enlarge": {
+    "de": "Vergrößern (Klick)",
+    "en": "Enlarge (click)"
+  },
+  "vision_preview_focus_shrink": {
+    "de": "Verkleinern (Klick)",
+    "en": "Shrink (click)"
+  },
+  "vision_preview_briefing_label": {
+    "de": "VLM-Briefing",
+    "en": "VLM briefing"
+  },
+  "vision_preview_briefing_placeholder": {
+    "de": "Was die VLM zu dieser Kamera wissen sollte (z.B. 'Eingang, Tür mit Briefkasten links — achte auf Personen').",
+    "en": "What the VLM should know about this camera (e.g. 'Front door, with mailbox on the left — watch for people')."
+  },
+  "vision_preview_teleprompter_label": {
+    "de": "Live-Analyse",
+    "en": "Live analysis"
+  },
+  "vision_preview_teleprompter_mode_label": {
+    "de": "Teleprompter",
+    "en": "Teleprompter"
+  },
+  "vision_preview_teleprompter_mode_overlay": {
+    "de": "Über Bild",
+    "en": "On image"
+  },
+  "vision_preview_teleprompter_mode_below": {
+    "de": "Unter Bild",
+    "en": "Below image"
+  },
+  "vision_preview_cooldown_label": {
+    "de": "Vision-Takt",
+    "en": "Vision tick"
+  },
+  "vision_preview_refresh_tooltip": {
+    "de": "Neues Bild holen",
+    "en": "Get a fresh snapshot"
+  },
+  "vision_preview_rescan_tooltip": {
+    "de": "Kameras neu suchen",
+    "en": "Re-scan for cameras"
+  },
+  "vision_preview_no_source": {
+    "de": "Keine Kamera verfügbar — schließe eine USB-Webcam an und klicke auf das Such-Symbol.",
+    "en": "No camera available — plug in a USB webcam and click the search icon."
+  },
+  "vision_preview_fps_label": {
+    "de": "Bildrate:",
+    "en": "Framerate:"
+  },
+  "vision_preview_teleprompter_clear": {
+    "de": "Live-Analyse leeren",
+    "en": "Clear live analysis"
+  },
+  "vision_preview_face_throttle_label": {
+    "de": "ID-Takt",
+    "en": "ID tick"
+  },
+  "vision_preview_auto_start_label": {
+    "de": "Hintergrund",
+    "en": "Background"
+  },
+  "vision_preview_face_discard_button": {
+    "de": "Verwerfen",
+    "en": "Discard"
+  },
+  "vision_preview_faces_section_label": {
+    "de": "Erkannte Personen",
+    "en": "Recognized people"
+  },
+  "vision_preview_faces_idle": {
+    "de": "Noch keine Personen erkannt — Gesichtserkennung aktiv, sobald Bewegung im Bild.",
+    "en": "No faces detected yet — face recognition fires on motion."
+  },
+  "vision_preview_face_unknown_label": {
+    "de": "Unbekannt",
+    "en": "Unknown"
+  },
+  "vision_preview_face_enroll_button": {
+    "de": "+ taggen",
+    "en": "+ tag"
+  },
+  "personarium_subtitle": {
+    "de": "Verwaltung der bekannten Personen. Umbenennen, einzelne Embeddings entfernen oder ganze Identitäten löschen.",
+    "en": "Manage known people. Rename, remove individual embeddings or delete entire identities."
+  },
+  "personarium_empty": {
+    "de": "Noch keine Personen erfasst. Tag-Klicks im Live-Vorschau-Popup legen neue Identitäten an.",
+    "en": "No people enrolled yet. Use the tag button in the live preview popup to add new identities."
+  },
+  "personarium_untagged_title": {
+    "de": "Unzugeordnete Gesichter",
+    "en": "Untagged faces"
+  },
+  "personarium_untagged_help": {
+    "de": "Zuordnen lernt das Gesicht als neues Embedding — die Erkennung wird mit jedem Tag besser.",
+    "en": "Assigning learns the face as a new embedding — recognition improves with every tag."
+  },
+  "personarium_untagged_unknown_title": {
+    "de": "Unbekannte",
+    "en": "Unknown"
+  },
+  "personarium_untagged_unknown_help": {
+    "de": "Keiner bekannten Person zugeordnet.",
+    "en": "Not matched to any known person."
+  },
+  "personarium_untagged_unsure_title": {
+    "de": "Unsicher Erkannte",
+    "en": "Unsure matches"
+  },
+  "personarium_untagged_unsure_help": {
+    "de": "Die Erkennung vermutet die Person im Badge, ist sich aber nicht sicher. Bestätigen lernt die Aufnahme als zusätzliches Embedding dazu — gerade schwierige Winkel machen die Erkennung besser.",
+    "en": "Recognition suspects the person on the badge but isn't certain. Confirming learns the capture as an additional embedding — difficult angles in particular make recognition better."
+  },
+  "personarium_untagged_empty": {
+    "de": "Keine unzugeordneten Gesichter — alles erkannt.",
+    "en": "No untagged faces — everything recognized."
+  },
+  "personarium_tag_button": {
+    "de": "Person zuordnen + lernen",
+    "en": "Assign person + learn"
+  },
+  "personarium_untagged_dismiss": {
+    "de": "Nicht mehr vorschlagen (zu schlechte Aufnahme)",
+    "en": "Don't suggest again (poor capture)"
+  },
+  "personarium_rematch_button": {
+    "de": "Neu erkennen",
+    "en": "Re-recognize"
+  },
+  "personarium_rematch_hint": {
+    "de": "Alle unzugeordneten Gesichter erneut gegen die gelernten Personen erkennen — sichere Treffer werden zugeordnet, ohne neue Embeddings",
+    "en": "Match all unassigned faces against the learned persons again — confident matches get assigned, no new embeddings"
+  },
+  "personarium_tag_placeholder": {
+    "de": "Person wählen…",
+    "en": "Choose person…"
+  },
+  "personarium_tag_new_person": {
+    "de": "+ Neue Person…",
+    "en": "+ New person…"
+  },
+  "personarium_tag_new_name_placeholder": {
+    "de": "Name",
+    "en": "Name"
+  },
+  "personarium_tag_save": {
+    "de": "Zuordnen + lernen",
+    "en": "Assign + learn"
+  },
+  "personarium_tag_cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel"
+  },
+  "personarium_embeddings_suffix": {
+    "de": "Embedding(s)",
+    "en": "embedding(s)"
+  },
+  "personarium_rename": {
+    "de": "Umbenennen",
+    "en": "Rename"
+  },
+  "personarium_delete": {
+    "de": "Löschen",
+    "en": "Delete"
+  },
+  "personarium_save": {
+    "de": "Speichern",
+    "en": "Save"
+  },
+  "personarium_cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel"
+  },
+  "personarium_events_link": {
+    "de": "Ereignisse dieser Person",
+    "en": "Events of this person"
+  },
+  "personarium_seen_last": {
+    "de": "zuletzt {when}",
+    "en": "last {when}"
+  },
+  "personarium_select_all": {
+    "de": "Alle auswählen",
+    "en": "Select all"
+  },
+  "personarium_dismiss_selected": {
+    "de": "Ausgewählte verwerfen",
+    "en": "Dismiss selected"
+  },
+  "personarium_delete_confirm": {
+    "de": "„{name}“ mit allen Embeddings löschen?",
+    "en": "Delete “{name}” with every embedding?"
+  },
+  "casus_empty": {
+    "de": "Keine Ereignisse mit diesen Filtern.",
+    "en": "No events match the current filters."
+  },
+  "casus_filter_clear": {
+    "de": "Filter zurücksetzen",
+    "en": "Clear filters"
+  },
+  "casus_refresh": {
+    "de": "Liste aktualisieren",
+    "en": "Refresh list"
+  },
+  "casus_cluster_mode_label": {
+    "de": "Gruppiert",
+    "en": "Grouped"
+  },
+  "casus_analyze": {
+    "de": "Mit VLM analysieren",
+    "en": "Analyze with VLM"
+  },
+  "casus_analyze_again": {
+    "de": "Erneut mit VLM analysieren",
+    "en": "Re-analyze with VLM"
+  },
+  "casus_expand_hint": {
+    "de": "Klicken für den vollständigen Text",
+    "en": "Click for the full text"
+  },
+  "casus_bulk_start": {
+    "de": "Alle analysieren",
+    "en": "Analyze all"
+  },
+  "casus_bulk_start_tooltip": {
+    "de": "VLM-Analyse für alle Events ohne Beschreibung (mit pHash-Dedup gruppiert)",
+    "en": "Run VLM analysis on all events without description (grouped via pHash dedup)"
+  },
+  "casus_bulk_cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel"
+  },
+  "casus_help_tooltip": {
+    "de": "Was machen die Aktionen hier? — Casus-Hilfe",
+    "en": "What do these actions do? — Casus help"
+  },
+  "casus_help_title": {
+    "de": "Casus — Aktionen erklärt",
+    "en": "Casus — actions explained"
+  },
+  "casus_help_intro": {
+    "de": "In den Ereignissen sammelt sich, was die Wächter erkennen: Bewegung, Gesichter, Personen, Fahrzeuge, Tiere und Bild-Analysen. Je Ereignis kannst du eine Beschreibung erzeugen lassen (✨) oder alle auf einmal, je Vorkommnis gebündelt, damit nicht jedes von hundert ähnlichen Bildern beschrieben werden muss.",
+    "en": "The events collect what the watchers detect: motion, faces, persons, vehicles, animals and image analyses. Per event you can have a description made (✨) or all at once, bundled per occurrence, so that not every one of a hundred similar images has to be described."
+  },
+  "casus_help_sparkles_label": {
+    "de": "Sparkles-Button pro Zeile",
+    "en": "Sparkles button per row"
+  },
+  "casus_help_sparkles_body": {
+    "de": "Beschreibt genau dieses Ereignis: Zoom und Weitwinkel gehen an den ersten Bildbeschreiber der Beschreiber-Liste, der gerade kann, mit dem erkannten Namen als Hinweis. Die Beschreibung steht als zweite Zeile unter der Person. Lila = schon beschrieben; erneut klicken überschreibt. Es läuft immer nur eine Analyse. Ereignisse eines Bursts haben kein Einzelbild mehr (ihr Bild lebt im Film), ihre Beschreibung entsteht am Burst-Ende: dort fehlt der Knopf.",
+    "en": "Describes exactly this event: zoom and wide angle go to the first image describer of the describer list that can right now, with the recognised name as a hint. The description stands as a second line under the person. Purple = already described; clicking again overwrites. Only one analysis runs at a time. Events of a burst have no single picture any more (it lives in the film) and get their description at the burst's end: the button is missing there."
+  },
+  "casus_help_bulk_label": {
+    "de": "„Alle analysieren“ (unter dem Filter)",
+    "en": "\"Analyse all\" (below the filter)"
+  },
+  "casus_help_bulk_body": {
+    "de": "Beschreibt alle Ereignisse ohne Beschreibung (Bewegung, Personen, Gesichter), je Vorkommnis einmal: Ereignisse einer Kamera gehören zusammen, solange zwischen ihnen höchstens 10 s liegen, ein Vorkommnis dauert höchstens 5 Minuten. Der Beschreiber sieht eine Bildfolge des Vorkommnisses, die Beschreibung geht an alle Mitglieder. Vorher prüft AIfred, ob das Modell auf die Karten passt; das Chat-Modell wird dafür nie verdrängt.",
+    "en": "Describes every event without a description (motion, persons, faces), once per occurrence: events of a camera belong together as long as at most 10 s lie between them, an occurrence lasts at most 5 minutes. The describer sees a sequence of the occurrence's images, the description goes to all members. AIfred first checks whether the model fits on the cards; the chat model is never displaced for it."
+  },
+  "casus_help_grouped_label": {
+    "de": "„Gruppiert\" (Toggle in der Filter-Bar)",
+    "en": "'Grouped' (toggle in filter bar)"
+  },
+  "casus_help_grouped_body": {
+    "de": "Zeigt je Vorkommnis eine Zeile mit einem lila „+N“ (so viele weitere Ereignisse gehören dazu); ein Klick spielt den Film des Vorkommnisses ab (Burst: seine Filme, sonst die Bilder als Serie). Praktisch nach „Alle analysieren“. Ausschalten zeigt wieder jedes Ereignis einzeln.",
+    "en": "Shows one row per occurrence with a purple \"+N\" (that many further events belong to it); a click plays the occurrence's film (after a burst its films, otherwise its frames as a series). Handy after \"Analyse all\". Switched off, every event shows on its own again."
+  },
+  "casus_delete": {
+    "de": "Ereignis löschen",
+    "en": "Delete event"
+  },
+  "casus_film_tooltip": {
+    "de": "Film anschauen — die Burst-Filme dieses Vorkommnisses (je Linse einer), ohne Burst seine Bilder als Serie durchblättern",
+    "en": "Watch the film — the burst films of this happening (one per lens); without a burst, browse its frames as a series"
+  },
+  "casus_tag_button": {
+    "de": "+ taggen",
+    "en": "+ tag"
+  },
+  "casus_tag_clear": {
+    "de": "Zuordnung lösen",
+    "en": "Clear assignment"
+  },
+  "casus_tag_save": {
+    "de": "Speichern",
+    "en": "Save"
+  },
+  "casus_tag_cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel"
+  },
+  "casus_badge_motion": {
+    "de": "Bewegung",
+    "en": "Motion"
+  },
+  "casus_badge_person": {
+    "de": "Person",
+    "en": "Person"
+  },
+  "casus_badge_animal": {
+    "de": "Tier",
+    "en": "Animal"
+  },
+  "casus_badge_vehicle": {
+    "de": "Fahrzeug",
+    "en": "Vehicle"
+  },
+  "casus_badge_face_known": {
+    "de": "Bekannt",
+    "en": "Known"
+  },
+  "casus_badge_face_unsure": {
+    "de": "Unsicher",
+    "en": "Unsure"
+  },
+  "casus_badge_face_unknown": {
+    "de": "Unbekannt",
+    "en": "Unknown"
+  },
+  "casus_badge_vlm_analysis": {
+    "de": "Bildanalyse",
+    "en": "Image analysis"
+  },
+  "casus_source_all": {
+    "de": "Alle Quellen",
+    "en": "All sources"
+  },
+  "casus_face_all": {
+    "de": "Alle Personen",
+    "en": "All persons"
+  },
+  "casus_face_unconfirmed": {
+    "de": "Nur unzugeordnete",
+    "en": "Unassigned only"
+  },
+  "casus_page_label": {
+    "de": "{first}–{last} / {total}",
+    "en": "{first}–{last} / {total}"
+  },
+  "casus_deleted": {
+    "de": "{count} Ereignis gelöscht",
+    "en": "{count} event deleted"
+  },
+  "casus_deleted_plural": {
+    "de": "{count} Ereignisse gelöscht",
+    "en": "{count} events deleted"
+  },
+  "multipose_title": {
+    "de": "Multi-Pose-Lernen",
+    "en": "Multi-pose enrollment"
+  },
+  "multipose_subtitle": {
+    "de": "Mehrere Kopf-Posen nacheinander aufnehmen — das erhöht die Erkennungsrate, wenn die Person später nicht frontal in die Kamera schaut.",
+    "en": "Capture several head poses in sequence — this boosts recognition when the person later does not face the camera straight on."
+  },
+  "multipose_name_label": {
+    "de": "Name",
+    "en": "Name"
+  },
+  "multipose_name_placeholder": {
+    "de": "z.B. Lisa",
+    "en": "e.g. Lisa"
+  },
+  "multipose_source_label": {
+    "de": "Bildquelle",
+    "en": "Image source"
+  },
+  "multipose_no_preview": {
+    "de": "Bildquelle wählen, dann erscheint hier die Live-Vorschau.",
+    "en": "Pick an image source — live preview will appear here."
+  },
+  "multipose_captures_label": {
+    "de": "Aufgenommene Posen:",
+    "en": "Captured poses:"
+  },
+  "multipose_capture": {
+    "de": "Aufnehmen",
+    "en": "Capture"
+  },
+  "multipose_retry": {
+    "de": "Wiederholen",
+    "en": "Retry"
+  },
+  "multipose_skip": {
+    "de": "Überspringen",
+    "en": "Skip"
+  },
+  "multipose_save": {
+    "de": "Speichern",
+    "en": "Save"
+  },
+  "multipose_pose_done": {
+    "de": "Alle Posen erfasst — Speichern oder weitere ergänzen.",
+    "en": "All poses captured — save or add more."
+  },
+  "multipose_new_person": {
+    "de": "Neue Person mit Posen",
+    "en": "New person with poses"
+  },
+  "multipose_cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel"
+  },
+  "personarium_multipose_add": {
+    "de": "Posen hinzufügen",
+    "en": "Add poses"
+  },
+  "personarium_manage_embeddings": {
+    "de": "Embeddings verwalten",
+    "en": "Manage embeddings"
+  },
+  "personarium_no_embeddings": {
+    "de": "Keine Embeddings.",
+    "en": "No embeddings."
+  },
+  "personarium_delete_embedding": {
+    "de": "Embedding löschen",
+    "en": "Delete embedding"
+  },
+  "vision_settings_face_recognition_label": {
+    "de": "Gesichtserkennung",
+    "en": "Face recognition"
+  },
+  "vision_settings_face_recognition_help": {
+    "de": "Erkennt + identifiziert Gesichter aus dem Watch-Mode-Stream. GPU-Bedarf gering, läuft unabhängig von der VLM.",
+    "en": "Detects + identifies faces from the watch-mode stream. Low GPU cost, runs independently of the VLM."
+  },
+  "vision_settings_face_continuous_label": {
+    "de": "Kontinuierlich (statt nur bei Bewegung)",
+    "en": "Continuous (instead of motion-gated)"
+  },
+  "vision_settings_face_continuous_help": {
+    "de": "Standard: nur bei Bewegung — GPU-schonend, ideal für Eingangs-/Türsteher-Kameras. An: läuft permanent — sinnvoll, wenn ruhige Personen erkannt werden sollen (Schreibtisch-Cam).",
+    "en": "Default: only on motion — GPU-friendly, ideal for entrance / doorman cameras. On: runs permanently — useful when still subjects should be recognized (desk cam)."
+  },
+  "vigilantia_feed_open_casus": {
+    "de": "Casus öffnen",
+    "en": "Open Casus"
+  },
+  "vigilantia_feed_idle": {
+    "de": "Vigilantia · Ruhig",
+    "en": "Vigilantia · Idle"
+  },
+  "vigilantia_feed_disarmed": {
+    "de": "Vigilantia · Deaktiviert",
+    "en": "Vigilantia · Disarmed"
+  },
+  "vigilantia_feed_no_sources": {
+    "de": "Vigilantia · Keine Cams scharfgeschaltet",
+    "en": "Vigilantia · No cams armed"
+  },
+  "vigilantia_arm_tooltip": {
+    "de": "Vigilantia scharf schalten (startet alle Hintergrund-Cams)",
+    "en": "Arm Vigilantia (start all background cams)"
+  },
+  "vigilantia_disarm_tooltip": {
+    "de": "Vigilantia deaktivieren (stoppt alle Hintergrund-Cams)",
+    "en": "Disarm Vigilantia (stop all background cams)"
+  },
+  "vigilantia_plugin_disabled_tooltip": {
+    "de": "Plugin Vigilantia ist deaktiviert — im Hamburger-Menü unter Plugins aktivieren",
+    "en": "Vigilantia plugin is disabled — enable it under Plugins in the menu"
+  },
+  "vigilantia_help_tooltip": {
+    "de": "Was bedeutet was? — Vigilantia-Übersicht",
+    "en": "What does what? — Vigilantia overview"
+  },
+  "vigilantia_help_title": {
+    "de": "Vigilantia — Übersicht",
+    "en": "Vigilantia — Overview"
+  },
+  "vigilantia_help_intro": {
+    "de": "Vigilantia ist AIfreds Kamera-Wache: scharf schalten in Vigilantia → Einstellungen, je Kamera festlegen, was sie erkennt (Quellen), und live hineinschauen (Reiter Live). Ereignisse und Personen haben eigene Reiter.",
+    "en": "Vigilantia is AIfred's camera watch: arm it in Vigilantia → Settings, set per camera what it detects (sources), and look in live (Live tab). Events and persons have tabs of their own."
+  },
+  "vigilantia_help_section_master": {
+    "de": "1. Scharf schalten",
+    "en": "1. Arming"
+  },
+  "vigilantia_help_eye_open_label": {
+    "de": "Offenes Auge = scharf",
+    "en": "Open eye = armed"
+  },
+  "vigilantia_help_eye_open_body": {
+    "de": "Vigilantia ist scharf. Für jede Kamera, die unter Quellen auf Hintergrund steht, läuft ein Wächter, solange ihr Aktiv-Zeitfenster gilt. Was ihn auslöst, hängt vom Kamera-Profil ab: normale Kameras über den Bewegungsmelder, Edge-AI-Kameras über ihre eigene Erkennung. Im Chat schaltet das Auge rechts in der Agentenzeile Vigilantia scharf und wieder aus; die Karte links daneben zeigt das jüngste Ereignis, ein Klick darauf die letzten.",
+    "en": "Vigilantia is armed. For every camera set to background under sources a watcher runs while its active time window holds. What triggers it depends on the camera profile: plain cameras through the motion detector, edge-AI cameras through their own detection. In the chat the eye at the right of the agents' row arms Vigilantia and disarms it; the card beside it shows the newest event, a click on it the latest ones."
+  },
+  "vigilantia_help_eye_closed_label": {
+    "de": "Geschlossenes Auge = deaktiviert",
+    "en": "Closed eye = disarmed"
+  },
+  "vigilantia_help_eye_closed_body": {
+    "de": "Vigilantia ist aus. Es läuft kein Wächter im Hintergrund. Im Reiter Live lässt sich eine Kamera trotzdem analysieren.",
+    "en": "Vigilantia is off. No watcher runs in the background. A camera can still be analysed in the Live tab."
+  },
+  "vigilantia_help_section_sources": {
+    "de": "2. Quellen — was die Wächter tun",
+    "en": "2. Sources — what the watchers do"
+  },
+  "vigilantia_help_sources_label": {
+    "de": "Vigilantia → Einstellungen → Quellen",
+    "en": "Vigilantia → Settings → Sources"
+  },
+  "vigilantia_help_sources_body": {
+    "de": "Je Kamera: Hintergrund an = sie läuft beim Scharfschalten mit (innerhalb ihres Aktiv-Zeitfensters), aus = sie bleibt ruhig. 🗺️ öffnet den Zonen-Editor; dort legt die Auslöse-Schwelle fest, wie viel sich im Bild ändern muss, damit eine Bewegung zählt.",
+    "en": "Per camera: background on = it runs along when armed (within its active time window), off = it stays quiet. 🗺️ opens the zone editor; its trigger threshold sets how much of the image must change for motion to count."
+  },
+  "vigilantia_help_motion_label": {
+    "de": "Motion-Detection",
+    "en": "Motion detection"
+  },
+  "vigilantia_help_motion_body": {
+    "de": "Bildbasierter Bewegungsmelder (OpenCV MOG2), nur bei Kameras ohne eigene KI (Profil webcam), in der Abtastrate des Hintergrunds. Schreibt ein Bewegungs-Ereignis, wenn die Änderung über der Auslöse-Schwelle liegt. Die Zonen des Zonen-Editors (ignorieren, ROI) wirken hier.",
+    "en": "Image-based motion detector (OpenCV MOG2), only on cameras without AI of their own (profile webcam), at the background sampling rate. Writes a motion event when the change is above the trigger threshold. The zones of the zone editor (ignore, ROI) act here."
+  },
+  "vigilantia_help_person_label": {
+    "de": "Personen-Detection",
+    "en": "Person detection"
+  },
+  "vigilantia_help_person_body": {
+    "de": "YOLO11n-Körpererkennung. Läuft bei Bewegung nach der Gesichtserkennung und erkennt ganze Personen, auch ohne sichtbares Gesicht. Schreibt ein Personen-Ereignis; ein Alarm geht nur, wenn kein Gesicht erkannt wurde und Alarme, Alarmtyp, Ruhezeit und Alarm-Regeln der Kamera es erlauben. Wer es ist, klärt die Gesichtserkennung.",
+    "en": "YOLO11n body detection. Runs on motion after the face recognition and detects whole persons, also without a visible face. Writes a person event; an alert goes out only when no face was recognised and the camera's alerts, alert type, quiet time and alert rules allow it. Who it is, the face recognition tells."
+  },
+  "vigilantia_help_edgeai_label": {
+    "de": "Edge-AI-Kameras (Profil ai_camera)",
+    "en": "Edge-AI cameras (profile ai_camera)"
+  },
+  "vigilantia_help_edgeai_body": {
+    "de": "Kameras mit eigener Erkennung (z. B. Reolink) melden Person, Fahrzeug und Tier selbst, standardmäßig über ein ONVIF-Abonnement. Bei einer Meldung holt AIfred Weitwinkel und Zoom zugleich; auf Fahrzeuge reagiert AIfred nicht. YOLO prüft Personen-Meldungen nach (eine nicht bestätigte läuft als unbestätigt weiter), die Gesichtserkennung läuft auf dem Zoom. Bewegungsmelder und Zonen sind hier aus, außer dem Schwärzen.",
+    "en": "Cameras with detection of their own (e.g. Reolink) report person, vehicle and animal themselves, by default through an ONVIF subscription. On an alert AIfred fetches wide angle and zoom at once; it does not react to vehicles. YOLO checks person alerts (an unconfirmed one goes on as unconfirmed), face recognition runs on the zoom. Motion detector and zones are off here, except blacking out."
+  },
+  "vigilantia_help_face_label": {
+    "de": "Face-Recognition",
+    "en": "Face recognition"
+  },
+  "vigilantia_help_face_body": {
+    "de": "Gesichtserkennung an = bei Bewegung läuft InsightFace und schreibt ein Gesichts-Ereignis (bekannt, unsicher, unbekannt). „Kontinuierlich“ = statt bei Bewegung regelmäßig, gedrosselt (für ruhige Schreibtisch-Kameras). Eine Änderung wirkt beim nächsten Start des Wächters.",
+    "en": "Face recognition on = on motion InsightFace runs and writes a face event (known, unsure, unknown). \"Continuous\" = regularly instead of on motion, throttled (for quiet desk cameras). A change takes effect at the watcher's next start."
+  },
+  "vigilantia_help_section_preview": {
+    "de": "3. Live",
+    "en": "3. Live"
+  },
+  "vigilantia_help_preview_label": {
+    "de": "Reiter Live (Menü Vigilantia)",
+    "en": "Live tab (menu Vigilantia)"
+  },
+  "vigilantia_help_preview_body": {
+    "de": "Die Kamerabilder live, je Kamera die Vision-Analyse (Lupe im Rahmen) und 👤 Gesichtserkennung zum Ein- und Ausschalten. Unabhängig vom Scharfschalten; die Analyse endet, wenn keine Seite mehr zuschaut.",
+    "en": "The camera images live, per camera vision analysis (magnifier in a frame) and 👤 face recognition to switch on and off. Independent of arming; the analysis ends when no page watches any more."
+  },
+  "vigilantia_help_section_related": {
+    "de": "Weitere Reiter",
+    "en": "Further tabs"
+  },
+  "vigilantia_help_personarium_label": {
+    "de": "Personen",
+    "en": "Persons"
+  },
+  "vigilantia_help_personarium_body": {
+    "de": "Identitäten-Verwaltung — alle erkannten Personen, Embeddings hinzufügen oder löschen.",
+    "en": "Identity management — all recognized people, add or remove embeddings."
+  },
+  "vigilantia_help_casus_label": {
+    "de": "Ereignisse (Casus)",
+    "en": "Events (Casus)"
+  },
+  "vigilantia_help_casus_body": {
+    "de": "Chronik aller Ereignisse — Filter, Lösch-Aktionen, Bulk-Aufräumen.",
+    "en": "Chronicle of all events — filter, delete, bulk-cleanup."
+  },
+  "vigilantia_help_multipose_label": {
+    "de": "Multi-Pose-Lernen",
+    "en": "Multi-pose enrollment"
+  },
+  "vigilantia_help_multipose_body": {
+    "de": "Geführte Enrollment-Aufnahme mit verschiedenen Kopf-Posen — für robustere Erkennung, wenn die Person später nicht frontal in die Cam schaut.",
+    "en": "Guided enrollment capture with different head poses — for robust recognition when the person doesn't face the camera straight on."
+  },
+  "vigilantia_help_lifecycle_link": {
+    "de": "Wann lädt welches Modell? Modell-Lebenszyklus",
+    "en": "When does which model load? Model lifecycle"
+  },
+  "vision_settings_sources_label": {
+    "de": "Quellen",
+    "en": "Sources"
+  },
+  "vision_settings_sources_help": {
+    "de": "Pro Kamera einzeln aktivierbar — eingeschaltete Quellen laufen im Hintergrund, sobald Vigilantia scharf ist.",
+    "en": "Toggle per camera — enabled sources run in the background once Vigilantia is armed."
+  },
+  "vision_settings_sources_empty": {
+    "de": "Keine Bildquellen erkannt — Webcam einstöpseln und 'Quellen neu suchen' im Vorschau-Popup auslösen.",
+    "en": "No image sources detected — plug in a webcam and trigger a rescan in the preview popup."
+  },
+  "vision_settings_zone_mask_button": {
+    "de": "Zonen-Maske bearbeiten",
+    "en": "Edit zone mask"
+  },
+  "zone_editor_title": {
+    "de": "Vigilantia — Zonen-Maske",
+    "en": "Vigilantia — Zone Mask"
+  },
+  "zone_editor_paint_with": {
+    "de": "Malen mit:",
+    "en": "Paint with:"
+  },
+  "zone_editor_mode_motion": {
+    "de": "Bewegung ignorieren",
+    "en": "ignore motion"
+  },
+  "zone_editor_mode_blackout": {
+    "de": "Pixel schwärzen (DSGVO)",
+    "en": "black out pixels (GDPR)"
+  },
+  "zone_editor_mode_roi": {
+    "de": "Nur diesen Bereich beobachten (ROI)",
+    "en": "Watch only this area (ROI)"
+  },
+  "zone_editor_brush": {
+    "de": "Pinsel",
+    "en": "Brush"
+  },
+  "zone_editor_grid": {
+    "de": "Raster",
+    "en": "Grid"
+  },
+  "zone_editor_reload": {
+    "de": "Bild neu laden",
+    "en": "Reload image"
+  },
+  "zone_editor_clear": {
+    "de": "Alles löschen",
+    "en": "Clear all"
+  },
+  "zone_editor_save": {
+    "de": "Speichern",
+    "en": "Save"
+  },
+  "zone_editor_active": {
+    "de": "Maske aktiv",
+    "en": "Mask active"
+  },
+  "zone_editor_ai_cam_hint": {
+    "de": "Diese Kamera erkennt Personen/Fahrzeuge/Tiere selbst (Edge-AI) — im Scharf-Betrieb läuft hier kein Pixel-Bewegungsmelder. 'Ignorieren'- und ROI-Zonen wirken nur, wo der Bewegungsmelder läuft (z.B. im Vorschau-Popup). 'Schwärzen' wirkt immer.",
+    "en": "This camera detects persons/vehicles/animals itself (edge AI) — when armed, no pixel motion detector runs here. 'Ignore' and ROI zones only apply where the motion detector runs (e.g. in the preview popup). 'Blackout' always applies."
+  },
+  "zone_editor_loading": {
+    "de": "Lade Kamerabild …",
+    "en": "Loading camera image …"
+  },
+  "zone_editor_live": {
+    "de": "Live — male über die Bereiche, die ignoriert werden sollen.",
+    "en": "Live — paint over the areas you want ignored."
+  },
+  "zone_editor_offline": {
+    "de": "Kamerabild nicht ladbar (Quelle offline?). Du kannst trotzdem auf dem schwarzen Raster malen.",
+    "en": "Camera image not available (source offline?). You can still paint on the black grid."
+  },
+  "zone_editor_grid_changed": {
+    "de": "Raster geändert — Maske geleert.",
+    "en": "Grid changed — mask cleared."
+  },
+  "zone_editor_cleared": {
+    "de": "Maske geleert (noch nicht gespeichert).",
+    "en": "Mask cleared (not saved yet)."
+  },
+  "zone_editor_saving": {
+    "de": "Speichere …",
+    "en": "Saving …"
+  },
+  "zone_editor_saved": {
+    "de": "Gespeichert — aktiv",
+    "en": "Saved — active"
+  },
+  "zone_editor_saved_off": {
+    "de": "Gespeichert — inaktiv",
+    "en": "Saved — inactive"
+  },
+  "zone_editor_removed": {
+    "de": "Maske entfernt (leer).",
+    "en": "Mask removed (empty)."
+  },
+  "zone_editor_save_failed": {
+    "de": "Speichern fehlgeschlagen: ",
+    "en": "Save failed: "
+  },
+  "zone_editor_help_title": {
+    "de": "Zonen-Maske — Hilfe",
+    "en": "Zone mask — help"
+  },
+  "zone_editor_help_intro": {
+    "de": "Male Bereiche, die die Hintergrund-Überwachung anders behandeln soll. Linke Maustaste malt den gewählten Pinsel-Typ, rechte radiert. Pinselgröße und Rasterfeinheit stellst du mit den Slidern ein.",
+    "en": "Paint areas the background surveillance should treat differently. Left mouse button paints the selected brush type, right erases. Use the sliders for brush size and grid resolution."
+  },
+  "zone_editor_help_red": {
+    "de": "Bewegung hier löst keinen Alarm aus (z.B. wackelnde Bäume). Das Bild bleibt sichtbar und wird gespeichert.",
+    "en": "Motion here triggers no alarm (e.g. swaying trees). The image stays visible and is saved."
+  },
+  "zone_editor_help_black": {
+    "de": "Die Pixel werden geschwärzt — gespeichert und ans Vision-Modell geht nur Schwarz (DSGVO, z.B. öffentliche Straße oder Nachbargrundstück). Bewegung wird dort ebenfalls unterdrückt.",
+    "en": "The pixels are blacked out — only black is saved and sent to the vision model (GDPR, e.g. public street or neighbour's property). Motion there is suppressed too."
+  },
+  "zone_editor_help_green": {
+    "de": "Sobald grüne Zellen existieren, wird Bewegung NUR dort ausgewertet — alles andere ignoriert (z.B. nur der Eingangsweg). Grün hat Vorrang vor Rot.",
+    "en": "As soon as green cells exist, motion is evaluated ONLY there — everything else is ignored (e.g. only the entrance path). Green takes precedence over red."
+  },
+  "zone_editor_help_controls": {
+    "de": "»Maske aktiv« ist der Gesamt-Schalter: aus = die ganze Maske wirkt nicht, bleibt aber gespeichert (Gegenprobe). Speichern wirkt sofort im laufenden Watcher.",
+    "en": "Mask active is the master switch: off = the whole mask has no effect but stays saved (counter-check). Saving takes effect immediately in the running watcher."
+  },
+  "zone_editor_show_motion": {
+    "de": "Bewegung anzeigen",
+    "en": "Show motion"
+  },
+  "zone_editor_motion_threshold": {
+    "de": "Auslöse-Schwelle:",
+    "en": "Trigger threshold:"
+  },
+  "zone_editor_motion_current": {
+    "de": "gemessen:",
+    "en": "measured:"
+  },
+  "zone_editor_motion_saved": {
+    "de": "Schwellwert gespeichert",
+    "en": "Threshold saved"
+  },
+  "zone_editor_motion_save_failed": {
+    "de": "Speichern fehlgeschlagen: ",
+    "en": "Save failed: "
+  },
+  "zone_editor_help_blue": {
+    "de": "Live-Bewegung gegenüber dem gelernten Hintergrund. Flächen, die ständig flackern (Bäume, Reflexe), mit »Bewegung ignorieren« übermalen — der gemessene Prozentwert sinkt dann. Die Auslöse-Schwelle so einstellen, dass das normale Rauschen knapp darunter bleibt.",
+    "en": "Live motion versus the learned background. Paint areas that flicker constantly (trees, reflections) with »ignore motion« — the measured percentage then drops. Set the trigger threshold so the normal noise stays just below it."
+  },
+  "zone_editor_help_threshold_label": {
+    "de": "Auslöse-Schwelle",
+    "en": "Trigger threshold"
+  },
+  "zone_editor_help_threshold": {
+    "de": "Anteil der Bildfläche, der sich gleichzeitig ändern muss, damit die Erkennungskette (Person/Gesicht/Alarm) überhaupt startet. NIEDRIGER = empfindlicher: auch kleine oder ferne Bewegungen triggern, aber Rauschen (Lichtwechsel, Blätter) löst öfter aus. HÖHER = träger: nur große/nahe Bewegung triggert — eine ferne Person kann dann unsichtbar bleiben. Kalibrieren mit »gemessen«: den Wert bei der Ziel-Bewegung ablesen (z.B. Person am Ende des Weges) und die Schwelle DARUNTER legen, aber über dem Ruhe-Rauschen.",
+    "en": "Share of the image area that must change at once before the detection chain (person/face/alert) starts at all. LOWER = more sensitive: small or distant motion triggers too, but noise (light changes, leaves) fires more often. HIGHER = more sluggish: only large/near motion triggers — a distant person may stay invisible. Calibrate with »measured«: read the value during the target motion (e.g. a person at the end of the path) and set the threshold BELOW it, but above the idle noise."
+  },
+  "zone_editor_help_ego_label": {
+    "de": "Schwenk-Erkennung (PTZ)",
+    "en": "Pan detection (PTZ)"
+  },
+  "zone_editor_help_ego": {
+    "de": "Bewegt sich die KAMERA selbst (PTZ-Schwenk, Auto-Tracking), verschiebt sich das ganze Bild — das System erkennt diese globale Verschiebung, wirft KEINEN Alarm und lernt die neue Ansicht sofort neu (statt minutenlang alles blau zu zeigen). Der Schwellwert dafür (watch.motion_ego_shift_px in den Plugin-Settings, Standard 3 px) ist die Mindest-Bildverschiebung zwischen zwei Frames: NIEDRIGER = schon kleinste Verschiebungen gelten als Schwenk — Vorsicht: ein im Wind wackelnder Mast setzt die Erkennung dann ständig zurück (Detektor dauernd im Warmup = blind). HÖHER = nur schnelle Schwenks werden erkannt; langsame Schwenks erzeugen dann wieder Fehlalarme. Im Zweifel gewinnt immer der Alarm, nie die Schwenk-Vermutung.",
+    "en": "When the CAMERA itself moves (PTZ pan, auto tracking), the whole image shifts — the system detects this global shift, raises NO alert and relearns the new view immediately (instead of showing everything blue for minutes). Its threshold (watch.motion_ego_shift_px in the plugin settings, default 3 px) is the minimum image shift between two frames: LOWER = even tiny shifts count as a pan — careful: a mast swaying in the wind then resets detection constantly (detector stuck in warmup = blind). HIGHER = only fast pans are detected; slow pans cause false alerts again. In doubt the alert always wins, never the pan assumption."
+  },
+  "vision_settings_source_background_help": {
+    "de": "Im Hintergrund überwachen — startet automatisch beim AIfred-Service-Boot.",
+    "en": "Watch in background — starts automatically at AIfred service boot."
+  },
+  "vision_settings_event_interval_label": {
+    "de": "Min. Event-Abstand",
+    "en": "Min. event interval"
+  },
+  "vision_settings_source_alerts_label": {
+    "de": "Benachrichtigungen",
+    "en": "Notifications"
+  },
+  "vision_settings_quiet_label": {
+    "de": "Ruhezeit",
+    "en": "Quiet"
+  },
+  "vision_settings_schedule_label": {
+    "de": "Aktiv-Zeitfenster",
+    "en": "Active schedule"
+  },
+  "alert_rules_title": {
+    "de": "Benachrichtigungs-Regeln",
+    "en": "Notification rules"
+  },
+  "alert_rules_help": {
+    "de": "Welche Erkennung über welche Kanäle gemeldet wird. Bild-Text = VLM-Beschreibung. Gemeldet wird ein Mal pro Ereignis (Cluster).",
+    "en": "Which detections go to which channels. Image text = VLM description. One alert per happening (cluster)."
+  },
+  "alert_rules_col_vlm": {
+    "de": "Bild-Text",
+    "en": "Image text"
+  },
+  "vision_rtsp_add": {
+    "de": "Kamera",
+    "en": "Camera"
+  },
+  "vision_rtsp_edit_connection": {
+    "de": "Verbindung bearbeiten",
+    "en": "Edit connection"
+  },
+  "vision_rtsp_delete": {
+    "de": "Kamera entfernen",
+    "en": "Remove camera"
+  },
+  "vision_rtsp_form_new_header": {
+    "de": "Neue RTSP-Kamera",
+    "en": "New RTSP camera"
+  },
+  "vision_rtsp_form_edit_header": {
+    "de": "Verbindung bearbeiten",
+    "en": "Edit connection"
+  },
+  "vision_rtsp_field_name": {
+    "de": "Name",
+    "en": "Name"
+  },
+  "vision_rtsp_field_host": {
+    "de": "Host / IP",
+    "en": "Host / IP"
+  },
+  "vision_rtsp_field_port": {
+    "de": "RTSP-Port",
+    "en": "RTSP port"
+  },
+  "vision_rtsp_field_path": {
+    "de": "Pfad",
+    "en": "Path"
+  },
+  "vision_rtsp_field_profile": {
+    "de": "Profil",
+    "en": "Profile"
+  },
+  "vision_rtsp_field_cred": {
+    "de": "Credential-ID",
+    "en": "Credential ID"
+  },
+  "vision_rtsp_field_apiport": {
+    "de": "API-Port (HTTPS)",
+    "en": "API port (HTTPS)"
+  },
+  "vision_rtsp_field_facechannel": {
+    "de": "Face-Channel (Zoom)",
+    "en": "Face channel (zoom)"
+  },
+  "vision_rtsp_field_user": {
+    "de": "Benutzer",
+    "en": "User"
+  },
+  "vision_rtsp_field_password": {
+    "de": "Passwort",
+    "en": "Password"
+  },
+  "vision_rtsp_field_snapchannel": {
+    "de": "Schnappschuss-Kanal",
+    "en": "Snapshot channel"
+  },
+  "vision_rtsp_field_onvifport": {
+    "de": "ONVIF-Port (PTZ)",
+    "en": "ONVIF port (PTZ)"
+  },
+  "vision_rtsp_field_ptz": {
+    "de": "Schwenkbar (PTZ)",
+    "en": "Can move (PTZ)"
+  },
+  "vision_rtsp_delete_confirm": {
+    "de": "Kamera entfernen? Ihre Ereignisse bleiben; nicht mehr benutzte Zugangsdaten verlassen die .env.",
+    "en": "Take the camera out? Its events stay; credentials no other camera uses leave the .env."
+  },
+  "vision_rtsp_cred_hint": {
+    "de": "Zugangsdaten landen in der .env, nie in der settings.json. Beim Bearbeiten leer lassen = unverändert.",
+    "en": "Credentials go into the .env, never into settings.json. Leave blank when editing = unchanged."
+  },
+  "vision_rtsp_save": {
+    "de": "Speichern",
+    "en": "Save"
+  },
+  "vision_rtsp_cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel"
+  },
+  "zone_editor_paint_hint": {
+    "de": "Linke Maustaste malt den gewählten Typ, rechte radiert.",
+    "en": "The left mouse button paints the chosen kind, the right one erases."
+  },
+  "zone_editor_unsaved": {
+    "de": "Die Änderungen an der Maske sind noch nicht gespeichert.",
+    "en": "The changes to the mask are not saved yet."
+  },
+  "zone_editor_discard": {
+    "de": "Verwerfen",
+    "en": "Discard"
+  },
+  "zone_editor_keep_editing": {
+    "de": "Weiter bearbeiten",
+    "en": "Keep editing"
+  },
+  "vision_preview_face_similarity": {
+    "de": "{percent} %",
+    "en": "{percent} %"
+  },
+  "vision_stored_title": {
+    "de": "Gespeicherte Vigilantia-Daten löschen",
+    "en": "Delete stored Vigilantia data"
+  },
+  "vision_stored_hint": {
+    "de": "Vigilantia ist ausgeschaltet; gespeicherte Ereignisse und Personen lassen sich trotzdem löschen.",
+    "en": "Vigilantia is switched off; stored events and persons can still be deleted."
+  },
+  "vision_stored_events": {
+    "de": "{count} Ereignis gespeichert",
+    "en": "{count} event stored"
+  },
+  "vision_stored_events_plural": {
+    "de": "{count} Ereignisse gespeichert",
+    "en": "{count} events stored"
+  },
+  "vision_stored_persons": {
+    "de": "{count} Person gespeichert",
+    "en": "{count} person stored"
+  },
+  "vision_stored_persons_plural": {
+    "de": "{count} Personen gespeichert",
+    "en": "{count} persons stored"
+  },
+  "delete_all_confirm": {
+    "de": "Wirklich alle löschen?",
+    "en": "Really delete all?"
+  },
+  "delete_all_cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel"
+  },
+  "model_lifecycle_help_base_title": {
+    "de": "Gesichtserkennung (InsightFace buffalo_l)",
+    "en": "Face recognition (InsightFace buffalo_l)"
+  },
+  "model_lifecycle_help_base_size": {
+    "de": "Größe: ~280 MB | Gerät: laut Vigilantia-Einstellungen (face_recognition: Provider und Karte, „auto“ wählt eine), sonst CPU | einmal je Prozess",
+    "en": "Size: ~280 MB | Device: as the Vigilantia settings say (face_recognition: provider and card, \"auto\" picks one), otherwise CPU | once per process"
+  },
+  "model_lifecycle_help_base_body": {
+    "de": "Lädt beim ersten Gebrauch und bleibt bis zum Neustart geladen; entladen wird es nie.",
+    "en": "Loads on first use and stays loaded until a restart; it is never unloaded."
+  },
+  "model_lifecycle_help_base_triggers": {
+    "de": "Auslöser: (1) Vigilantia scharf und Gesichtserkennung an: Der Wächter sucht bei Bewegung (oder kontinuierlich) nach Gesichtern, bei Edge-AI-Kameras auf deren Personenmeldung. (2) 📸 Multipose und das Zuordnen einer Ereigniskarte im Reiter Personen. (3) Der Re-Match im Reiter Personen. (4) 👤 Gesichtserkennung im Reiter Live. — Einmal geladen, bleibt das Modell, auch wenn alle Auslöser wieder aus sind.",
+    "en": "Triggers: (1) Vigilantia armed and face recognition on: the watcher looks for faces on motion (or continuously), on edge-AI cameras on their person alert. (2) 📸 Multipose and assigning an event card in the Persons tab. (3) The re-match in the Persons tab. (4) 👤 face recognition in the Live tab. — Once loaded, the model stays, even when every trigger is off again."
+  },
+  "model_lifecycle_help_person_title": {
+    "de": "Personenerkennung (YOLO11n)",
+    "en": "Person detection (YOLO11n)"
+  },
+  "model_lifecycle_help_person_body": {
+    "de": "Erkennt ganze Personen (Körper) auf der CPU und belegt keine Karte. Läuft nur, wenn Bewegung oder eine Meldung der Kamera sie anstößt, und prüft die Personenmeldungen der Edge-AI-Kameras nach.",
+    "en": "Detects whole persons (bodies) on the CPU and takes no card. Runs only when motion or a camera alert starts it, and checks the person alerts of edge-AI cameras."
+  },
+  "chat_toolbar_help_vision": {
+    "de": "Kamerawache (Vigilantia): 🙈 aus, 👁️ scharf; die Zahl sind die Ereignisse der letzten Minuten, ein Klick zeigt die neuesten.",
+    "en": "Camera watch (Vigilantia): 🙈 off, 👁️ armed; the number counts the last minutes' events, a click shows the newest."
   }
 }

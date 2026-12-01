@@ -1,7 +1,7 @@
 // The pages behind the burger menu, one list: the menu is built from it and the page heading under the top bar
 // (App.vue) names the page by the same entry, so a page's icon, name and colour cannot differ between the two. A
 // plugin's page brings its entry along (lib/pluginFrontends.ts).
-import { Bot, Clock, Eye, Feather, Folder, MessageSquare, NotebookPen, Settings, Wrench } from "lucide-vue-next";
+import { Bot, Clock, Feather, Folder, MessageSquare, NotebookPen, Settings, Wrench } from "lucide-vue-next";
 import type { Component } from "vue";
 import TtsIcon from "../components/TtsIcon.vue";
 import { type PluginPage, type PluginPart, pluginPages } from "./pluginFrontends";
@@ -21,7 +21,6 @@ const coreEntries: MenuEntry[] = [
   { to: "/", icon: MessageSquare, label: "nav_chat", color: CHAT_COLOR },
   { to: "/agents", icon: Bot, label: "nav_agents", color: "var(--aifred-user-name)" },
   { to: "/documents", icon: Folder, label: "doc_manager_title", color: "var(--aifred-accent-blue)" },
-  { to: "/vigilantia", icon: Eye, label: "nav_vision", color: "var(--aifred-accent-purple)" },
   { to: "/memory", icon: NotebookPen, label: "nav_memory", color: "var(--aifred-accent-success)" },
   { to: "/jobs", icon: Clock, label: "nav_jobs", color: "var(--aifred-primary)" },
   { to: "/audio", icon: TtsIcon, label: "nav_audio" },
@@ -53,7 +52,7 @@ export function withPluginEntries(core: MenuEntry[], pages: PluginPart<PluginPag
 
 export const menuEntries = withPluginEntries(coreEntries, pluginPages);
 
-// The entry a path belongs to (a page with sub-paths, /vigilantia/live, belongs to its entry).
+// The entry a path belongs to (a page with sub-paths, /<page>/<tab>, belongs to its entry).
 export function entryOfPath(path: string): MenuEntry | undefined {
   return menuEntries.find((entry) => path === entry.to || (entry.to !== "/" && path.startsWith(`${entry.to}/`)));
 }

@@ -6,6 +6,7 @@ import hljs from "highlight.js/lib/common";
 import MarkdownIt, { type StateCore, type Token } from "markdown-it";
 import texmath from "markdown-it-texmath";
 import katex from "katex";
+import { pluginFilmFolders } from "./pluginFrontends";
 
 const markdown = new MarkdownIt({ html: true, linkify: true, breaks: true }).use(texmath, {
   engine: katex,
@@ -31,10 +32,12 @@ markdown.renderer.rules.link_open = (tokens, index, options, env, self) => {
   return defaultLinkOpen ? defaultLinkOpen(tokens, index, options, env, self) : self.renderToken(tokens, index, options);
 };
 
-// A film of the camera (burst film, recording: /_upload/vigilantia/films|recordings/….mp4) that the text names, as a
-// link or as a bare path, plays right there instead of being a link to open (the page's markup only: a chat channel
-// gets the text with its link). The link's words stay as a line above the player.
-const FILM_PATH = /\/_upload\/vigilantia\/(?:films|recordings)\/[^\s)"'<>]+\.mp4/g;
+// A film (.mp4) in one of the folders the plugins name for their films (filmFolders, lib/pluginFrontends.ts) that the
+// text names, as a link or as a bare path, plays right there instead of being a link to open (the page's markup only:
+// a chat channel gets the text with its link). The link's words stay as a line above the player. Without such a
+// folder no text is a film.
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const FILM_PATH = new RegExp(`(?:${pluginFilmFolders.map(escaped).join("|")})/[^\\s)"'<>]+\\.mp4`, "g");
 const FILM_PATH_ONLY = new RegExp(`^${FILM_PATH.source}$`);
 
 function inlineToken(state: StateCore, type: "html_inline" | "text", content: string): Token {
@@ -51,7 +54,7 @@ function filmTokens(state: StateCore, url: string, label: string): Token[] {
   return [inlineToken(state, "html_inline", caption + player)];
 }
 
-markdown.core.ruler.push("films", (state) => {
+if (pluginFilmFolders.length) markdown.core.ruler.push("films", (state) => {
   for (const block of state.tokens) {
     if (block.type !== "inline" || !block.children) continue;
     const children: Token[] = [];

@@ -8,11 +8,12 @@ import {
   ZoomOut,
 } from "lucide-vue-next";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from "vue";
-import { ApiError, api, apiUrl } from "../api/client";
-import type { CameraRow, ChoiceOption, LiveAnalysisRow, LiveView } from "../api/types";
-import { formatNumber, t } from "../i18n";
-import { type Feed, emptyFeed, received } from "../lib/liveFeed";
-import ImageLightbox from "./ImageLightbox.vue";
+import { ApiError, api, apiUrl } from "@core/api/client";
+import type { CameraRow, LiveAnalysisRow, LiveView } from "./types";
+import type { ChoiceOption } from "@core/api/types";
+import { formatNumber, t } from "@core/i18n";
+import { type Feed, emptyFeed, received } from "./liveFeed";
+import ImageLightbox from "@core/components/ImageLightbox.vue";
 
 const live = ref<LiveView | null>(null);
 const notice = ref("");
@@ -98,12 +99,12 @@ async function photo(camera: CameraRow): Promise<void> {
 }
 
 const pad = [
-  { direction: "up", icon: ChevronUp, tip: "vision_preview_ptz_up" },
-  { direction: "left", icon: ChevronLeft, tip: "vision_preview_ptz_left" },
-  { direction: "right", icon: ChevronRight, tip: "vision_preview_ptz_right" },
-  { direction: "down", icon: ChevronDown, tip: "vision_preview_ptz_down" },
-  { direction: "zoom_in", icon: ZoomIn, tip: "vision_preview_ptz_zoom_in" },
-  { direction: "zoom_out", icon: ZoomOut, tip: "vision_preview_ptz_zoom_out" },
+  { direction: "up", icon: ChevronUp, tip: "vigilantia.vision_preview_ptz_up" },
+  { direction: "left", icon: ChevronLeft, tip: "vigilantia.vision_preview_ptz_left" },
+  { direction: "right", icon: ChevronRight, tip: "vigilantia.vision_preview_ptz_right" },
+  { direction: "down", icon: ChevronDown, tip: "vigilantia.vision_preview_ptz_down" },
+  { direction: "zoom_in", icon: ZoomIn, tip: "vigilantia.vision_preview_ptz_zoom_in" },
+  { direction: "zoom_out", icon: ZoomOut, tip: "vigilantia.vision_preview_ptz_zoom_out" },
 ];
 const picked = (event: Event): string => (event.target as HTMLSelectElement).value;
 
@@ -166,7 +167,7 @@ function forget(camera: CameraRow, key: number): void {
   const feed = feedOf(camera);
   feeds[camera.id] = { ...feed, faces: feed.faces.filter((face) => face.key !== key) };
 }
-const similarity = (value: number | null): string => (value === null ? "" : ` · ${t("vision_preview_face_similarity", { percent: formatNumber(value * 100) })}`);
+const similarity = (value: number | null): string => (value === null ? "" : ` · ${t("vigilantia.vision_preview_face_similarity", { percent: formatNumber(value * 100) })}`);
 </script>
 
 <template>
@@ -177,38 +178,38 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
         {{ camera.label }}<template v-if="!camera.available"> <X :size="16" /></template>
       </button>
       <label class="fps">
-        {{ t("vision_preview_fps_label") }}
+        {{ t("vigilantia.vision_preview_fps_label") }}
         <select :value="String(live.settings.fps)" @change="change({ fps: Number(picked($event)) })">
           <option v-for="choice in live.fps_choices" :key="choice.id" :value="choice.id">{{ choice.label }}</option>
         </select>
       </label>
       <template v-if="analysing">
         <label class="fps">
-          {{ t("vision_preview_cooldown_label") }}
+          {{ t("vigilantia.vision_preview_cooldown_label") }}
           <select :value="String(live.settings.vlm_cooldown_sec)" @change="change({ vlm_cooldown_sec: Number(picked($event)) })">
             <option v-for="choice in live.cooldown_choices" :key="choice.id" :value="choice.id">{{ choice.label }}</option>
           </select>
         </label>
         <label class="fps">
-          {{ t("vision_preview_face_throttle_label") }}
+          {{ t("vigilantia.vision_preview_face_throttle_label") }}
           <select :value="String(live.settings.face_throttle_sec)" @change="change({ face_throttle_sec: Number(picked($event)) })">
             <option v-for="choice in live.face_throttle_choices" :key="choice.id" :value="choice.id">{{ choice.label }}</option>
           </select>
         </label>
         <label class="fps">
-          {{ t("vision_preview_teleprompter_mode_label") }}
+          {{ t("vigilantia.vision_preview_teleprompter_mode_label") }}
           <select :value="live.settings.teleprompter_mode" @change="change({ teleprompter_mode: picked($event) })">
-            <option value="overlay">{{ t("vision_preview_teleprompter_mode_overlay") }}</option>
-            <option value="below">{{ t("vision_preview_teleprompter_mode_below") }}</option>
+            <option value="overlay">{{ t("vigilantia.vision_preview_teleprompter_mode_overlay") }}</option>
+            <option value="below">{{ t("vigilantia.vision_preview_teleprompter_mode_below") }}</option>
           </select>
         </label>
       </template>
-      <button v-if="live.settings.fps === 0" :title="t('vision_preview_refresh_tooltip')" @click="renewed++"><RefreshCw :size="16" /></button>
-      <button :title="t('vision_preview_rescan_tooltip')" @click="call(() => send<LiveView>('vigilantia/cameras/rescan', 'POST')).then(show)"><ScanSearch :size="16" /></button>
+      <button v-if="live.settings.fps === 0" :title="t('vigilantia.vision_preview_refresh_tooltip')" @click="renewed++"><RefreshCw :size="16" /></button>
+      <button :title="t('vigilantia.vision_preview_rescan_tooltip')" @click="call(() => send<LiveView>('vigilantia/cameras/rescan', 'POST')).then(show)"><ScanSearch :size="16" /></button>
     </div>
     </Teleport>
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
-    <p v-if="!live.cameras.length" class="empty">{{ t("vision_preview_no_source") }}</p>
+    <p v-if="!live.cameras.length" class="empty">{{ t("vigilantia.vision_preview_no_source") }}</p>
 
     <div class="grid" :class="{ single: focus || shown.length === 1 }">
       <article v-for="camera in shown" :key="camera.id" class="camera">
@@ -221,7 +222,7 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
             v-if="onScreen"
             :src="picture(camera)"
             :alt="camera.label"
-            :title="t(focus ? 'vision_preview_focus_shrink' : 'vision_preview_focus_enlarge')"
+            :title="t(focus ? 'vigilantia.vision_preview_focus_shrink' : 'vigilantia.vision_preview_focus_enlarge')"
             @click="focus = focus ? '' : camera.id"
           />
           <ol v-if="live.settings.teleprompter_mode === 'overlay' && feedOf(camera).descriptions.length" class="prompter over">
@@ -239,44 +240,44 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
               @pointerleave="release"
               @pointercancel="release"
             ><component :is="key.icon" :size="16" /></button>
-            <button :title="t('vision_preview_ptz_home')" @click="home(camera)"><House :size="16" /></button>
+            <button :title="t('vigilantia.vision_preview_ptz_home')" @click="home(camera)"><House :size="16" /></button>
             <select v-model="speed">
               <option v-for="choice in live.ptz_speeds" :key="choice.id" :value="choice.id">{{ choice.label }}</option>
             </select>
           </span>
-          <button :title="t('vision_preview_photo')" :disabled="busy === camera.id" @click="photo(camera)"><Camera :size="16" /></button>
-          <button :class="{ on: analysisOf(camera).vlm }" :title="t('vision_preview_watch_start')" :disabled="busy === camera.id" @click="analyse(camera, { vlm: !analysisOf(camera).vlm })"><Sparkles :size="16" /></button>
-          <button :class="{ on: analysisOf(camera).faces }" :title="t('vision_preview_face_button')" :disabled="busy === camera.id" @click="analyse(camera, { faces: !analysisOf(camera).faces })"><User :size="16" /></button>
-          <button v-if="feedOf(camera).descriptions.length || feedOf(camera).faces.length" :title="t('vision_preview_teleprompter_clear')" @click="feeds[camera.id] = emptyFeed()"><BrushCleaning :size="16" /></button>
+          <button :title="t('vigilantia.vision_preview_photo')" :disabled="busy === camera.id" @click="photo(camera)"><Camera :size="16" /></button>
+          <button :class="{ on: analysisOf(camera).vlm }" :title="t('vigilantia.vision_preview_watch_start')" :disabled="busy === camera.id" @click="analyse(camera, { vlm: !analysisOf(camera).vlm })"><Sparkles :size="16" /></button>
+          <button :class="{ on: analysisOf(camera).faces }" :title="t('vigilantia.vision_preview_face_button')" :disabled="busy === camera.id" @click="analyse(camera, { faces: !analysisOf(camera).faces })"><User :size="16" /></button>
+          <button v-if="feedOf(camera).descriptions.length || feedOf(camera).faces.length" :title="t('vigilantia.vision_preview_teleprompter_clear')" @click="feeds[camera.id] = emptyFeed()"><BrushCleaning :size="16" /></button>
           <select v-if="(resolutions[camera.id] ?? []).length > 1" :value="camera.resolution" @change="keep(camera, { resolution: picked($event) })">
             <option v-for="choice in resolutions[camera.id]" :key="choice.id" :value="choice.id">{{ choice.label }}</option>
           </select>
         </div>
         <!-- What was recognised stays after the analysis is switched off, until the clear button empties it (Peuqui 09.11.2026). -->
         <section v-if="live.settings.teleprompter_mode === 'below' && (analysisOf(camera).vlm || feedOf(camera).descriptions.length)" class="prompter">
-          <strong>{{ t("vision_preview_teleprompter_label") }}</strong>
+          <strong>{{ t("vigilantia.vision_preview_teleprompter_label") }}</strong>
           <ol>
             <li v-for="(line, index) in feedOf(camera).descriptions" :key="index"><span class="times">{{ line.times }}</span> {{ line.text }}</li>
           </ol>
         </section>
         <section v-if="analysisOf(camera).faces || feedOf(camera).faces.length" class="prompter">
-          <strong>{{ t("vision_preview_faces_section_label") }}</strong>
-          <p v-if="analysisOf(camera).faces && !feedOf(camera).faces.length" class="empty">{{ t("vision_preview_faces_idle") }}</p>
+          <strong>{{ t("vigilantia.vision_preview_faces_section_label") }}</strong>
+          <p v-if="analysisOf(camera).faces && !feedOf(camera).faces.length" class="empty">{{ t("vigilantia.vision_preview_faces_idle") }}</p>
           <div v-for="face in feedOf(camera).faces" :key="face.key" class="face">
             <img v-if="face.crop" :src="face.crop" alt="" @click="opened = { images: [face.crop], start: 0 }" />
             <span class="who">
               <span class="times">{{ face.time }}</span>
-              {{ face.name || t("vision_preview_face_unknown_label") }}{{ similarity(face.similarity) }}
+              {{ face.name || t("vigilantia.vision_preview_face_unknown_label") }}{{ similarity(face.similarity) }}
             </span>
-            <a v-if="!face.name" class="tag" href="#/vigilantia/persons">{{ t("vision_preview_face_enroll_button") }}</a>
-            <button @click="forget(camera, face.key)">{{ t("vision_preview_face_discard_button") }}</button>
+            <a v-if="!face.name" class="tag" href="#/vigilantia/persons">{{ t("vigilantia.vision_preview_face_enroll_button") }}</a>
+            <button @click="forget(camera, face.key)">{{ t("vigilantia.vision_preview_face_discard_button") }}</button>
           </div>
         </section>
         <label class="briefing">
-          <span>{{ t("vision_preview_briefing_label") }}</span>
+          <span>{{ t("vigilantia.vision_preview_briefing_label") }}</span>
           <textarea
             :value="camera.prompt_context"
-            :placeholder="t('vision_preview_briefing_placeholder')"
+            :placeholder="t('vigilantia.vision_preview_briefing_placeholder')"
             rows="2"
             @blur="($event.target as HTMLTextAreaElement).value !== camera.prompt_context && keep(camera, { prompt_context: ($event.target as HTMLTextAreaElement).value })"
           ></textarea>
@@ -287,7 +288,7 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
             :key="url"
             :src="url"
             alt=""
-            :title="t('vision_preview_photo_open')"
+            :title="t('vigilantia.vision_preview_photo_open')"
             @click="opened = { images: photos[camera.id] ?? [], start: index }"
           />
         </div>

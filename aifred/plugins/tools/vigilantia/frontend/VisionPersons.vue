@@ -8,9 +8,9 @@
 import { Camera, Dna, Hourglass, ListVideo, Pencil, RefreshCw, Trash2, User, UserPlus, X } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { RouterLink } from "vue-router";
-import { ApiError, PROGRESS_POLL_MS, api } from "../api/client";
-import type { FaceEmbedding, FaceSummary, OpenFace, RematchState } from "../api/types";
-import { formatNumber, t } from "../i18n";
+import { ApiError, PROGRESS_POLL_MS, api } from "@core/api/client";
+import type { FaceEmbedding, FaceSummary, OpenFace, RematchState } from "./types";
+import { formatNumber, t } from "@core/i18n";
 import EnrollPoses from "./EnrollPoses.vue";
 
 const persons = ref<FaceSummary[]>([]);
@@ -141,62 +141,62 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
   <section class="persons">
     <p v-if="notice" class="notice">{{ notice }}</p>
     <div class="line">
-      <p class="hint grow">{{ t("personarium_subtitle") }}</p>
-      <button @click="enrolling = { faceId: 0, name: '' }"><Camera :size="16" /> {{ t("multipose_new_person") }}</button>
+      <p class="hint grow">{{ t("vigilantia.personarium_subtitle") }}</p>
+      <button @click="enrolling = { faceId: 0, name: '' }"><Camera :size="16" /> {{ t("vigilantia.multipose_new_person") }}</button>
     </div>
-    <p v-if="!persons.length" class="hint">{{ t("personarium_empty") }}</p>
+    <p v-if="!persons.length" class="hint">{{ t("vigilantia.personarium_empty") }}</p>
     <article v-for="person in persons" :key="person.id" class="person">
       <div class="line">
         <img v-if="person.crop_url" class="avatar" :src="person.crop_url" alt="" />
         <span v-else class="avatar none"><User :size="28" /></span>
         <template v-if="renaming.id === person.id">
           <input class="name-input" :value="renaming.name" @input="renaming.name = value($event)" @keydown.enter="saveRename" />
-          <button @click="saveRename">{{ t("personarium_save") }}</button>
-          <button @click="renaming.id = 0">{{ t("personarium_cancel") }}</button>
+          <button @click="saveRename">{{ t("vigilantia.personarium_save") }}</button>
+          <button @click="renaming.id = 0">{{ t("vigilantia.personarium_cancel") }}</button>
         </template>
         <strong v-else class="name">{{ person.name }}</strong>
-        <span class="meta">{{ formatNumber(person.embedding_count) }} {{ t("personarium_embeddings_suffix") }}</span>
-        <span v-if="person.last_seen_display" class="meta">{{ t("personarium_seen_last", { when: person.last_seen_display }) }}</span>
+        <span class="meta">{{ formatNumber(person.embedding_count) }} {{ t("vigilantia.personarium_embeddings_suffix") }}</span>
+        <span v-if="person.last_seen_display" class="meta">{{ t("vigilantia.personarium_seen_last", { when: person.last_seen_display }) }}</span>
         <span class="grow"></span>
-        <RouterLink class="button" :to="{ path: '/vigilantia/events', query: { face: String(person.id) } }" :title="t('personarium_events_link')"><ListVideo :size="16" /></RouterLink>
-        <button :class="{ on: shown === person.id }" :title="t('personarium_manage_embeddings')" @click="toggleEmbeddings(person)"><Dna :size="16" /></button>
-        <button :title="t('personarium_multipose_add')" @click="enrolling = { faceId: person.id, name: person.name }"><Camera :size="16" /></button>
-        <button :title="t('personarium_rename')" @click="Object.assign(renaming, { id: person.id, name: person.name })"><Pencil :size="16" /></button>
-        <button v-if="deleting !== person.id" class="danger" :title="t('personarium_delete')" @click="deleting = person.id"><Trash2 :size="16" /></button>
+        <RouterLink class="button" :to="{ path: '/vigilantia/events', query: { face: String(person.id) } }" :title="t('vigilantia.personarium_events_link')"><ListVideo :size="16" /></RouterLink>
+        <button :class="{ on: shown === person.id }" :title="t('vigilantia.personarium_manage_embeddings')" @click="toggleEmbeddings(person)"><Dna :size="16" /></button>
+        <button :title="t('vigilantia.personarium_multipose_add')" @click="enrolling = { faceId: person.id, name: person.name }"><Camera :size="16" /></button>
+        <button :title="t('vigilantia.personarium_rename')" @click="Object.assign(renaming, { id: person.id, name: person.name })"><Pencil :size="16" /></button>
+        <button v-if="deleting !== person.id" class="danger" :title="t('vigilantia.personarium_delete')" @click="deleting = person.id"><Trash2 :size="16" /></button>
         <template v-else>
-          <span class="confirm">{{ t("personarium_delete_confirm", { name: person.name }) }}</span>
-          <button class="danger" @click="remove(person)">{{ t("personarium_delete") }}</button>
-          <button @click="deleting = 0">{{ t("personarium_cancel") }}</button>
+          <span class="confirm">{{ t("vigilantia.personarium_delete_confirm", { name: person.name }) }}</span>
+          <button class="danger" @click="remove(person)">{{ t("vigilantia.personarium_delete") }}</button>
+          <button @click="deleting = 0">{{ t("vigilantia.personarium_cancel") }}</button>
         </template>
       </div>
       <div v-if="shown === person.id" class="embeddings">
-        <p v-if="!embeddings.length" class="hint">{{ t("personarium_no_embeddings") }}</p>
+        <p v-if="!embeddings.length" class="hint">{{ t("vigilantia.personarium_no_embeddings") }}</p>
         <figure v-for="embedding in embeddings" :key="embedding.id">
           <img v-if="embedding.crop_url" :src="embedding.crop_url" alt="" loading="lazy" />
           <span v-else class="none">∅</span>
           <figcaption>{{ formatNumber(embedding.quality, 2) }} · {{ embedding.created_at }}</figcaption>
-          <button class="danger" :title="t('personarium_delete_embedding')" @click="removeEmbedding(embedding)"><Trash2 :size="16" /></button>
+          <button class="danger" :title="t('vigilantia.personarium_delete_embedding')" @click="removeEmbedding(embedding)"><Trash2 :size="16" /></button>
         </figure>
       </div>
     </article>
 
     <div class="open-head">
-      <h3 :title="t('personarium_untagged_help')">{{ t("personarium_untagged_title") }} ({{ formatNumber(open.length) }})</h3>
-      <button :disabled="rematch?.running" :title="t('personarium_rematch_hint')" @click="startRematch"><RefreshCw :size="16" /> {{ t("personarium_rematch_button") }}</button>
+      <h3 :title="t('vigilantia.personarium_untagged_help')">{{ t("vigilantia.personarium_untagged_title") }} ({{ formatNumber(open.length) }})</h3>
+      <button :disabled="rematch?.running" :title="t('vigilantia.personarium_rematch_hint')" @click="startRematch"><RefreshCw :size="16" /> {{ t("vigilantia.personarium_rematch_button") }}</button>
       <span v-if="rematch?.message" class="hint">{{ rematch.message }}</span>
       <span class="grow"></span>
       <template v-if="open.length">
-        <button @click="selected = open.map((card) => card.id)">{{ t("personarium_select_all") }}</button>
-        <button v-if="selected.length" @click="dismiss(selected)">{{ t("personarium_dismiss_selected") }} ({{ formatNumber(selected.length) }})</button>
+        <button @click="selected = open.map((card) => card.id)">{{ t("vigilantia.personarium_select_all") }}</button>
+        <button v-if="selected.length" @click="dismiss(selected)">{{ t("vigilantia.personarium_dismiss_selected") }} ({{ formatNumber(selected.length) }})</button>
         <button v-if="!confirmAll" class="danger" @click="confirmAll = true">{{ t("delete_all") }}</button>
         <template v-else>
-          <button class="danger" @click="dismiss(open.map((card) => card.id))">{{ t("delete_all_confirm") }} ({{ formatNumber(open.length) }})</button>
-          <button @click="confirmAll = false">{{ t("delete_all_cancel") }}</button>
+          <button class="danger" @click="dismiss(open.map((card) => card.id))">{{ t("vigilantia.delete_all_confirm") }} ({{ formatNumber(open.length) }})</button>
+          <button @click="confirmAll = false">{{ t("vigilantia.delete_all_cancel") }}</button>
         </template>
       </template>
     </div>
-    <p v-if="!open.length" class="hint">{{ t("personarium_untagged_empty") }}</p>
-    <template v-for="block in [{ cards: unsure, title: 'personarium_untagged_unsure_title', help: 'personarium_untagged_unsure_help' }, { cards: unknown, title: 'personarium_untagged_unknown_title', help: 'personarium_untagged_unknown_help' }]" :key="block.title">
+    <p v-if="!open.length" class="hint">{{ t("vigilantia.personarium_untagged_empty") }}</p>
+    <template v-for="block in [{ cards: unsure, title: 'vigilantia.personarium_untagged_unsure_title', help: 'vigilantia.personarium_untagged_unsure_help' }, { cards: unknown, title: 'vigilantia.personarium_untagged_unknown_title', help: 'vigilantia.personarium_untagged_unknown_help' }]" :key="block.title">
       <template v-if="block.cards.length">
         <h4 :title="t(block.help)">{{ t(block.title) }} ({{ formatNumber(block.cards.length) }})</h4>
         <div class="cards">
@@ -208,19 +208,19 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
             <span class="meta">{{ card.source_name }}<template v-if="card.member_ids.length > 1"> · ×{{ formatNumber(card.member_ids.length) }}</template></span>
             <template v-if="assigning.card === card.id">
               <select :value="assigning.choice" @change="assigning.choice = value($event)">
-                <option value="" disabled>{{ t("personarium_tag_placeholder") }}</option>
+                <option value="" disabled>{{ t("vigilantia.personarium_tag_placeholder") }}</option>
                 <option v-for="person in persons" :key="person.id" :value="String(person.id)">{{ person.name }}</option>
-                <option value="new">{{ t("personarium_tag_new_person") }}</option>
+                <option value="new">{{ t("vigilantia.personarium_tag_new_person") }}</option>
               </select>
-              <input v-if="assigning.choice === 'new'" :placeholder="t('personarium_tag_new_name_placeholder')" :value="assigning.name" @input="assigning.name = value($event)" />
+              <input v-if="assigning.choice === 'new'" :placeholder="t('vigilantia.personarium_tag_new_name_placeholder')" :value="assigning.name" @input="assigning.name = value($event)" />
               <span class="actions">
-                <button :disabled="busy === card.id" @click="saveAssign"><Hourglass v-if="busy === card.id" :size="16" /><template v-else>{{ t("personarium_tag_save") }}</template></button>
-                <button :disabled="busy === card.id" @click="assigning.card = 0">{{ t("personarium_tag_cancel") }}</button>
+                <button :disabled="busy === card.id" @click="saveAssign"><Hourglass v-if="busy === card.id" :size="16" /><template v-else>{{ t("vigilantia.personarium_tag_save") }}</template></button>
+                <button :disabled="busy === card.id" @click="assigning.card = 0">{{ t("vigilantia.personarium_tag_cancel") }}</button>
               </span>
             </template>
             <span v-else class="actions">
-              <button :disabled="busy !== 0" :title="t('personarium_tag_button')" @click="startAssign(card)"><UserPlus :size="16" /></button>
-              <button class="danger" :title="t('personarium_untagged_dismiss')" @click="dismiss([card.id])"><X :size="16" /></button>
+              <button :disabled="busy !== 0" :title="t('vigilantia.personarium_tag_button')" @click="startAssign(card)"><UserPlus :size="16" /></button>
+              <button class="danger" :title="t('vigilantia.personarium_untagged_dismiss')" @click="dismiss([card.id])"><X :size="16" /></button>
             </span>
           </article>
         </div>

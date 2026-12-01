@@ -5,12 +5,10 @@ import { Lightbulb } from "lucide-vue-next";
 import { type Component, computed, provide, shallowRef } from "vue";
 import { t } from "../../i18n";
 import ModalDialog from "../ModalDialog.vue";
-import CasusHelp from "./CasusHelp.vue";
 import DebateHelp from "./DebateHelp.vue";
 import LifecycleHelp from "./LifecycleHelp.vue";
 import ThinkingHelp from "./ThinkingHelp.vue";
 import ChatToolbarHelp from "./ChatToolbarHelp.vue";
-import VigilantiaHelp from "./VigilantiaHelp.vue";
 import { type Help, type HelpTopic, OPEN_HELP, helpTexts } from "./topics";
 
 const props = defineProps<{ topic: Help }>();
@@ -20,7 +18,7 @@ const current = shallowRef<Help>(props.topic);
 provide(OPEN_HELP, (help) => (current.value = help));
 
 const BODIES: Record<HelpTopic, Component> = {
-  chat: ChatToolbarHelp, debate: DebateHelp, thinking: ThinkingHelp, lifecycle: LifecycleHelp, vigilantia: VigilantiaHelp, casus: CasusHelp,
+  chat: ChatToolbarHelp, debate: DebateHelp, thinking: ThinkingHelp, lifecycle: LifecycleHelp,
 };
 const body = computed(() => (typeof current.value === "string" ? BODIES[current.value] : current.value.body));
 </script>

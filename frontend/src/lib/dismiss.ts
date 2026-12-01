@@ -1,5 +1,5 @@
-// A small window that opens beside its button (the dictation's settings, the newest camera events) closes like a
-// dialog (ModalDialog): a click or tap beside it, or Escape. The button lies inside ``box``, so it still toggles.
+// A small window that opens beside its button (the dictation's settings, the newest entries of a plugin's card) closes
+// like a dialog (ModalDialog): a click or tap beside it, or Escape. The button lies inside ``box``, so it still toggles.
 import { type Ref, onBeforeUnmount, watch } from "vue";
 
 export function closeWhenBeside(open: Ref<boolean>, box: Ref<HTMLElement | null>): void {

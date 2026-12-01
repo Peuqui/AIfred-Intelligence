@@ -5,11 +5,11 @@
 // a running watch at once (POST vigilantia/zone-mask; the threshold is a camera setting, PATCH vigilantia/cameras/{id}).
 import { Lightbulb, MapIcon, TriangleAlert } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
-import { ApiError, api, apiUrl } from "../api/client";
-import type { CameraRow, ZoneMask } from "../api/types";
-import { formatNumber, t } from "../i18n";
-import { BLACKOUT, type Cell, IGNORE, type Mask, NOTHING, ONLY_HERE, emptyMask, fromCells, isEmpty, motionShare, paint, rowsFor, toCells } from "../lib/zoneMask";
-import ModalDialog from "./ModalDialog.vue";
+import { ApiError, api, apiUrl } from "@core/api/client";
+import type { CameraRow, ZoneMask } from "./types";
+import { formatNumber, t } from "@core/i18n";
+import { BLACKOUT, type Cell, IGNORE, type Mask, NOTHING, ONLY_HERE, emptyMask, fromCells, isEmpty, motionShare, paint, rowsFor, toCells } from "./zoneMask";
+import ModalDialog from "@core/components/ModalDialog.vue";
 
 const props = defineProps<{ camera: CameraRow }>();
 const emit = defineEmits<{ close: []; changed: [camera: CameraRow] }>();
@@ -22,9 +22,9 @@ const STREAM_FPS = 4;
 const MEASURE_MS = 300;
 const STATUS_MS = 3500;
 const KINDS = [
-  { value: IGNORE, label: "zone_editor_mode_motion", help: "zone_editor_help_red", color: "--aifred-zone-ignore" },
-  { value: BLACKOUT, label: "zone_editor_mode_blackout", help: "zone_editor_help_black", color: "--aifred-zone-blackout" },
-  { value: ONLY_HERE, label: "zone_editor_mode_roi", help: "zone_editor_help_green", color: "--aifred-zone-only-here" },
+  { value: IGNORE, label: "vigilantia.zone_editor_mode_motion", help: "vigilantia.zone_editor_help_red", color: "--aifred-zone-ignore" },
+  { value: BLACKOUT, label: "vigilantia.zone_editor_mode_blackout", help: "vigilantia.zone_editor_help_black", color: "--aifred-zone-blackout" },
+  { value: ONLY_HERE, label: "vigilantia.zone_editor_mode_roi", help: "vigilantia.zone_editor_help_green", color: "--aifred-zone-only-here" },
 ] as const;
 
 const canvas = ref<HTMLCanvasElement | null>(null);
@@ -42,7 +42,7 @@ const measured = ref<number | null>(null);
 const dirty = ref(false);
 const closing = ref(false);
 const help = ref(false);
-const status = ref({ text: t("zone_editor_loading"), failed: false });
+const status = ref({ text: t("vigilantia.zone_editor_loading"), failed: false });
 let painting: Cell | null = null;
 let statusTimer: number | undefined;
 let measureTimer: number | undefined;
@@ -57,7 +57,7 @@ const sliderGrid = computed(() => Math.min(GRID.max, Math.max(GRID.min, Math.rou
 function say(text: string, failed = false, flash = false): void {
   window.clearTimeout(statusTimer);
   status.value = { text, failed };
-  if (flash) statusTimer = window.setTimeout(() => (status.value = { text: t("zone_editor_live"), failed: false }), STATUS_MS);
+  if (flash) statusTimer = window.setTimeout(() => (status.value = { text: t("vigilantia.zone_editor_live"), failed: false }), STATUS_MS);
 }
 const reason = (error: unknown): string => (error instanceof ApiError ? error.detail : String(error));
 
@@ -93,19 +93,19 @@ function sizeCanvas(): void {
 
 // The picture's shape comes from one still image; the stream follows it. Without a picture the grid still paints.
 function loadPicture(): void {
-  say(t("zone_editor_loading"));
+  say(t("vigilantia.zone_editor_loading"));
   version.value = Date.now();
   const probe = new Image();
   probe.onload = () => {
     aspect.value = probe.naturalHeight / probe.naturalWidth;
     pictureOk.value = true;
     sizeCanvas();
-    say(t("zone_editor_live"));
+    say(t("vigilantia.zone_editor_live"));
   };
   probe.onerror = () => {
     pictureOk.value = false;
     sizeCanvas();
-    say(t("zone_editor_offline"), true);
+    say(t("vigilantia.zone_editor_offline"), true);
   };
   probe.src = apiUrl(`vigilantia/snapshot/${props.camera.id}?v=${version.value}`);
 }
@@ -138,17 +138,17 @@ function regrid(cols: number): void {
   mask.value = emptyMask(cols, rowsFor(cols, aspect.value));
   dirty.value = true;
   draw();
-  say(t("zone_editor_grid_changed"));
+  say(t("vigilantia.zone_editor_grid_changed"));
 }
 function clear(): void {
   mask.value = emptyMask(mask.value.cols, mask.value.rows);
   dirty.value = true;
   draw();
-  say(t("zone_editor_cleared"));
+  say(t("vigilantia.zone_editor_cleared"));
 }
 
 async function save(): Promise<void> {
-  say(t("zone_editor_saving"));
+  say(t("vigilantia.zone_editor_saving"));
   const { cols, rows } = mask.value;
   try {
     await api("vigilantia/zone-mask", {
@@ -156,11 +156,11 @@ async function save(): Promise<void> {
       body: JSON.stringify({ source_id: props.camera.id, cols, rows, cells: toCells(mask.value), enabled: active.value }),
     });
   } catch (error) {
-    say(t("zone_editor_save_failed") + reason(error), true);
+    say(t("vigilantia.zone_editor_save_failed") + reason(error), true);
     return;
   }
   dirty.value = false;
-  say(t(isEmpty(mask.value) ? "zone_editor_removed" : active.value ? "zone_editor_saved" : "zone_editor_saved_off"), false, true);
+  say(t(isEmpty(mask.value) ? "vigilantia.zone_editor_removed" : active.value ? "vigilantia.zone_editor_saved" : "vigilantia.zone_editor_saved_off"), false, true);
 }
 
 async function keepThreshold(): Promise<void> {
@@ -170,9 +170,9 @@ async function keepThreshold(): Promise<void> {
       body: JSON.stringify({ motion_min_area_ratio: threshold.value / 100 }),
     });
     emit("changed", changed);
-    say(t("zone_editor_motion_saved"), false, true);
+    say(t("vigilantia.zone_editor_motion_saved"), false, true);
   } catch (error) {
-    say(t("zone_editor_motion_save_failed") + reason(error), true);
+    say(t("vigilantia.zone_editor_motion_save_failed") + reason(error), true);
   }
 }
 
@@ -229,57 +229,57 @@ function switchMask(event: Event): void {
 <template>
   <ModalDialog @close="requestClose">
     <header class="head">
-      <strong><MapIcon :size="16" /> {{ t("zone_editor_title") }}</strong>
+      <strong><MapIcon :size="16" /> {{ t("vigilantia.zone_editor_title") }}</strong>
       <span class="camera">{{ camera.label }}</span>
-      <button class="icon help" :title="t('zone_editor_help_title')" :class="{ on: help }" @click="help = !help"><Lightbulb :size="14" /></button>
+      <button class="icon help" :title="t('vigilantia.zone_editor_help_title')" :class="{ on: help }" @click="help = !help"><Lightbulb :size="14" /></button>
       <button class="icon" :title="t('dialog_close')" @click="requestClose">×</button>
     </header>
 
     <section v-if="help" class="help">
-      <p>{{ t("zone_editor_help_intro") }}</p>
+      <p>{{ t("vigilantia.zone_editor_help_intro") }}</p>
       <p v-for="entry in KINDS" :key="entry.value" class="kind-help">
         <span class="swatch" :style="{ background: `var(${entry.color})` }" /><b>{{ t(entry.label) }}</b> — {{ t(entry.help) }}
       </p>
-      <p><b>{{ t("zone_editor_show_motion") }}</b> — {{ t("zone_editor_help_blue") }}</p>
-      <p><b>{{ t("zone_editor_help_threshold_label") }}</b> — {{ t("zone_editor_help_threshold") }}</p>
-      <p><b>{{ t("zone_editor_help_ego_label") }}</b> — {{ t("zone_editor_help_ego") }}</p>
-      <p>{{ t("zone_editor_help_controls") }}</p>
+      <p><b>{{ t("vigilantia.zone_editor_show_motion") }}</b> — {{ t("vigilantia.zone_editor_help_blue") }}</p>
+      <p><b>{{ t("vigilantia.zone_editor_help_threshold_label") }}</b> — {{ t("vigilantia.zone_editor_help_threshold") }}</p>
+      <p><b>{{ t("vigilantia.zone_editor_help_ego_label") }}</b> — {{ t("vigilantia.zone_editor_help_ego") }}</p>
+      <p>{{ t("vigilantia.zone_editor_help_controls") }}</p>
     </section>
 
-    <p v-if="camera.detects_itself" class="warning"><TriangleAlert :size="16" /> {{ t("zone_editor_ai_cam_hint") }}</p>
+    <p v-if="camera.detects_itself" class="warning"><TriangleAlert :size="16" /> {{ t("vigilantia.zone_editor_ai_cam_hint") }}</p>
 
     <div class="controls">
-      <span class="muted">{{ t("zone_editor_paint_with") }}</span>
+      <span class="muted">{{ t("vigilantia.zone_editor_paint_with") }}</span>
       <label v-for="entry in KINDS" :key="entry.value" class="kind">
         <input v-model="kind" type="radio" name="zone-kind" :value="entry.value" />
         <span class="swatch" :style="{ background: `var(${entry.color})` }" />{{ t(entry.label) }}
       </label>
-      <label><input type="checkbox" :checked="active" @change="switchMask" /> {{ t("zone_editor_active") }}</label>
+      <label><input type="checkbox" :checked="active" @change="switchMask" /> {{ t("vigilantia.zone_editor_active") }}</label>
     </div>
     <div class="controls">
-      <label>{{ t("zone_editor_brush") }} <input v-model.number="brush" type="range" :min="BRUSH.min" :max="BRUSH.max" /> {{ brush }}</label>
+      <label>{{ t("vigilantia.zone_editor_brush") }} <input v-model.number="brush" type="range" :min="BRUSH.min" :max="BRUSH.max" /> {{ brush }}</label>
       <label>
-        {{ t("zone_editor_grid") }}
+        {{ t("vigilantia.zone_editor_grid") }}
         <input type="range" :min="GRID.min" :max="GRID.max" :step="GRID.step" :value="sliderGrid" @change="regrid(Number(value($event)))" />
         {{ mask.cols }}×{{ mask.rows }}
       </label>
-      <button @click="loadPicture">{{ t("zone_editor_reload") }}</button>
-      <button @click="clear">{{ t("zone_editor_clear") }}</button>
-      <button class="primary" @click="save">{{ t("zone_editor_save") }}</button>
+      <button @click="loadPicture">{{ t("vigilantia.zone_editor_reload") }}</button>
+      <button @click="clear">{{ t("vigilantia.zone_editor_clear") }}</button>
+      <button class="primary" @click="save">{{ t("vigilantia.zone_editor_save") }}</button>
     </div>
     <div class="controls">
-      <label><input v-model="showMotion" type="checkbox" /> {{ t("zone_editor_show_motion") }}</label>
+      <label><input v-model="showMotion" type="checkbox" /> {{ t("vigilantia.zone_editor_show_motion") }}</label>
       <label class="threshold">
-        {{ t("zone_editor_motion_threshold") }}
+        {{ t("vigilantia.zone_editor_motion_threshold") }}
         <input v-model.number="threshold" type="range" :min="THRESHOLD.min" :max="THRESHOLD.max" :step="THRESHOLD.step" @change="keepThreshold" />
         <span class="number">{{ percent(threshold) }}</span>
       </label>
       <span class="muted">
-        {{ t("zone_editor_motion_current") }}
+        {{ t("vigilantia.zone_editor_motion_current") }}
         <b class="number" :class="measured === null ? '' : measured >= threshold ? 'over' : 'under'">{{ measured === null ? "–" : percent(measured) }}</b>
       </span>
     </div>
-    <p class="muted">{{ t("zone_editor_paint_hint") }}</p>
+    <p class="muted">{{ t("vigilantia.zone_editor_paint_hint") }}</p>
 
     <div class="stage" :style="{ width: stageWidth }">
       <img v-if="pictureOk" ref="stream" :src="streamUrl" alt="" />
@@ -288,9 +288,9 @@ function switchMask(event: Event): void {
     <p class="status" :class="{ failed: status.failed }">{{ status.text }}</p>
 
     <div v-if="closing" class="unsaved">
-      <span>{{ t("zone_editor_unsaved") }}</span>
-      <button class="danger" @click="emit('close')">{{ t("zone_editor_discard") }}</button>
-      <button @click="closing = false">{{ t("zone_editor_keep_editing") }}</button>
+      <span>{{ t("vigilantia.zone_editor_unsaved") }}</span>
+      <button class="danger" @click="emit('close')">{{ t("vigilantia.zone_editor_discard") }}</button>
+      <button @click="closing = false">{{ t("vigilantia.zone_editor_keep_editing") }}</button>
     </div>
   </ModalDialog>
 </template>

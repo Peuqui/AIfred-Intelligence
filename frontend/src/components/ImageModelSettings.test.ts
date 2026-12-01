@@ -25,11 +25,11 @@ const base = (changes: Partial<ImageModelState>): ImageModelState => ({
 beforeEach(() => api.mockClear());
 
 test("the plugins that hold the space are named as text", async () => {
-  state = base({ held: true, needed_by: ["Vigilantia"] });
+  state = base({ held: true, needed_by: ["Demo"] });
   const wrapper = mount(Page);
   await flushPromises();
   expect(wrapper.find(".model").text()).toBe("Vision-LLM-27B");
-  expect(wrapper.text()).toContain("image_model_held_by:Vigilantia");
+  expect(wrapper.text()).toContain("image_model_held_by:Demo");
   expect(wrapper.text()).not.toContain("image_model_not_held");
 });
 

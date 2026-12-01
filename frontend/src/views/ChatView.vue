@@ -7,7 +7,6 @@ import AgentChoicesModal from "../components/AgentChoicesModal.vue";
 import AgentPills from "../components/AgentPills.vue";
 import ChatMenu from "../components/ChatMenu.vue";
 import DebateControls from "../components/DebateControls.vue";
-import VisionBadge from "../components/VisionBadge.vue";
 import ChatInput from "../components/ChatInput.vue";
 import DebugConsole from "../components/DebugConsole.vue";
 import ResizeGrip from "../components/ResizeGrip.vue";
@@ -340,7 +339,7 @@ onMounted(() => void start());
         @heard="chat.dictated"
       />
       <!-- Who answers: the agents in a row of their own (room for more), below it the mode with its seats, memory, the
-           quick choices and the help on the left, Vigilantia on the right (Peuqui 09.11.2026). -->
+           quick choices and the help on the left, the plugins' controls on the right (Peuqui 09.11.2026). -->
       <div ref="agentRow" class="who">
         <AgentPills :config="chat.config" :agents="agents" @configure="chat.configure" />
       </div>
@@ -365,7 +364,6 @@ onMounted(() => void start());
         </button>
         <button class="agent-choices" :title="t('agent_choices_title')" @click="choicesOpen = true"><SlidersHorizontal :size="16" /></button>
         <HelpButton topic="chat" />
-        <VisionBadge class="watch" />
         <PluginSlot name="chat-toolbar" class="plugin-tool" />
       </div>
       <div class="divider" role="separator" />
@@ -407,7 +405,6 @@ onMounted(() => void start());
 /* The container of the agent pills' query: on a narrow row they show their emoji only. */
 .who { min-width: 0; container-type: inline-size; }
 .how { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.how .watch { margin-left: auto; }
 /* The plugins' controls stand at the right end of the row (PluginSlot: no element of its own, the class is on each). */
 .how :deep(.plugin-tool) { margin-left: auto; }
 h2 { margin: 0; font-size: 1.1rem; }

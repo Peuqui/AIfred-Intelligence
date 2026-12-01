@@ -1,5 +1,5 @@
-// A picture of a bubble that is gone from the server (its event deleted) says so instead of showing the
-// broken-image icon; a picture from elsewhere is left alone.
+// A picture of a bubble that is gone from the server (deleted there) says so instead of showing the broken-image icon; a
+// picture from elsewhere is left alone.
 
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
@@ -21,7 +21,7 @@ function bubble(content: string): ReturnType<typeof mount> {
 
 describe("MessageBubble pictures", () => {
   it("replaces an uploaded picture that does not load with a note", async () => {
-    const wrapper = bubble("Person erkannt\n\n![Person](/_upload/vigilantia/motion/cam/2026-11-15/a.jpg)");
+    const wrapper = bubble("Person erkannt\n\n![Person](/_upload/images/session/2026-11-15/a.jpg)");
     await wrapper.find("img").trigger("error");
     expect(wrapper.find("img").exists()).toBe(false);
     expect(wrapper.find(".gone").exists()).toBe(true);

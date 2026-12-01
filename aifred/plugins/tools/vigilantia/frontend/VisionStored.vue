@@ -4,9 +4,9 @@
 // plugin's switch does not lock (api/vision.py: /vigilantia/stored and the deletions).
 import { Trash2, TriangleAlert } from "lucide-vue-next";
 import { onMounted, ref } from "vue";
-import { ApiError, api } from "../api/client";
-import type { StoredVisionData } from "../api/types";
-import { formatNumber, t, tCount } from "../i18n";
+import { ApiError, api } from "@core/api/client";
+import type { StoredVisionData } from "./types";
+import { formatNumber, t, tCount } from "@core/i18n";
 
 const stored = ref<StoredVisionData | null>(null);
 const notice = ref("");
@@ -35,34 +35,34 @@ onMounted(load);
 
 <template>
   <section v-if="stored" class="stored">
-    <strong>{{ t("vision_stored_title") }}</strong>
-    <p class="hint">{{ t("vision_stored_hint") }}</p>
+    <strong>{{ t("vigilantia.vision_stored_title") }}</strong>
+    <p class="hint">{{ t("vigilantia.vision_stored_hint") }}</p>
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
     <div class="line">
-      <span class="what">{{ tCount("vision_stored_events", stored.events, { count: formatNumber(stored.events) }) }}</span>
+      <span class="what">{{ tCount("vigilantia.vision_stored_events", stored.events, { count: formatNumber(stored.events) }) }}</span>
       <template v-if="stored.events">
         <button v-if="confirming !== 'events'" class="danger" @click="confirming = 'events'"><Trash2 :size="16" /> {{ t("delete_all") }}</button>
         <template v-else>
-          <button class="danger" @click="removeEvents">{{ t("delete_all_confirm") }}</button>
-          <button @click="confirming = null">{{ t("delete_all_cancel") }}</button>
+          <button class="danger" @click="removeEvents">{{ t("vigilantia.delete_all_confirm") }}</button>
+          <button @click="confirming = null">{{ t("vigilantia.delete_all_cancel") }}</button>
         </template>
       </template>
     </div>
     <div v-if="stored.persons.length" class="line">
-      <span class="what">{{ tCount("vision_stored_persons", stored.persons.length, { count: formatNumber(stored.persons.length) }) }}</span>
+      <span class="what">{{ tCount("vigilantia.vision_stored_persons", stored.persons.length, { count: formatNumber(stored.persons.length) }) }}</span>
       <button v-if="confirming !== 'persons'" class="danger" @click="confirming = 'persons'"><Trash2 :size="16" /> {{ t("delete_all") }}</button>
       <template v-else>
-        <button class="danger" @click="removePersons">{{ t("delete_all_confirm") }}</button>
-        <button @click="confirming = null">{{ t("delete_all_cancel") }}</button>
+        <button class="danger" @click="removePersons">{{ t("vigilantia.delete_all_confirm") }}</button>
+        <button @click="confirming = null">{{ t("vigilantia.delete_all_cancel") }}</button>
       </template>
     </div>
     <div v-for="person in stored.persons" :key="person.id" class="line">
       <span class="what">{{ person.label }}</span>
-      <button v-if="confirming !== Number(person.id)" class="danger" :title="t('personarium_delete')" @click="confirming = Number(person.id)"><Trash2 :size="16" /></button>
+      <button v-if="confirming !== Number(person.id)" class="danger" :title="t('vigilantia.personarium_delete')" @click="confirming = Number(person.id)"><Trash2 :size="16" /></button>
       <template v-else>
-        <span class="confirm">{{ t("personarium_delete_confirm", { name: person.label }) }}</span>
-        <button class="danger" @click="removePerson(person.id)">{{ t("personarium_delete") }}</button>
-        <button @click="confirming = null">{{ t("delete_all_cancel") }}</button>
+        <span class="confirm">{{ t("vigilantia.personarium_delete_confirm", { name: person.label }) }}</span>
+        <button class="danger" @click="removePerson(person.id)">{{ t("vigilantia.personarium_delete") }}</button>
+        <button @click="confirming = null">{{ t("vigilantia.delete_all_cancel") }}</button>
       </template>
     </div>
   </section>

@@ -7,10 +7,10 @@
 import { Bell, MapIcon, Plug, Power, TriangleAlert } from "lucide-vue-next";
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
-import { ApiError, api } from "../api/client";
-import type { AlertRules, CameraRow, LiveView, RtspCameras, VigilantiaRow } from "../api/types";
-import { t } from "../i18n";
-import { usePlugins } from "../stores/plugins";
+import { ApiError, api } from "@core/api/client";
+import type { AlertRules, CameraRow, LiveView, RtspCameras, VigilantiaRow } from "./types";
+import { t } from "@core/i18n";
+import { usePlugins } from "@core/stores/plugins";
 import RtspForm from "./RtspForm.vue";
 import VigilantiaEye from "./VigilantiaEye.vue";
 import ZoneEditor from "./ZoneEditor.vue";
@@ -104,41 +104,41 @@ const checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
         <VigilantiaEye
           :armed="settings.armed"
           :disabled="busy || (!settings.plugin_enabled && !settings.armed)"
-          :title="settings.plugin_enabled ? t(settings.armed ? 'vigilantia_disarm_tooltip' : 'vigilantia_arm_tooltip') : t('vigilantia_plugin_disabled_tooltip')"
+          :title="settings.plugin_enabled ? t(settings.armed ? 'vigilantia.vigilantia_disarm_tooltip' : 'vigilantia.vigilantia_arm_tooltip') : t('vigilantia.vigilantia_plugin_disabled_tooltip')"
           @toggle="arm(!settings.armed)"
         />
       </div>
       <div class="line">
-        <span class="name">{{ t("vision_settings_model_label") }}</span>
+        <span class="name">{{ t("vigilantia.vision_settings_model_label") }}</span>
         <span class="model">{{ settings.model || "–" }}</span>
-        <button v-if="loaded !== null" :disabled="busy || !settings.model" :class="{ on: loaded }" :title="t(loaded ? 'vision_model_unload' : 'vision_model_load')" @click="power"><Power :size="14" /></button>
+        <button v-if="loaded !== null" :disabled="busy || !settings.model" :class="{ on: loaded }" :title="t(loaded ? 'vigilantia.vision_model_unload' : 'vigilantia.vision_model_load')" @click="power"><Power :size="14" /></button>
       </div>
-      <p class="hint">{{ t("vision_settings_model_help") }} <RouterLink to="/">{{ t("vision_settings_model_link") }}</RouterLink></p>
+      <p class="hint">{{ t("vigilantia.vision_settings_model_help") }} <RouterLink to="/">{{ t("vigilantia.vision_settings_model_link") }}</RouterLink></p>
     </article>
 
     <article>
-      <label class="line" :title="t('vision_settings_face_recognition_help')">
-        <span class="name">{{ t("vision_settings_face_recognition_label") }}</span>
+      <label class="line" :title="t('vigilantia.vision_settings_face_recognition_help')">
+        <span class="name">{{ t("vigilantia.vision_settings_face_recognition_label") }}</span>
         <input type="checkbox" :checked="settings.face_enabled" @change="change({ face_enabled: checked($event) })" />
       </label>
-      <label class="line" :title="t('vision_settings_face_continuous_help')">
-        <span class="name">{{ t("vision_settings_face_continuous_label") }}</span>
+      <label class="line" :title="t('vigilantia.vision_settings_face_continuous_help')">
+        <span class="name">{{ t("vigilantia.vision_settings_face_continuous_label") }}</span>
         <input type="checkbox" :checked="settings.face_continuous" :disabled="!settings.face_enabled" @change="change({ face_continuous: checked($event) })" />
       </label>
-      <label class="line" :title="t('vigilantia_help_person_body')">
-        <span class="name">{{ t("vigilantia_help_person_label") }}</span>
+      <label class="line" :title="t('vigilantia.vigilantia_help_person_body')">
+        <span class="name">{{ t("vigilantia.vigilantia_help_person_label") }}</span>
         <input type="checkbox" :checked="settings.person_detect" @change="change({ person_detect: checked($event) })" />
       </label>
     </article>
 
     <article v-if="rules" class="rules">
-      <strong :title="t('alert_rules_help')"><Bell :size="16" /> {{ t("alert_rules_title") }}</strong>
+      <strong :title="t('vigilantia.alert_rules_help')"><Bell :size="16" /> {{ t("vigilantia.alert_rules_title") }}</strong>
       <div class="table-scroll">
       <table>
         <thead>
           <tr>
             <th></th>
-            <th>{{ t("alert_rules_col_vlm") }}</th>
+            <th>{{ t("vigilantia.alert_rules_col_vlm") }}</th>
             <th v-for="channel in rules.channels" :key="channel.id">{{ channel.label }}</th>
             <th v-for="sink in offSinks" :key="sink" class="off">{{ t("channel_off_marker", { channel: sink }) }}</th>
           </tr>
@@ -160,44 +160,44 @@ const checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
     </article>
 
     <div class="sources-head">
-      <h3>{{ t("vision_settings_sources_label") }}</h3>
-      <button v-if="rtsp && connecting !== '+'" @click="connecting = '+'">＋ {{ t("vision_rtsp_add") }}</button>
+      <h3>{{ t("vigilantia.vision_settings_sources_label") }}</h3>
+      <button v-if="rtsp && connecting !== '+'" @click="connecting = '+'">＋ {{ t("vigilantia.vision_rtsp_add") }}</button>
     </div>
-    <p class="hint">{{ t("vision_settings_sources_help") }}</p>
+    <p class="hint">{{ t("vigilantia.vision_settings_sources_help") }}</p>
     <RtspForm v-if="rtsp && connecting === '+'" :camera="null" :profiles="rtsp.profiles" @saved="connected" @cancel="connecting = ''" />
-    <p v-if="!cameras.length" class="hint">{{ t("vision_settings_sources_empty") }}</p>
+    <p v-if="!cameras.length" class="hint">{{ t("vigilantia.vision_settings_sources_empty") }}</p>
     <article v-for="camera in cameras" :key="camera.id" class="camera" :class="{ away: !camera.available }">
       <header>
         <input class="alias" :value="camera.alias" :placeholder="camera.hardware_name" @change="keep(camera, { alias: value($event) })" />
         <span class="hardware">{{ camera.hardware_name }} · {{ camera.id }}</span>
-        <button v-if="rtspOf(camera)" :title="t('vision_rtsp_edit_connection')" @click="connecting = connecting === camera.id ? '' : camera.id"><Plug :size="16" /></button>
-        <button :title="t('vision_settings_zone_mask_button')" @click="zoning = camera"><MapIcon :size="16" /></button>
+        <button v-if="rtspOf(camera)" :title="t('vigilantia.vision_rtsp_edit_connection')" @click="connecting = connecting === camera.id ? '' : camera.id"><Plug :size="16" /></button>
+        <button :title="t('vigilantia.vision_settings_zone_mask_button')" @click="zoning = camera"><MapIcon :size="16" /></button>
       </header>
       <RtspForm v-if="rtsp && connecting === camera.id" :camera="rtspOf(camera)" :profiles="rtsp.profiles" @saved="connected" @cancel="connecting = ''" />
-      <label class="line" :title="t('vision_settings_source_background_help')">
-        <span class="name">{{ t("vision_preview_auto_start_label") }}</span>
+      <label class="line" :title="t('vigilantia.vision_settings_source_background_help')">
+        <span class="name">{{ t("vigilantia.vision_preview_auto_start_label") }}</span>
         <input type="checkbox" :checked="camera.auto_start" @change="keep(camera, { auto_start: checked($event) })" />
       </label>
       <div class="line">
-        <label class="name"><input type="checkbox" :checked="camera.alerts_enabled" @change="keep(camera, { alerts_enabled: checked($event) })" /> {{ t("vision_settings_source_alerts_label") }}</label>
+        <label class="name"><input type="checkbox" :checked="camera.alerts_enabled" @change="keep(camera, { alerts_enabled: checked($event) })" /> {{ t("vigilantia.vision_settings_source_alerts_label") }}</label>
         <label v-for="kind in settings.alert_types" :key="kind.id" class="kind">
           <input type="checkbox" :checked="camera.alert_types.includes(kind.id)" :disabled="!camera.alerts_enabled" @change="alertType(camera, kind.id)" /> {{ kind.label }}
         </label>
       </div>
       <div class="line">
-        <label class="name"><input type="checkbox" :checked="camera.quiet_enabled" @change="keep(camera, { quiet_enabled: checked($event) })" /> {{ t("vision_settings_quiet_label") }}</label>
+        <label class="name"><input type="checkbox" :checked="camera.quiet_enabled" @change="keep(camera, { quiet_enabled: checked($event) })" /> {{ t("vigilantia.vision_settings_quiet_label") }}</label>
         <input type="time" :value="camera.quiet_start" :disabled="!camera.quiet_enabled" @change="keep(camera, { quiet_start: value($event) })" />
         –
         <input type="time" :value="camera.quiet_end" :disabled="!camera.quiet_enabled" @change="keep(camera, { quiet_end: value($event) })" />
       </div>
       <div class="line">
-        <label class="name"><input type="checkbox" :checked="camera.schedule_enabled" @change="keep(camera, { schedule_enabled: checked($event) })" /> {{ t("vision_settings_schedule_label") }}</label>
+        <label class="name"><input type="checkbox" :checked="camera.schedule_enabled" @change="keep(camera, { schedule_enabled: checked($event) })" /> {{ t("vigilantia.vision_settings_schedule_label") }}</label>
         <input type="time" :value="camera.schedule_start" :disabled="!camera.schedule_enabled" @change="keep(camera, { schedule_start: value($event) })" />
         –
         <input type="time" :value="camera.schedule_end" :disabled="!camera.schedule_enabled" @change="keep(camera, { schedule_end: value($event) })" />
       </div>
       <div class="line">
-        <span class="name">{{ t("vision_settings_event_interval_label") }}</span>
+        <span class="name">{{ t("vigilantia.vision_settings_event_interval_label") }}</span>
         <select :value="String(camera.min_event_interval_sec)" @change="keep(camera, { min_event_interval_sec: Number(value($event)) })">
           <option v-for="choice in settings.event_intervals" :key="choice.id" :value="choice.id">{{ choice.label }}</option>
         </select>

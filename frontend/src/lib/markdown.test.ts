@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderMarkdown } from "./markdown";
+
+// The folders whose films play in place are the plugins' (filmFolders); here two of a plugin that is none.
+vi.mock("./pluginFrontends", () => ({ pluginFilmFolders: ["/_upload/demo/films", "/_upload/demo/clips"] }));
 
 describe("renderMarkdown", () => {
   it("removes what could run script, from a model's answer", () => {
@@ -56,8 +59,8 @@ describe("renderMarkdown", () => {
   });
 });
 
-describe("films of the camera", () => {
-  const film = "/_upload/vigilantia/films/cam_rtsp_reolink/2026-11-09/c-1_wide.mp4";
+describe("films of a plugin's folders", () => {
+  const film = "/_upload/demo/films/source/2026-11-09/c-1_wide.mp4";
 
   it("plays a film named as a link, with the link's words above", () => {
     const html = renderMarkdown(`Hier: [Weitwinkel](${film})`);
@@ -74,9 +77,9 @@ describe("films of the camera", () => {
     expect(html).toContain("zeigt eine Person.");
   });
 
-  it("plays a recording as well, and leaves other mp4 links alone", () => {
-    expect(renderMarkdown("[x](/_upload/vigilantia/recordings/cam/2026-11-12/a_6s.mp4)")).toContain("<video");
-    const other = renderMarkdown("[x](https://example.org/film.mp4) [y](/_upload/images/abc/film.mp4)");
+  it("plays one of every folder named, and leaves other mp4 links alone", () => {
+    expect(renderMarkdown("[x](/_upload/demo/clips/source/2026-11-12/a_6s.mp4)")).toContain("<video");
+    const other = renderMarkdown("[x](https://example.org/film.mp4) [y](/_upload/images/abc/film.mp4) [z](/_upload/demo/filmsx/a.mp4)");
     expect(other).not.toContain("<video");
     expect(other).toContain("<a ");
   });

@@ -10,12 +10,13 @@
 import { Check, Film, Hourglass, RefreshCw, Sparkles, Trash2, User, X } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { ApiError, PROGRESS_POLL_MS, api, apiUrl } from "../api/client";
-import type { CasusChoices, CasusEvent, CasusFilm, CasusPage, CasusRuns, FilmClipInfo } from "../api/types";
-import { formatNumber, t, tCount } from "../i18n";
-import { viewFile } from "../lib/fileViewer";
-import ImageLightbox from "./ImageLightbox.vue";
-import HelpButton from "./help/HelpButton.vue";
+import { ApiError, PROGRESS_POLL_MS, api, apiUrl } from "@core/api/client";
+import type { CasusChoices, CasusEvent, CasusFilm, CasusPage, CasusRuns, FilmClipInfo } from "./types";
+import { formatNumber, t, tCount } from "@core/i18n";
+import { viewFile } from "@core/lib/fileViewer";
+import ImageLightbox from "@core/components/ImageLightbox.vue";
+import HelpButton from "@core/components/help/HelpButton.vue";
+import { CASUS_HELP } from "./helps";
 
 const choices = ref<CasusChoices | null>(null);
 // A person's or a camera's events open from elsewhere: #/vigilantia/events?face=<id> or ?source=<id>.
@@ -67,7 +68,7 @@ const pageLabel = computed(() => {
   if (!list.value?.total) return "0";
   const first = list.value.offset + 1;
   const last = Math.min(list.value.offset + list.value.page_size, list.value.total);
-  return t("casus_page_label", { first: formatNumber(first), last: formatNumber(last), total: formatNumber(list.value.total) });
+  return t("vigilantia.casus_page_label", { first: formatNumber(first), last: formatNumber(last), total: formatNumber(list.value.total) });
 });
 
 const frame = (id: number, zoom: boolean, width = 0): string =>
@@ -161,7 +162,7 @@ async function removeAll(): Promise<void> {
     offset.value = 0;
     await load();
   }
-  if (done) notice.value = tCount("casus_deleted", done.deleted);
+  if (done) notice.value = tCount("vigilantia.casus_deleted", done.deleted);
 }
 
 // A new event: the list loads again, unless the user is looking at a picture or assigning a person.
@@ -229,39 +230,39 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
     <Teleport defer to="#vision-head">
     <div v-if="choices" class="filters">
       <select v-model="chosen.source">
-        <option value="">{{ t("casus_source_all") }}</option>
+        <option value="">{{ t("vigilantia.casus_source_all") }}</option>
         <option v-for="source in choices.sources" :key="source.id" :value="source.id">{{ source.label }}</option>
       </select>
       <select v-model="chosen.type">
         <option v-for="kind in choices.types" :key="kind.id" :value="kind.id">{{ kind.label }}</option>
       </select>
       <select v-model="chosen.face">
-        <option value="all">{{ t("casus_face_all") }}</option>
-        <option value="unknown">{{ t("casus_face_unconfirmed") }}</option>
+        <option value="all">{{ t("vigilantia.casus_face_all") }}</option>
+        <option value="unknown">{{ t("vigilantia.casus_face_unconfirmed") }}</option>
         <option v-for="face in choices.faces" :key="face.id" :value="face.id">{{ face.label }}</option>
       </select>
-      <label class="switch" :title="t('casus_help_grouped_body')"><input v-model="grouped" type="checkbox" /> {{ t("casus_cluster_mode_label") }}</label>
-      <button :title="t('casus_refresh')" @click="load"><RefreshCw :size="16" /></button>
-      <button @click="clearFilters">{{ t("casus_filter_clear") }}</button>
-      <HelpButton topic="casus" />
+      <label class="switch" :title="t('vigilantia.casus_help_grouped_body')"><input v-model="grouped" type="checkbox" /> {{ t("vigilantia.casus_cluster_mode_label") }}</label>
+      <button :title="t('vigilantia.casus_refresh')" @click="load"><RefreshCw :size="16" /></button>
+      <button @click="clearFilters">{{ t("vigilantia.casus_filter_clear") }}</button>
+      <HelpButton :topic="CASUS_HELP" />
       <span class="grow"></span>
       <template v-if="list?.total">
         <button v-if="!confirming" class="danger" @click="confirming = true"><Trash2 :size="16" /> {{ t("delete_all") }}</button>
         <template v-else>
-          <button class="danger" @click="removeAll">{{ t("delete_all_confirm") }} ({{ formatNumber(list.total) }})</button>
-          <button @click="confirming = false">{{ t("delete_all_cancel") }}</button>
+          <button class="danger" @click="removeAll">{{ t("vigilantia.delete_all_confirm") }} ({{ formatNumber(list.total) }})</button>
+          <button @click="confirming = false">{{ t("vigilantia.delete_all_cancel") }}</button>
         </template>
       </template>
     </div>
     <div v-if="runs" class="bulk">
       <button
         v-if="!runs.describe_all.running"
-        :title="`${t('casus_bulk_start_tooltip')} — ${t('casus_help_bulk_body')}`"
+        :title="`${t('vigilantia.casus_bulk_start_tooltip')} — ${t('vigilantia.casus_help_bulk_body')}`"
         @click="startRun('vigilantia/casus/describe-all')"
-      ><Sparkles :size="16" /> {{ t("casus_bulk_start") }}</button>
+      ><Sparkles :size="16" /> {{ t("vigilantia.casus_bulk_start") }}</button>
       <template v-else>
         <progress :max="runs.describe_all.clusters || 1" :value="runs.describe_all.processed"></progress>
-        <button :disabled="runs.describe_all.cancelling" @click="startRun('vigilantia/casus/describe-all', 'DELETE')">{{ t("casus_bulk_cancel") }}</button>
+        <button :disabled="runs.describe_all.cancelling" @click="startRun('vigilantia/casus/describe-all', 'DELETE')">{{ t("vigilantia.casus_bulk_cancel") }}</button>
       </template>
       <span class="hint">{{ runs.describe_all.message }}</span>
     </div>
@@ -273,7 +274,7 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
       <button :disabled="list.offset + list.page_size >= list.total" @click="turn(1)">›</button>
     </div>
     </Teleport>
-    <p v-if="list && !list.events.length" class="hint">{{ t("casus_empty") }}</p>
+    <p v-if="list && !list.events.length" class="hint">{{ t("vigilantia.casus_empty") }}</p>
 
     <div v-for="(event, index) in list?.events ?? []" :key="event.id" class="event">
       <span class="when">{{ event.date_display }}<br />{{ event.time_display }}</span>
@@ -285,7 +286,7 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
         <img v-if="event.has_zoom" :src="frame(event.id, true, 80)" alt="" loading="lazy" @click="open(event, index)" />
         <img v-else-if="event.has_zoom_thumb" :src="thumb(event.id, true)" alt="" loading="lazy" @click="open(event, index)" />
       </span>
-      <span class="badge" :class="event.event_type">{{ t(`casus_badge_${event.event_type}`) }}</span>
+      <span class="badge" :class="event.event_type">{{ t(`vigilantia.casus_badge_${event.event_type}`) }}</span>
       <span v-if="grouped && event.cluster_member_count > 1" class="members">+{{ formatNumber(event.cluster_member_count - 1) }}</span>
       <span class="source" :title="event.source_id">{{ event.source_name }}</span>
       <span class="who">
@@ -295,21 +296,21 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
           v-if="event.description"
           class="description"
           :class="{ open: expanded === event.id }"
-          :title="t('casus_expand_hint')"
+          :title="t('vigilantia.casus_expand_hint')"
           @click="expanded = expanded === event.id ? 0 : event.id"
         >{{ event.description }}</span>
       </span>
       <span class="actions">
         <template v-if="tagging.event === event.id">
           <select :value="tagging.face" @change="tagging.face = value($event)">
-            <option value="">{{ t("casus_tag_clear") }}</option>
+            <option value="">{{ t("vigilantia.casus_tag_clear") }}</option>
             <option v-for="face in choices?.faces ?? []" :key="face.id" :value="face.id">{{ face.label }}</option>
           </select>
-          <button :title="t('casus_tag_save')" @click="saveTag"><Check :size="16" /></button>
-          <button :title="t('casus_tag_cancel')" @click="cancelTag"><X :size="16" /></button>
+          <button :title="t('vigilantia.casus_tag_save')" @click="saveTag"><Check :size="16" /></button>
+          <button :title="t('vigilantia.casus_tag_cancel')" @click="cancelTag"><X :size="16" /></button>
         </template>
-        <button v-else-if="taggable(event)" :title="t('casus_tag_button')" @click="startTag(event)"><User :size="16" /></button>
-        <button v-if="event.has_film" :title="t('casus_film_tooltip')" @click="openFilm(event)"><Film :size="16" /></button>
+        <button v-else-if="taggable(event)" :title="t('vigilantia.casus_tag_button')" @click="startTag(event)"><User :size="16" /></button>
+        <button v-if="event.has_film" :title="t('vigilantia.casus_film_tooltip')" @click="openFilm(event)"><Film :size="16" /></button>
         <template v-if="clips?.event === event.id">
           <button v-for="clip in clips.clips" :key="clip.url" @click="playClip(clip)">{{ clip.label }}</button>
         </template>
@@ -317,10 +318,10 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
           v-if="event.has_frame && runs"
           :class="{ done: event.description }"
           :disabled="runs.analysis.running !== 0"
-          :title="`${t(event.description ? 'casus_analyze_again' : 'casus_analyze')} — ${t('casus_help_sparkles_body')}`"
+          :title="`${t(event.description ? 'vigilantia.casus_analyze_again' : 'vigilantia.casus_analyze')} — ${t('vigilantia.casus_help_sparkles_body')}`"
           @click="startRun(`vigilantia/casus/events/${event.id}/analyze`)"
         ><Hourglass v-if="runs.analysis.running === event.id" :size="16" /><Sparkles v-else :size="16" /></button>
-        <button class="danger" :title="t('casus_delete')" @click="remove(event)"><Trash2 :size="16" /></button>
+        <button class="danger" :title="t('vigilantia.casus_delete')" @click="remove(event)"><Trash2 :size="16" /></button>
       </span>
     </div>
 

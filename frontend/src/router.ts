@@ -10,8 +10,6 @@ import MaintenanceView from "./views/MaintenanceView.vue";
 import MemoryView from "./views/MemoryView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import AudioView from "./views/AudioView.vue";
-import VisionStored from "./components/VisionStored.vue";
-import VisionView from "./views/VisionView.vue";
 import { type PluginPage, type PluginPart, pluginPages } from "./lib/pluginFrontends";
 
 // A route with `plugin` shows the page only while that tool plugin is on (App.vue, PluginGate); `whileOff` is what
@@ -46,8 +44,6 @@ const coreRoutes: RouteRecordRaw[] = [
   { path: "/jobs", component: JobsView, meta: { plugin: "horarium" } },
   { path: "/audio", component: AudioView },
   { path: "/maintenance", component: MaintenanceView },
-  // The parent carries the plugin for the pages below it and for the menu's link to "/vigilantia" (resolve takes no redirect).
-  { path: "/vigilantia", meta: { plugin: "vigilantia", whileOff: markRaw(VisionStored) }, redirect: "/vigilantia/live", children: [{ path: ":tab", component: VisionView }] },
   { path: "/settings", component: SettingsView },
   { path: "/auctor", component: AuctorView },
 ];
