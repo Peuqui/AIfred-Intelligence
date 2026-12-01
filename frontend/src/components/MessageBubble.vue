@@ -90,7 +90,7 @@ function play(): void {
   toggleReading(metadata.value.audio_urls ?? [], metadata.value.browser_speech ?? [], props.entry.timestamp || null);
 }
 
-// A click on one of the bubble's own pictures (an upload, a camera picture, a plot) shows it large, the others of
+// A click on one of the bubble's own pictures (an upload, a plugin's picture, a plot) shows it large, the others of
 // the bubble one key away; a picture behind a link keeps its link.
 const pictures = ref<string[]>([]);
 const shownAt = ref<number | null>(null);
@@ -103,7 +103,7 @@ function enlarge(event: MouseEvent): void {
   shownAt.value = pictures.value.indexOf(picture.src);
 }
 
-// An uploaded picture that is gone (its event deleted, its file cleaned up) says so, instead of the browser's
+// An uploaded picture that is gone (deleted where it came from, its file cleaned up) says so, instead of the browser's
 // broken-image icon with the alt text; the bubble itself stays in the history. The error of an <img> does not bubble,
 // so the bubble listens in the capture phase.
 function pictureGone(event: Event): void {
