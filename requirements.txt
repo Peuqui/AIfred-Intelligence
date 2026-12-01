@@ -88,7 +88,7 @@ openpyxl==3.1.5         # Microsoft Excel (.xlsx) text extraction
 python-pptx==1.0.2      # Microsoft PowerPoint (.pptx) text extraction
 odfpy==1.4.1            # LibreOffice/OpenDocument (.odt, .ods, .odp) text extraction
 
-# Libraries the execute_python tool promises the agents (its tool prompt lists
+# Libraries the execute_code tool (plugin sandbox) promises the agents (its tool prompt lists
 # numpy, pandas, matplotlib, scipy, sklearn, seaborn, plotly)
 pandas==3.0.1
 scipy==1.18.1

@@ -186,7 +186,7 @@ ExecStart=<project>/venv/bin/python -m aifred.server
 ```
 
 Er liefert die API unter `/api`, die gebaute Oberfläche unter `/api/app/` (`/` leitet dorthin), die
-Ordner unter `/_upload/` und die Bibliotheken der Sandbox-Seiten unter `/vendor/` aus.
+Ordner unter `/_upload/` und die Bibliotheken der Chat-Seiten unter `/vendor/` aus.
 `KillMode=control-group` beendet auch seine Kindprozesse (den Arbeitsprozess der Gesichtserkennung).
 Nach einem Update von `frontend/` vor dem Neustart `./scripts/build-frontend.sh` ausführen.
 
@@ -506,7 +506,7 @@ ein HTTPS-Proxy davor (z. B. nginx oder Caddy mit Zertifikat, oder Tailscale ser
 
 Für eine eigene Domain, TLS oder einen Unterpfad kommt ein Reverse-Proxy davor. Er leitet den Unterpfad
 auf die Wurzel des Servers weiter, `/_upload/` und `/vendor/` unverändert: Links auf Dateien in Antworten
-und die Bibliotheken der Sandbox-Seiten beginnen an der Wurzel. Minimale nginx-Skizze (generisch — eigenen
+und die Bibliotheken der Chat-Seiten beginnen an der Wurzel. Minimale nginx-Skizze (generisch — eigenen
 Host, Ports und bei Bedarf TLS/Auth einsetzen):
 
 ```nginx
@@ -523,7 +523,7 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 
-    # Dateien und Bibliotheken der Sandbox-Seiten, ab der Wurzel verlinkt
+    # Dateien und Bibliotheken der Chat-Seiten, ab der Wurzel verlinkt
     location ~ ^/(_upload|vendor)/ {
         proxy_pass http://127.0.0.1:8002;
         proxy_http_version 1.1;

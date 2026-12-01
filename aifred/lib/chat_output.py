@@ -118,9 +118,14 @@ def documents_html_path(url: str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
+def session_output_url(session_id: str) -> str:
+    """The URL of the session's output folder, with its closing slash: every file's URL in it starts with this."""
+    return f"{CHAT_OUTPUT_URL}/{session_id}/"
+
+
 def chat_output_url(session_id: str, filename: str) -> str:
     """The URL of an output file: its path from the root (the page and its folders share one origin)."""
-    return f"{CHAT_OUTPUT_URL}/{session_id}/{filename}"
+    return f"{session_output_url(session_id)}{filename}"
 
 
 # Browser screenshots are a by-product of rendering a page — proof that it

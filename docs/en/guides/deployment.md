@@ -184,7 +184,7 @@ ExecStart=<project>/venv/bin/python -m aifred.server
 ```
 
 It serves the API under `/api`, the built interface under `/api/app/` (`/` redirects there), the folders
-under `/_upload/` and the libraries of sandbox pages under `/vendor/`. `KillMode=control-group` also ends
+under `/_upload/` and the libraries of the chat's pages under `/vendor/`. `KillMode=control-group` also ends
 its child processes (the face worker). After an update of `frontend/`, run `./scripts/build-frontend.sh`
 before the restart.
 
@@ -504,7 +504,7 @@ HTTPS proxy in front (e.g. nginx or Caddy with a certificate, or Tailscale serve
 
 For your own domain, TLS or a sub-path, put a reverse proxy in front. It forwards the sub-path to the
 server's root, and `/_upload/` and `/vendor/` as they are: links to files in answers and the libraries
-of sandbox pages start at the root. Minimal nginx sketch (generic — substitute your own host, ports and,
+of the chat's pages start at the root. Minimal nginx sketch (generic — substitute your own host, ports and,
 if desired, TLS/auth):
 
 ```nginx
@@ -521,7 +521,7 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 
-    # Files and the libraries of sandbox pages, linked from the root
+    # Files and the libraries of the chat's pages, linked from the root
     location ~ ^/(_upload|vendor)/ {
         proxy_pass http://127.0.0.1:8002;
         proxy_http_version 1.1;

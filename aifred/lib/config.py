@@ -1404,7 +1404,7 @@ HTML_PREVIEW_MAX_FILES = env_int("HTML_PREVIEW_MAX_FILES", 200)  # LRU cache lim
 # own, as on the Reflex page; an embedded page or plot has its own limit. Reach the interface through /api/app/theme.css.
 UI_THINKING_MAX_HEIGHT_DESKTOP = "450px"   # ~15-20 lines of text
 UI_THINKING_MAX_HEIGHT_MOBILE = "40vh"     # narrow screens (max-width 760px)
-UI_OUTPUT_MAX_HEIGHT = "60vh"             # details[data-output]
+UI_OUTPUT_MAX_HEIGHT = "60vh"              # details[data-output]
 # A pinned question shows this many lines, a link below it unfolds the rest (so a long question does not cover the chat).
 UI_PINNED_QUESTION_LINES = 2
 # A request in the history (the user's, a job's, a peer's) shows this many lines on the screen, "more" the rest.

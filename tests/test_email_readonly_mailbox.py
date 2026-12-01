@@ -45,10 +45,10 @@ from unittest.mock import AsyncMock
 import pytest
 
 from aifred.lib import file_manager
+from aifred.lib.chat_output import OUTPUT_IMAGE_URL_MARKER, VISION_FOCUS_MARKER
 from aifred.lib.file_manager import FileOpResult
 from aifred.lib import pdf_pages
 from aifred.lib.plugin_base import PluginContext
-from aifred.lib.chat_output import OUTPUT_IMAGE_URL_MARKER, VISION_FOCUS_MARKER
 from aifred.lib.security import TIER_COMMUNICATE, TIER_WRITE_DATA, TIER_WRITE_SYSTEM
 from aifred.lib.tool_output_cap import budget_var
 from aifred.plugins.channels import email_channel

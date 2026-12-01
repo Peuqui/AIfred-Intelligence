@@ -10,7 +10,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from aifred.plugins.tools.vigilantia import tools as vision_plugin
-from aifred.lib import audio_processing, config, pipeline_registry, chat_output, reply_speech, session_events, session_storage, vision_utils
+from aifred.lib import audio_processing, chat_output, config, pipeline_registry, reply_speech, session_events, session_storage, vision_utils
 from aifred.lib.api.app import api_app
 from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
 from camera_folders import serve_camera_folders_from

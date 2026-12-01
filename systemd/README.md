@@ -132,7 +132,7 @@ The service reads the optional `.env` in the project root (`EnvironmentFile=-…
 secrets and machine-specific overrides, see `.env.example` (address and port of the server:
 `AIFRED_SERVER_HOST`, `AIFRED_SERVER_PORT`). Behind nginx under a sub-path, the proxy forwards
 `/aifred/` to the server's `/`, and `/_upload/` and `/vendor/` as they are (links to files and the
-libraries of sandbox pages start at the root). All variables: [Deployment → Environment](../docs/en/guides/deployment.md#environment-env).
+libraries of the chat's pages start at the root). All variables: [Deployment → Environment](../docs/en/guides/deployment.md#environment-env).
 
 ## Command Reference
 

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .config import DATA_DIR, LLAMASWAP_BACKENDS
 from .session_storage import SESSION_ID_RE
-from .upload_files import UploadFolder, plugin_upload_folders
+from .upload_files import CHAT_OUTPUT_URL, UploadFolder, plugin_upload_folders
 from .user_error import Invalid
 
 # Session images of the chat live under data/upload/images/<session>/ (mobile camera + file picker), served via
@@ -653,7 +653,7 @@ def _conversation_markers() -> tuple[tuple[str, Path, bool], ...]:
     return (
         ("_upload/images/", UPLOAD_IMAGES_DIR, True),
         # screenshots and plots tools made
-        ("_upload/chat_output/", CHAT_OUTPUT_DIR, True),
+        (f"{CHAT_OUTPUT_URL.lstrip('/')}/", CHAT_OUTPUT_DIR, True),
     )
 
 

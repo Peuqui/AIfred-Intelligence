@@ -22,8 +22,8 @@ from typing import Any
 # Kinds and their ``data``
 KIND_COLLAPSIBLE = "collapsible"      # {"title": str, "sections": [{"kind", "text"}], "icon", "footer": str (optional)}
 KIND_SOURCES = "sources"              # {"urls": [{"url": str, "success": bool | None, "tool": str}]} (see note_*_source)
-KIND_OUTPUT_HTML = "output_html"    # {"url": str}
-KIND_OUTPUT_IMAGE = "output_image"  # {"url": str}
+KIND_OUTPUT_HTML = "output_html"      # {"url": str}
+KIND_OUTPUT_IMAGE = "output_image"    # {"url": str}
 KIND_VISION_IMAGES = "vision_images"  # {"urls": [str], "alt": str}
 KIND_VISION_FILM = "vision_film"      # {"url": str, "label": str} — a recorded film
 KIND_VLM_OUTPUT = "vlm_output"        # {"body": str}

@@ -15,9 +15,9 @@ from aifred.lib.bubble import (
     render_bubble,
     text_section,
 )
+from aifred.lib.chat_output import OUTPUT_HTML_URL_MARKER
 from aifred.lib.llm_pipeline import run_llm_stream
 from aifred.lib.perf_metrics import InferenceWork
-from aifred.lib.chat_output import OUTPUT_HTML_URL_MARKER
 from aifred.lib.vision_analyzer import vlm_stats
 
 BURST = ["/_upload/vigilantia/s/f1.jpg", "/_upload/vigilantia/s/f2.jpg"]

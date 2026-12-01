@@ -64,8 +64,8 @@ def resolve_sandbox_html_path(html_url: str, session_id: str) -> Path | None:
     from ....lib.chat_output import (
         CHAT_OUTPUT_NAME_RE,
         _safe_session_subdir,
-        chat_output_url,
         documents_html_path,
+        session_output_url,
     )
 
     documents_file = documents_html_path(html_url)
@@ -77,12 +77,12 @@ def resolve_sandbox_html_path(html_url: str, session_id: str) -> Path | None:
     if "/" in path_part and "://" in html_url:
         path_part = "/" + path_part.split("/", 1)[1]
 
-    # Session sandbox output
+    # The session's output folder (core: lib/chat_output.py)
     session_dir = _safe_session_subdir(session_id)
     if session_dir is None:
         return None
 
-    prefix = chat_output_url(session_id, "")
+    prefix = session_output_url(session_id)
     if not path_part.startswith(prefix):
         return None
     filename = path_part[len(prefix):]
@@ -95,7 +95,7 @@ def resolve_sandbox_html_path(html_url: str, session_id: str) -> Path | None:
 
 def page_area(html_path: Path, session_id: str) -> Path:
     """The folder a rendered page may load files from: the documents folder for a document, the session's
-    sandbox output for a sandbox page."""
+    output folder for a page the sandbox made."""
     from ....lib.chat_output import session_output_dir
     from ....lib.config import DOCUMENTS_DIR
 
