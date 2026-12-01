@@ -247,8 +247,8 @@ async def _describe_media_via_vlm(ev: AlertEvent) -> str | None:
     try:
         from datetime import datetime as _dt
 
+        from .camera_prompts import get_vision_event_single_prompt
         from .frame import Frame
-        from .prompt_loader import get_vision_event_single_prompt
 
         # Subjekt-Ansicht (Zoom) zuerst, dann die Weitwinkel-Kontext-Ansicht
         # desselben Moments — das VLM sieht Nahaufnahme UND Szene. Der Crop

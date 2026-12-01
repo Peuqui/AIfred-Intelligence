@@ -57,13 +57,13 @@ def build_vlm_prompt(
        die Namens-Anweisung am Anfang, folgt ihr am Ende zuverlässig
        (live verifiziert 23.08.2026).
     """
-    from .camera_utils import get_source_briefing, is_grayscale_image
-    from .prompt_loader import (
+    from .camera_prompts import (
         get_vision_headcount_context_prompt,
         get_vision_identity_context_prompt,
         get_vision_ir_context_prompt,
         get_vision_stamp_context_prompt,
     )
+    from .camera_utils import get_source_briefing, is_grayscale_image
 
     prompt = base_prompt.strip()
     if source_id:
@@ -151,8 +151,8 @@ async def analyze_event_with_vlm(
     # hat) ZUERST, dann das Weitwinkel als Szenen-Kontext — beide in EINEM
     # VLM-Aufruf über den geteilten analyze_sequence-Pfad (SSoT: Backend-
     # Dispatch + Downscale leben dort, kein eigener Ollama-Call mehr).
+    from .camera_prompts import get_vision_event_single_prompt
     from .frame import Frame
-    from .prompt_loader import get_vision_event_single_prompt
 
     target_prompt = (prompt or get_vision_event_single_prompt()).strip()
 
@@ -279,9 +279,9 @@ async def analyze_cluster_with_vlm(
 
     ``headcount``: von der Objekterkennung gezählte Personen (Alert-Pfad).
     """
+    from .camera_prompts import get_vision_event_sequence_prompt
     from .config import VISION_DESCRIBE_MAX_FRAMES
     from .frame import Frame
-    from .prompt_loader import get_vision_event_sequence_prompt
 
     if not event_ids:
         raise ValueError("analyze_cluster_with_vlm requires at least one event")

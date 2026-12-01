@@ -50,7 +50,7 @@ async def _describe(
     """Die Bilder des Bursts einmal beschreiben (Zusammenfassungs-Prompt) und die Beschreibung an ALLE Ereignisse
     der Menge schreiben, damit Casus und das nächtliche Nachbeschreiben sie haben. Kann keiner beschreiben:
     Warnung, leere Beschreibung."""
-    from .prompt_loader import get_vision_event_summary_prompt
+    from .camera_prompts import get_vision_event_summary_prompt
 
     try:
         description = await analyze_cluster_with_vlm(

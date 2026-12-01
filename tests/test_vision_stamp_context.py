@@ -4,7 +4,7 @@ lesbar“."""
 
 from __future__ import annotations
 
-from aifred.lib.prompt_loader import get_vision_stamp_context_prompt
+from aifred.lib.camera_prompts import get_vision_stamp_context_prompt
 from aifred.lib.vision_event_analysis import build_vlm_prompt
 
 

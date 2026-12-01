@@ -280,7 +280,7 @@ def test_vigilantia_under_a_hold_ends_like_no_describer_free(orc, seen, describe
     monkeypatch.setattr(vision_event_analysis, "build_vlm_prompt", lambda *_a, **_k: "p")
     infos: list[str] = []
     monkeypatch.setattr(vision_burst_media.logger, "info", lambda message, *a: infos.append(message % a))
-    monkeypatch.setattr("aifred.lib.prompt_loader.get_vision_event_summary_prompt", lambda: "summary")
+    monkeypatch.setattr("aifred.lib.camera_prompts.get_vision_event_summary_prompt", lambda: "summary")
     description = asyncio.run(vision_burst_media._describe(SimpleNamespace(), [{"id": 1, "frame_path": "a.jpg"}], 0))  # type: ignore[arg-type]
     assert description == "" and infos == ["burst: no describer free, burst without description"]
     assert described == []

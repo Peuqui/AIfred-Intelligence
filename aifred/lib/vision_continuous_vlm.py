@@ -12,15 +12,15 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from .camera_utils import get_source_briefing, is_grayscale_image
-from .config import VISION_IDENTITY_CONTEXT_WINDOW_SEC
-from .logging_utils import log_message
-from .prompt_loader import (
+from .camera_prompts import (
     get_vision_continuous_prompt,
     get_vision_identity_context_prompt,
     get_vision_ir_context_prompt,
     get_vision_stamp_context_prompt,
 )
+from .camera_utils import get_source_briefing, is_grayscale_image
+from .config import VISION_IDENTITY_CONTEXT_WINDOW_SEC
+from .logging_utils import log_message
 from .vigilantia import vision_mode
 from .vision_analyzer import (
     DEFAULT_KEEP_ALIVE,
