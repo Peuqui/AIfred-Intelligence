@@ -151,15 +151,25 @@ def test_the_list_of_names_still_carried_only_shrinks() -> None:
 
 
 # ── The core's code: its text, comments and docstrings included ──────────────────────────────────────────────────
-# Names the core's Python code (aifred/lib/**/*.py) still carries, each with its reason and, as of the check's making
-# (Paket 5a, 01.12.2026), the number of files. Like STILL_NAMED, the list only shrinks.
+# Names the core's Python code (aifred/lib/**/*.py) still carries, each with its reason and, as of Paket 6a
+# (01.12.2026), the number of files. Like STILL_NAMED, the list only shrinks. Paket 6a took research, bible, judaica,
+# epim, nextcloud, google_suite and calculator off (moved into their plugins, a hook, neutral comments).
 STILL_NAMED_IN_CODE = {
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
-    "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, 8 files",
-    # Found when the check was built (5a), not yet judged. An ordinary word or a core package of the same name:
-    "sandbox": "open: the core's sandbox (lib/sandbox.py, its output folder) and the word, 27 files",
-    "workspace": "open: the word for the documents folder, 12 files",
-    "subagent": "open: lib/subagent_run.py (core of delegate_task and task plans) names the plugin, 4 files",
+    "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, task runs, 9 files",
+    # The session's output folder stays core (Peuqui 01.12.2026, part B; its neutral name comes in 6b with the
+    # interface): data/sandbox_output, its URLs and markers, the bubble kinds, the area sandbox-<id> (16 files: bubble,
+    # chat_export, config, file_areas, formatting, llm_pipeline, sandbox, session_storage, standalone_page,
+    # storage_manager, task_run, upload_files, vision_utils, api/app_shell, api/housekeeping, api/sessions). Besides, a
+    # foreign word: the CSP directive and iframe attribute "sandbox" (api/file_download, authenticated_static,
+    # vendor_files; config and formatting as well), and the file browser's refusal keys leads_outside_sandbox and
+    # sandbox_not_folder, whose texts are core texts in lib/i18n (api/files, file_browser; renamed in 6b). 21 files.
+    "sandbox": "6b: the session's output folder (part B), the CSP/iframe word, the file browser's keys, 21 files",
+    # A foreign word only: the compute workspace of CUDA/cuBLAS (GPU memory) in the calibration and config.py.
+    "workspace": "foreign word: CUDA/cuBLAS compute workspace (calibration/*, config.py), 5 files",
+    # The core texts of a task run, renamed in 6b with the interface: the labels subagent_transcript_* in lib/i18n
+    # and the prompts shared/subagent_frame|subagent_task that task_run reads (prompt_loader names one).
+    "subagent": "6b: the core texts subagent_transcript_* and prompts shared/subagent_* (task_run, prompt_loader), 2 files",
 }
 
 
