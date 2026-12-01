@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import sqlite3
+import subprocess
 import sys
 from contextlib import closing
 from pathlib import Path
@@ -233,3 +234,164 @@ def test_nothing_to_move(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     layout.data_dir.mkdir()
     assert SCRIPT.migrate(layout, dry_run=False, running=RUNNING) is None
     assert capsys.readouterr().out == "nothing to move\n"
+
+
+# ── What the run checks besides (review of 5c-3) ─────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(("shown", "running"), [
+    ("LoadState=loaded\nActiveState=inactive\n", False),
+    ("LoadState=loaded\nActiveState=failed\n", False),
+    ("LoadState=loaded\nActiveState=active\n", True),
+    ("LoadState=loaded\nActiveState=activating\n", True),
+    ("LoadState=not-found\nActiveState=inactive\n", True),          # no such unit: its state is unknown
+    ("", True),
+])
+def test_the_service_counts_as_running_unless_systemd_says_it_stopped(monkeypatch: pytest.MonkeyPatch, shown: str,
+                                                                       running: bool) -> None:
+    asked: list[list[str]] = []
+
+    def run(command: list[str], **_options: Any) -> subprocess.CompletedProcess[str]:
+        asked.append(command)
+        return subprocess.CompletedProcess(command, 0, stdout=shown)
+
+    monkeypatch.setattr(SCRIPT.subprocess, "run", run)
+    assert SCRIPT.service_running() is running
+    assert asked[0][-1] == config.AIFRED_SERVICE_NAME
+
+
+def test_a_process_holding_the_database_stops_the_run(layout: Any, tmp_path: Path,
+                                                       capsys: pytest.CaptureFixture[str]) -> None:
+    with closing(sqlite3.connect(layout.old_db)) as holding:
+        holding.execute("SELECT COUNT(*) FROM faces").fetchone()
+        before = _tree(tmp_path)
+        with pytest.raises(SystemExit, match="nothing written"):
+            SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+        assert f"stops: process {os.getpid()} holds {layout.old_db.resolve()}" in capsys.readouterr().out
+        assert _tree(tmp_path) == before
+
+
+def test_a_database_the_new_code_made_empty_is_named_with_what_to_remove(layout: Any, tmp_path: Path,
+                                                                        capsys: pytest.CaptureFixture[str]) -> None:
+    from aifred.lib.vision_store import VisionStore
+
+    layout.new_db.parent.mkdir(parents=True, exist_ok=True)
+    VisionStore(layout.new_db)                                 # as the new code does at its start
+    (layout.new_faces / "enroll").mkdir(parents=True)
+    before = _tree(tmp_path)
+    with pytest.raises(SystemExit, match="nothing written"):
+        SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    printed = capsys.readouterr().out
+    assert f"stops: {layout.new_db} is empty: the new code made it at its start" in printed
+    assert f"remove by hand: {layout.new_db}" in printed
+    assert f"stops: {layout.new_faces} is empty: the new code made it" in printed
+    assert _tree(tmp_path) == before                           # nothing removed by the script
+
+
+def test_a_database_with_rows_at_the_new_place_is_no_empty_one(layout: Any, capsys: pytest.CaptureFixture[str]) -> None:
+    _database(layout.new_db)
+    with pytest.raises(SystemExit, match="nothing written"):
+        SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    printed = capsys.readouterr().out
+    assert f"stops: {layout.new_db} exists already" in printed and "is empty" not in printed
+
+
+def test_a_sidecar_at_the_new_place_stops_the_run(layout: Any, tmp_path: Path) -> None:
+    layout.new_db.parent.mkdir(parents=True, exist_ok=True)
+    layout.new_db.with_name(layout.new_db.name + "-wal").write_bytes(b"")
+    before = _tree(tmp_path)
+    with pytest.raises(SystemExit, match="nothing written"):
+        SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    assert _tree(tmp_path) == before
+
+
+def test_a_missing_new_plugin_stops_the_run(layout: Any, tmp_path: Path) -> None:
+    (layout.new_plugin_dir / "__init__.py").unlink()
+    before = _tree(tmp_path)
+    with pytest.raises(SystemExit, match="nothing written"):
+        SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    assert _tree(tmp_path) == before
+
+
+def test_an_unknown_folder_in_the_old_plugin_folder_stops_the_run(layout: Any, tmp_path: Path) -> None:
+    (layout.old_plugin_dir / "frontend").mkdir()
+    before = _tree(tmp_path)
+    with pytest.raises(SystemExit, match="nothing written"):
+        SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    assert _tree(tmp_path) == before
+
+
+def test_rules_of_the_new_producer_stop_the_run(layout: Any, tmp_path: Path) -> None:
+    layout.alert_rules.write_text(json.dumps([*RULES, {"rule_id": "vigilantia-person", "producer": "vigilantia",
+                                                       "category": "person", "sinks": []}]))
+    before = _tree(tmp_path)
+    with pytest.raises(SystemExit, match="nothing written"):
+        SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    assert _tree(tmp_path) == before
+
+
+def test_other_rows_after_the_move_stop_the_run(layout: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    real_move = SCRIPT._move
+
+    def losing_a_row(given_layout: Any, moves: list[Any]) -> None:
+        real_move(given_layout, moves)
+        with closing(sqlite3.connect(layout.new_db)) as connection:
+            connection.execute("DELETE FROM face_embeddings WHERE id = 1")
+            connection.commit()
+
+    monkeypatch.setattr(SCRIPT, "_move", losing_a_row)
+    with pytest.raises(SystemExit, match="other rows than before the move"):
+        SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    assert _rows(next(layout.data_dir.glob("vision.bak-*")) / "data/vision/vision.db")["face_embeddings"] == 3
+
+
+def _stopping_after_the_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run that ends after the database moved, before the faces do (a crash, a full disk)."""
+    real_rename = os.rename
+
+    def stopping_rename(source: Path, target: Path) -> None:
+        if Path(source).name == "faces":
+            raise OSError("stopped halfway")
+        real_rename(source, target)
+
+    monkeypatch.setattr(SCRIPT.os, "rename", stopping_rename)
+
+
+def test_a_run_again_after_one_that_stopped_halfway_finishes(layout: Any, monkeypatch: pytest.MonkeyPatch,
+                                                             capsys: pytest.CaptureFixture[str]) -> None:
+    with monkeypatch.context() as halfway:
+        _stopping_after_the_database(halfway)
+        with pytest.raises(OSError, match="stopped halfway"):
+            SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    assert layout.new_db.exists() and layout.old_faces.exists()
+    SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    backups = sorted(layout.data_dir.glob("vision.bak-*"))
+    assert len(backups) == 2                     # each run's own; the last line names both, each holds the faces
+    assert capsys.readouterr().out.splitlines()[-1].startswith(f"backup(s) {backups[0]}, {backups[1]}: ")
+    assert _rows(layout.new_db) == {"faces": 2, "face_embeddings": 3, "events": 1}
+    assert _faces(layout.new_faces) == FACES and not layout.old_dir.exists()
+    assert [rule["producer"] for rule in json.loads(layout.alert_rules.read_text())] == ["vigilantia", "vigilantia", "mail"]
+
+
+def test_a_run_again_compares_the_database_the_earlier_run_moved(layout: Any, tmp_path: Path,
+                                                                 monkeypatch: pytest.MonkeyPatch,
+                                                                 capsys: pytest.CaptureFixture[str]) -> None:
+    with monkeypatch.context() as halfway:
+        _stopping_after_the_database(halfway)
+        with pytest.raises(OSError, match="stopped halfway"):
+            SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    with closing(sqlite3.connect(layout.new_db)) as connection:     # damaged between the runs
+        connection.execute("DELETE FROM faces WHERE id = 2")
+        connection.commit()
+    before = _tree(tmp_path)
+    with pytest.raises(SystemExit, match="nothing written"):
+        SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    assert f"stops: {layout.new_db} differs from its copy in" in capsys.readouterr().out
+    assert _tree(tmp_path) == before
+
+
+def test_the_run_ends_with_the_word_to_delete_the_backup(layout: Any, capsys: pytest.CaptureFixture[str]) -> None:
+    backup = SCRIPT.migrate(layout, dry_run=False, running=STOPPED)
+    assert capsys.readouterr().out.rstrip().endswith(
+        f"backup(s) {backup}: the whole face database, beyond the retention and the deleting of persons; "
+        "delete once the result is checked")

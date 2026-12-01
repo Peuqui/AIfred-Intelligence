@@ -13,12 +13,18 @@ anything moves, a full copy of everything above goes to ``data/vision.bak-<date>
 SQLite's backup, consistent with its write-ahead log) and is compared with the original (every file's SHA-256, the
 database's rows per table and its integrity check). The moves are renames on one filesystem; after them the same
 comparison runs at the new places. Then the emptied ``data/vision/`` and the old plugin folder (only its
-``__pycache__`` is left) go away.
+``__pycache__`` is left) go away. The backup holds the whole face database and is beyond the retention and the deleting
+of persons: delete it once the result is checked.
 
-It stops before writing anything when the service runs, when a target exists already, when ``data/vision/`` or the old
-plugin folder holds something it does not know, or when the code is not the renamed one yet. ``--dry-run`` only prints
-the plan and what would stop it. It prints paths, numbers of files and sizes, never a value of a file or a name of a
-person. Run it on the Mini with the service stopped, after updating the code:
+It stops before writing anything when the service runs or a process holds the database open, when a target exists
+already (one the new code made empty at its start is named as such, with what to remove by hand), when
+``data/vision/`` or the old plugin folder holds something it does not know, when the rule file holds rules of the new
+producer already, or when the code is not the renamed one yet. A run again after one that stopped halfway compares
+what the earlier one moved with its backup first. ``--dry-run`` only prints the plan and what would stop it. It prints
+paths, numbers of files and sizes, never a value of a file or a name of a person.
+
+On the Mini, in this order: stop the service (before updating the code: its unit restarts it, and the running process
+loads modules anew), update the code, ``--dry-run``, the run, start the service.
 
     venv/bin/python scripts/migrate_vision_to_vigilantia.py [--dry-run]
 """
@@ -122,6 +128,27 @@ def service_running() -> bool:
     return state.get("LoadState") != "loaded" or state.get("ActiveState") not in STOPPED_STATES
 
 
+def holders(paths: list[Path]) -> dict[int, list[str]]:
+    """The processes of this user that hold one of ``paths`` open: PID → the paths. Read from /proc; another user's
+    process is not readable and not looked at (AIfred runs as this user)."""
+    wanted = {str(path.resolve()) for path in paths if path.exists()}
+    found: dict[int, list[str]] = {}
+    for fd_dir in Path("/proc").glob("[0-9]*/fd"):
+        try:
+            descriptors = list(fd_dir.iterdir())
+        except (PermissionError, FileNotFoundError):     # another user's process, or one that ended meanwhile
+            continue
+        opened = set()
+        for descriptor in descriptors:
+            try:
+                opened.add(os.readlink(descriptor))
+            except (PermissionError, FileNotFoundError):  # closed meanwhile
+                continue
+        if opened & wanted:
+            found[int(fd_dir.parent.name)] = sorted(opened & wanted)
+    return found
+
+
 # ── What is there ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _sha256(path: Path) -> str:
@@ -154,12 +181,29 @@ def _plugin_files(layout: Layout) -> list[Path]:
     return sorted(entry for entry in layout.old_plugin_dir.iterdir() if entry.name != PYCACHE)
 
 
-def _old_rules(layout: Layout) -> list[dict[str, Any]]:
-    """The rules of the old producer in the rule file (none without the file)."""
+def _rules(layout: Layout) -> list[dict[str, Any]]:
+    """The rules in the rule file (none without the file)."""
     if not layout.alert_rules.exists():
         return []
     entries = json.loads(layout.alert_rules.read_text(encoding="utf-8"))
-    return [entry for entry in entries if isinstance(entry, dict) and entry.get("producer") == OLD_NAME]
+    return [entry for entry in entries if isinstance(entry, dict)]
+
+
+def _old_rules(layout: Layout) -> list[dict[str, Any]]:
+    return [rule for rule in _rules(layout) if rule.get("producer") == OLD_NAME]
+
+
+def _unwritten_log(db: Path) -> bool:
+    """Whether rows of ``db`` may still lie in its write-ahead log only (reading them would write the log back)."""
+    log = db.with_name(db.name + SQLITE_SIDECARS[0])
+    return log.exists() and log.stat().st_size > 0
+
+
+def _counted_without_writing(db: Path) -> dict[str, int]:
+    """Rows per table, read without writing anything (no log, no index beside it): for the checks before a run."""
+    with closing(sqlite3.connect(f"file:{db}?immutable=1", uri=True)) as connection:
+        tables = [name for (name,) in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+        return {table: connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0] for table in tables}
 
 
 def _row_counts(db: Path) -> dict[str, int]:
@@ -170,6 +214,21 @@ def _row_counts(db: Path) -> dict[str, int]:
             raise SystemExit(f"{db}: the integrity check fails, nothing more is done")
         tables = [name for (name,) in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
         return {table: connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0] for table in tables}
+
+
+def _made_empty_by_the_new_code(layout: Layout, target: Path) -> bool:
+    """A target the new code makes at its start when nothing is there: the database without a row in any table, the
+    face folder without a file."""
+    if target == layout.new_db:
+        if _unwritten_log(target):
+            return False
+        try:
+            return not any(_counted_without_writing(target).values())
+        except sqlite3.DatabaseError:       # no database at all: nothing the new code made
+            return False
+    if target == layout.new_faces:
+        return target.is_dir() and not any(entry.is_file() for entry in target.rglob("*"))
+    return False
 
 
 @dataclass(frozen=True)
@@ -192,6 +251,9 @@ def blockers(layout: Layout, moves: list[Move], running: Callable[[], bool]) -> 
     found = []
     if running():
         found.append(f"the service {config.AIFRED_SERVICE_NAME} runs (or its state is unknown): stop it first")
+    database = [layout.old_db, *_sidecars(layout.old_db)]
+    for pid, paths in holders(database).items():
+        found.append(f"process {pid} holds {', '.join(paths)} open: end it first")
     known = {OLD_DB_NAME, OLD_FACES_NAME, *(OLD_DB_NAME + suffix for suffix in SQLITE_SIDECARS)}
     if layout.old_dir.is_dir():
         unknown = sorted(entry.name for entry in layout.old_dir.iterdir() if entry.name not in known)
@@ -209,8 +271,36 @@ def blockers(layout: Layout, moves: list[Move], running: Callable[[], bool]) -> 
         targets = [move.target]
         if move.source == layout.old_db:
             targets += [move.target.with_name(move.target.name + suffix) for suffix in SQLITE_SIDECARS]
-        found += [f"{target} exists already" for target in targets if target.exists()]
+        if move.target.exists() and _made_empty_by_the_new_code(layout, move.target):
+            made = [target for target in targets if target.exists()]
+            found.append(f"{move.target} is empty: the new code made it at its start (the service ran before this "
+                         f"script). Check it, then remove by hand: {', '.join(map(str, made))}")
+        else:
+            found += [f"{target} exists already" for target in targets if target.exists()]
+    if any(rule.get("producer") == config.VIGILANTIA_PLUGIN for rule in _rules(layout)):
+        found.append(f"{layout.alert_rules} holds rules of producer '{config.VIGILANTIA_PLUGIN}' already")
+    found += _earlier_run_differs(layout)
     return found
+
+
+def _earlier_run_differs(layout: Layout) -> list[str]:
+    """After a run that stopped halfway: what it moved already must equal its copy in the newest backup."""
+    backups = sorted(layout.data_dir.glob(f"{BACKUP_PREFIX}*"))
+    if not backups:
+        return []
+    differing = []
+    for source, target in ((layout.old_db, layout.new_db), (layout.old_faces, layout.new_faces),
+                           (layout.old_preview, layout.new_preview)):
+        copy = _backup_copy(layout, source, backups[-1])
+        if source.exists() or not target.exists() or not copy.exists():
+            continue
+        if source == layout.old_db:
+            same = not _unwritten_log(target) and _counted_without_writing(target) == _counted_without_writing(copy)
+        else:
+            same = _fingerprint(target) == _fingerprint(copy)
+        if not same:
+            differing.append(f"{target} differs from its copy in {backups[-1]} (moved by an earlier run)")
+    return differing
 
 
 # ── The run ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -249,6 +339,8 @@ def _backup(layout: Layout, moves: list[Move], backup_dir: Path) -> dict[str, in
         copy = _backup_copy(layout, layout.alert_rules, backup_dir)
         copy.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(layout.alert_rules, copy)
+        if _sha256(copy) != _sha256(layout.alert_rules):
+            raise SystemExit(f"{copy}: the copy differs from {layout.alert_rules}, nothing moved")
     return counts
 
 
@@ -316,7 +408,7 @@ def migrate(layout: Layout, dry_run: bool, running: Callable[[], bool] = service
         return None
     if stopping:
         raise SystemExit("nothing written")
-    backup_dir = layout.data_dir / f"{BACKUP_PREFIX}{datetime.now():%Y%m%d-%H%M%S}"
+    backup_dir = layout.data_dir / f"{BACKUP_PREFIX}{datetime.now():%Y%m%d-%H%M%S-%f}"
     counts = _backup(layout, moves, backup_dir)
     print(f"backup: {backup_dir}")
     _move(layout, moves)
@@ -326,6 +418,10 @@ def migrate(layout: Layout, dry_run: bool, running: Callable[[], bool] = service
         print(f"{layout.alert_rules}: {_rename_rules(layout)} rule(s) renamed")
     _clear_old_folders(layout)
     print("moved")
+    # An earlier run that stopped halfway left its backup too: each holds the faces.
+    backups = ", ".join(str(path) for path in sorted(layout.data_dir.glob(f"{BACKUP_PREFIX}*")))
+    print(f"backup(s) {backups}: the whole face database, beyond the retention and the deleting of persons; "
+          f"delete once the result is checked")
     return backup_dir
 
 
