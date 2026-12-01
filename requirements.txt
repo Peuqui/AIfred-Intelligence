@@ -100,8 +100,8 @@ plotly==6.6.0
 python-multipart==0.0.32
 platformdirs==4.12.3
 mistune==3.3.4          # Markdown-to-HTML for Chat Export
-mutagen==1.47.0         # Audio tags for the audio player index (lib/audio_index.py)
-matplotlib==3.10.8      # Plots from the execute_python tool (lib/sandbox.py)
+mutagen==1.47.0         # Audio tags for the audio player index (plugins/tools/audio_player/audio_index.py)
+matplotlib==3.10.8      # Plots of the sandbox plugin's code execution (plugins/tools/sandbox/execution.py)
 transformers==5.9.0     # Qwen3 tokenizer download for context estimation (lib/context_manager.py)
 
 # Development: ruff and mypy are installed separately (docs/en/architecture/codebase.md, quality checks)

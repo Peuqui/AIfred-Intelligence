@@ -42,7 +42,7 @@ eigene Eingabe.
 
 ## Pipeline (`web_search`)
 
-`web_search` ruft die vollständige Research-Pipeline ab (`execute_research`,
+`web_search` ruft die vollständige Research-Pipeline ab (`run_web_search` in `pipeline.py` des Plugins,
 7 gescrapte URLs):
 
 1. **Suche** — die Queries werden reihum auf die konfigurierten Such-APIs
@@ -55,8 +55,8 @@ eigene Eingabe.
 4. **Context-Building** — die gescrapten Inhalte werden zu einem Kontextblock
    plus einer aufklappbaren Quellenliste für die UI zusammengesetzt.
 
-Für den Message Hub (Discord, E-Mail) nutzt `web_search` über `hub_web_search`
-dieselben Bausteine; dieser Pfad liest seine Konfiguration aus den Settings.
+Browser und Message Hub (Discord, E-Mail) gehen denselben Weg: derselbe Zug (`turn_service`), dasselbe Werkzeug,
+Backend und Modelle aus den Settings.
 
 ## Konfiguration
 

@@ -15,7 +15,7 @@ prompts/
 │   ├── scheduler/         # prompts of scheduled jobs
 │   ├── vision/            # the vision agent's files: image analysis, sandbox screenshots, camera events
 │   ├── calibration/       # en/ only: the calibration agent (system prompt and building blocks)
-│   └── automatik/         # en/ only: intent detection and URL ranking (always asked in English)
+│   └── automatik/         # en/ only: intent detection (always asked in English)
 └── tools/                 # tool descriptions + parameter schemas of the toolsets in
                            # aifred/lib (memory tools, describe_image), same layout as a plugin's prompts/tools/
 ```

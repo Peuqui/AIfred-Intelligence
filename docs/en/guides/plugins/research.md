@@ -41,7 +41,7 @@ fetched all the same (`carried_part` in the plugin). The tool loop hands the inp
 
 ## Pipeline (`web_search`)
 
-`web_search` runs the full research pipeline (`execute_research`, 7 scraped URLs):
+`web_search` runs the full research pipeline (`run_web_search` in the plugin's `pipeline.py`, 7 scraped URLs):
 
 1. **Search** — the queries are distributed round-robin across the configured
    search APIs (query 1 → SearXNG, 2 → Tavily, 3 → Brave), with automatic
@@ -53,8 +53,8 @@ fetched all the same (`carried_part` in the plugin). The tool loop hands the inp
 4. **Context building** — scraped content is assembled into a context block plus
    a collapsible source list for the UI.
 
-For the Message Hub (Discord, e-mail), `web_search` uses the same building blocks
-through `hub_web_search`, which reads its config from settings.
+Browser and Message Hub (Discord, e-mail) go the same way: the same turn (`turn_service`), the same tool, backend
+and models from the settings.
 
 ## Configuration
 
