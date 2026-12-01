@@ -56,12 +56,10 @@ def _moved(plugin: dict[str, Any], plugin_path: Path) -> dict[str, Any]:
 def migrate(dry_run: bool) -> dict[str, Any] | None:
     """Move the setting; returns it (``None``: the plugin's settings hold none of the old keys, nothing to move)."""
     plugin_path, core_path = vision_settings.VISION_SETTINGS_PATH, settings.SETTINGS_FILE
-    core: dict[str, Any] = {}
-    if core_path.exists():
-        loaded = settings.load_settings()
-        if loaded is None:
-            raise SystemExit(f"{core_path} cannot be read")
-        core = loaded
+    try:
+        core = settings.load_settings()
+    except settings.SettingsFileError as error:
+        raise SystemExit(f"{core_path} cannot be read") from error
     if SETTINGS_KEY in core:
         raise SystemExit(f"{core_path} already holds '{SETTINGS_KEY}': nothing written")
     try:

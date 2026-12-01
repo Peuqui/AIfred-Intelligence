@@ -143,14 +143,16 @@ async def follow_live(was_in_effect: bool) -> None:
 
 
 def _store(mode: str | None, reserve: bool | None) -> None:
-    from .settings import persisted_settings, update_settings
+    from .settings import edit_key
 
-    stored = dict(persisted_settings().get(SETTINGS_KEY) or {})
-    if mode is not None:
-        stored["mode"] = mode
-    if reserve is not None:
-        stored["reserve"] = reserve
-    if not update_settings({SETTINGS_KEY: stored}):
+    def apply(stored: dict[str, Any]) -> None:
+        if mode is not None:
+            stored["mode"] = mode
+        if reserve is not None:
+            stored["reserve"] = reserve
+
+    # Under the write lock: two changes at once (mode and reserve from two tabs) must not drop one of them.
+    if not edit_key(SETTINGS_KEY, apply):
         raise NotDone("settings_not_saved")
 
 
