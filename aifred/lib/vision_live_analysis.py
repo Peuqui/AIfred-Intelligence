@@ -1,5 +1,5 @@
 """The live analysis of a camera: the image model describing what it sees, faces recognised, or both, shown live on
-the page (``/vision/events/{id}``, ``vision_event_bus``). It runs on the camera's one watcher with its own config.
+the page (``/vigilantia/events/{id}``, ``vision_event_bus``). It runs on the camera's one watcher with its own config.
 When it ends — both switched off, or the last viewer gone — the camera returns to what the background watch says
 (``vision_autostart.apply_background_watch``, the one place that decides it); while it runs, the background decisions
 (the eye, the window supervisor) leave the camera alone. The state is the server's: every page sees the same.

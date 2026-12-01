@@ -287,10 +287,10 @@ class TestAlertBusSeverityMapping:
         from aifred.lib.alert_bus import AlertEvent, AlertRule, _default_deliver
 
         ev = AlertEvent(
-            producer="vision", category="intruder", severity="critical",
+            producer="vigilantia", category="intruder", severity="critical",
             title="Eindringling", body="An der Garage",
         )
-        rule = AlertRule(producer="vision", sinks=["freeecho2"])
+        rule = AlertRule(producer="vigilantia", sinks=["freeecho2"])
 
         captured: dict = {}
 
@@ -319,10 +319,10 @@ class TestAlertBusSeverityMapping:
         from aifred.lib.alert_bus import AlertEvent, AlertRule, _default_deliver
 
         ev = AlertEvent(
-            producer="vision", category="face_unknown", severity="warning",
+            producer="vigilantia", category="face_unknown", severity="warning",
             title="Unbekannt", body="An der Tür",
         )
-        rule = AlertRule(producer="vision", sinks=["freeecho2"])
+        rule = AlertRule(producer="vigilantia", sinks=["freeecho2"])
 
         captured: dict = {}
 

@@ -2,7 +2,7 @@
 
 Anders als USB-Webcams lassen sich Netzwerk-/WLAN-Kameras nicht auto-
 scannen — sie werden über ihre RTSP-Parameter konfiguriert. ``discover()``
-liest die Kameraliste aus der vision-Plugin-``settings.json`` (Schlüssel
+liest die Kameraliste aus der ``settings.json`` von Vigilantia (Schlüssel
 ``rtsp_cameras``) und registriert pro Eintrag eine ``RTSPSource``.
 
 Credentials laufen ausschließlich über den ``CredentialBroker`` — kein
@@ -10,7 +10,7 @@ Passwort/User landet je in der settings.json. Die settings.json hält nur
 nicht-geheime Verbindungsdaten plus eine ``cred``-ID; User/Passwort liest
 der Broker aus den Umgebungsvariablen (``.env``).
 
-Format in ``plugins/tools/vision/settings.json``::
+Format in ``plugins/tools/vigilantia/settings.json``::
 
     "rtsp_cameras": [
       {"name": "Eingang", "host": "192.168.1.50", "port": 554,
@@ -106,7 +106,7 @@ def _slugify(name: str) -> str:
 
 
 def _load_rtsp_configs() -> list[dict[str, str | int]]:
-    """Liest die ``rtsp_cameras``-Liste aus der vision-settings.json.
+    """Liest die ``rtsp_cameras``-Liste aus der settings.json von Vigilantia.
 
     Leere Liste, wenn Datei/Key fehlt — dann gibt es schlicht keine
     RTSP-Quellen. Eine unlesbare Datei wirft ``ValueError``. Einträge ohne ``name`` oder
@@ -481,7 +481,7 @@ def discover() -> None:
     """(Re-)registriere alle konfigurierten RTSP-Kameras.
 
     Idempotent: entfernt erst alle ``kind="rtsp"``-Sources, registriert
-    dann die aktuelle Liste aus der vision-settings.json. Safe bei
+    dann die aktuelle Liste aus der settings.json von Vigilantia. Safe bei
     Modul-Import und via ``rescan()``."""
     unregister_kind("rtsp")
     for cfg in _load_rtsp_configs():

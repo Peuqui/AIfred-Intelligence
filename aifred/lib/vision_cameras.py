@@ -1,7 +1,7 @@
 """The cameras of the vision, for every interface: ONE list with what each camera is and how it is set (the
-live view and the settings read the same; vision.db through ``VisionStore``, the name always
+live view and the settings read the same; the database through ``VisionStore``, the name always
 ``VisionStore.source_label``), the resolutions a camera offers (a probe, on request) and the live view's own
-settings (``data/vision_preview.json``: frame rate, layout, rhythm of the analysis, visible cameras).
+settings (``data/vigilantia/preview.json``: frame rate, layout, rhythm of the analysis, visible cameras).
 
 Asking a source for its ``info()`` probes the device (V4L2 open, RTSP connection): callers run these
 functions in a thread.
@@ -16,7 +16,7 @@ from typing import Any
 
 from .atomic_write import write_text_atomic
 from .config import (
-    DATA_DIR,
+    VIGILANTIA_PREVIEW_FILE,
     VISION_ALERT_TYPES,
     VISION_MIN_EVENT_INTERVAL_RANGE,
     VISION_MIN_EVENT_INTERVAL_SEC,
@@ -32,7 +32,7 @@ from .user_error import Invalid, Missing
 
 logger = logging.getLogger(__name__)
 
-PREVIEW_SETTINGS_FILE = DATA_DIR / "vision_preview.json"
+PREVIEW_SETTINGS_FILE = VIGILANTIA_PREVIEW_FILE
 
 # Names of common modes for the resolution choice; a camera offers only those its driver honours.
 RESOLUTION_NAMES: dict[tuple[int, int], str] = {
@@ -147,7 +147,7 @@ WATCH_FIELDS = frozenset({"auto_start", "schedule_enabled", "schedule_start", "s
 
 
 def change_camera(source_id: str, **change: Any) -> bool:
-    """Keep what the user set for a camera (vision.db): ``alias``, ``resolution`` (one the camera offers),
+    """Keep what the user set for a camera (vigilantia.db): ``alias``, ``resolution`` (one the camera offers),
     ``prompt_context``, ``auto_start``, ``alerts_enabled``, ``alert_types`` (of VISION_ALERT_TYPES),
     ``quiet_enabled``, ``quiet_start``/``quiet_end`` ("HH:MM"), ``schedule_enabled``,
     ``schedule_start``/``schedule_end`` ("HH:MM"), ``min_event_interval_sec`` and ``motion_min_area_ratio`` (their

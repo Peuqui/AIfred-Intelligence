@@ -11,12 +11,12 @@ const { default: PluginGate } = await import("./PluginGate.vue");
 const { usePlugins } = await import("../stores/plugins");
 
 const overview = (enabled: boolean): PluginOverview =>
-  ({ tools: [{ name: "vision", label: "Vision", enabled }], channels: [], tiers: [] }) as unknown as PluginOverview;
+  ({ tools: [{ name: "demo", label: "Demo", enabled }], channels: [], tiers: [] }) as unknown as PluginOverview;
 
 beforeEach(() => setActivePinia(createPinia()));
 
 function gate() {
-  return mount(PluginGate, { props: { name: "vision" }, slots: { default: "<p id='page'>page</p>" } });
+  return mount(PluginGate, { props: { name: "demo" }, slots: { default: "<p id='page'>page</p>" } });
 }
 
 test("on: the page", () => {
@@ -30,7 +30,7 @@ test("off: the hint with the plugin's name instead of the page", () => {
   usePlugins().overview = overview(false);
   const wrapper = gate();
   expect(wrapper.find("#page").exists()).toBe(false);
-  expect(wrapper.text()).toBe("Vision: plugin_off_hint");
+  expect(wrapper.text()).toBe("Demo: plugin_off_hint");
 });
 
 test("not loaded yet: neither page nor hint", () => {
@@ -54,7 +54,7 @@ test("switching shows the other side at once", async () => {
 test("off: the slot `off` shows below the hint, on: it does not", async () => {
   const plugins = usePlugins();
   plugins.overview = overview(false);
-  const wrapper = mount(PluginGate, { props: { name: "vision" }, slots: { default: "<p id='page'>page</p>", off: "<p id='extra'>extra</p>" } });
+  const wrapper = mount(PluginGate, { props: { name: "demo" }, slots: { default: "<p id='page'>page</p>", off: "<p id='extra'>extra</p>" } });
   expect(wrapper.find("#extra").exists()).toBe(true);
   plugins.overview = overview(true);
   await wrapper.vm.$nextTick();

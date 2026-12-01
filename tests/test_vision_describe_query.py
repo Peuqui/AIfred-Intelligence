@@ -4,7 +4,7 @@
   event, not just the most recent ones (the bug that left every event beyond
   the most-recent-1000 forever undescribed).
 * ``query_events(limit=None)`` — no artificial cap.
-* ``vision_query_events`` dedup — one row per cluster (frames collapsed),
+* ``vigilantia_query_events`` dedup — one row per cluster (frames collapsed),
   with an image_url, plus per-happening solo events.
 """
 
@@ -19,13 +19,14 @@ import pytest
 
 from aifred.lib.vision_store import VisionStore
 from aifred.lib.camera_utils import VIGILANTIA_DIR
+from camera_folders import serve_camera_folders_from
 
 _BASE = datetime(2026, 6, 3, 9, 0, 0)
 
 
 @pytest.fixture()
 def store(tmp_path: Path) -> VisionStore:
-    return VisionStore(tmp_path / "vision.db")
+    return VisionStore(tmp_path / "vigilantia.db")
 
 
 def _add(store: VisionStore, seconds: int, *, frame: str = "", cls=None) -> int:
@@ -79,7 +80,7 @@ class TestQueryEventsDedup:
     def _run(self, store: VisionStore, monkeypatch) -> dict:
         from aifred.lib import vision_bulk
         from aifred.lib.plugin_base import PluginContext
-        import aifred.plugins.tools.vision as vision_plugin
+        import aifred.plugins.tools.vigilantia as vision_plugin
 
         monkeypatch.setattr(vision_plugin, "_store", lambda: store)
 
@@ -117,10 +118,10 @@ class TestQueryEventsDedup:
     ):
         """After a burst the pictures are gone (frame_path empty, zoom_frame_path removed): the row names the films
         and gives no image_url that leads nowhere."""
-        import aifred.plugins.tools.vision as vision_plugin
+        import aifred.plugins.tools.vigilantia as vision_plugin
         from aifred.lib import camera_utils
 
-        monkeypatch.setattr(vision_plugin, "VIGILANTIA_DIR", tmp_path / "vigilantia")      # the path tables (its upload folder)
+        serve_camera_folders_from(monkeypatch, vision_plugin, tmp_path / "vigilantia")      # the path tables (its upload folders)
         monkeypatch.setattr(camera_utils, "FILMS_DIR", tmp_path / "vigilantia" / "films")
         day = tmp_path / "vigilantia" / "films" / "cam_test" / "2026-06-03"
         day.mkdir(parents=True)

@@ -25,7 +25,7 @@ forensisch unterscheidbar bleiben sollen.
 
 **Filename-Konvention:**
 
-``data/vision/faces/<source-slug>/<yyyy-mm-dd>/<HH-MM-SS-mmm>_<tag>.jpg``
+``data/vigilantia/faces/<source-slug>/<yyyy-mm-dd>/<HH-MM-SS-mmm>_<tag>.jpg``
 
 * ``<tag>`` = name-slug bei known (z.B. ``pequi``),
   ``<name>_unsure`` bei unsure, leer bei unknown
@@ -485,12 +485,12 @@ _default_lock = Lock()
 
 
 def get_default_store() -> FaceCropStore:
-    """Singleton-Store unter ``DATA_DIR/vision/faces/``."""
+    """Singleton-Store unter ``config.VIGILANTIA_FACES_DIR`` (``data/vigilantia/faces/``)."""
     global _default_store
     if _default_store is not None:
         return _default_store
-    from .config import DATA_DIR
+    from .config import VIGILANTIA_FACES_DIR
     with _default_lock:
         if _default_store is None:
-            _default_store = FaceCropStore(DATA_DIR / "vision" / "faces")
+            _default_store = FaceCropStore(VIGILANTIA_FACES_DIR)
         return _default_store

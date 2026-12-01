@@ -1,7 +1,7 @@
 """Vision-Store — SQLite für Events, Faces, Embeddings und Source-Konfig.
 
 Eine zentrale Datenbank pro AIfred-Installation unter
-``data/vision/vision.db``. Das Schema ist rein deklarativ (``CREATE TABLE IF
+``data/vigilantia/vigilantia.db``. Das Schema ist rein deklarativ (``CREATE TABLE IF
 NOT EXISTS``) — keine Migrationen; bei einer inkompatiblen Schema-Änderung
 wird die DB neu aufgesetzt.
 
@@ -25,11 +25,11 @@ from typing import Any
 import numpy as np
 
 from .camera_utils import cluster_film_files, scale_jpeg
-from .config import DATA_DIR, VISION_THUMB_WIDTH
+from .config import DATA_DIR, VIGILANTIA_DB_PATH, VISION_THUMB_WIDTH
 from .user_error import Conflict
 
 # Default-Speicherort. Tests übergeben einen tmp-Path im Konstruktor.
-DEFAULT_DB_PATH = DATA_DIR / "vision" / "vision.db"
+DEFAULT_DB_PATH = VIGILANTIA_DB_PATH
 
 
 def _connect(db_path: Path) -> sqlite3.Connection:
@@ -202,7 +202,7 @@ def _now_iso() -> str:
 
 
 class VisionStore:
-    """SQLite-backed Storage für die Vision-Pipeline.
+    """SQLite-backed Storage für die Kamera-Pipeline von Vigilantia.
 
     Eine Instanz pro Prozess, thread-safe pro Operation (jede Methode
     öffnet/schließt eine Connection). Bei sehr hochfrequenten Writes

@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { AlertRules, PluginOverview } from "../api/types";
 
 let rules: AlertRules;
-const api = vi.fn(async (path: string) => (path === "vision/alert-rules" ? rules : path === "vision/settings" ? { model: "Vision-LLM-27B" } : {}));
+const api = vi.fn(async (path: string) => (path === "vigilantia/alert-rules" ? rules : path === "vigilantia/settings" ? { model: "Vision-LLM-27B" } : {}));
 vi.mock("../api/client", () => ({ ApiError: class extends Error {}, api: (path: string) => api(path) }));
 vi.mock("../i18n", () => ({ t: (key: string, values?: { channel?: string }) => (values?.channel ? `${key}:${values.channel}` : key), tCount: (key: string) => key, formatNumber: (value: number) => String(value) }));
 vi.mock("./RtspForm.vue", () => ({ default: { template: "<i />" } }));

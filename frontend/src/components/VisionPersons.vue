@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The vision's persons (the Personarium): every person with its picture, how many embeddings it has and when it was
+// Vigilantia's persons (the Personarium): every person with its picture, how many embeddings it has and when it was
 // seen last; renamed, deleted (asked first), its embeddings shown and one deleted, its events in the events tab.
 // Below, the open faces (no person confirmed, nobody dismissed), one card per sighting: the unsure ones (the
 // recognition guesses a person) and the unknown ones. A card is assigned to a person, an existing or a new one (the
@@ -41,10 +41,10 @@ const send = <T,>(path: string, method: string, body?: object): Promise<T> =>
   api<T>(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
 
 async function loadPersons(): Promise<void> {
-  persons.value = (await call(() => api<{ faces: FaceSummary[] }>("vision/face/list")))?.faces ?? persons.value;
+  persons.value = (await call(() => api<{ faces: FaceSummary[] }>("vigilantia/face/list")))?.faces ?? persons.value;
 }
 async function loadOpen(): Promise<void> {
-  open.value = (await call(() => api<OpenFace[]>("vision/face/open"))) ?? open.value;
+  open.value = (await call(() => api<OpenFace[]>("vigilantia/face/open"))) ?? open.value;
   selected.value = selected.value.filter((id) => open.value.some((card) => card.id === id));
 }
 // A message of an action stays after the lists it changed are loaded again.
@@ -57,21 +57,21 @@ async function saveRename(): Promise<void> {
   const { id, name } = renaming;
   if (!name.trim()) return;
   renaming.id = 0;
-  if (await call(() => send(`vision/face/${id}/rename`, "POST", { name }))) await loadPersons();
+  if (await call(() => send(`vigilantia/face/${id}/rename`, "POST", { name }))) await loadPersons();
 }
 async function remove(person: FaceSummary): Promise<void> {
   deleting.value = 0;
-  const done = await call(() => send<{ message: string }>(`vision/face/${person.id}`, "DELETE"));
+  const done = await call(() => send<{ message: string }>(`vigilantia/face/${person.id}`, "DELETE"));
   if (shown.value === person.id) shown.value = 0;
   await reloadThenSay(done?.message);
 }
 async function toggleEmbeddings(person: FaceSummary): Promise<void> {
   shown.value = shown.value === person.id ? 0 : person.id;
-  embeddings.value = shown.value ? (await call(() => api<FaceEmbedding[]>(`vision/face/${person.id}/embeddings`))) ?? [] : [];
+  embeddings.value = shown.value ? (await call(() => api<FaceEmbedding[]>(`vigilantia/face/${person.id}/embeddings`))) ?? [] : [];
 }
 async function removeEmbedding(embedding: FaceEmbedding): Promise<void> {
-  await call(() => send(`vision/face/embedding/${embedding.id}`, "DELETE"));
-  embeddings.value = (await call(() => api<FaceEmbedding[]>(`vision/face/${shown.value}/embeddings`))) ?? [];
+  await call(() => send(`vigilantia/face/embedding/${embedding.id}`, "DELETE"));
+  embeddings.value = (await call(() => api<FaceEmbedding[]>(`vigilantia/face/${shown.value}/embeddings`))) ?? [];
   await loadPersons();
 }
 
@@ -87,15 +87,15 @@ async function saveAssign(): Promise<void> {
   if (!choice || (choice === "new" && !name.trim())) return;
   busy.value = card;
   const body = choice === "new" ? { name } : { face_id: Number(choice) };
-  const done = await call(() => send<{ message: string }>(`vision/face/open/${card}/assign`, "POST", body));
+  const done = await call(() => send<{ message: string }>(`vigilantia/face/open/${card}/assign`, "POST", body));
   busy.value = 0;
   if (done) assigning.card = 0;
   await reloadThenSay(done?.message);
-  if (shown.value) embeddings.value = (await call(() => api<FaceEmbedding[]>(`vision/face/${shown.value}/embeddings`))) ?? [];
+  if (shown.value) embeddings.value = (await call(() => api<FaceEmbedding[]>(`vigilantia/face/${shown.value}/embeddings`))) ?? [];
 }
 async function dismiss(cards: number[]): Promise<void> {
   confirmAll.value = false;
-  const done = await call(() => send<{ message: string }>("vision/face/open/dismiss", "POST", { cards }));
+  const done = await call(() => send<{ message: string }>("vigilantia/face/open/dismiss", "POST", { cards }));
   if (done) selected.value = [];
   await reloadThenSay(done?.message);
 }
@@ -110,7 +110,7 @@ function follow(state: RematchState): void {
   if (state.running && polling === null) {
     polling = window.setTimeout(async () => {
       polling = null;
-      const fresh = await call(() => api<RematchState>("vision/face/rematch"));
+      const fresh = await call(() => api<RematchState>("vigilantia/face/rematch"));
       if (fresh) follow(fresh);
     }, PROGRESS_POLL_MS);
   }
@@ -118,16 +118,16 @@ function follow(state: RematchState): void {
 async function enrolled(message: string): Promise<void> {
   enrolling.value = null;
   await reloadThenSay(message);
-  if (shown.value) embeddings.value = (await call(() => api<FaceEmbedding[]>(`vision/face/${shown.value}/embeddings`))) ?? [];
+  if (shown.value) embeddings.value = (await call(() => api<FaceEmbedding[]>(`vigilantia/face/${shown.value}/embeddings`))) ?? [];
 }
 async function startRematch(): Promise<void> {
-  const state = await call(() => send<RematchState>("vision/face/rematch", "POST"));
+  const state = await call(() => send<RematchState>("vigilantia/face/rematch", "POST"));
   if (state) follow(state);
 }
 
 onMounted(async () => {
   await Promise.all([loadPersons(), loadOpen()]);
-  const state = await call(() => api<RematchState>("vision/face/rematch"));
+  const state = await call(() => api<RematchState>("vigilantia/face/rematch"));
   if (state) follow(state);
 });
 onBeforeUnmount(() => {
@@ -158,7 +158,7 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
         <span class="meta">{{ formatNumber(person.embedding_count) }} {{ t("personarium_embeddings_suffix") }}</span>
         <span v-if="person.last_seen_display" class="meta">{{ t("personarium_seen_last", { when: person.last_seen_display }) }}</span>
         <span class="grow"></span>
-        <RouterLink class="button" :to="{ path: '/vision/events', query: { face: String(person.id) } }" :title="t('personarium_events_link')"><ListVideo :size="16" /></RouterLink>
+        <RouterLink class="button" :to="{ path: '/vigilantia/events', query: { face: String(person.id) } }" :title="t('personarium_events_link')"><ListVideo :size="16" /></RouterLink>
         <button :class="{ on: shown === person.id }" :title="t('personarium_manage_embeddings')" @click="toggleEmbeddings(person)"><Dna :size="16" /></button>
         <button :title="t('personarium_multipose_add')" @click="enrolling = { faceId: person.id, name: person.name }"><Camera :size="16" /></button>
         <button :title="t('personarium_rename')" @click="Object.assign(renaming, { id: person.id, name: person.name })"><Pencil :size="16" /></button>

@@ -1,1 +1,0 @@
-Findet sich keine Kamera, schlage `vision_rescan_sources` vor (z. B. nach Anschluss einer Webcam).

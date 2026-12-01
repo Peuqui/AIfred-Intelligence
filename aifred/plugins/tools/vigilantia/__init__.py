@@ -1,6 +1,6 @@
-"""Vision Tool Plugin — Snapshot/Analyze/Watch/Enroll over registered frame sources.
+"""Vigilantia Tool Plugin — Snapshot/Analyze/Watch/Enroll over registered frame sources.
 
-LLM-facing API of the vision pipeline. Heavy lifting (frame capture,
+LLM-facing API of the camera pipeline. Heavy lifting (frame capture,
 motion detection, face recognition, VLM call) lives in
 ``aifred.lib.frame_sources`` / ``vision_filters`` / ``vision_analyzer``
 / ``vision_watcher`` — this plugin is just the glue that wraps those
@@ -33,7 +33,18 @@ from ....lib.frame_sources import (
 )
 from ....lib.function_calling import Tool
 from ....lib.api.app import vision_api, vision_privacy_api
-from ....lib.plugin_base import BackgroundPart, CredentialField, NumberRange, PluginApi, PluginContext, load_tool_description, load_tool_parameters
+from ....lib.config import VIGILANTIA_PLUGIN
+from ....lib.plugin_base import (
+    BackgroundPart,
+    CredentialField,
+    NumberRange,
+    PluginApi,
+    PluginContext,
+    load_tool_description,
+    load_tool_parameters,
+    plugin_dir_of,
+    plugin_text,
+)
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, senders_verified
 from ....lib.upload_files import UploadFolder
 from ....lib.vision_cleanup import (
@@ -54,8 +65,11 @@ from ....lib.vision_gpu_select import resolve_gpu_id
 from ....lib.vision_settings import VISION_SETTINGS_PATH, load_vision_settings
 from ....lib.vision_store import VisionStore
 from ....lib.camera_utils import (
+    FILMS_DIR,
+    MOTION_DIR,
+    PHOTOS_DIR,
+    RECORDINGS_DIR,
     TOOLCALL_IMAGES_DIR,
-    VIGILANTIA_DIR,
     VIGILANTIA_URL,
     annotate_frame,
     jpeg_size,
@@ -160,18 +174,24 @@ class _FaceWorkerOnCards:
 
 
 @dataclass
-class VisionPlugin:
-    name: str = "vision"
+class VigilantiaPlugin:
+    name: str = VIGILANTIA_PLUGIN
 
     @property
     def upload_folders(self) -> list[UploadFolder]:
-        """The camera's pictures and films (toolcall/<session>/ goes with the session's chat; a channel may send
-        them) and the face crops of the recognized persons (shown side by side in a message's gallery)."""
+        """The camera's pictures and films, each kind's folder of data/vigilantia/ on its own (toolcall/<session>/ goes
+        with the session's chat; a channel may send them), and the face crops of the recognized persons (shown side by
+        side in a message's gallery). Folder by folder, not data/vigilantia/ as a whole: it also holds the database
+        with the persons' face embeddings, which must never be served or sent (camera_utils)."""
         from ....lib.face_crop_store import FaceCropStore, get_default_store
 
+        media = [UploadFolder(f"{VIGILANTIA_URL}/{folder.name}", folder, f"vigilantia_{folder.name}", True,
+                              sendable=True)
+                 for folder in (MOTION_DIR, PHOTOS_DIR, FILMS_DIR, RECORDINGS_DIR)]
         return [
-            UploadFolder(VIGILANTIA_URL, VIGILANTIA_DIR, "vigilantia_images", True,
+            UploadFolder(f"{VIGILANTIA_URL}/{TOOLCALL_IMAGES_DIR.name}", TOOLCALL_IMAGES_DIR, "vigilantia_toolcall", True,
                          session_parent=TOOLCALL_IMAGES_DIR, sendable=True),
+            *media,
             UploadFolder(FaceCropStore.URL_PREFIX, get_default_store().base_dir, "face_crops", True, thumbnails=True),
         ]
 
@@ -202,13 +222,13 @@ class VisionPlugin:
     def credential_fields(self) -> list[CredentialField]:
         """The cleanup's three values (retention, delete after it, describe at night): their only place, also
         reachable with the plugin off (the daily deleting is a privacy part and runs then too)."""
-        switch_options = [(value, f"vision_cleanup_switch_{value}") for value in SWITCH_VALUES]
+        switch_options = [(value, f"vigilantia_cleanup_switch_{value}") for value in SWITCH_VALUES]
         return [
-            CredentialField(env_key=RETENTION_FORM_KEY, label_key="vision_cred_retention_days",
+            CredentialField(env_key=RETENTION_FORM_KEY, label_key="vigilantia_cred_retention_days",
                             default=str(DEFAULT_RETENTION_DAYS), number=NumberRange(*RETENTION_DAYS_RANGE, integer=True)),
-            CredentialField(env_key=GC_FORM_KEYS["gc_prune"], label_key="vision_cred_gc_prune",
+            CredentialField(env_key=GC_FORM_KEYS["gc_prune"], label_key="vigilantia_cred_gc_prune",
                             default=SWITCH_VALUES[0], options=switch_options),
-            CredentialField(env_key=GC_FORM_KEYS["gc_describe"], label_key="vision_cred_gc_describe",
+            CredentialField(env_key=GC_FORM_KEYS["gc_describe"], label_key="vigilantia_cred_gc_describe",
                             default=SWITCH_VALUES[0], options=switch_options),
         ]
 
@@ -226,12 +246,12 @@ class VisionPlugin:
         from ....lib.vision_cleanup import vision_gc_task
 
         return {
-            "vision_supervisor": BackgroundPart(schedule_supervisor),
-            "vision_gc": BackgroundPart(vision_gc_task, privacy=True),
+            "vigilantia_supervisor": BackgroundPart(schedule_supervisor),
+            "vigilantia_gc": BackgroundPart(vision_gc_task, privacy=True),
         }
 
     async def on_switched_off(self) -> None:
-        """Switching the vision off disarms the eye first: no watcher may keep watching."""
+        """Switching Vigilantia off disarms the eye first: no watcher may keep watching."""
         from ....lib.vigilantia import set_armed
 
         await set_armed(False)
@@ -253,7 +273,7 @@ class VisionPlugin:
         try:
             await get_default_watcher().shutdown()
         except Exception as exc:  # noqa: BLE001 — shutting down: the camera logout below must still run
-            log_exception("Shutdown: vision watcher", exc)
+            log_exception("Shutdown: Vigilantia watcher", exc)
         from ....lib.vision_snap import close_clients
 
         await close_clients()
@@ -265,16 +285,19 @@ class VisionPlugin:
         from ....lib.plugin_base import load_plugin_instructions
         return load_plugin_instructions(self, lang, granted_tools)
 
-    # Every tool of the plugin: each has a status line (i18n key ``tool_<name>``), and the plugin reads the bubble's
-    # parts from their results (tool_bubble).
+    # Every tool of the plugin: each has a status line (``tool_<name>`` in its i18n.json), and the plugin reads the
+    # bubble's parts from their results (tool_bubble).
     _TOOLS = frozenset({
-        "vision_list_sources", "vision_rescan_sources", "vision_capture", "vision_analyze", "vision_enroll_face",
-        "vision_start_watch", "vision_stop_watch", "vision_list_active_watches", "vision_query_events",
+        "vigilantia_list_sources", "vigilantia_rescan_sources", "vigilantia_capture", "vigilantia_analyze", "vigilantia_enroll_face",
+        "vigilantia_start_watch", "vigilantia_stop_watch", "vigilantia_list_active_watches", "vigilantia_query_events",
     })
 
     def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
-        from ....lib.i18n import t
-        return t(f"tool_{tool_name}", lang=lang) if tool_name in self._TOOLS else ""
+        from ....lib.i18n import TranslationManager
+
+        if tool_name not in self._TOOLS:
+            return ""
+        return plugin_text(plugin_dir_of(self), f"tool_{tool_name}", TranslationManager.resolve_lang(lang))
 
     def tool_bubble(self, tool_name: str, result: str) -> ToolBubble | None:
         """The pictures, films and VLM descriptions one of its tools' results adds to the bubble (``bubble.py``)."""
@@ -334,9 +357,9 @@ class VisionPlugin:
             return _ok(count=len(sources), sources=sources)
 
         return Tool(
-            name="vision_list_sources",
-            description=load_tool_description(__file__, "vision_list_sources"),
-            parameters=load_tool_parameters(__file__, "vision_list_sources"),
+            name="vigilantia_list_sources",
+            description=load_tool_description(__file__, "vigilantia_list_sources"),
+            parameters=load_tool_parameters(__file__, "vigilantia_list_sources"),
             executor=_exec,
             tier=TIER_READONLY,
         )
@@ -354,9 +377,9 @@ class VisionPlugin:
             )
 
         return Tool(
-            name="vision_rescan_sources",
-            description=load_tool_description(__file__, "vision_rescan_sources"),
-            parameters=load_tool_parameters(__file__, "vision_rescan_sources"),
+            name="vigilantia_rescan_sources",
+            description=load_tool_description(__file__, "vigilantia_rescan_sources"),
+            parameters=load_tool_parameters(__file__, "vigilantia_rescan_sources"),
             executor=_exec,
             tier=TIER_READONLY,
         )
@@ -370,7 +393,7 @@ class VisionPlugin:
             from ....lib.vision_film import FilmEncodeError
             from ....lib.vision_recording import record_film
             from ....lib.camera_utils import resolve_source_id
-            # LLMs übergeben gern den Anzeigenamen ("Büro") — auflösen wie in vision_analyze.
+            # LLMs übergeben gern den Anzeigenamen ("Büro") — auflösen wie in vigilantia_analyze.
             source_id = resolve_source_id(source_id)
             source = get_source(source_id)
             if source is None:
@@ -397,7 +420,7 @@ class VisionPlugin:
             except (RuntimeError, TimeoutError, Missing) as e:  # no frame from the camera
                 return _err(f"snapshot failed: {e}")
             # The picture goes out through the output chain (zone blackout, then the documentation overlay with name,
-            # location and capture time): the same picture is what the user sees AND what vision_analyze later sends
+            # location and capture time): the same picture is what the user sees AND what vigilantia_analyze later sends
             # to the VLM (one artifact everywhere — SSOT).
             finalized = await output_chain(source_id).finalize(frame, save=False)
             image = finalized.output
@@ -427,9 +450,9 @@ class VisionPlugin:
             return _ok(**result)
 
         return Tool(
-            name="vision_capture",
-            description=load_tool_description(__file__, "vision_capture"),
-            parameters=load_tool_parameters(__file__, "vision_capture"),
+            name="vigilantia_capture",
+            description=load_tool_description(__file__, "vigilantia_capture"),
+            parameters=load_tool_parameters(__file__, "vigilantia_capture"),
             executor=_exec,
             # Camera imagery → exfil vector from external channels. Gated by SOURCE in get_tools.
             tier=TIER_READONLY,
@@ -465,7 +488,7 @@ class VisionPlugin:
             if not urls:
                 return _err(
                     "image_urls required — pass the image_url(s) returned by "
-                    "vision_capture (capture first, then analyze)."
+                    "vigilantia_capture (capture first, then analyze)."
                 )
 
             frames: list[Frame] = []
@@ -476,8 +499,8 @@ class VisionPlugin:
                     p = folder_file_path(u, self.upload_folders)
                     if p is None:
                         return _err(
-                            f"not a camera picture: {u} — vision_analyze takes the image_url or film_url of a camera "
-                            f"tool (vision_capture, vision_query_events); a picture of the conversation (an upload, "
+                            f"not a camera picture: {u} — vigilantia_analyze takes the image_url or film_url of a camera "
+                            f"tool (vigilantia_capture, vigilantia_query_events); a picture of the conversation (an upload, "
                             f"a file) goes to describe_image."
                         )
                     if not p.exists():
@@ -486,7 +509,7 @@ class VisionPlugin:
                         return _err(
                             f"image not found: {u} — the file does not exist. "
                             f"Pass an image_url under /_upload/ as returned by "
-                            f"vision_capture, check the path and retry."
+                            f"vigilantia_capture, check the path and retry."
                         )
                     if is_video_file(p):
                         # A film (burst film, recording): the model reads pictures, so it gets them evenly spread
@@ -525,7 +548,7 @@ class VisionPlugin:
                 # Users, darf also verdrängen.
                 fields = await describe_pictures(
                     frames, actual_prompt, lambda: camera_describer(get_active_vlm_model() or "", explicit=True),
-                    what=resolve_source_label(source_id) if source_id else "image", tool="vision_analyze",
+                    what=resolve_source_label(source_id) if source_id else "image", tool="vigilantia_analyze",
                 )
             except NotDescribed as refusal:
                 return _err(str(refusal))
@@ -556,9 +579,9 @@ class VisionPlugin:
             return _ok(**payload)
 
         return Tool(
-            name="vision_analyze",
-            description=load_tool_description(__file__, "vision_analyze"),
-            parameters=load_tool_parameters(__file__, "vision_analyze"),
+            name="vigilantia_analyze",
+            description=load_tool_description(__file__, "vigilantia_analyze"),
+            parameters=load_tool_parameters(__file__, "vigilantia_analyze"),
             executor=_exec,
             # VLM description of camera imagery → exfil vector from external
             # channels. Gated by SOURCE in get_tools (browser + Puck only).
@@ -583,7 +606,7 @@ class VisionPlugin:
             from ....lib.frame_hub import get_default_hub
             try:
                 # FrameHub statt direktem source.snapshot() (Deadlock bei
-                # laufendem Watcher, siehe vision_capture).
+                # laufendem Watcher, siehe vigilantia_capture).
                 frame = await get_default_hub().snapshot(source)
             except (RuntimeError, TimeoutError) as e:  # no frame from the camera
                 return _err(f"snapshot failed: {e}")
@@ -617,9 +640,9 @@ class VisionPlugin:
             )
 
         return Tool(
-            name="vision_enroll_face",
-            description=load_tool_description(__file__, "vision_enroll_face"),
-            parameters=load_tool_parameters(__file__, "vision_enroll_face"),
+            name="vigilantia_enroll_face",
+            description=load_tool_description(__file__, "vigilantia_enroll_face"),
+            parameters=load_tool_parameters(__file__, "vigilantia_enroll_face"),
             executor=_exec,
             tier=TIER_WRITE_DATA,
         )
@@ -637,7 +660,7 @@ class VisionPlugin:
             record = _store().get_source(source_id) or {}
             cam_settings = record.get("settings") or {}
             overrides: dict[str, Any] = {}
-            # Per-Kamera-Drossel aus den Vision-Settings übernehmen — sonst
+            # Per-Kamera-Drossel aus den Vigilantia-Einstellungen übernehmen — sonst
             # ignoriert der Tool-Pfad den dort konfigurierten Wert und fällt
             # immer auf den globalen Plugin-Default zurück.
             if "min_event_interval_sec" in cam_settings:
@@ -673,9 +696,9 @@ class VisionPlugin:
             )
 
         return Tool(
-            name="vision_start_watch",
-            description=load_tool_description(__file__, "vision_start_watch"),
-            parameters=load_tool_parameters(__file__, "vision_start_watch"),
+            name="vigilantia_start_watch",
+            description=load_tool_description(__file__, "vigilantia_start_watch"),
+            parameters=load_tool_parameters(__file__, "vigilantia_start_watch"),
             executor=_exec,
             tier=TIER_WRITE_DATA,
         )
@@ -697,9 +720,9 @@ class VisionPlugin:
             )
 
         return Tool(
-            name="vision_stop_watch",
-            description=load_tool_description(__file__, "vision_stop_watch"),
-            parameters=load_tool_parameters(__file__, "vision_stop_watch"),
+            name="vigilantia_stop_watch",
+            description=load_tool_description(__file__, "vigilantia_stop_watch"),
+            parameters=load_tool_parameters(__file__, "vigilantia_stop_watch"),
             executor=_exec,
             tier=TIER_WRITE_DATA,
         )
@@ -731,9 +754,9 @@ class VisionPlugin:
             )
 
         return Tool(
-            name="vision_list_active_watches",
-            description=load_tool_description(__file__, "vision_list_active_watches"),
-            parameters=load_tool_parameters(__file__, "vision_list_active_watches"),
+            name="vigilantia_list_active_watches",
+            description=load_tool_description(__file__, "vigilantia_list_active_watches"),
+            parameters=load_tool_parameters(__file__, "vigilantia_list_active_watches"),
             executor=_exec,
             tier=TIER_READONLY,
             observes=True,  # a fresh look each call (function_calling.Tool.observes)
@@ -899,14 +922,14 @@ class VisionPlugin:
                     "classification": ev["classification"],
                     # Browser-servable URL so the assistant can embed the frame
                     # as ![…](image_url) in its reply (and re-analyze it via
-                    # vision_analyze).
+                    # vigilantia_analyze).
                     "image_url": get_image_url(Path(fp)) if fp else "",
                     # Tele-/Zoom-Ansicht desselben Moments ("" wenn keine).
                     "zoom_image_url": get_image_url(Path(zfp)) if zfp else "",
                     # How many frames this one happening spans.
                     "frames_in_cluster": member_count.get(cid, 1) if cid else 1,
                     # The burst films of the happening by lens (wide, zoom), a list per lens (one film per burst); {} when none was made. Show them
-                    # with the film's URL, or hand one to vision_analyze to look at it.
+                    # with the film's URL, or hand one to vigilantia_analyze to look at it.
                     "film_urls": _film_urls(sid, cid),
                 }
 
@@ -917,9 +940,9 @@ class VisionPlugin:
             )
 
         return Tool(
-            name="vision_query_events",
-            description=load_tool_description(__file__, "vision_query_events"),
-            parameters=load_tool_parameters(__file__, "vision_query_events"),
+            name="vigilantia_query_events",
+            description=load_tool_description(__file__, "vigilantia_query_events"),
+            parameters=load_tool_parameters(__file__, "vigilantia_query_events"),
             executor=_exec,
             # Event history incl. VLM "who was home when" descriptions →
             # exfil vector from external channels. Gated by SOURCE in
@@ -930,4 +953,4 @@ class VisionPlugin:
 
 
 # Plugin instance — auto-discovered by aifred.lib.plugin_registry
-plugin = VisionPlugin()
+plugin = VigilantiaPlugin()

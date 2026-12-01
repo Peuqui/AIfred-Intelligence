@@ -30,12 +30,12 @@ async function call(work: () => Promise<EnrollSession>): Promise<void> {
   }
 }
 const post = (path: string, body: object = {}): Promise<EnrollSession> =>
-  api<EnrollSession>(`vision/enroll/${session.value?.token}${path}`, { method: "POST", body: JSON.stringify(body) });
+  api<EnrollSession>(`vigilantia/enroll/${session.value?.token}${path}`, { method: "POST", body: JSON.stringify(body) });
 
 onMounted(async () => {
-  await call(() => api<EnrollSession>("vision/enroll", { method: "POST", body: JSON.stringify({ face_id: props.faceId }) }));
+  await call(() => api<EnrollSession>("vigilantia/enroll", { method: "POST", body: JSON.stringify({ face_id: props.faceId }) }));
   try {
-    cameras.value = (await api<LiveView>("vision/live")).cameras;
+    cameras.value = (await api<LiveView>("vigilantia/live")).cameras;
   } catch (error) {
     notice.value = error instanceof ApiError ? error.detail : String(error);
   }
@@ -46,7 +46,7 @@ onBeforeUnmount(() => {
 });
 
 // The next live picture once this one has arrived, after the interval the server names.
-const preview = computed(() => (source.value ? apiUrl(`vision/enroll/preview/${source.value}?n=${tick.value}`) : ""));
+const preview = computed(() => (source.value ? apiUrl(`vigilantia/enroll/preview/${source.value}?n=${tick.value}`) : ""));
 function arrived(): void {
   if (waiting === null) waiting = window.setTimeout(() => {
     waiting = null;
@@ -66,12 +66,12 @@ async function capture(): Promise<void> {
   tick.value += 1;
 }
 async function undo(): Promise<void> {
-  await call(() => api<EnrollSession>(`vision/enroll/${session.value?.token}/captures/last`, { method: "DELETE" }));
+  await call(() => api<EnrollSession>(`vigilantia/enroll/${session.value?.token}/captures/last`, { method: "DELETE" }));
 }
 async function save(): Promise<void> {
   notice.value = "";
   try {
-    const done = await api<{ message: string }>(`vision/enroll/${session.value?.token}/finish`, { method: "POST", body: JSON.stringify({ name: name.value }) });
+    const done = await api<{ message: string }>(`vigilantia/enroll/${session.value?.token}/finish`, { method: "POST", body: JSON.stringify({ name: name.value }) });
     emit("saved", done.message);
   } catch (error) {
     notice.value = error instanceof ApiError ? error.detail : String(error);
@@ -79,7 +79,7 @@ async function save(): Promise<void> {
 }
 // The dialog closes at once; the server ends the session meanwhile (a failure shows in the console).
 function cancel(): void {
-  if (session.value) void api(`vision/enroll/${session.value.token}`, { method: "DELETE" });
+  if (session.value) void api(`vigilantia/enroll/${session.value.token}`, { method: "DELETE" });
   emit("close");
 }
 const canSave = computed(() => Boolean(session.value?.captures.length) && (props.faceId > 0 || Boolean(name.value.trim())));

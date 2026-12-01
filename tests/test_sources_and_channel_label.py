@@ -54,5 +54,5 @@ class TestChannelLabel:
     def test_other_channels_without_plugin_keep_their_names(self, monkeypatch):
         monkeypatch.setattr("aifred.lib.plugin_registry.get_channel", lambda channel: None)
         monkeypatch.setattr("aifred.lib.settings.load_settings", lambda: {"ui_language": "en"})
-        labels = [message_processor.channel_display_label(channel) for channel in ("webhook", "vision", "inject")]
-        assert labels == ["Webhook", "Vision", "Inject"]
+        labels = [message_processor.channel_display_label(channel) for channel in ("webhook", "vigilantia", "inject")]
+        assert labels == ["Webhook", "Vigilantia", "Inject"]

@@ -81,7 +81,7 @@ def _stub_alerts(monkeypatch) -> dict[str, list[dict[str, Any]]]:
 
 @pytest.fixture(autouse=True)
 def _isolated_crop_store(monkeypatch, tmp_path: Path):
-    """Gesichts-Crops des Burst-Pfads nicht nach data/vision/faces schreiben."""
+    """Gesichts-Crops des Burst-Pfads nicht nach data/vigilantia/faces schreiben."""
     import aifred.lib.face_crop_store as fcs
 
     monkeypatch.setattr(fcs, "_default_store", fcs.FaceCropStore(tmp_path / "faces"))

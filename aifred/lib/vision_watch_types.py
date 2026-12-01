@@ -93,7 +93,7 @@ class WatchConfig:
     # Wenn True, ruft der Watcher die VLM auf JEDEM frischen Frame auf
     # (begrenzt durch ``vlm_cooldown_sec``) und publiziert die Beschreibung
     # live auf den Event-Bus — kein Eintrag im VisionStore. Das Modell kommt
-    # einheitlich aus ``plugins/tools/vision/settings.json``.
+    # einheitlich aus ``plugins/tools/vigilantia/settings.json``.
     run_vlm_continuous: bool = False
     vlm_cooldown_sec: float = 10.0
     # True: die Gesichtserkennung läuft auf JEDEM Frame (gedrosselt durch

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Once, at the switch to one time format: the times of day of every camera in data/vision/vision.db (table
+"""Once, at the switch to one time format: the times of day of every camera in data/vigilantia/vigilantia.db (table
 sources, column settings_json) become "HH:MM". Quiet hours (quiet_start, quiet_end) and the active window
 (schedule_start, schedule_end) were stored as whole hours (22, "7") in part; lib/vision_autostart.clock_minutes
 reads "HH:MM" only and refuses anything else. A whole hour N becomes "NN:00"; "HH:MM" stays.
 
-A consistent copy of the database goes beside it first (vision.db.bak-<date>-<time>); a database without old
+A consistent copy of the database goes beside it first (vigilantia.db.bak-<date>-<time>); a database without old
 values is left alone (the script can run again). Stop AIfred first or accept that a change made through the
 settings page during the few milliseconds of the run is lost.
 
-    venv/bin/python scripts/migrate_vision_clock_times.py [path to vision.db]
+    venv/bin/python scripts/migrate_vision_clock_times.py [path to vigilantia.db]
 """
 
 from __future__ import annotations
@@ -69,6 +69,6 @@ def migrate(path: Path) -> list[str]:
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "data" / "vision" / "vision.db"
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "data" / "vigilantia" / "vigilantia.db"
     done = migrate(target)
     print(f"{target}: " + ("\n  ".join(["changed:", *done]) if done else "no old time values"))

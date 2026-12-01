@@ -64,7 +64,7 @@ DEFAULT_PROFILE = WEBCAM.name
 
 
 def camera_profile(camera_config: Mapping[str, Any] | None, source_settings: Mapping[str, Any]) -> VisionProfile:
-    """The profile of a camera: its ``rtsp_cameras`` entry names it, else its own settings (vision.db), else webcam."""
+    """The profile of a camera: its ``rtsp_cameras`` entry names it, else its own settings (vigilantia.db), else webcam."""
     return resolve_profile(str((camera_config or {}).get("profile") or source_settings.get("profile") or ""))
 
 

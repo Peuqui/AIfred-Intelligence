@@ -42,8 +42,8 @@ const coreRoutes: RouteRecordRaw[] = [
   { path: "/jobs", component: JobsView, meta: { plugin: "horarium" } },
   { path: "/audio", component: AudioView },
   { path: "/maintenance", component: MaintenanceView },
-  // The parent carries the plugin for the pages below it and for the menu's link to "/vision" (resolve takes no redirect).
-  { path: "/vision", meta: { plugin: "vision", whileOff: markRaw(VisionStored) }, redirect: "/vision/live", children: [{ path: ":tab", component: VisionView }] },
+  // The parent carries the plugin for the pages below it and for the menu's link to "/vigilantia" (resolve takes no redirect).
+  { path: "/vigilantia", meta: { plugin: "vigilantia", whileOff: markRaw(VisionStored) }, redirect: "/vigilantia/live", children: [{ path: ":tab", component: VisionView }] },
   { path: "/settings", component: SettingsView },
   { path: "/auctor", component: AuctorView },
 ];

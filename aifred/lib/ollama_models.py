@@ -11,7 +11,7 @@ Used by:
 
 * The Vision-LLM dropdown in main settings (combined with llama-swap models,
   marked with ⚡ for Ollama provenance).
-* The Vision-Plugin settings (Hamburger menu) to list watch-mode VLM candidates.
+* ``vision_routing``: the Ollama name of a describer the list names.
 * Future RAG/embedding UIs to filter embedding-only models.
 
 Detection strategy: prefer ``details.family`` from the Ollama API (very

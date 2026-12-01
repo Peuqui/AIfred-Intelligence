@@ -17,15 +17,18 @@ from aifred.lib.upload_files import UploadFolder
 
 SID = "a" * 32
 
-# Every folder as the core served it before 5c-2a: URL path, folder under data/, route name, login needed.
+# Every folder as the core served it before 5c-2a: URL path, folder under data/, route name, login needed. Since 5c-3
+# the camera's folders are served one by one at the same URLs (data/vigilantia/ also holds its database, which must
+# never be served), and its face crops lie under vigilantia/ with their URL path kept.
+CAMERA_MEDIA = ("toolcall", "motion", "photos", "films", "recordings")
 BEFORE = {
     ("/_upload/images", "upload/images", "uploaded_images", True),
-    ("/_upload/vigilantia", "vigilantia", "vigilantia_images", True),
+    *((f"/_upload/vigilantia/{folder}", f"vigilantia/{folder}", f"vigilantia_{folder}", True) for folder in CAMERA_MEDIA),
     ("/_upload/html_preview", "html_preview", "html_preview", False),
     ("/_upload/sandbox_output", "sandbox_output", "sandbox_output", True),
     ("/_upload/tts_audio", "tts_audio", "tts_audio", True),
     ("/_upload/audio", "audio", "session_audio", True),
-    ("/_upload/face_crops", "vision/faces", "face_crops", True),
+    ("/_upload/face_crops", "vigilantia/faces", "face_crops", True),
     ("/_upload/documents", "documents", "uploaded_documents", True),
 }
 
@@ -41,7 +44,8 @@ def test_the_served_folders_are_the_ones_before() -> None:
 def test_the_camera_folders_are_served_with_their_plugin_off(monkeypatch: pytest.MonkeyPatch) -> None:
     """Off, the camera's folders are served as before (deleting and privacy are not this step's)."""
     monkeypatch.setattr(plugin_registry, "discover_tools", list)       # every tool plugin off
-    assert {f.path for f in upload_files.plugin_upload_folders()} == {"/_upload/vigilantia", "/_upload/face_crops"}
+    assert {f.path for f in upload_files.plugin_upload_folders()} == {
+        *(f"/_upload/vigilantia/{folder}" for folder in CAMERA_MEDIA), "/_upload/face_crops"}
 
 
 class _Bringing:

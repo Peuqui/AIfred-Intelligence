@@ -1,8 +1,8 @@
-"""The vision's events (the Casus): a page of the list with its filters (every event, or one row per occurrence), the
+"""Vigilantia's events (the Casus): a page of the list with its filters (every event, or one row per occurrence), the
 choices of the filters, the film of one occurrence (its burst films, else its pictures in order), a stream that says when an event was
 stored, a person assigned to a face event, events deleted one by one or as filtered. Thin over ``lib/casus.py``.
 
-Under ``/vision/casus/…``: ``/vision/events/{source}`` is the live stream of a camera's image analysis."""
+Under ``/vigilantia/casus/…``: ``/vigilantia/events/{source}`` is the live stream of a camera's image analysis."""
 
 import asyncio
 import json
@@ -30,10 +30,10 @@ class CasusEvent(BaseModel):
     date_display: str
     time_display: str
     crop_url: str = Field(description="The face crop (face events), '' without")
-    has_frame: bool = Field(description="The wide picture is kept (not after a burst: it lives in the film): /vision/frame?id=")
-    has_zoom: bool = Field(description="A tele picture of the same moment: /vision/frame?id=&zoom=1")
-    has_thumb: bool = Field(description="A small preview of the wide picture is kept (after a burst): /vision/frame?id=&thumb=1")
-    has_zoom_thumb: bool = Field(description="A small preview of the tele picture is kept: /vision/frame?id=&zoom=1&thumb=1")
+    has_frame: bool = Field(description="The wide picture is kept (not after a burst: it lives in the film): /vigilantia/frame?id=")
+    has_zoom: bool = Field(description="A tele picture of the same moment: /vigilantia/frame?id=&zoom=1")
+    has_thumb: bool = Field(description="A small preview of the wide picture is kept (after a burst): /vigilantia/frame?id=&thumb=1")
+    has_zoom_thumb: bool = Field(description="A small preview of the tele picture is kept: /vigilantia/frame?id=&zoom=1&thumb=1")
     has_film: bool = Field(description="The occurrence has burst films or a series of pictures to play (its film)")
     face_id: int | None
     face_name: str = Field(description="The person assigned")
@@ -84,7 +84,7 @@ class Deleted(BaseModel):
     deleted: int
 
 
-@vision_privacy_api.get("/vision/casus/events", response_model=CasusPage, tags=["Vision"])
+@vision_privacy_api.get("/vigilantia/casus/events", response_model=CasusPage, tags=["Vigilantia"])
 async def casus_events(
     source: str = "", type: str = "all", face: str = "all", grouped: bool = False,
     offset: int = Query(0, ge=0), limit: int = Query(VISION_CASUS_PAGE_SIZE, ge=1, le=VISION_CASUS_PAGE_SIZE),
@@ -111,9 +111,9 @@ class CasusRecent(BaseModel):
     refresh_seconds: int = Field(description="How often the badge asks again (older events leave the window)")
 
 
-@vision_api.get("/vision/casus/recent", response_model=CasusRecent, tags=["Vision"])
+@vision_api.get("/vigilantia/casus/recent", response_model=CasusRecent, tags=["Vigilantia"])
 async def casus_recent() -> CasusRecent:
-    """The vision's row in the chat: the eye, whether a camera is watched, how many events the last minutes brought,
+    """Vigilantia's row in the chat: the eye, whether a camera is watched, how many events the last minutes brought,
     the newest ones."""
     from ..casus import recent
     from ..config import (
@@ -135,7 +135,7 @@ async def casus_recent() -> CasusRecent:
     )
 
 
-@vision_privacy_api.get("/vision/casus/choices", response_model=CasusChoices, tags=["Vision"])
+@vision_privacy_api.get("/vigilantia/casus/choices", response_model=CasusChoices, tags=["Vigilantia"])
 async def casus_choices() -> CasusChoices:
     from ..casus import TAGGABLE_TYPES, choices
     from ..prompt_loader import get_language
@@ -164,7 +164,7 @@ class CasusFilm(BaseModel):
     pictures: list[FilmPicture] = Field(description="Without films: the occurrence's pictures, oldest first")
 
 
-@vision_privacy_api.get("/vision/casus/events/{event_id}/film", response_model=CasusFilm, tags=["Vision"])
+@vision_privacy_api.get("/vigilantia/casus/events/{event_id}/film", response_model=CasusFilm, tags=["Vigilantia"])
 async def casus_film(event_id: int) -> CasusFilm:
     """What the event's film button plays: the burst films of its occurrence, or without them its pictures, oldest
     first (the event alone without a cluster); 404 for no event."""
@@ -177,7 +177,7 @@ async def casus_film(event_id: int) -> CasusFilm:
     )
 
 
-@vision_api.get("/vision/casus/stream", tags=["Vision"])
+@vision_api.get("/vigilantia/casus/stream", tags=["Vigilantia"])
 async def casus_stream() -> StreamingResponse:
     """Server-sent events: ``stored`` with ``{latest}`` (the newest event id) once at the start and whenever an
     event was stored; the page loads its list again then."""
@@ -193,7 +193,7 @@ async def casus_stream() -> StreamingResponse:
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
-@vision_api.put("/vision/casus/events/{event_id}/face", status_code=204, tags=["Vision"])
+@vision_api.put("/vigilantia/casus/events/{event_id}/face", status_code=204, tags=["Vigilantia"])
 async def casus_assign_face(event_id: int, assignment: FaceAssignment) -> None:
     """Assign a person to a face event, or take the assignment back; 404 for no event, 422 for no such person or an
     event without a face."""
@@ -203,8 +203,8 @@ async def casus_assign_face(event_id: int, assignment: FaceAssignment) -> None:
     log_message(f"🗂️ Casus: event {event_id} → person {assignment.face_id}")
 
 
-# Deleting stays possible with the vision plugin off (data protection): the plugin's privacy endpoints.
-@vision_privacy_api.delete("/vision/casus/events/{event_id}", status_code=204, tags=["Vision"])
+# Deleting stays possible with the Vigilantia plugin off (data protection): the plugin's privacy endpoints.
+@vision_privacy_api.delete("/vigilantia/casus/events/{event_id}", status_code=204, tags=["Vigilantia"])
 async def casus_delete_event(event_id: int) -> None:
     """Delete the event with its pictures; 404 for no event."""
     from ..casus import delete_event
@@ -213,7 +213,7 @@ async def casus_delete_event(event_id: int) -> None:
     log_message(f"🗂️ Casus: event {event_id} deleted")
 
 
-@vision_privacy_api.post("/vision/casus/events/delete", response_model=Deleted, tags=["Vision"])
+@vision_privacy_api.post("/vigilantia/casus/events/delete", response_model=Deleted, tags=["Vigilantia"])
 async def casus_delete_matching(chosen: CasusFilter) -> Deleted:
     """Delete every event the filter lists (every event without a filter) with its pictures; 422 for an unknown
     filter."""
@@ -263,13 +263,13 @@ def _runs() -> CasusRuns:
     )
 
 
-@vision_api.get("/vision/casus/runs", response_model=CasusRuns, tags=["Vision"])
+@vision_api.get("/vigilantia/casus/runs", response_model=CasusRuns, tags=["Vigilantia"])
 async def casus_runs() -> CasusRuns:
     """The analysis of one event and the description of every event: what runs, how far, how the last one ended."""
     return _runs()
 
 
-@vision_api.post("/vision/casus/events/{event_id}/analyze", response_model=CasusRuns, status_code=202, tags=["Vision"])
+@vision_api.post("/vigilantia/casus/events/{event_id}/analyze", response_model=CasusRuns, status_code=202, tags=["Vigilantia"])
 async def casus_analyze(event_id: int) -> CasusRuns:
     """Let the image model describe one event (it loads the model if it must); answers at once, ``runs`` follows it.
     409 while another event is analysed, 404 for no event, 422 for an event without a picture."""
@@ -280,7 +280,7 @@ async def casus_analyze(event_id: int) -> CasusRuns:
     return _runs()
 
 
-@vision_api.post("/vision/casus/describe-all", response_model=CasusRuns, status_code=202, tags=["Vision"])
+@vision_api.post("/vigilantia/casus/describe-all", response_model=CasusRuns, status_code=202, tags=["Vigilantia"])
 async def casus_describe_all() -> CasusRuns:
     """Describe every event without a description, once per occurrence, by the describer list (it stops when none can
     describe); answers at once, ``runs`` follows it. 409 while it runs."""
@@ -291,7 +291,7 @@ async def casus_describe_all() -> CasusRuns:
     return _runs()
 
 
-@vision_api.delete("/vision/casus/describe-all", response_model=CasusRuns, tags=["Vision"])
+@vision_api.delete("/vigilantia/casus/describe-all", response_model=CasusRuns, tags=["Vigilantia"])
 async def casus_describe_all_cancel() -> CasusRuns:
     """Stop the run after the occurrence it describes now (its request to the model is cut off)."""
     from ..casus import cancel_describe_all

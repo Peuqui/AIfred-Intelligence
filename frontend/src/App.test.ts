@@ -70,7 +70,7 @@ async function shownAt(path: string) {
 }
 
 test.each(menuEntries.filter((entry) => entry.to !== "/"))("the page $to is headed by its menu entry", async (entry) => {
-  const wrapper = await shownAt(entry.to === "/vision" ? "/vision/live" : entry.to);
+  const wrapper = await shownAt(entry.to === "/vigilantia" ? "/vigilantia/live" : entry.to);
   const heading = wrapper.find("h2.page-title");
   expect(heading.text()).toBe(entry.label);
   expect(heading.findComponent(entry.icon).exists()).toBe(true);

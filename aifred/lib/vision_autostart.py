@@ -25,6 +25,7 @@ from datetime import datetime
 from typing import Any
 
 from .config import (
+    VIGILANTIA_PLUGIN,
     VISION_BACKGROUND_WATCH_FPS,
     VISION_MIN_EVENT_INTERVAL_RANGE,
     VISION_MOTION_MIN_AREA_RANGE,
@@ -187,7 +188,7 @@ def profile_watch_overrides(
 ) -> dict[str, Any]:
     """``WatchConfig``-Overrides aus dem Kamera-Profil (SSoT).
 
-    Wird von Autostart UND ``vision_start_watch`` genutzt, damit der Tool-Pfad
+    Wird von Autostart UND ``vigilantia_start_watch`` genutzt, damit der Tool-Pfad
     die Profil-Logik nicht umgeht:
 
     * **webcam** (``allow_local_detection``) — ``{}``: MOG2/YOLO wie
@@ -214,11 +215,11 @@ def profile_watch_overrides(
 
 
 def eye_is_on(plugin_settings: dict[str, Any]) -> bool:
-    """The eye watches only with the vision plugin on and the eye armed (``vigilantia_armed``): the one rule of
+    """The eye watches only with the Vigilantia plugin on and the eye armed (``vigilantia_armed``): the one rule of
     every background watcher and of the supervisor."""
     from .plugin_registry import is_plugin_enabled
 
-    return is_plugin_enabled("vision") and bool(plugin_settings.get("vigilantia_armed", False))
+    return is_plugin_enabled(VIGILANTIA_PLUGIN) and bool(plugin_settings.get("vigilantia_armed", False))
 
 
 def _device_not_connected(record: dict[str, Any]) -> bool:
@@ -285,7 +286,7 @@ async def start_all_background_watchers() -> int:
         return 0
     plugin = load_vision_settings()
     if not eye_is_on(plugin):
-        logger.info("autostart: vigilantia disarmed or the vision plugin off — skipping all sources")
+        logger.info("autostart: vigilantia disarmed or the Vigilantia plugin off — skipping all sources")
         return 0
     from .vision_live_analysis import is_live
 

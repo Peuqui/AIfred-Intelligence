@@ -18,7 +18,7 @@ from aifred.plugins.tools.audio_player import sinks
 @pytest.fixture
 def plugin_on(monkeypatch: pytest.MonkeyPatch) -> dict[str, bool]:
     """Which tool plugins are on; everything else follows ``is_plugin_enabled``."""
-    state = {"vision": True, "audio_player": True}
+    state = {"vigilantia": True, "audio_player": True}
     monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: state.get(name, True))
     return state
 
@@ -45,9 +45,9 @@ def test_no_watcher_starts_while_vision_is_off_however_armed(plugin_on: dict[str
     monkeypatch.setattr(vision_autostart, "load_vision_settings", lambda: {"vigilantia_armed": True})
     monkeypatch.setattr(vision_autostart, "_build_background_config", lambda record, plugin: None)
 
-    plugin_on["vision"] = False
+    plugin_on["vigilantia"] = False
     assert asyncio.run(vision_autostart.start_all_background_watchers()) == 0 and watcher.started == []
-    plugin_on["vision"] = True
+    plugin_on["vigilantia"] = True
     assert asyncio.run(vision_autostart.start_all_background_watchers()) == 1 and watcher.started == ["cam/rtsp"]
 
 
@@ -68,7 +68,7 @@ def test_the_supervisor_does_nothing_while_vision_is_off(plugin_on: dict[str, bo
     monkeypatch.setattr(vision_autostart.asyncio, "sleep", one_round)
     monkeypatch.setattr(vision_autostart, "load_vision_settings", lambda: {"vigilantia_armed": True})
     monkeypatch.setattr("aifred.lib.vision_store.VisionStore", Store)
-    plugin_on["vision"] = False
+    plugin_on["vigilantia"] = False
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(vision_autostart.schedule_supervisor())
     assert listed == []
@@ -76,12 +76,12 @@ def test_the_supervisor_does_nothing_while_vision_is_off(plugin_on: dict[str, bo
 
 def test_vision_names_its_supervisor_and_disarms_when_switched_off(monkeypatch: pytest.MonkeyPatch) -> None:
     from aifred.lib import vigilantia
-    from aifred.plugins.tools.vision import plugin
+    from aifred.plugins.tools.vigilantia import plugin
 
     parts = plugin.background_parts()
-    assert list(parts) == ["vision_supervisor", "vision_gc"]
-    assert parts["vision_supervisor"].factory is vision_autostart.schedule_supervisor
-    assert not parts["vision_supervisor"].privacy
+    assert list(parts) == ["vigilantia_supervisor", "vigilantia_gc"]
+    assert parts["vigilantia_supervisor"].factory is vision_autostart.schedule_supervisor
+    assert not parts["vigilantia_supervisor"].privacy
     disarmed: list[bool] = []
 
     async def set_armed(armed: bool) -> int:
@@ -99,9 +99,9 @@ def test_vision_names_its_supervisor_and_disarms_when_switched_off(monkeypatch: 
 def test_the_garbage_collection_is_a_privacy_part_of_vision() -> None:
     """Vision reports its daily garbage collection itself, marked as a privacy part: it runs with the plugin off too,
     and the core no longer starts it by name (until 5c-2b server_startup did)."""
-    from aifred.plugins.tools.vision import plugin
+    from aifred.plugins.tools.vigilantia import plugin
 
-    part = plugin.background_parts()["vision_gc"]
+    part = plugin.background_parts()["vigilantia_gc"]
     assert part.factory is vision_cleanup.vision_gc_task and part.privacy and not part.in_hub
 
 @pytest.fixture
@@ -132,17 +132,17 @@ def _switch(gc_state: dict[str, Any], **switches: bool) -> None:
 def test_the_nightly_describing_needs_the_plugin_and_its_switch(gc: dict[str, Any], plugin_on: dict[str, bool]) -> None:
     asyncio.run(vision_cleanup.run_vision_gc())
     assert gc["describe"] == 1                                  # both on: the default
-    plugin_on["vision"] = False
+    plugin_on["vigilantia"] = False
     asyncio.run(vision_cleanup.run_vision_gc())
     assert gc["describe"] == 1                                  # plugin off: no describing
-    plugin_on["vision"] = True
+    plugin_on["vigilantia"] = True
     _switch(gc, gc_describe=False)
     asyncio.run(vision_cleanup.run_vision_gc())
     assert gc["describe"] == 1                                  # switch off: none either
 
 
 def test_pruning_past_the_retention_is_core_and_has_its_own_switch(gc: dict[str, Any], plugin_on: dict[str, bool]) -> None:
-    plugin_on["vision"] = False
+    plugin_on["vigilantia"] = False
     asyncio.run(vision_cleanup.run_vision_gc())
     assert gc["prune"] > 0                                      # the plugin is off, the pictures are still pruned
     pruned = gc["prune"]
@@ -164,10 +164,10 @@ def client() -> TestClient:
 
 
 def test_the_endpoints_of_vision_refuse_while_it_is_off(client: TestClient, plugin_on: dict[str, bool]) -> None:
-    plugin_on["vision"] = False
-    for method, path in (("get", "/vision/live"), ("get", "/vision/settings"), ("get", "/vision/face/rematch"),
-                         ("get", "/vision/casus/runs"), ("get", "/vision/casus/recent"), ("post", "/vision/enroll"),
-                         ("get", "/vision/alert-rules"), ("get", "/vision/snapshot/cam")):
+    plugin_on["vigilantia"] = False
+    for method, path in (("get", "/vigilantia/live"), ("get", "/vigilantia/settings"), ("get", "/vigilantia/face/rematch"),
+                         ("get", "/vigilantia/casus/runs"), ("get", "/vigilantia/casus/recent"), ("post", "/vigilantia/enroll"),
+                         ("get", "/vigilantia/alert-rules"), ("get", "/vigilantia/snapshot/cam")):
         response = getattr(client, method)(path)
         assert response.status_code == 409, path
         assert "ausgeschaltet" in response.json()["detail"] or "switched off" in response.json()["detail"]
@@ -175,13 +175,13 @@ def test_the_endpoints_of_vision_refuse_while_it_is_off(client: TestClient, plug
 
 # What the user may always see and delete of what vision stored about people (data protection).
 PRIVACY_ENDPOINTS = {
-    ("GET", "/vision/stored"), ("DELETE", "/vision/face/{face_id}"), ("POST", "/vision/face/delete"),
-    ("DELETE", "/vision/casus/events/{event_id}"), ("POST", "/vision/casus/events/delete"),
+    ("GET", "/vigilantia/stored"), ("DELETE", "/vigilantia/face/{face_id}"), ("POST", "/vigilantia/face/delete"),
+    ("DELETE", "/vigilantia/casus/events/{event_id}"), ("POST", "/vigilantia/casus/events/delete"),
     # added after the review of 5c-2b (Peuqui: data protection first, seeing stored data about people is part of it)
-    ("GET", "/vision/face/{face_id}/embeddings"), ("DELETE", "/vision/face/embedding/{embedding_id}"),
-    ("GET", "/vision/casus/events"), ("GET", "/vision/face/list"), ("GET", "/vision/face/{face_id}/details"),
-    ("GET", "/vision/face/open"), ("GET", "/vision/frame"), ("GET", "/vision/casus/choices"),
-    ("GET", "/vision/casus/events/{event_id}/film"),
+    ("GET", "/vigilantia/face/{face_id}/embeddings"), ("DELETE", "/vigilantia/face/embedding/{embedding_id}"),
+    ("GET", "/vigilantia/casus/events"), ("GET", "/vigilantia/face/list"), ("GET", "/vigilantia/face/{face_id}/details"),
+    ("GET", "/vigilantia/face/open"), ("GET", "/vigilantia/frame"), ("GET", "/vigilantia/casus/choices"),
+    ("GET", "/vigilantia/casus/events/{event_id}/film"),
 }
 
 
@@ -191,7 +191,7 @@ def test_vision_reports_exactly_its_privacy_endpoints() -> None:
     from fastapi.routing import APIRoute
 
     from aifred.lib.api.app import api_app
-    from aifred.plugins.tools.vision import plugin
+    from aifred.plugins.tools.vigilantia import plugin
 
     privacy = plugin.api.privacy
     assert privacy is not None
@@ -229,29 +229,29 @@ def test_the_privacy_endpoints_of_vision_answer_while_it_is_off(
     monkeypatch.setattr("aifred.lib.personarium.delete_all", delete_faces)
     monkeypatch.setattr("aifred.lib.casus.delete_event", lambda event_id: deleted.append(f"event {event_id}"))
     monkeypatch.setattr("aifred.lib.casus.delete_matching", delete_events)
-    plugin_on["vision"] = False
-    assert client.get("/vision/stored").json() == {"events": 3, "persons": [{"id": "7", "label": "Rex"}]}
-    assert client.delete("/vision/face/7").status_code == 200
-    assert client.post("/vision/face/delete").json() == {"deleted": 1}
-    assert client.delete("/vision/casus/events/5").status_code == 204
-    assert client.post("/vision/casus/events/delete", json={}).json() == {"deleted": 4}
+    plugin_on["vigilantia"] = False
+    assert client.get("/vigilantia/stored").json() == {"events": 3, "persons": [{"id": "7", "label": "Rex"}]}
+    assert client.delete("/vigilantia/face/7").status_code == 200
+    assert client.post("/vigilantia/face/delete").json() == {"deleted": 1}
+    assert client.delete("/vigilantia/casus/events/5").status_code == 204
+    assert client.post("/vigilantia/casus/events/delete", json={}).json() == {"deleted": 4}
     assert deleted == ["face 7", "faces", "event 5", "events"]
     monkeypatch.setattr("aifred.lib.personarium.embeddings", lambda face_id: [
         {"id": 3, "quality": 0.9, "created_at": "2026-12-01", "crop_url": "/_upload/face_crops/a.jpg"}])
     monkeypatch.setattr("aifred.lib.personarium.delete_embedding", lambda embedding_id: deleted.append(f"embedding {embedding_id}"))
     monkeypatch.setattr("aifred.lib.casus.page", lambda *_args, **_kwargs: ([], 0))
-    assert [row["id"] for row in client.get("/vision/face/7/embeddings").json()] == [3]
-    assert client.delete("/vision/face/embedding/3").status_code == 200
-    assert client.get("/vision/casus/events").json()["total"] == 0
+    assert [row["id"] for row in client.get("/vigilantia/face/7/embeddings").json()] == [3]
+    assert client.delete("/vigilantia/face/embedding/3").status_code == 200
+    assert client.get("/vigilantia/casus/events").json()["total"] == 0
     assert deleted[-1] == "embedding 3"
-    assert client.post("/vision/face/7/rename", json={"name": "Max"}).status_code == 409   # changing stays the plugin's
+    assert client.post("/vigilantia/face/7/rename", json={"name": "Max"}).status_code == 409   # changing stays the plugin's
     client.cookies.clear()
-    assert client.get("/vision/stored").status_code == 403                     # the login cookie still counts
+    assert client.get("/vigilantia/stored").status_code == 403                     # the login cookie still counts
 
 
 def test_the_describer_list_is_not_visions(client: TestClient, plugin_on: dict[str, bool], monkeypatch: pytest.MonkeyPatch) -> None:
     """The image describer of the chat stands alone: its list answers with the vision plugin off."""
-    plugin_on["vision"] = False
+    plugin_on["vigilantia"] = False
     monkeypatch.setattr("aifred.lib.api.describers._describers", lambda: {"rows": [], "measuring": ""})
     assert client.get("/describers").status_code == 200
 

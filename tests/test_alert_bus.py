@@ -18,7 +18,7 @@ _T0 = datetime(2026, 6, 3, 14, 0, 0)
 
 def _ev(**kw: Any) -> AlertEvent:
     base: dict[str, Any] = {
-        "producer": "vision", "category": "face_unknown", "source_id": "cam/office",
+        "producer": "vigilantia", "category": "face_unknown", "source_id": "cam/office",
         "severity": "warning", "title": "Unbekannt", "body": "cam/office", "timestamp": _T0,
     }
     base.update(kw)
@@ -38,7 +38,7 @@ def _recorder():
 
 class TestMatching:
     def test_producer_category_source_match(self):
-        r = AlertRule(producer="vision", sinks=["telegram"], category="face_unknown",
+        r = AlertRule(producer="vigilantia", sinks=["telegram"], category="face_unknown",
                       source_id="cam/office")
         assert r.matches(_ev())
         assert not r.matches(_ev(producer="system"))
@@ -46,11 +46,11 @@ class TestMatching:
         assert not r.matches(_ev(source_id="cam/door"))
 
     def test_none_filters_match_any(self):
-        r = AlertRule(producer="vision", sinks=["telegram"])  # category/source = any
+        r = AlertRule(producer="vigilantia", sinks=["telegram"])  # category/source = any
         assert r.matches(_ev(category="motion", source_id="cam/anything"))
 
     def test_min_severity(self):
-        r = AlertRule(producer="vision", sinks=["telegram"], min_severity="warning")
+        r = AlertRule(producer="vigilantia", sinks=["telegram"], min_severity="warning")
         assert r.matches(_ev(severity="warning"))
         assert r.matches(_ev(severity="critical"))
         assert not r.matches(_ev(severity="info"))
@@ -59,14 +59,14 @@ class TestMatching:
 class TestDelivery:
     def test_matching_event_delivered(self):
         calls, deliver = _recorder()
-        d = AlertDispatcher([AlertRule(producer="vision", sinks=["telegram"])], deliver=deliver)
+        d = AlertDispatcher([AlertRule(producer="vigilantia", sinks=["telegram"])], deliver=deliver)
         assert asyncio.run(d.emit(_ev())) == 1
         assert len(calls) == 1 and calls[0][1].sinks == ["telegram"]
 
     def test_non_matching_not_delivered(self):
         calls, deliver = _recorder()
         d = AlertDispatcher(
-            [AlertRule(producer="vision", sinks=["telegram"], category="motion")],
+            [AlertRule(producer="vigilantia", sinks=["telegram"], category="motion")],
             deliver=deliver,
         )
         assert asyncio.run(d.emit(_ev(category="face_unknown"))) == 0
@@ -75,8 +75,8 @@ class TestDelivery:
     def test_multiple_matching_rules_each_deliver(self):
         calls, deliver = _recorder()
         rules = [
-            AlertRule(producer="vision", sinks=["telegram"]),
-            AlertRule(producer="vision", sinks=["email"]),
+            AlertRule(producer="vigilantia", sinks=["telegram"]),
+            AlertRule(producer="vigilantia", sinks=["email"]),
         ]
         assert asyncio.run(AlertDispatcher(rules, deliver=deliver).emit(_ev())) == 2
         assert len(calls) == 2
@@ -84,13 +84,13 @@ class TestDelivery:
     def test_deliver_false_not_counted(self):
         async def deliver(ev, rule):
             return False
-        d = AlertDispatcher([AlertRule(producer="vision", sinks=["telegram"])], deliver=deliver)
+        d = AlertDispatcher([AlertRule(producer="vigilantia", sinks=["telegram"])], deliver=deliver)
         assert asyncio.run(d.emit(_ev())) == 0
 
     def test_deliver_exception_swallowed(self):
         async def deliver(ev, rule):
             raise RuntimeError("boom")
-        d = AlertDispatcher([AlertRule(producer="vision", sinks=["telegram"])], deliver=deliver)
+        d = AlertDispatcher([AlertRule(producer="vigilantia", sinks=["telegram"])], deliver=deliver)
         assert asyncio.run(d.emit(_ev())) == 0  # no crash, not counted
 
 
@@ -102,7 +102,7 @@ class TestThrottle:
     def _disp(self, calls_deliver):
         calls, deliver = calls_deliver
         return calls, AlertDispatcher(
-            [AlertRule(producer="vision", sinks=["telegram"])],
+            [AlertRule(producer="vigilantia", sinks=["telegram"])],
             deliver=deliver,
         )
 
@@ -141,7 +141,7 @@ class TestQuietHours:
     def test_event_in_quiet_window_suppressed(self):
         _calls, deliver = _recorder()
         d = AlertDispatcher(
-            [AlertRule(producer="vision", sinks=["telegram"], quiet_hours=(22, 7))],
+            [AlertRule(producer="vigilantia", sinks=["telegram"], quiet_hours=(22, 7))],
             deliver=deliver,
         )
         # 02:00 is inside 22→07 (wraps midnight) → suppressed
@@ -165,20 +165,20 @@ class TestLoadRules:
     def test_parses_rules_and_quiet_hours_tuple(self, monkeypatch, tmp_path):
         import aifred.lib.alert_bus as ab
         self._write(monkeypatch, tmp_path,
-                    '[{"producer":"vision","category":"face_unknown",'
+                    '[{"producer": "vigilantia","category":"face_unknown",'
                     '"sinks":["telegram"],"min_interval_sec":300,'
                     '"quiet_hours":[22,7],"rule_id":"r1","compose":"llm","ignored":"x"}]')
         rules = ab.load_rules()
         assert len(rules) == 1
         r = rules[0]
-        assert r.producer == "vision" and r.sinks == ["telegram"]
+        assert r.producer == "vigilantia" and r.sinks == ["telegram"]
         assert r.quiet_hours == (22, 7)  # list → tuple
         assert r.rule_id == "r1" and r.compose == "llm"
 
     def test_invalid_entries_skipped(self, monkeypatch, tmp_path):
         import aifred.lib.alert_bus as ab
         self._write(monkeypatch, tmp_path,
-                    '[{"producer":"vision","sinks":["telegram"]}, {"no":"producer"}, 42]')
+                    '[{"producer": "vigilantia","sinks":["telegram"]}, {"no":"producer"}, 42]')
         assert len(ab.load_rules()) == 1
 
     def test_bad_json_no_rules(self, monkeypatch, tmp_path):
@@ -237,7 +237,7 @@ class TestSinkMedia:
 
         async def fake_process_inbound(message):
             parts = [ReplyPart(agent, f"Antwort {n}", stamp) for n, (agent, stamp) in enumerate(reply_bubbles)]
-            return OutboundMessage(channel="vision", channel_id="x", recipient="x", text="Antworten",
+            return OutboundMessage(channel="vigilantia", channel_id="x", recipient="x", text="Antworten",
                                    metadata={}, parts=parts)
 
         monkeypatch.setattr(mp, "announce_to_channel", fake_announce)
@@ -246,7 +246,7 @@ class TestSinkMedia:
         monkeypatch.setattr(mp, "record_autonomous_turn", lambda *a, **k: BubbleRef("sess", "t-recorded"))
         monkeypatch.setattr(mp, "session_for_channel", lambda *a, **k: "sess")
         monkeypatch.setattr(routing_table, "get_route", lambda *a, **k: None)
-        asyncio.run(_default_deliver(_ev(), AlertRule(producer="vision", sinks=["telegram:1"], rule_id="r", compose=compose)))
+        asyncio.run(_default_deliver(_ev(), AlertRule(producer="vigilantia", sinks=["telegram:1"], rule_id="r", compose=compose)))
         return seen
 
     def test_the_announcement_carries_the_bubble_it_recorded(self, monkeypatch):
@@ -396,7 +396,7 @@ class TestDeliveryInTheAlertsSession:
         monkeypatch.setattr(mp, "session_for_channel", session_for_channel)
         monkeypatch.setattr(alert_bus, "_deliver_in_session", deliver_in_session)
         ev = _ev(session_key="Hauseingang")
-        assert asyncio.run(alert_bus._default_deliver(ev, AlertRule(producer="vision", sinks=[], rule_id="r")))
-        assert asked == [("vision", "Hauseingang")]      # the same key record_autonomous_turn writes under
+        assert asyncio.run(alert_bus._default_deliver(ev, AlertRule(producer="vigilantia", sinks=[], rule_id="r")))
+        assert asked == [("vigilantia", "Hauseingang")]      # the same key record_autonomous_turn writes under
         assert seen == ["vigilantia-session"]
         assert _current_session.get() is None            # the scope ends with the delivery

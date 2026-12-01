@@ -20,7 +20,11 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .config import VISION_ALERT_ANALYZED_BY, VISION_QUIET_HOURS_DEFAULT
+from .config import (
+    VIGILANTIA_PLUGIN,
+    VISION_ALERT_ANALYZED_BY,
+    VISION_QUIET_HOURS_DEFAULT,
+)
 from .envelope import Attachment
 from .i18n import t
 from .user_error import Invalid
@@ -35,7 +39,7 @@ _ALERT_EVENT_TYPES = {"face_known", "face_unsure", "face_unknown"}
 
 
 def _vigilantia_armed() -> bool:
-    """Read the master arm flag (SSoT in the vision plugin settings)."""
+    """Read the master arm flag (SSoT in the Vigilantia plugin settings)."""
     return bool(load_vision_settings().get("vigilantia_armed", False))
 
 
@@ -308,7 +312,7 @@ async def _emit(
         elif describe:
             describer = partial(_describe_happening, source_id, primary, context, timestamp, metadata or {})
         ev = AlertEvent(
-            producer="vision",
+            producer=VIGILANTIA_PLUGIN,
             category=category,
             source_id=source_id,
             severity=severity,
@@ -765,9 +769,9 @@ class BurstReport:
 
 
 # ── Regeln je Kategorie ──────────────────────────────────────────────
-# The vision's rule per category, as the settings show and change them: which channels a category goes to and
+# Vigilantia's rule per category, as the settings show and change them: which channels a category goes to and
 # whether the image model describes it (compose "vlm"). The order is the order shown. Kept in the bus's rule file
-# (``alert_bus.rule_entries``), producer "vision".
+# (``alert_bus.rule_entries``), producer ``VIGILANTIA_PLUGIN`` (the plugin's name).
 VISION_RULE_CATEGORIES = ("person", "vehicle", "animal", "face_known", "face_unsure", "face_unknown")
 
 
@@ -776,7 +780,7 @@ def vision_rules() -> dict[str, dict[str, Any]]:
     from .alert_bus import rule_entries
 
     by_category = {str(rule.get("category")): rule for rule in rule_entries()
-                   if isinstance(rule, dict) and rule.get("producer") == "vision"}
+                   if isinstance(rule, dict) and rule.get("producer") == VIGILANTIA_PLUGIN}
     return {
         category: {"sinks": [str(sink) for sink in (by_category.get(category) or {}).get("sinks") or []],
                    "vlm": (by_category.get(category) or {}).get("compose") == "vlm"}
@@ -796,10 +800,11 @@ def change_vision_rule(category: str, *, sink: str | None = None, sink_on: bool 
     if sink is not None and sink not in all_channels():
         raise Invalid("unknown_channel", channel=sink)
     rules = rule_entries()
-    rule = next((entry for entry in rules if isinstance(entry, dict) and entry.get("producer") == "vision"
+    rule = next((entry for entry in rules if isinstance(entry, dict) and entry.get("producer") == VIGILANTIA_PLUGIN
                  and entry.get("category") == category), None)
     if rule is None:
-        rule = {"rule_id": f"vision-{category}", "producer": "vision", "category": category, "source_id": None, "sinks": []}
+        rule = {"rule_id": f"{VIGILANTIA_PLUGIN}-{category}", "producer": VIGILANTIA_PLUGIN, "category": category,
+                "source_id": None, "sinks": []}
         rules.append(rule)
     if sink is not None and sink_on is not None:
         sinks = set(rule.get("sinks") or [])

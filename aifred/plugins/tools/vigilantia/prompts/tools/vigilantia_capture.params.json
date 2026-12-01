@@ -3,7 +3,7 @@
   "properties": {
     "source_id": {
       "type": "string",
-      "description": "Source identifier (see vision_list_sources)."
+      "description": "Source identifier (see vigilantia_list_sources)."
     },
     "duration_s": {
       "type": "number",

@@ -40,7 +40,7 @@ async function save(): Promise<void> {
   const connection = { host, port, path, cred, profile, ptz, user, password, ...detection };
   const body = camera ? connection : { name: form.name, ...connection };
   try {
-    emit("saved", await api<RtspCameras>(camera ? `vision/rtsp-cameras/${encodeURIComponent(camera.name)}` : "vision/rtsp-cameras", {
+    emit("saved", await api<RtspCameras>(camera ? `vigilantia/rtsp-cameras/${encodeURIComponent(camera.name)}` : "vigilantia/rtsp-cameras", {
       method: camera ? "PUT" : "POST",
       body: JSON.stringify(body),
     }));
@@ -52,7 +52,7 @@ async function save(): Promise<void> {
 async function remove(): Promise<void> {
   if (!camera) return;
   try {
-    emit("saved", await api<RtspCameras>(`vision/rtsp-cameras/${encodeURIComponent(camera.name)}`, { method: "DELETE" }));
+    emit("saved", await api<RtspCameras>(`vigilantia/rtsp-cameras/${encodeURIComponent(camera.name)}`, { method: "DELETE" }));
   } catch (error) {
     notice.value = error instanceof ApiError ? error.detail : String(error);
   }

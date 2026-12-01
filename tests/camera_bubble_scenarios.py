@@ -38,29 +38,29 @@ def _analysis(**fields: Any) -> str:
 
 # Each scenario: the tool results of one turn (name, result) and the text the model writes after them.
 SCENARIOS: dict[str, tuple[list[tuple[str, str]], str]] = {
-    "photo": ([("vision_capture", json.dumps({"success": True, "source_id": "cam_door", "source_name": "Türkamera",
+    "photo": ([("vigilantia_capture", json.dumps({"success": True, "source_id": "cam_door", "source_name": "Türkamera",
                                                "n_frames": 1, "image_urls": [CAM], "image_url": CAM}))],
               f"Hier das Bild. ![Tür]({CAM})"),
-    "burst": ([("vision_capture", json.dumps({"success": True, "source_id": "cam_x", "image_url": BURST[-1],
+    "burst": ([("vigilantia_capture", json.dumps({"success": True, "source_id": "cam_x", "image_url": BURST[-1],
                                                "image_urls": BURST}))], "Zwei Bilder."),
-    "recording": ([("vision_capture", json.dumps({"success": True, "source_id": "cam_door", "source_name": "Türkamera",
+    "recording": ([("vigilantia_capture", json.dumps({"success": True, "source_id": "cam_door", "source_name": "Türkamera",
                                                    "film_url": FILM, "n_frames": 12, "duration_s": 6.0, "fps": 2.0}))],
                   f"Der Film: [Film]({FILM})"),
-    "analyze camera": ([("vision_analyze", _analysis(source_id="cam_door", source_name="Türkamera",
+    "analyze camera": ([("vigilantia_analyze", _analysis(source_id="cam_door", source_name="Türkamera",
                                                       vlm_raw="Eine Tür, davor ein Paket.", image_url=CAM))],
                        "Vor der Tür liegt ein Paket."),
     "photo then analyze": ([
-        ("vision_capture", json.dumps({"success": True, "source_id": "cam_door", "image_urls": [CAM], "image_url": CAM})),
-        ("vision_analyze", _analysis(source_id="cam_door", vlm_raw="Eine Tür.", image_url=CAM)),
+        ("vigilantia_capture", json.dumps({"success": True, "source_id": "cam_door", "image_urls": [CAM], "image_url": CAM})),
+        ("vigilantia_analyze", _analysis(source_id="cam_door", vlm_raw="Eine Tür.", image_url=CAM)),
     ], f"Fertig. ![Tür]({CAM})"),
-    # Since 5c-2c vision_analyze refuses an upload (the core's describe_image describes it): this scenario stays only as
+    # Since 5c-2c vigilantia_analyze refuses an upload (the core's describe_image describes it): this scenario stays only as
     # the record of how the bubble of an analysed upload looked, the base test_image_describe compares against.
-    "analyze upload": ([("vision_analyze", _analysis(source_id="", source_name="", vlm_raw="Ein Hund im Gras.",
+    "analyze upload": ([("vigilantia_analyze", _analysis(source_id="", source_name="", vlm_raw="Ein Hund im Gras.",
                                                       image_url=UPLOAD))], "Ein Hund."),
-    "analyze film": ([("vision_analyze", _analysis(source_id="cam_garden", vlm_raw="Ein Mann geht vorbei.",
+    "analyze film": ([("vigilantia_analyze", _analysis(source_id="cam_garden", vlm_raw="Ein Mann geht vorbei.",
                                                     image_url="", film_url=WIDE))], "Ein Mann."),
-    "analyze without text": ([("vision_analyze", _analysis(source_id="cam_door", vlm_raw="  ", image_url=CAM))], "Nichts."),
-    "query events": ([("vision_query_events", json.dumps({"success": True, "count": 3, "events": [
+    "analyze without text": ([("vigilantia_analyze", _analysis(source_id="cam_door", vlm_raw="  ", image_url=CAM))], "Nichts."),
+    "query events": ([("vigilantia_query_events", json.dumps({"success": True, "count": 3, "events": [
         {"id": 1, "source_id": "cam_garden", "source_name": "Garten", "timestamp": "2026-11-04T14:03:00",
          "event_type": "person", "image_url": "", "zoom_image_url": "", "film_urls": {"wide": [WIDE], "zoom": [ZOOM]},
          "classification": {"description": "Ein Mann geht zur Tür."}},
@@ -72,7 +72,7 @@ SCENARIOS: dict[str, tuple[list[tuple[str, str]], str]] = {
          "classification": {}},
     ], "config_defaults": {"limit": 50}}))],
         f"[Weitwinkel]({WIDE}) [Zoom]({ZOOM}) ![Büro]({MOTION})"),
-    "failure": ([("vision_capture", json.dumps({"success": False, "error": "snapshot failed: timeout"}))], "Ging nicht."),
+    "failure": ([("vigilantia_capture", json.dumps({"success": False, "error": "snapshot failed: timeout"}))], "Ging nicht."),
     "other tool with the keys": ([("read_file", json.dumps({"filename": "a.png", "type": "image", "image_url": UPLOAD}))],
                                  "Gelesen."),
 }

@@ -25,7 +25,7 @@ _T0 = datetime(2026, 10, 29, 17, 0, 0)
 @pytest.fixture()
 def store(tmp_path, monkeypatch) -> VisionStore:
     monkeypatch.setattr(vf, "FILMS_DIR", tmp_path / "films")
-    return VisionStore(tmp_path / "vision.db")
+    return VisionStore(tmp_path / "vigilantia.db")
 
 
 def _event(store: VisionStore, tmp_path: Path, index: int, *, zoom: bool, cluster: str = "c-1") -> int:

@@ -1,7 +1,7 @@
 """``describe_image`` (5c-2c, Peuqui 01.12.2026): the pictures of a conversation (uploads, what read_file prepared,
 sandbox screenshots) are described by a tool of the core, there with every plugin off, by the Regel A of
 ``vision_routing``. It reaches only the core's folders of its own session, never a plugin's folder. The camera
-plugin's ``vision_analyze`` takes camera pictures only (its own folders) and describes them by Regel B."""
+plugin's ``vigilantia_analyze`` takes camera pictures only (its own folders) and describes them by Regel B."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 from camera_bubble_scenarios import SCENARIOS, UPLOAD, _analysis, bubble_of, without_the_time
+from camera_folders import serve_camera_folders_from
 
 from aifred.lib import agent_config, image_describe, plugin_registry, vision_analyzer, vision_routing, vision_utils
 from aifred.lib.agent_config import AgentConfig
@@ -39,7 +40,7 @@ def folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     monkeypatch.setattr(vision_utils, "UPLOAD_IMAGES_DIR", uploads)
     monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", sandbox)
     monkeypatch.setattr(vision_utils, "plugin_upload_folders",
-                        lambda: [UploadFolder("/_upload/vigilantia", camera, "vigilantia_images", True)])
+                        lambda: [UploadFolder("/_upload/vigilantia/toolcall", camera / "toolcall", "vigilantia_toolcall", True)])
     for folder in (uploads / SESSION, uploads / OTHER, sandbox / SESSION, camera / "toolcall" / SESSION, outside):
         folder.mkdir(parents=True)
     return {"uploads": uploads, "sandbox": sandbox, "camera": camera, "outside": outside}
@@ -158,7 +159,7 @@ def test_no_way_out_of_the_own_folder(folders: dict[str, Path], describer: list[
 
 
 def test_it_is_offered_where_every_sender_is_verified_as_before() -> None:
-    """As vision_analyze was before the split (security.senders_verified): the browser yes, e-mail no."""
+    """As vigilantia_analyze was before the split (security.senders_verified): the browser yes, e-mail no."""
     assert [tool.name for tool in image_describe.describe_image_tools(CTX)] == ["describe_image"]
     mail = PluginContext(agent_id="aifred", lang="de", session_id=SESSION, source="email")
     assert image_describe.describe_image_tools(mail) == []
@@ -202,18 +203,18 @@ def test_its_bubble_is_the_one_of_an_analysed_upload_with_every_plugin_off(monke
 
 
 def _analyze(**arguments: Any) -> dict[str, Any]:
-    from aifred.plugins.tools import vision
+    from aifred.plugins.tools import vigilantia
 
-    tools = {tool.name: tool for tool in vision.plugin.get_tools(CTX)}
-    result: dict[str, Any] = json.loads(asyncio.run(tools["vision_analyze"].executor(**arguments)))
+    tools = {tool.name: tool for tool in vigilantia.plugin.get_tools(CTX)}
+    result: dict[str, Any] = json.loads(asyncio.run(tools["vigilantia_analyze"].executor(**arguments)))
     return result
 
 
 def _camera_plugin_in(folders: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.plugins.tools import vision
+    from aifred.plugins.tools import vigilantia
 
-    monkeypatch.setattr(vision, "VIGILANTIA_DIR", folders["camera"])
-    monkeypatch.setattr(vision, "_store", lambda: _NoStore())
+    serve_camera_folders_from(monkeypatch, vigilantia, folders["camera"])
+    monkeypatch.setattr(vigilantia, "_store", lambda: _NoStore())
     monkeypatch.setattr("aifred.lib.vision_prewarm.get_active_vlm_model", lambda: "vlm")
 
 
@@ -245,7 +246,7 @@ def test_the_camera_tool_describes_through_the_cores_describing(folders: dict[st
 
     monkeypatch.setattr(image_describe, "describe_pictures", describe_pictures)
     result = _analyze(image_urls=[f"/_upload/vigilantia/toolcall/{SESSION}/tuer.jpg"])
-    assert result["success"] is True and result["description"] == "Eine Tür." and used == ["vision_analyze:1"]
+    assert result["success"] is True and result["description"] == "Eine Tür." and used == ["vigilantia_analyze:1"]
     assert result["image_url"] == f"/_upload/vigilantia/toolcall/{SESSION}/tuer.jpg"
 
 

@@ -63,9 +63,9 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[_Wa
                                          "face_recognition": {"enabled": True, "continuous": True},
                                          "watch": {"run_person_detect_on_motion": True}}))
     monkeypatch.setattr(vision_settings, "VISION_SETTINGS_PATH", settings_file)
-    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
-    monkeypatch.setattr(vision_cameras, "PREVIEW_SETTINGS_FILE", tmp_path / "vision_preview.json")
-    (tmp_path / "vision_preview.json").write_text(json.dumps({"fps": 0, "vlm_cooldown_sec": 7.0, "face_throttle_sec": 2.0}))
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
+    monkeypatch.setattr(vision_cameras, "PREVIEW_SETTINGS_FILE", tmp_path / "preview.json")
+    (tmp_path / "preview.json").write_text(json.dumps({"fps": 0, "vlm_cooldown_sec": 7.0, "face_throttle_sec": 2.0}))
     monkeypatch.setattr(frame_sources, "list_all", lambda: [_Camera()])
     monkeypatch.setattr(frame_sources, "get", lambda source_id: _Camera() if source_id == CAMERA else None)
     monkeypatch.setattr(ptz_control, "get_controller", lambda _source_id: None)
@@ -155,11 +155,11 @@ def test_the_page_switches_it_and_every_page_sees_it(world: tuple[_Watcher, Path
 
     with TestClient(api_app) as client:
         client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
-        assert client.put(f"/vision/live/analysis/{CAMERA}", json={"vlm": True, "faces": False}).json() == {"vlm": True, "faces": False}
-        assert client.get("/vision/live").json()["analysis"] == {CAMERA: {"vlm": True, "faces": False}}
-        assert client.put("/vision/live/analysis/cam/keine", json={"vlm": True, "faces": False}).status_code == 404
-        assert client.put(f"/vision/live/analysis/{CAMERA}", json={"vlm": False, "faces": False}).json() == {"vlm": False, "faces": False}
-        assert client.get("/vision/live").json()["analysis"] == {}
+        assert client.put(f"/vigilantia/live/analysis/{CAMERA}", json={"vlm": True, "faces": False}).json() == {"vlm": True, "faces": False}
+        assert client.get("/vigilantia/live").json()["analysis"] == {CAMERA: {"vlm": True, "faces": False}}
+        assert client.put("/vigilantia/live/analysis/cam/keine", json={"vlm": True, "faces": False}).status_code == 404
+        assert client.put(f"/vigilantia/live/analysis/{CAMERA}", json={"vlm": False, "faces": False}).json() == {"vlm": False, "faces": False}
+        assert client.get("/vigilantia/live").json()["analysis"] == {}
 
 
 def test_a_new_pace_reaches_a_running_analysis_at_once(world: tuple[_Watcher, Path]) -> None:
@@ -170,9 +170,9 @@ def test_a_new_pace_reaches_a_running_analysis_at_once(world: tuple[_Watcher, Pa
     watcher, _ = world
     with TestClient(api_app) as client:
         client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
-        client.put(f"/vision/live/analysis/{CAMERA}", json={"vlm": True, "faces": True})
+        client.put(f"/vigilantia/live/analysis/{CAMERA}", json={"vlm": True, "faces": True})
         assert watcher.running[CAMERA].vlm_cooldown_sec == 7.0
-        view = client.patch("/vision/live", json={"vlm_cooldown_sec": 30, "face_throttle_sec": 0.5}).json()
+        view = client.patch("/vigilantia/live", json={"vlm_cooldown_sec": 30, "face_throttle_sec": 0.5}).json()
         assert (watcher.running[CAMERA].vlm_cooldown_sec, watcher.running[CAMERA].min_event_interval_sec) == (30.0, 0.5)
         assert [choice["label"] for choice in view["face_throttle_choices"]][:2] == ["0,1 s · 10/s", "0,2 s · 5/s"]
         assert view["analysis"] == {CAMERA: {"vlm": True, "faces": True}}

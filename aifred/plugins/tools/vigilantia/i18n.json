@@ -1,0 +1,78 @@
+{
+  "plugin_display_name": {
+    "de": "Vigilantia",
+    "en": "Vigilantia"
+  },
+  "plugin_description": {
+    "de": "Arbeitet mit Kameras und anderen Bildquellen: AIfred kann Fotos und kurze Filme aufnehmen, Bilder beschreiben lassen, Gesichter von Personen einlernen und eine Quelle dauerhaft beobachten. Bewegung und bekannte Gesichter werden als Ereignisse gespeichert und lassen sich später abfragen. Die Aufbewahrungsfrist der Ereignisse ist einstellbar.",
+    "en": "Works with cameras and other image sources: AIfred can take photos and short films, have images described, enrol people's faces and watch a source continuously. Motion and known faces are stored as events that can be queried later. The retention period of the events is adjustable."
+  },
+  "vigilantia_cred_retention_days": {
+    "de": "Aufbewahrung (Tage)",
+    "en": "Retention (days)"
+  },
+  "vigilantia_cred_retention_days_tooltip": {
+    "de": "Wie lange Face-Crops, Motion-Frames, Filme und Datenbank-Ereignisse behalten werden (1 bis 3650). Der Aufräumlauf läuft täglich um 03:00 lokal.",
+    "en": "How long face crops, motion frames, films and database events are kept (1 to 3650). The cleanup runs daily at 03:00 local."
+  },
+  "vigilantia_cred_gc_prune": {
+    "de": "Alte Ereignisse nach Frist löschen",
+    "en": "Delete old events after the retention"
+  },
+  "vigilantia_cred_gc_prune_tooltip": {
+    "de": "Beim täglichen Aufräumlauf um 03:00 werden Bilder, Filme und Ereignisse nach der Aufbewahrungsfrist gelöscht, auch bei ausgeschaltetem Plugin Vigilantia.",
+    "en": "The daily cleanup run at 03:00 deletes pictures, films and events past the retention, also with the Vigilantia plugin off."
+  },
+  "vigilantia_cred_gc_describe": {
+    "de": "Nachts nachbeschreiben",
+    "en": "Describe at night"
+  },
+  "vigilantia_cred_gc_describe_tooltip": {
+    "de": "Beim täglichen Aufräumlauf um 03:00 werden unbeschriebene Ereignisse vorher vom Bildmodell beschrieben. Nur bei eingeschaltetem Plugin Vigilantia.",
+    "en": "The daily cleanup run at 03:00 first lets the image model describe events that have no description. Only with the Vigilantia plugin on."
+  },
+  "vigilantia_cleanup_switch_on": {
+    "de": "an",
+    "en": "on"
+  },
+  "vigilantia_cleanup_switch_off": {
+    "de": "aus",
+    "en": "off"
+  },
+  "tool_vigilantia_list_sources": {
+    "de": "Verfügbare Bildquellen werden gesucht …",
+    "en": "Listing image sources …"
+  },
+  "tool_vigilantia_rescan_sources": {
+    "de": "Bildquellen werden neu gescannt …",
+    "en": "Re-scanning image sources …"
+  },
+  "tool_vigilantia_capture": {
+    "de": "Aufnahme läuft …",
+    "en": "Capturing …"
+  },
+  "tool_vigilantia_analyze": {
+    "de": "Bild wird analysiert …",
+    "en": "Analysing image …"
+  },
+  "tool_vigilantia_enroll_face": {
+    "de": "Gesicht wird gespeichert …",
+    "en": "Storing face …"
+  },
+  "tool_vigilantia_start_watch": {
+    "de": "Live-Überwachung wird gestartet …",
+    "en": "Starting live watch …"
+  },
+  "tool_vigilantia_stop_watch": {
+    "de": "Live-Überwachung wird gestoppt …",
+    "en": "Stopping live watch …"
+  },
+  "tool_vigilantia_list_active_watches": {
+    "de": "Aktive Überwachungen werden geprüft …",
+    "en": "Listing active watches …"
+  },
+  "tool_vigilantia_query_events": {
+    "de": "Ereignisse werden abgefragt …",
+    "en": "Querying events …"
+  }
+}

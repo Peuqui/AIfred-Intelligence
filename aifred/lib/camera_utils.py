@@ -12,14 +12,20 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .config import DATA_DIR, VISION_THUMB_JPEG_QUALITY
+from .config import VIGILANTIA_DIR, VISION_THUMB_JPEG_QUALITY
 
-# Camera images live under data/vigilantia/:
-#   toolcall/<session>/ — on-demand camera captures (vision_capture / vision_analyze), served via /_upload/vigilantia/...
+# Camera images live under data/vigilantia/ (config.VIGILANTIA_DIR), each kind in a folder of its own, served at
+# /_upload/vigilantia/<folder>/… (the plugin reports them, upload_folders):
+#   toolcall/<session>/ — on-demand camera captures (vigilantia_capture / vigilantia_analyze).
 #   motion/<cam>/<date>/ — background motion frames, session-free (written by the watcher, age-pruned).
-VIGILANTIA_DIR: Path = DATA_DIR / "vigilantia"
-VIGILANTIA_URL = "/_upload/vigilantia"    # where the folder is served (the plugin reports it, upload_folders)
+#   photos/<cam>/<date>/ — full-resolution photos of the live view.
+# Only these folders are served: the rest of data/vigilantia/ (the database with the persons' face embeddings, the
+# face crops, the live view's settings, the detector's model) is never reachable under /_upload/vigilantia/ and never
+# a channel's attachment.
+VIGILANTIA_URL = "/_upload/vigilantia"
 TOOLCALL_IMAGES_DIR: Path = VIGILANTIA_DIR / "toolcall"
+MOTION_DIR: Path = VIGILANTIA_DIR / "motion"
+PHOTOS_DIR: Path = VIGILANTIA_DIR / "photos"
 # Burst films (one per lens, made at the end of a burst) and films a tool recorded on request.
 # Both: <dir>/<source with "/" as "_">/<date>/<name>.mp4 (age-pruned like the motion frames).
 FILMS_DIR: Path = VIGILANTIA_DIR / "films"
@@ -33,7 +39,7 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # Single point of truth for "what does this camera want?". Reads from
 # vision_store.sources.settings_json, so the Live-Preview popup (UI-side)
-# and the vision_capture / vision_analyze tools (LLM-side) share one
+# and the vigilantia_capture / vigilantia_analyze tools (LLM-side) share one
 # persistent per-camera configuration — change it in the popup, the
 # tools pick it up immediately.
 
@@ -50,7 +56,7 @@ def resolve_source_resolution(
     3. ``(0, 0)`` → let cv2 / V4L2 pick its driver default.
 
     Single-source-of-truth for both the HTTP endpoints in api.py and
-    the plugin tools in plugins/tools/vision/.
+    the plugin tools in plugins/tools/vigilantia/.
     """
     if width > 0 and height > 0:
         return width, height
@@ -93,7 +99,7 @@ def is_grayscale_image(jpeg_bytes: bytes) -> bool:
 def scale_jpeg(data: bytes, width: int) -> bytes:
     """Das Bild auf höchstens ``width`` Pixel Breite verkleinern (Seitenverhältnis bleibt, JPEG mit
     ``VISION_THUMB_JPEG_QUALITY``); ein schmaleres Bild kommt unverändert zurück. Die eine Stelle für den
-    Endpunkt ``/vision/frame?w=`` und die Vorschaubilder der Burst-Ereignisse. ``ValueError``, wenn die Bytes
+    Endpunkt ``/vigilantia/frame?w=`` und die Vorschaubilder der Burst-Ereignisse. ``ValueError``, wenn die Bytes
     kein lesbares Bild sind."""
     import cv2
     import numpy as np

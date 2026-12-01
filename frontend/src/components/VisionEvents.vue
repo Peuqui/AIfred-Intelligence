@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The vision's events (the Casus), newest first: filtered by source, type and person, every event or one row per
+// Vigilantia's events (the Casus), newest first: filtered by source, type and person, every event or one row per
 // occurrence (grouped), page by page. Per row the pictures (face crop or wide picture, the tele picture beside it),
 // the type, the source, the person assigned or guessed, what the image model said; a person assigned or taken
 // back, the occurrence's film (its burst films in the viewer, one per lens; an occurrence without a burst: its pictures
@@ -18,7 +18,7 @@ import ImageLightbox from "./ImageLightbox.vue";
 import HelpButton from "./help/HelpButton.vue";
 
 const choices = ref<CasusChoices | null>(null);
-// A person's or a camera's events open from elsewhere: #/vision/events?face=<id> or ?source=<id>.
+// A person's or a camera's events open from elsewhere: #/vigilantia/events?face=<id> or ?source=<id>.
 const opened = useRoute().query;
 const chosen = reactive({ source: String(opened.source ?? ""), type: "all", face: String(opened.face ?? "all") });
 const grouped = ref(false);
@@ -49,7 +49,7 @@ const query = (at: number, limit?: number): string =>
   new URLSearchParams({ ...chosen, grouped: String(grouped.value), offset: String(at), ...(limit ? { limit: String(limit) } : {}) }).toString();
 
 async function load(): Promise<void> {
-  list.value = (await call(() => api<CasusPage>(`vision/casus/events?${query(offset.value)}`))) ?? list.value;
+  list.value = (await call(() => api<CasusPage>(`vigilantia/casus/events?${query(offset.value)}`))) ?? list.value;
 }
 // Another filter starts at the first page again.
 watch([chosen, grouped], () => {
@@ -71,9 +71,9 @@ const pageLabel = computed(() => {
 });
 
 const frame = (id: number, zoom: boolean, width = 0): string =>
-  apiUrl(`vision/frame?id=${id}${zoom ? "&zoom=1" : ""}${width ? `&w=${width}` : ""}`);
+  apiUrl(`vigilantia/frame?id=${id}${zoom ? "&zoom=1" : ""}${width ? `&w=${width}` : ""}`);
 // What a burst event keeps of its pictures: a small preview (the pictures themselves live in its film).
-const thumb = (id: number, zoom: boolean): string => apiUrl(`vision/frame?id=${id}${zoom ? "&zoom=1" : ""}&thumb=1`);
+const thumb = (id: number, zoom: boolean): string => apiUrl(`vigilantia/frame?id=${id}${zoom ? "&zoom=1" : ""}&thumb=1`);
 // An event after a burst has no pictures any more (they live in its film): then there is nothing to show.
 const pictures = (id: number, hasFrame: boolean, hasZoom: boolean): string[] => [
   ...(hasFrame ? [frame(id, false)] : []),
@@ -87,7 +87,7 @@ function openSlideshow(index: number): void {
     count: total,
     start: total - 1 - (offset.value + index),
     pictures: async (position) => {
-      const at = await api<CasusPage>(`vision/casus/events?${query(total - 1 - position, 1)}`);
+      const at = await api<CasusPage>(`vigilantia/casus/events?${query(total - 1 - position, 1)}`);
       const event = at.events[0];
       return event ? pictures(event.id, event.has_frame, event.has_zoom) : [];
     },
@@ -96,7 +96,7 @@ function openSlideshow(index: number): void {
 // The film button: burst films play in the viewer (one chosen first when there are several), an occurrence without
 // a burst runs its pictures as a flip-book.
 async function openFilm(event: CasusEvent): Promise<void> {
-  const film = await call(() => api<CasusFilm>(`vision/casus/events/${event.id}/film`));
+  const film = await call(() => api<CasusFilm>(`vigilantia/casus/events/${event.id}/film`));
   if (!film) return;
   if (film.clips.length) {
     const [only] = film.clips;
@@ -135,7 +135,7 @@ async function saveTag(): Promise<void> {
   const face = tagging.face === "" ? null : Number(tagging.face);
   const event = tagging.event;
   tagging.event = 0;
-  await call(() => api(`vision/casus/events/${event}/face`, { method: "PUT", body: JSON.stringify({ face_id: face }) }));
+  await call(() => api(`vigilantia/casus/events/${event}/face`, { method: "PUT", body: JSON.stringify({ face_id: face }) }));
   await load();
   catchUp();
 }
@@ -145,13 +145,13 @@ function cancelTag(): void {
 }
 
 async function remove(event: CasusEvent): Promise<void> {
-  await call(() => api(`vision/casus/events/${event.id}`, { method: "DELETE" }));
+  await call(() => api(`vigilantia/casus/events/${event.id}`, { method: "DELETE" }));
   await load();
 }
 async function removeAll(): Promise<void> {
   confirming.value = false;
-  const done = await call(() => api<{ deleted: number }>("vision/casus/events/delete", { method: "POST", body: JSON.stringify(chosen) }));
-  choices.value = (await call(() => api<CasusChoices>("vision/casus/choices"))) ?? choices.value;
+  const done = await call(() => api<{ deleted: number }>("vigilantia/casus/events/delete", { method: "POST", body: JSON.stringify(chosen) }));
+  choices.value = (await call(() => api<CasusChoices>("vigilantia/casus/choices"))) ?? choices.value;
   if (chosen.source && !choices.value?.sources.some((source) => source.id === chosen.source)) {
     // A source without events left is no choice any more: the filter falls back to every source; its watcher
     // loads the list (and clears the line of notices first, so the count comes after it).
@@ -172,7 +172,7 @@ function catchUp(): void {
   }
 }
 function follow(): void {
-  stream = new EventSource(apiUrl("vision/casus/stream"));
+  stream = new EventSource(apiUrl("vigilantia/casus/stream"));
   stream.addEventListener("stored", (message) => {
     const newest = Number(JSON.parse((message as MessageEvent).data).latest);
     if (latest !== null && newest !== latest) {
@@ -198,7 +198,7 @@ function followRuns(state: CasusRuns): void {
   if ((state.analysis.running || state.describe_all.running) && polling === null) {
     polling = window.setTimeout(async () => {
       polling = null;
-      const fresh = await call(() => api<CasusRuns>("vision/casus/runs"));
+      const fresh = await call(() => api<CasusRuns>("vigilantia/casus/runs"));
       if (fresh) followRuns(fresh);
     }, PROGRESS_POLL_MS);
   }
@@ -209,10 +209,10 @@ async function startRun(path: string, method = "POST"): Promise<void> {
 }
 
 onMounted(async () => {
-  choices.value = await call(() => api<CasusChoices>("vision/casus/choices"));
+  choices.value = await call(() => api<CasusChoices>("vigilantia/casus/choices"));
   await load();
   follow();
-  const state = await call(() => api<CasusRuns>("vision/casus/runs"));
+  const state = await call(() => api<CasusRuns>("vigilantia/casus/runs"));
   if (state) followRuns(state);     // a run another page started shows here too
 });
 onBeforeUnmount(() => {
@@ -257,11 +257,11 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
       <button
         v-if="!runs.describe_all.running"
         :title="`${t('casus_bulk_start_tooltip')} — ${t('casus_help_bulk_body')}`"
-        @click="startRun('vision/casus/describe-all')"
+        @click="startRun('vigilantia/casus/describe-all')"
       ><Sparkles :size="16" /> {{ t("casus_bulk_start") }}</button>
       <template v-else>
         <progress :max="runs.describe_all.clusters || 1" :value="runs.describe_all.processed"></progress>
-        <button :disabled="runs.describe_all.cancelling" @click="startRun('vision/casus/describe-all', 'DELETE')">{{ t("casus_bulk_cancel") }}</button>
+        <button :disabled="runs.describe_all.cancelling" @click="startRun('vigilantia/casus/describe-all', 'DELETE')">{{ t("casus_bulk_cancel") }}</button>
       </template>
       <span class="hint">{{ runs.describe_all.message }}</span>
     </div>
@@ -318,7 +318,7 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
           :class="{ done: event.description }"
           :disabled="runs.analysis.running !== 0"
           :title="`${t(event.description ? 'casus_analyze_again' : 'casus_analyze')} — ${t('casus_help_sparkles_body')}`"
-          @click="startRun(`vision/casus/events/${event.id}/analyze`)"
+          @click="startRun(`vigilantia/casus/events/${event.id}/analyze`)"
         ><Hourglass v-if="runs.analysis.running === event.id" :size="16" /><Sparkles v-else :size="16" /></button>
         <button class="danger" :title="t('casus_delete')" @click="remove(event)"><Trash2 :size="16" /></button>
       </span>

@@ -116,10 +116,10 @@ def _artifacts_of(tool_name: str) -> list[BubbleArtifact]:
 def test_only_the_camera_tools_results_become_a_camera_gallery(monkeypatch: pytest.MonkeyPatch) -> None:
     """A deliberate narrowing of 5c-2a: before, the core made a camera gallery of any tool's result with
     ``image_url`` and ``source_id``; now the vision plugin reads only its own tools' results (``tool_bubble``)."""
-    import aifred.plugins.tools.vision as vision_plugin
+    import aifred.plugins.tools.vigilantia as vision_plugin
 
     monkeypatch.setattr(camera_utils, "resolve_source_alias", alias)
     monkeypatch.setattr(plugin_registry, "discover_tools", lambda: [vision_plugin.plugin])
     assert _artifacts_of("some_other_tool") == []
-    assert [artifact.data for artifact in _artifacts_of("vision_capture")] == [
+    assert [artifact.data for artifact in _artifacts_of("vigilantia_capture")] == [
         {"urls": ["/_upload/vigilantia/a.jpg"], "alt": "Türkamera"}]

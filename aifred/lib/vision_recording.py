@@ -1,6 +1,6 @@
 """Aufnahme auf Zuruf: eine Bilderfolge einer Kamera, in Echtzeit zu einem Film zusammengesetzt.
 
-Werkzeug ``vision_capture`` mit ``duration_s``: Dauer und Bildabstand gibt der Aufrufer vor, die Obergrenzen stehen in
+Werkzeug ``vigilantia_capture`` mit ``duration_s``: Dauer und Bildabstand gibt der Aufrufer vor, die Obergrenzen stehen in
 ``config.py`` (``VISION_RECORD_*``). Jedes Bild läuft beim Aufnehmen durch die Ausgabekette
 (Schwärzungs-Maske, Dokumentationszeile mit Name, Ort, Zeit) und wird sofort auf die Platte gelegt,
 nicht im Arbeitsspeicher gesammelt:

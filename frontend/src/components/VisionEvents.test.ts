@@ -30,9 +30,9 @@ const pictureEvent = { ...burstEvent, id: 8, has_frame: true, has_film: false, c
 
 function serve(film: unknown): void {
   api.mockImplementation(async (path: string) => {
-    if (path.startsWith("vision/casus/events?")) return { events: [burstEvent, pictureEvent], total: 2, offset: 0, page_size: 50 };
-    if (path === "vision/casus/choices") return { sources: [], types: [], faces: [], taggable_types: [] };
-    if (path === "vision/casus/runs") return { analysis: { running: 0, last: 0, error: "" }, describe_all: { running: false, cancelling: false } };
+    if (path.startsWith("vigilantia/casus/events?")) return { events: [burstEvent, pictureEvent], total: 2, offset: 0, page_size: 50 };
+    if (path === "vigilantia/casus/choices") return { sources: [], types: [], faces: [], taggable_types: [] };
+    if (path === "vigilantia/casus/runs") return { analysis: { running: 0, last: 0, error: "" }, describe_all: { running: false, cancelling: false } };
     if (path.endsWith("/film")) return film;
     return {};
   });
@@ -43,7 +43,7 @@ beforeEach(() => {
   viewFile.mockReset();
 });
 
-test("a row without a single picture renders no vision/frame image and no analyse button", async () => {
+test("a row without a single picture renders no vigilantia/frame image and no analyse button", async () => {
   serve({ clips: [], pictures: [] });
   const wrapper = mount(VisionEvents, { global: { stubs: { teleport: true } } });
   await flushPromises();
@@ -51,22 +51,22 @@ test("a row without a single picture renders no vision/frame image and no analys
   expect(burstRow?.findAll("img")).toHaveLength(0);
   expect(burstRow?.find(".none").exists()).toBe(true);
   expect(burstRow?.find("button[title*='casus_analyze']").exists()).toBe(false);
-  expect(pictureRow?.find("img").attributes("src")).toBe("/api/vision/frame?id=8&w=80");
+  expect(pictureRow?.find("img").attributes("src")).toBe("/api/vigilantia/frame?id=8&w=80");
   expect(pictureRow?.find("button[title*='casus_analyze']").exists()).toBe(true);
 });
 
 test("a burst event without pictures shows the preview it kept, wide and tele, as the thumb address", async () => {
   const kept = { ...burstEvent, has_thumb: true, has_zoom_thumb: true };
   api.mockImplementation(async (path: string) => {
-    if (path.startsWith("vision/casus/events?")) return { events: [kept], total: 1, offset: 0, page_size: 50 };
-    if (path === "vision/casus/choices") return { sources: [], types: [], faces: [], taggable_types: [] };
-    if (path === "vision/casus/runs") return { analysis: { running: 0, last: 0, error: "" }, describe_all: { running: false, cancelling: false } };
+    if (path.startsWith("vigilantia/casus/events?")) return { events: [kept], total: 1, offset: 0, page_size: 50 };
+    if (path === "vigilantia/casus/choices") return { sources: [], types: [], faces: [], taggable_types: [] };
+    if (path === "vigilantia/casus/runs") return { analysis: { running: 0, last: 0, error: "" }, describe_all: { running: false, cancelling: false } };
     return {};
   });
   const wrapper = mount(VisionEvents, { global: { stubs: { teleport: true } } });
   await flushPromises();
   const sources = wrapper.findAll(".event img").map((image) => image.attributes("src"));
-  expect(sources).toEqual(["/api/vision/frame?id=7&thumb=1", "/api/vision/frame?id=7&zoom=1&thumb=1"]);
+  expect(sources).toEqual(["/api/vigilantia/frame?id=7&thumb=1", "/api/vigilantia/frame?id=7&zoom=1&thumb=1"]);
   expect(wrapper.find(".event .none").exists()).toBe(false);
 });
 

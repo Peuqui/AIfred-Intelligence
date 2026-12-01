@@ -169,15 +169,15 @@ def test_a_plugin_whose_report_fails_does_not_keep_the_others_parts_away(
 
 
 def test_vision_off_keeps_only_its_garbage_collection(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The real vision plugin switched off: its privacy part (vision_gc) is wanted, its supervisor is not."""
-    from aifred.plugins.tools.vision import plugin as vision
+    """The real vision plugin switched off: its privacy part (vigilantia_gc) is wanted, its supervisor is not."""
+    from aifred.plugins.tools.vigilantia import plugin as vision
 
     monkeypatch.setattr(plugin_background, "discover_tools", list)               # every tool plugin off
     monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", lambda: [vision])
     monkeypatch.setattr(plugin_background, "all_channels", dict)
-    assert list(plugin_background.wanted_parts()) == ["vision_gc"]
+    assert list(plugin_background.wanted_parts()) == ["vigilantia_gc"]
     monkeypatch.setattr(plugin_background, "discover_tools", lambda: [vision])
-    assert list(plugin_background.wanted_parts()) == ["vision_supervisor", "vision_gc"]
+    assert list(plugin_background.wanted_parts()) == ["vigilantia_supervisor", "vigilantia_gc"]
 
 
 def test_switching_a_tool_runs_its_hooks_and_the_sync(world: dict[str, Any]) -> None:

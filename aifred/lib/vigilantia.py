@@ -1,6 +1,6 @@
-"""The eye of the vision and its general settings, for every interface (the vision page of Vue): armed or not with its consequence (every background watcher started or stopped),
+"""The eye of Vigilantia and its general settings, for every interface (the Vigilantia page of Vue): armed or not with its consequence (every background watcher started or stopped),
 the face and person detection, the image model loaded or not
-(how long events are kept is the vision plugin's settings form, ``vision_cleanup``). Everything lives in the plugin's ``settings.json`` (``vision_settings``).
+(how long events are kept is the Vigilantia plugin's settings form, ``vision_cleanup``). Everything lives in the plugin's ``settings.json`` (``vision_settings``).
 
 The image model itself is not chosen here: it is the Vision-LLM of the main settings (``vision_prewarm.get_active_vlm_model``);
 how it stays (on demand or always loaded) is a setting of the core (``image_model``).
@@ -12,13 +12,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from .config import VIGILANTIA_PLUGIN
 from .user_error import Conflict
 from .vision_settings import load_vision_settings, update_vision_settings
 
 
 @dataclass(frozen=True)
 class Vigilantia:
-    plugin_enabled: bool      # the eye can only be armed with the vision plugin on
+    plugin_enabled: bool      # the eye can only be armed with the Vigilantia plugin on
     armed: bool
     face_enabled: bool
     face_continuous: bool     # faces looked for all the time, not only on motion
@@ -33,7 +34,7 @@ def vigilantia() -> Vigilantia:
     faces = settings.get("face_recognition") or {}
     watch = settings.get("watch") or {}
     return Vigilantia(
-        plugin_enabled=is_plugin_enabled("vision"),
+        plugin_enabled=is_plugin_enabled(VIGILANTIA_PLUGIN),
         armed=bool(settings.get("vigilantia_armed", False)),
         face_enabled=bool(faces.get("enabled", True)),
         face_continuous=bool(faces.get("continuous", False)),
@@ -55,7 +56,7 @@ def _write(change: dict[str, Any]) -> None:
 
 async def set_armed(armed: bool) -> int:
     """Arm or disarm the eye: every background watcher of a camera with its background switch on starts (inside
-    its schedule) or stops. Returns how many changed. Arming needs the vision plugin (ValueError)."""
+    its schedule) or stops. Returns how many changed. Arming needs the Vigilantia plugin (ValueError)."""
     from .vision_autostart import (
         start_all_background_watchers,
         stop_all_background_watchers,

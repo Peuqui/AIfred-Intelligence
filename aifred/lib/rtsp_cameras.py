@@ -159,7 +159,7 @@ def change_rtsp_camera(name: str, fields: dict[str, Any], user: str = "", passwo
 
 def delete_rtsp_camera(name: str) -> None:
     """Take a camera out; its user and password leave the .env when no other camera uses them. Its events stay
-    (vision.db keeps the camera's record). KeyError for a camera that does not exist."""
+    (vigilantia.db keeps the camera's record). KeyError for a camera that does not exist."""
     from .credential_broker import broker
 
     removed: dict[str, Any] = {}

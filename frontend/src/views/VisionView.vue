@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The vision page: one tab per task, each its own address (#/vision/<tab>), so the live view also opens in a
+// The Vigilantia page: one tab per task, each its own address (#/vigilantia/<tab>), so the live view also opens in a
 // window of its own (a second screen) without code of its own. Switched off, App.vue shows the plugin's hint instead
 // (route meta `plugin`, PluginGate).
 import { ScrollText, Settings, User, Video } from "lucide-vue-next";
@@ -26,7 +26,7 @@ const tabs = [
   <main class="vision">
     <header class="page-head">
     <nav class="tabs">
-      <RouterLink v-for="entry in tabs" :key="entry.id" :to="`/vision/${entry.id}`" :class="{ on: tab === entry.id }"><component :is="entry.icon" :size="16" /> {{ t(entry.label) }}</RouterLink>
+      <RouterLink v-for="entry in tabs" :key="entry.id" :to="`/vigilantia/${entry.id}`" :class="{ on: tab === entry.id }"><component :is="entry.icon" :size="16" /> {{ t(entry.label) }}</RouterLink>
       <HelpButton topic="vigilantia" />
     </nav>
     <!-- a tab's own head (Casus: filters and pages) is placed here, so it stays at the top with the tabs -->

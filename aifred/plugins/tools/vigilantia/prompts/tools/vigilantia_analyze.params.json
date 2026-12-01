@@ -6,7 +6,7 @@
       "items": {
         "type": "string"
       },
-      "description": "image_url(s) of camera pictures EXACTLY as returned by vision_capture or vision_query_events \u2014 must start with '/_upload/'. Multiple = temporal sequence. A single string is also accepted. A film (.mp4: `film_url` of vision_capture, `film_urls` of vision_query_events) goes in ALONE."
+      "description": "image_url(s) of camera pictures EXACTLY as returned by vigilantia_capture or vigilantia_query_events \u2014 must start with '/_upload/'. Multiple = temporal sequence. A single string is also accepted. A film (.mp4: `film_url` of vigilantia_capture, `film_urls` of vigilantia_query_events) goes in ALONE."
     },
     "prompt": {
       "type": "string",

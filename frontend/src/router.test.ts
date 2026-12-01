@@ -8,9 +8,9 @@ window.matchMedia = ((query: string) => ({ matches: false, media: query, addEven
 
 const { pluginRoutes, router } = await import("./router");
 
-test("every tab of the vision page and the menu's link to it name the vision plugin", () => {
-  for (const path of ["/vision", "/vision/live", "/vision/events", "/vision/settings"]) {
-    expect(router.resolve(path).meta.plugin, path).toBe("vision");
+test("every tab of the Vigilantia page and the menu's link to it name the Vigilantia plugin", () => {
+  for (const path of ["/vigilantia", "/vigilantia/live", "/vigilantia/events", "/vigilantia/settings"]) {
+    expect(router.resolve(path).meta.plugin, path).toBe("vigilantia");
   }
 });
 
@@ -19,9 +19,9 @@ test("the jobs page names its plugin, other pages none", () => {
   expect(router.resolve("/agents").meta.plugin).toBeUndefined();
 });
 
-test("the vision address opens the live tab", async () => {
-  await router.push("/vision");
-  expect(router.currentRoute.value.path).toBe("/vision/live");
+test("the Vigilantia address opens the live tab", async () => {
+  await router.push("/vigilantia");
+  expect(router.currentRoute.value.path).toBe("/vigilantia/live");
 });
 
 const page = (plugin: string, path: string) => ({ plugin, part: { path, component: { template: "<i />" }, menu: { icon: { template: "<i />" }, label: "x" } } });

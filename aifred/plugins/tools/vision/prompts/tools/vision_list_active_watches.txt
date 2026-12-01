@@ -1,1 +1,0 @@
-List currently-running vision watch tasks.

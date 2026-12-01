@@ -89,9 +89,9 @@ def test_an_alert_goes_on_to_its_other_sinks_when_one_channel_is_off(channels: d
     monkeypatch.setattr(message_processor, "_resolve_channel_recipient", lambda channel, recipient: recipient or "me")
     monkeypatch.setattr(message_processor, "resolve_announce_targets", lambda channel, target: [target or "me"])
     monkeypatch.setattr(message_processor, "record_autonomous_turn", lambda *args, **kwargs: BubbleRef("s", "t1"))
-    event = AlertEvent(producer="vision", category="face_unknown", source_id="cam", severity="warning", title="t", body="b",
+    event = AlertEvent(producer="vigilantia", category="face_unknown", source_id="cam", severity="warning", title="t", body="b",
                        timestamp=datetime(2026, 11, 14, 12, 0))
-    rule = AlertRule(producer="vision", sinks=["chat:me", "mail:me"], rule_id="r")
+    rule = AlertRule(producer="vigilantia", sinks=["chat:me", "mail:me"], rule_id="r")
     assert asyncio.run(_deliver_in_session(event, rule)) is True
     assert channels["chat"].sent == [] and len(channels["mail"].sent) == 1
 

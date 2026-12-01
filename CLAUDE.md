@@ -22,13 +22,13 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   beitragen will (Text, Liste, Name), meldet es selbst über einen Hook (Muster: `status_tables`,
   `table_settings`). Plugin → Kern-Verweise sind erlaubt („…die Stimme ‚Ansagen‘ auf der Seite Audio“).
   Entschieden 30.11.2026: **Horarium ist Kern** (der Kanal `scheduler` trägt auch Alarme und Meldungen;
-  abschaltbar darf es bleiben). **Vigilantia (vision) und der Audio-Player sind echte Plugins** und ziehen
+  abschaltbar darf es bleiben). **Vigilantia und der Audio-Player sind echte Plugins** und ziehen
   samt ihrem Code unter `aifred/lib` aus dem Kern aus; der Audio-Player ist ausgezogen (Paket 5b, 01.12.2026). Im
   Kern bleibt allgemeine Audio-Technik: die Senken-Schnittstelle `lib/audio_channels` (`AudioOutputChannel`,
   `ResolvedSource`, `channel_sinks()`), `loudness`, `mpv_ipc`, `audio_processing` (Sprachausgabe, Diktat).
   Entschieden 01.12.2026 (5c-2c): Bilder der Unterhaltung (Uploads, was `read_file` vorbereitet, Sandbox-Screenshots)
   beschreibt das Kern-Werkzeug `describe_image` (`lib/image_describe.py`, Regel A, nur die Ordner der eigenen
-  Sitzung), Kamerabilder das Werkzeug `vision_analyze` des Plugins (Regel B, nur seine Ordner). Der Alarmbus
+  Sitzung), Kamerabilder das Werkzeug `vigilantia_analyze` des Plugins (Regel B, nur seine Ordner). Der Alarmbus
   (`lib/alert_bus.py`) ist Kern: Ein Plugin speist Meldungen als `AlertEvent` ein (Anhänge `envelope.Attachment` mit
   eigener Beschriftung, optional ein eigener Beschreiber); Bus und Kanäle kennen keine Kamera-Begriffe.
 - **Die Oberfläche eines Plugins liegt in seinem Ordner** (Peuqui 30.11.2026, seit Paket 5a): `frontend/plugin.ts`

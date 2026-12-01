@@ -31,7 +31,7 @@ _CLUSTER = "c-burst"
 @pytest.fixture()
 def store(tmp_path, monkeypatch) -> VisionStore:
     monkeypatch.setattr(vf, "FILMS_DIR", tmp_path / "films")
-    return VisionStore(tmp_path / "vision.db")
+    return VisionStore(tmp_path / "vigilantia.db")
 
 
 @pytest.fixture()

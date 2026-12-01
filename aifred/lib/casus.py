@@ -1,8 +1,8 @@
-"""The vision's events (the Casus) for every interface (the vision page of Vue): the
+"""Vigilantia's events (the Casus) for every interface (the Vigilantia page of Vue): the
 filters a page offers, a page of the list (every event, or one row per occurrence), the choices of the filters, the
 film of one occurrence (burst films, else its pictures in order), a person assigned to an event, events deleted one by one or as
 filtered; and the image model on events: one event analysed, every event without a description described. Both are
-runs of the server, one at a time each for every interface; a page follows their state. The events live in vision.db
+runs of the server, one at a time each for every interface; a page follows their state. The events live in vigilantia.db
 (``VisionStore``), their pictures on disk.
 """
 
@@ -72,7 +72,7 @@ def page(events_filter: EventFilter, *, grouped: bool, offset: int, limit: int) 
 
 def recent(window_minutes: int, newest: int) -> tuple[list[dict[str, Any]], int]:
     """The ``newest`` events (every type, newest first) and how many were stored in the last ``window_minutes`` —
-    the vision's badge in the chat."""
+    Vigilantia's badge in the chat."""
     from datetime import datetime, timedelta
 
     store = VisionStore()

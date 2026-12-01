@@ -13,7 +13,7 @@ from aifred.lib.vision_store import VisionStore
 
 @pytest.fixture()
 def store(tmp_path: Path) -> VisionStore:
-    return VisionStore(tmp_path / "vision.db")
+    return VisionStore(tmp_path / "vigilantia.db")
 
 
 class TestSchema:

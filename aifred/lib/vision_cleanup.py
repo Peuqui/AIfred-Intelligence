@@ -4,23 +4,23 @@ Aufräumlauf (garbage collection), 1× täglich um ``GARBAGE_COLLECTION_HOUR``
 (03:00 lokal), genauso wie die anderen Cleanup-Tasks. TTL ist konfigurierbar im
 Plugin-Setting ``face_recognition.retention_days`` (Default 14). Das Plugin meldet
 den Lauf als Datenschutz-Teil (``BackgroundPart.privacy``): er läuft auch bei
-abgeschaltetem Plugin. Zwei Teile mit je eigenem Schalter (Einstellungen des
-Vision-Plugins, beide Standard an, auch bei abgeschaltetem Plugin gelesen):
+abgeschaltetem Plugin. Zwei Teile mit je eigenem Schalter (Einstellungen von
+Vigilantia, beide Standard an, auch bei abgeschaltetem Plugin gelesen):
 
-* Nachbeschreiben (``gc_describe``): nur bei Vision an (prüft den Schalter selbst).
-* Löschen nach Frist (``gc_prune``): auch bei Vision aus, damit keine Kamerabilder
+* Nachbeschreiben (``gc_describe``): nur bei Vigilantia an (prüft den Schalter selbst).
+* Löschen nach Frist (``gc_prune``): auch bei Vigilantia aus, damit keine Kamerabilder
   über ihre Frist liegen bleiben.
 
 Was wird aufgeräumt:
 
-* **Face-Crops** unter ``DATA_DIR/vision/faces/<source>/<datum>/`` —
+* **Face-Crops** unter ``DATA_DIR/vigilantia/faces/<source>/<datum>/`` —
   ganze Tagesordner älter als TTL werden gelöscht. Nur Ordner mit
   ISO-Datumsnamen zählen; ``faces/enroll/face_N/`` (dauerhafte
   Identitäts-Crops, gelöscht nur mit ihrem Embedding) bleibt unberührt.
 * **Motion-Frames** unter ``DATA_DIR/vigilantia/motion/<source>/<datum>/`` —
   selbes Schema, gleiches TTL.
 * **Burst-Filme** unter ``DATA_DIR/vigilantia/films/<source>/<datum>/`` und
-  **aufgenommene Filme** (``vision_capture`` mit Dauer) unter ``…/recordings/<source>/<datum>/`` —
+  **aufgenommene Filme** (``vigilantia_capture`` mit Dauer) unter ``…/recordings/<source>/<datum>/`` —
   selbes Schema, gleiches TTL.
 * **Vision-DB-Events** in ``vision_store.events`` mit ``timestamp``
   vor dem TTL-Cutoff (motion + face_known/unsure/unknown).
@@ -40,8 +40,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .camera_utils import FILMS_DIR, RECORDINGS_DIR
-from .config import DATA_DIR, GARBAGE_COLLECTION_HOUR
+from .camera_utils import FILMS_DIR, MOTION_DIR, RECORDINGS_DIR
+from .config import GARBAGE_COLLECTION_HOUR, VIGILANTIA_FACES_DIR, VIGILANTIA_PLUGIN
 from .logging_utils import log_exception, log_message
 from .user_error import Invalid
 from .vision_settings import load_vision_settings, update_vision_settings
@@ -134,7 +134,7 @@ def gc_switch(name: str) -> bool:
     return bool((load_vision_settings().get("face_recognition") or {}).get(name, True))
 
 
-# The settings form of the vision plugin (Settings, Plugins, gear) is the one way to change these three values: its
+# The settings form of the Vigilantia plugin (Settings, Plugins, gear) is the one way to change these three values: its
 # fields are named like this and carry the values as text ("on"/"off" for the switches).
 RETENTION_FORM_KEY = "VISION_RETENTION_DAYS"
 GC_FORM_KEYS = {"gc_prune": "VISION_GC_PRUNE", "gc_describe": "VISION_GC_DESCRIBE"}
@@ -169,10 +169,10 @@ def save_cleanup_form_values(values: dict[str, str]) -> None:
 
 async def _describe_before_pruning() -> None:
     """Every undescribed motion/face event gets a clustered VLM description while the GPU is idle, so no frame is
-    ever pruned before it has been described. Belongs to the vision plugin: only with it on, and with the switch."""
+    ever pruned before it has been described. Belongs to the Vigilantia plugin: only with it on, and with the switch."""
     from .plugin_registry import is_plugin_enabled
 
-    if not (is_plugin_enabled("vision") and gc_switch("gc_describe")):
+    if not (is_plugin_enabled(VIGILANTIA_PLUGIN) and gc_switch("gc_describe")):
         return
     from .vision_bulk import run_bulk_describe
     # A partial run is idempotent: what stays undescribed (no describer free) the next run takes.
@@ -193,8 +193,8 @@ def _prune_expired() -> None:
         return
     ttl_days = retention_days()
     cutoff = datetime.now() - timedelta(days=ttl_days)
-    crops_removed = _cleanup_dated_subdirs(DATA_DIR / "vision" / "faces", cutoff)
-    frames_removed = _cleanup_dated_subdirs(DATA_DIR / "vigilantia" / "motion", cutoff)
+    crops_removed = _cleanup_dated_subdirs(VIGILANTIA_FACES_DIR, cutoff)
+    frames_removed = _cleanup_dated_subdirs(MOTION_DIR, cutoff)
     films_removed = _cleanup_dated_subdirs(FILMS_DIR, cutoff) + _cleanup_dated_subdirs(RECORDINGS_DIR, cutoff)
     db_removed = _cleanup_vision_db_events(cutoff)
     if crops_removed or frames_removed or films_removed or db_removed:
@@ -218,7 +218,7 @@ async def run_vision_gc() -> None:
 
 
 async def vision_gc_task() -> None:
-    """Daily worker of the garbage collection at ``GARBAGE_COLLECTION_HOUR``; the vision plugin reports it as a privacy
+    """Daily worker of the garbage collection at ``GARBAGE_COLLECTION_HOUR``; the Vigilantia plugin reports it as a privacy
     part, so it runs whether the plugin is on or off (see ``run_vision_gc`` for what each step needs)."""
     from .cleanup_utils import seconds_until_next_run
 

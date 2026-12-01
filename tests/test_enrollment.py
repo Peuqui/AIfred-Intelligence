@@ -1,4 +1,4 @@
-"""Learning a person from several poses (lib/enrollment.py, /vision/enroll/*): a session in the server, one at a
+"""Learning a person from several poses (lib/enrollment.py, /vigilantia/enroll/*): a session in the server, one at a
 time; a capture takes the largest face of the camera's picture, cropped like every face crop (the old dialog cut its
 own frame), and keeps its embedding in the server (the old dialog kept it, base64, in the browser's state); undo,
 skip, a page holding an old session told so; finishing makes the person if new, stores every embedding with its crop
@@ -31,7 +31,7 @@ def _picture() -> bytes:
 def camera(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, list]:
     """A camera whose picture holds the faces the test sets (a small and a large one by default); the store and the
     crops in tmp."""
-    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
     monkeypatch.setattr(enrollment, "_session", None)
     crops = face_crop_store.FaceCropStore(tmp_path / "crops")
     monkeypatch.setattr(face_crop_store, "get_default_store", lambda: crops)
@@ -115,22 +115,22 @@ def client(camera: dict[str, list]) -> Iterator[TestClient]:
 
 
 def test_the_session_over_the_api(client: TestClient, camera: dict[str, list]) -> None:
-    started = client.post("/vision/enroll", json={}).json()
+    started = client.post("/vigilantia/enroll", json={}).json()
     token = started["token"]
     assert [pose["id"] for pose in started["poses"]] == list(enrollment.POSES) and started["preview_interval_ms"] > 0
     assert started["poses"][0]["label"] == "Schaue gerade in die Kamera."
-    taken = client.post(f"/vision/enroll/{token}/capture", json={"source_id": "cam/door"}).json()
+    taken = client.post(f"/vigilantia/enroll/{token}/capture", json={"source_id": "cam/door"}).json()
     assert taken["step"] == 1 and "embedding" not in str(taken) and taken["captures"][0]["score"] == 0.91
-    picture = client.get(f"/vision/enroll/{token}/captures/0")
+    picture = client.get(f"/vigilantia/enroll/{token}/captures/0")
     assert picture.headers["content-type"] == "image/jpeg"
-    assert client.post(f"/vision/enroll/{token}/capture", json={"source_id": "cam/none"}).status_code == 404
+    assert client.post(f"/vigilantia/enroll/{token}/capture", json={"source_id": "cam/none"}).status_code == 404
     camera["faces"] = []
-    no_face = client.post(f"/vision/enroll/{token}/capture", json={"source_id": "cam/door"})
+    no_face = client.post(f"/vigilantia/enroll/{token}/capture", json={"source_id": "cam/door"})
     assert (no_face.status_code, no_face.json()["detail"]) == (422, "Kein Gesicht erkannt — bitte mittig vor die Kamera.")
     camera["faces"] = [SimpleNamespace(bbox=(200, 100, 120, 140), embedding=np.ones(512), detection_score=0.8)]
-    client.post(f"/vision/enroll/{token}/capture", json={"source_id": "cam/door"})
-    assert client.post(f"/vision/enroll/{token}/finish", json={}).status_code == 422
-    done = client.post(f"/vision/enroll/{token}/finish", json={"name": "Lisa"}).json()
+    client.post(f"/vigilantia/enroll/{token}/capture", json={"source_id": "cam/door"})
+    assert client.post(f"/vigilantia/enroll/{token}/finish", json={}).status_code == 422
+    done = client.post(f"/vigilantia/enroll/{token}/finish", json={"name": "Lisa"}).json()
     assert done["message"] == "✓ 2 Posen für „Lisa“ gespeichert"
-    assert client.post(f"/vision/enroll/{token}/skip").status_code == 409
-    assert client.post("/vision/enroll", json={"face_id": 9999}).status_code == 404
+    assert client.post(f"/vigilantia/enroll/{token}/skip").status_code == 409
+    assert client.post("/vigilantia/enroll", json={"face_id": 9999}).status_code == 404

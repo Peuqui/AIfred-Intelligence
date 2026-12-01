@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The eye that arms Vigilantia's background watch or disarms it: a bare 14 px eye without a box (Peuqui 13.11.2026),
 // armed open in Radix orange (the Reflex page's colour), off crossed out in the muted orange of switched-off icons
-// (assets/controls.css, Peuqui 14.11.2026: not grey). One for the chat's card and the vision settings' mode line.
+// (assets/controls.css, Peuqui 14.11.2026: not grey). One for the chat's card and the Vigilantia settings' mode line.
 import { Eye, EyeOff } from "lucide-vue-next";
 
 defineProps<{ armed: boolean; disabled?: boolean; title: string }>();

@@ -1,4 +1,4 @@
-"""The persons of the vision (lib/personarium.py, /vision/face/*): the open faces one card per crop file and without
+"""The persons of the vision (lib/personarium.py, /vigilantia/face/*): the open faces one card per crop file and without
 a cap (the Reflex Personarium read at most 2000 although it said "no cap"), a card dismissed or assigned with every
 event behind it, rename and delete checked and making the recognisers load again (renaming over the API did not),
 the embeddings newest first, and recognising the open faces again as a run of the server with its outcome in words.
@@ -26,7 +26,7 @@ START = datetime(2026, 11, 4, 14, 0, 0)
 def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> VisionStore:
     """Anna with two embeddings; open faces: a sighting of three unknown events sharing one crop, an unsure face
     guessing Anna, one dismissed and one confirmed (neither open), one without a crop."""
-    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
     monkeypatch.setattr(personarium, "_rematch", personarium.Rematch())
     store = VisionStore()
     anna = store.add_face("Anna")
@@ -71,7 +71,7 @@ def test_the_open_faces_are_one_card_per_crop_file_with_every_event_behind_it(st
 
 
 def test_the_open_faces_have_no_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
     store = VisionStore()
     for number in range(260):
         store.add_event("cam/door", "face_unknown", timestamp=START + timedelta(seconds=number),
@@ -175,21 +175,21 @@ def client(store: VisionStore) -> Iterator[TestClient]:
 def test_the_persons_and_the_open_faces_over_the_api(client: TestClient, store: VisionStore) -> None:
     anna = store.get_face_by_name("Anna")
     assert anna is not None
-    listed = client.get("/vision/face/list").json()["faces"]
+    listed = client.get("/vigilantia/face/list").json()["faces"]
     assert [(face["name"], face["embedding_count"], face["last_seen_display"]) for face in listed] == [("Anna", 2, "04.11.2026 14:05")]
     before = _epoch()
-    assert client.post(f"/vision/face/{anna['id']}/rename", json={"name": "Anna B."}).status_code == 200
+    assert client.post(f"/vigilantia/face/{anna['id']}/rename", json={"name": "Anna B."}).status_code == 200
     assert _epoch() == before + 1
     store.add_face("Bert")
-    assert client.post(f"/vision/face/{anna['id']}/rename", json={"name": "Bert"}).status_code == 409
-    assert client.get("/vision/face/9999/embeddings").status_code == 404
-    cards = client.get("/vision/face/open").json()
+    assert client.post(f"/vigilantia/face/{anna['id']}/rename", json={"name": "Bert"}).status_code == 409
+    assert client.get("/vigilantia/face/9999/embeddings").status_code == 404
+    cards = client.get("/vigilantia/face/open").json()
     assert [len(card["member_ids"]) for card in cards] == [1, 3]
-    assert client.post(f"/vision/face/open/{cards[1]['id']}/assign", json={}).status_code == 422
-    assert client.post(f"/vision/face/open/{cards[1]['id']}/assign", json={"face_id": 1, "name": "X"}).status_code == 422
-    assert client.post("/vision/face/open/dismiss", json={"cards": [9999]}).status_code == 404
-    assert client.post("/vision/face/open/dismiss", json={"cards": [cards[1]["id"]]}).json() == {"message": "✓ 3 Aufnahmen verworfen"}
-    deleted = client.delete(f"/vision/face/{anna['id']}").json()
+    assert client.post(f"/vigilantia/face/open/{cards[1]['id']}/assign", json={}).status_code == 422
+    assert client.post(f"/vigilantia/face/open/{cards[1]['id']}/assign", json={"face_id": 1, "name": "X"}).status_code == 422
+    assert client.post("/vigilantia/face/open/dismiss", json={"cards": [9999]}).status_code == 404
+    assert client.post("/vigilantia/face/open/dismiss", json={"cards": [cards[1]["id"]]}).json() == {"message": "✓ 3 Aufnahmen verworfen"}
+    deleted = client.delete(f"/vigilantia/face/{anna['id']}").json()
     assert deleted["message"] == "✓ „Anna B.“ gelöscht (2 Embeddings)"
 
 

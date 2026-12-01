@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What the vision keeps (events, persons), deletable while the plugin is off (data protection; PluginGate's slot `off`):
 // every event at once, every person at once or one by one — each asked first. The endpoints are the plugin's own deletions, which the
-// plugin's switch does not lock (api/vision.py: /vision/stored and the deletions).
+// plugin's switch does not lock (api/vision.py: /vigilantia/stored and the deletions).
 import { Trash2, TriangleAlert } from "lucide-vue-next";
 import { onMounted, ref } from "vue";
 import { ApiError, api } from "../api/client";
@@ -13,7 +13,7 @@ const notice = ref("");
 const confirming = ref<"events" | "persons" | number | null>(null);
 
 async function load(): Promise<void> {
-  stored.value = await api<StoredVisionData>("vision/stored");
+  stored.value = await api<StoredVisionData>("vigilantia/stored");
 }
 
 async function remove(path: string, init: RequestInit): Promise<void> {
@@ -26,9 +26,9 @@ async function remove(path: string, init: RequestInit): Promise<void> {
     notice.value = error instanceof ApiError ? error.detail : String(error);
   }
 }
-const removeEvents = (): Promise<void> => remove("vision/casus/events/delete", { method: "POST", body: "{}" });
-const removePersons = (): Promise<void> => remove("vision/face/delete", { method: "POST" });
-const removePerson = (id: string): Promise<void> => remove(`vision/face/${id}`, { method: "DELETE" });
+const removeEvents = (): Promise<void> => remove("vigilantia/casus/events/delete", { method: "POST", body: "{}" });
+const removePersons = (): Promise<void> => remove("vigilantia/face/delete", { method: "POST" });
+const removePerson = (id: string): Promise<void> => remove(`vigilantia/face/${id}`, { method: "DELETE" });
 
 onMounted(load);
 </script>

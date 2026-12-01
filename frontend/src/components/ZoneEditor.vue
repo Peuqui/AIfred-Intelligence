@@ -2,7 +2,7 @@
 // The zone mask of one camera, painted over its live picture: where the background watch ignores motion, what it
 // blacks out, where alone it looks. The stream burns the live motion in blue; the page measures how much of the
 // watched picture moves, against the mask as painted, next to the camera's trigger threshold. Saving takes effect in
-// a running watch at once (POST vision/zone-mask; the threshold is a camera setting, PATCH vision/cameras/{id}).
+// a running watch at once (POST vigilantia/zone-mask; the threshold is a camera setting, PATCH vigilantia/cameras/{id}).
 import { Lightbulb, MapIcon, TriangleAlert } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { ApiError, api, apiUrl } from "../api/client";
@@ -48,7 +48,7 @@ let statusTimer: number | undefined;
 let measureTimer: number | undefined;
 
 const streamUrl = computed(() =>
-  apiUrl(`vision/stream/${props.camera.id}?fps=${STREAM_FPS}&v=${version.value}${showMotion.value ? "&overlay=motion" : ""}`),
+  apiUrl(`vigilantia/stream/${props.camera.id}?fps=${STREAM_FPS}&v=${version.value}${showMotion.value ? "&overlay=motion" : ""}`),
 );
 const stageWidth = computed(() => `min(calc(88 * var(--vw)), calc(${(60 / aspect.value).toFixed(1)} * var(--dvh)))`);
 const percent = (value: number): string => `${formatNumber(value, 1)} %`;
@@ -107,7 +107,7 @@ function loadPicture(): void {
     sizeCanvas();
     say(t("zone_editor_offline"), true);
   };
-  probe.src = apiUrl(`vision/snapshot/${props.camera.id}?v=${version.value}`);
+  probe.src = apiUrl(`vigilantia/snapshot/${props.camera.id}?v=${version.value}`);
 }
 
 function cellAt(event: PointerEvent): [number, number] {
@@ -151,7 +151,7 @@ async function save(): Promise<void> {
   say(t("zone_editor_saving"));
   const { cols, rows } = mask.value;
   try {
-    await api("vision/zone-mask", {
+    await api("vigilantia/zone-mask", {
       method: "POST",
       body: JSON.stringify({ source_id: props.camera.id, cols, rows, cells: toCells(mask.value), enabled: active.value }),
     });
@@ -165,7 +165,7 @@ async function save(): Promise<void> {
 
 async function keepThreshold(): Promise<void> {
   try {
-    const changed = await api<CameraRow>(`vision/cameras/${props.camera.id}`, {
+    const changed = await api<CameraRow>(`vigilantia/cameras/${props.camera.id}`, {
       method: "PATCH",
       body: JSON.stringify({ motion_min_area_ratio: threshold.value / 100 }),
     });
@@ -202,7 +202,7 @@ function requestClose(): void {
 
 onMounted(async () => {
   try {
-    const stored = await api<ZoneMask>(`vision/zone-mask?source_id=${encodeURIComponent(props.camera.id)}`);
+    const stored = await api<ZoneMask>(`vigilantia/zone-mask?source_id=${encodeURIComponent(props.camera.id)}`);
     if (stored.exists && stored.cells.length === stored.cols * stored.rows) {
       mask.value = fromCells(stored.cols, stored.rows, stored.cells);
       active.value = stored.enabled;

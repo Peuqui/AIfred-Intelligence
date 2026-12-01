@@ -32,8 +32,7 @@ from threading import Lock
 from typing import TYPE_CHECKING
 
 from . import vision_snap
-from .camera_utils import resolve_source_resolution
-from .config import DATA_DIR
+from .camera_utils import MOTION_DIR, resolve_source_resolution
 from .frame_hub import get_default_hub
 from .frame_sources import get as get_source
 from .task_utils import cancel_and_wait
@@ -60,9 +59,6 @@ if TYPE_CHECKING:
     from .frame_sources import FrameSource
 
 logger = logging.getLogger(__name__)
-
-_DEFAULT_FRAMES_DIR = DATA_DIR / "vigilantia" / "motion"
-
 
 @dataclass
 class _Session:
@@ -96,7 +92,7 @@ class VisionWatcher:
         # Status bleibt nach dem Stop lesbar (``running=False``); der Recorder
         # zählt in dieselben Objekte.
         self._statuses: dict[str, WatchStatus] = {}
-        self._output = OutputChain(frames_dir or _DEFAULT_FRAMES_DIR)
+        self._output = OutputChain(frames_dir or MOTION_DIR)
         self._detect = DetectionService(
             store,
             face_detector=face_detector,
@@ -196,7 +192,7 @@ class VisionWatcher:
 
     def reload_motion_min(self, source_id: str, ratio: float) -> None:
         """Bewegungs-Schwellwert einer laufenden Quelle live setzen (Slider in
-        den Vision-Settings), ohne Re-Arm. No-op wenn die Quelle nicht läuft
+        den Vigilantia-Einstellungen), ohne Re-Arm. No-op wenn die Quelle nicht läuft
         (beim nächsten Start wird der Wert ohnehin frisch geladen)."""
         session = self._sessions.get(source_id)
         if session is not None:

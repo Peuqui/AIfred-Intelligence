@@ -1,4 +1,4 @@
-// What the live analysis of a camera sends (GET vision/events/{id}, one JSON object per message) as the live view
+// What the live analysis of a camera sends (GET vigilantia/events/{id}, one JSON object per message) as the live view
 // shows it: the image model's descriptions, newest last, and the faces seen, one line per sighting (the server keeps a
 // session id while it sees the same person; a new sighting after a pause gets a new one).
 

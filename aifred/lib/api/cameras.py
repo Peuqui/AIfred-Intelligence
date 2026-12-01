@@ -1,6 +1,6 @@
-"""The live view of the vision page: the cameras (one list, ``lib/vision_cameras.py``), the view's own settings,
+"""The live view of the Vigilantia page: the cameras (one list, ``lib/vision_cameras.py``), the view's own settings,
 a camera's resolution and briefing, the head of a camera that can move (press, keep alive, release, home) and a
-photo in full resolution. The images themselves come from ``/vision/stream`` and ``/vision/snapshot``
+photo in full resolution. The images themselves come from ``/vigilantia/stream`` and ``/vigilantia/snapshot``
 (``api/vision.py``). Probing a camera opens the device: every call that lists cameras runs in a thread."""
 
 import asyncio
@@ -158,16 +158,16 @@ def _live() -> LiveView:
     )
 
 
-@vision_api.get("/vision/live", response_model=LiveView, tags=["Vision"])
+@vision_api.get("/vigilantia/live", response_model=LiveView, tags=["Vigilantia"])
 async def vision_live() -> LiveView:
     """The cameras, which of them the view shows and the view's settings."""
     return await asyncio.to_thread(_live)
 
 
-@vision_api.put("/vision/live/analysis/{source_id:path}", response_model=LiveAnalysisRow, tags=["Vision"])
+@vision_api.put("/vigilantia/live/analysis/{source_id:path}", response_model=LiveAnalysisRow, tags=["Vigilantia"])
 async def vision_live_analysis(source_id: str, wanted: LiveAnalysisRow) -> LiveAnalysisRow:
     """Start, change or end a camera's live analysis (both off: back to its background watch). It lasts while a
-    page follows ``GET /vision/events/{id}`` (5 s after the last one leaves it ends); 404 for no such camera, 500
+    page follows ``GET /vigilantia/events/{id}`` (5 s after the last one leaves it ends); 404 for no such camera, 500
     when the watcher does not start."""
     from ..vision_live_analysis import LiveAnalysis, set_analysis
 
@@ -176,7 +176,7 @@ async def vision_live_analysis(source_id: str, wanted: LiveAnalysisRow) -> LiveA
     return LiveAnalysisRow(vlm=running.vlm, faces=running.faces)
 
 
-@vision_api.patch("/vision/live", response_model=LiveView, tags=["Vision"])
+@vision_api.patch("/vigilantia/live", response_model=LiveView, tags=["Vigilantia"])
 async def vision_live_change(change: PreviewChange) -> LiveView:
     """Frame rate, layout, rhythm of the analysis or the cameras shown; 422 for a value outside its range. A running
     live analysis takes a new pace at once."""
@@ -190,7 +190,7 @@ async def vision_live_change(change: PreviewChange) -> LiveView:
     return await asyncio.to_thread(_live)
 
 
-@vision_api.post("/vision/cameras/rescan", response_model=LiveView, tags=["Vision"])
+@vision_api.post("/vigilantia/cameras/rescan", response_model=LiveView, tags=["Vigilantia"])
 async def vision_cameras_rescan() -> LiveView:
     """Look for cameras again (a webcam plugged in, an RTSP camera added)."""
     from ..frame_sources import rescan
@@ -199,7 +199,7 @@ async def vision_cameras_rescan() -> LiveView:
     return await asyncio.to_thread(_live)
 
 
-@vision_api.get("/vision/cameras/{source_id:path}/resolutions", response_model=list[ChoiceOption], tags=["Vision"])
+@vision_api.get("/vigilantia/cameras/{source_id:path}/resolutions", response_model=list[ChoiceOption], tags=["Vigilantia"])
 async def vision_camera_resolutions(source_id: str) -> list[ChoiceOption]:
     """The modes the camera offers (a probe of the device): its driver's default first."""
     from ..i18n import t
@@ -211,7 +211,7 @@ async def vision_camera_resolutions(source_id: str) -> list[ChoiceOption]:
     return [ChoiceOption(id=value, label=label or t("vision_resolution_default", lang=lang)) for value, label in offered]
 
 
-@vision_api.patch("/vision/cameras/{source_id:path}", response_model=CameraRow, tags=["Vision"])
+@vision_api.patch("/vigilantia/cameras/{source_id:path}", response_model=CameraRow, tags=["Vigilantia"])
 async def vision_camera_change(source_id: str, change: CameraChange) -> CameraRow:
     """What the user sets for a camera: name, resolution, briefing, background switch, alerts, quiet hours, active
     window, event interval; 422 for a value the camera cannot take. A change of the background switch or the
@@ -235,7 +235,7 @@ async def _ptz(action: str, source_id: str, *args: str) -> None:
     await getattr(ptz_driver, action)(source_id, *args)
 
 
-@vision_api.post("/vision/ptz/{source_id:path}/press", status_code=204, tags=["Vision"])
+@vision_api.post("/vigilantia/ptz/{source_id:path}/press", status_code=204, tags=["Vigilantia"])
 async def vision_ptz_press(source_id: str, press: PtzPress) -> None:
     """The head moves while the key is held: the page sends ``keepalive`` every few hundred ms and ``release``
     at the end; without a sign of life the server stops it after VISION_PTZ_DEADMAN_SEC."""
@@ -246,23 +246,23 @@ async def vision_ptz_press(source_id: str, press: PtzPress) -> None:
     await _ptz("press", source_id, press.direction, press.speed)
 
 
-@vision_api.post("/vision/ptz/{source_id:path}/keepalive", status_code=204, tags=["Vision"])
+@vision_api.post("/vigilantia/ptz/{source_id:path}/keepalive", status_code=204, tags=["Vigilantia"])
 async def vision_ptz_keepalive(source_id: str) -> None:
     await _ptz("keep_alive", source_id)
 
 
-@vision_api.post("/vision/ptz/{source_id:path}/release", status_code=204, tags=["Vision"])
+@vision_api.post("/vigilantia/ptz/{source_id:path}/release", status_code=204, tags=["Vigilantia"])
 async def vision_ptz_release(source_id: str) -> None:
     await _ptz("release", source_id)
 
 
-@vision_api.post("/vision/ptz/{source_id:path}/home", status_code=204, tags=["Vision"])
+@vision_api.post("/vigilantia/ptz/{source_id:path}/home", status_code=204, tags=["Vigilantia"])
 async def vision_ptz_home(source_id: str) -> None:
     """The head goes to the camera's guard position."""
     await _ptz("home", source_id)
 
 
-@vision_api.post("/vision/photo/{source_id:path}", response_model=PhotoTaken, tags=["Vision"])
+@vision_api.post("/vigilantia/photo/{source_id:path}", response_model=PhotoTaken, tags=["Vigilantia"])
 async def vision_photo(source_id: str) -> PhotoTaken:
     """A photo in full resolution (the camera's own snapshot when it has one), kept under the vigilantia folder."""
     from ..vision_photo import take_photo

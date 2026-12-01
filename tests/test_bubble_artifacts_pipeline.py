@@ -33,12 +33,12 @@ class _Turn:
 
     async def chat_stream(self, model, messages, options, toolkit=None, compression=None, interjections=None):
         yield {"type": "content", "text": "<think>plan</think>Ich schaue nach."}
-        yield {"type": "tool_call", "name": "vision_capture", "arguments": "{}"}
-        yield {"type": "tool_result", "name": "vision_capture", "result": json.dumps({
+        yield {"type": "tool_call", "name": "vigilantia_capture", "arguments": "{}"}
+        yield {"type": "tool_result", "name": "vigilantia_capture", "result": json.dumps({
             "success": True, "source_id": "cam", "image_url": BURST[-1], "image_urls": BURST,
         })}
-        yield {"type": "tool_call", "name": "vision_analyze", "arguments": "{}"}
-        yield {"type": "tool_result", "name": "vision_analyze", "result": json.dumps({
+        yield {"type": "tool_call", "name": "vigilantia_analyze", "arguments": "{}"}
+        yield {"type": "tool_result", "name": "vigilantia_analyze", "result": json.dumps({
             "success": True, "source_id": "cam", "image_url": BURST[-1], "vlm_raw": "Eine Tür.",
             "vlm_stats": vlm_stats(InferenceWork(decode_tokens=40, decode_s=1.0), backend="llamacpp",
                                    wall_clock_s=1.5, ttft_s=0.4, load_s=0.0),
@@ -147,14 +147,14 @@ FILM_ZOOM = "/_upload/vigilantia/films/cam/2026-11-04/c1_140300_zoom.mp4"
 
 
 class _BurstEventShown:
-    """vision_query_events returns a burst happening (no picture, two films) next to a single-picture one; the model
+    """vigilantia_query_events returns a burst happening (no picture, two films) next to a single-picture one; the model
     links both films and embeds the other happening's picture."""
 
     backend_type = "vllm"
 
     async def chat_stream(self, model, messages, options, toolkit=None, compression=None, interjections=None):
-        yield {"type": "tool_call", "name": "vision_query_events", "arguments": "{}"}
-        yield {"type": "tool_result", "name": "vision_query_events", "result": json.dumps({
+        yield {"type": "tool_call", "name": "vigilantia_query_events", "arguments": "{}"}
+        yield {"type": "tool_result", "name": "vigilantia_query_events", "result": json.dumps({
             "success": True, "count": 2, "events": [
                 {"id": 1, "source_name": "Garten", "timestamp": "2026-11-04T14:03:00", "image_url": "",
                  "zoom_image_url": "", "film_urls": {"wide": [FILM_WIDE], "zoom": [FILM_ZOOM]},

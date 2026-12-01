@@ -12,13 +12,15 @@ Security invariants:
 
 import asyncio
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
 import aifred.lib.config as cfg
 import aifred.lib.vision_utils as vu
-import aifred.plugins.tools.vision as vision_plugin
+import aifred.plugins.tools.vigilantia as vision_plugin
 from aifred.lib import security
+from camera_folders import serve_camera_folders_from
 
 
 @pytest.fixture
@@ -30,7 +32,7 @@ def dirs(tmp_path, monkeypatch):
     for d in (up, sb, vg, doc):
         d.mkdir(parents=True)
     monkeypatch.setattr(vu, "UPLOAD_IMAGES_DIR", up)
-    monkeypatch.setattr(vision_plugin, "VIGILANTIA_DIR", vg)       # its upload folder, sendable
+    serve_camera_folders_from(monkeypatch, vision_plugin, vg)       # its upload folders, sendable
     monkeypatch.setattr(cfg, "SANDBOX_OUTPUT_DIR", sb)
     monkeypatch.setattr(cfg, "DOCUMENTS_DIR", doc)
     return {"up": up, "sb": sb, "vg": vg, "doc": doc}
@@ -96,9 +98,18 @@ class TestResolveOutboundAttachment:
         assert path is None and err is not None
 
     def test_vigilantia_systemwide_ok(self, dirs):
-        _write(dirs["vg"], "frame.jpg")
-        path, err = vu.resolve_outbound_attachment("/_upload/vigilantia/frame.jpg", SID, "email")
+        _write(dirs["vg"] / "motion" / "cam" / "2026-12-01", "frame.jpg")
+        path, err = vu.resolve_outbound_attachment("/_upload/vigilantia/motion/cam/2026-12-01/frame.jpg", SID, "email")
         assert err is None and path is not None
+
+    @pytest.mark.parametrize("stored", ["vigilantia.db", "preview.json", "faces/enroll/face_1/crop.jpg",
+                                        "models/yolo11n.onnx"])
+    def test_what_vigilantia_stores_beside_its_pictures_is_never_sent(self, dirs, stored):
+        """data/vigilantia/ holds the database with the persons' face embeddings and the face crops beside the camera's
+        pictures (5c-3): only the picture folders are the plugin's sendable folders, never the tree as a whole."""
+        _write((dirs["vg"] / stored).parent, Path(stored).name)
+        path, err = vu.resolve_outbound_attachment(f"/_upload/vigilantia/{stored}", SID, "telegram")
+        assert path is None and err is not None
 
     def test_path_traversal_blocked(self, dirs):
         path, err = vu.resolve_outbound_attachment(f"/_upload/images/{SID}/../../secret", SID, "browser")

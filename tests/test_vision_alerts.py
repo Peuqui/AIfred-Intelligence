@@ -66,7 +66,7 @@ def test_armed_face_unknown_emits(monkeypatch):
     disp = _run(monkeypatch, armed=True, event_type="face_unknown")
     assert len(disp.events) == 1
     ev = disp.events[0]
-    assert ev.producer == "vision"
+    assert ev.producer == "vigilantia"
     assert ev.category == "face_unknown"
     assert ev.source_id == "cam/office"
     assert ev.severity == "warning"

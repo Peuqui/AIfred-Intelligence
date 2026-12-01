@@ -656,7 +656,7 @@ VISION_DEFAULT_REPEAT_PENALTY = 1.0
 # - True: bevorzugt CUDAExecutionProvider, fällt nur auf CPU zurück
 #   wenn cuDNN/CUDA nicht vorgeladen werden konnten
 FACE_DETECT_USE_GPU = False
-# Wenn ``FACE_DETECT_USE_GPU=True`` (und die Vision-Einstellungen keine
+# Wenn ``FACE_DETECT_USE_GPU=True`` (und die Vigilantia-Einstellungen keine
 # Provider nennen): die Karte als nvidia-smi-Index. Der Arbeitsprozess der
 # Gesichtserkennung sieht nur diese Karte (CUDA_VISIBLE_DEVICES = ihre UUID).
 FACE_DETECT_GPU_ID = 4
@@ -681,19 +681,30 @@ FACE_DETECT_MIN_SIZE_PX = 40
 # wird verworfen — sonst bekäme eine Person zwei Events und zwei Crops.
 FACE_DETECT_ROI_DEDUPE_IOU = 0.3
 
-# ============================================================
-# PERSON DETECTION (YOLO body detection)
-# ============================================================
-# Vision-Modell-Gewichte (YOLO etc.) liegen im Vigilantia-Datenbaum,
-# Seite an Seite mit Motion-Frames und der Vision-DB. data/* ist
-# gitignored — binäre Gewichte gehören nicht in die Versionierung.
 # A context window set by hand (quick choices, Ollama only): from this many tokens (Vision, which describes images,
 # from NUM_CTX_MANUAL_MIN_VISION), up to 2M (Gemini 2M and larger models to come).
 NUM_CTX_MANUAL_MIN = 1
 NUM_CTX_MANUAL_MIN_VISION = 1024
 NUM_CTX_MANUAL_MAX = 2097152
 
-VISION_MODELS_DIR = DATA_DIR / "vigilantia" / "models"
+# ============================================================
+# VIGILANTIA: the plugin's name and its data
+# ============================================================
+# The name of the camera plugin (its folder under plugins/tools/): its switch, its settings, the producer of its
+# alerts and the channel of their sessions. Everything it stores lies under data/vigilantia/ (since Paket 5c-3,
+# 01.12.2026; scripts/migrate_vision_to_vigilantia.py moved it there from the places of the old name).
+VIGILANTIA_PLUGIN = "vigilantia"
+VIGILANTIA_DIR = DATA_DIR / VIGILANTIA_PLUGIN
+VIGILANTIA_DB_PATH = VIGILANTIA_DIR / "vigilantia.db"           # cameras, events, persons and their face embeddings
+VIGILANTIA_FACES_DIR = VIGILANTIA_DIR / "faces"                 # face crops: enroll/ for good, <camera>/<date>/ aged
+VIGILANTIA_PREVIEW_FILE = VIGILANTIA_DIR / "preview.json"       # the live view's settings
+
+# ============================================================
+# PERSON DETECTION (YOLO body detection)
+# ============================================================
+# Die Modell-Gewichte (YOLO etc.) liegen im Vigilantia-Datenbaum, Seite an Seite mit Motion-Frames und der
+# Datenbank. data/* ist gitignored — binäre Gewichte gehören nicht in die Versionierung.
+VISION_MODELS_DIR = VIGILANTIA_DIR / "models"
 # YOLO-Person-Detektor: erkennt GANZE Personen (Körper), ergänzend zur
 # InsightFace-Gesichtserkennung. Läuft motion-gated über onnxruntime.
 PERSON_DETECT_MODEL = "yolo11n.onnx"
@@ -859,7 +870,7 @@ VISION_CLUSTER_MAX_SECONDS = 300
 
 # Watch-Standardwerte (Vigilantia) — SSOT für ``WatchConfig`` und alle Stellen,
 # die eine Watch-Konfiguration bauen (Autostart, Live-Vorschau, Tool-Pfad).
-# Pro Installation in ``plugins/tools/vision/settings.json`` (``watch``) bzw.
+# Pro Installation in ``plugins/tools/vigilantia/settings.json`` (``watch``) bzw.
 # pro Kamera überschreibbar.
 # * MOTION_* — MOG2-Bewegungsdetektor (nur Kameras ohne Edge-AI).
 # * MIN_EVENT_INTERVAL_SEC — Mindestabstand zwischen Detektions-Events.
@@ -884,10 +895,10 @@ VISION_ALERT_TYPES = ("person", "vehicle", "animal", "face")
 VISION_CASUS_PAGE_SIZE = 50
 # Vorschaubilder der Casus-Liste: Breite (px; die Liste zeigt 40 px, also doppelt für hochauflösende Bildschirme)
 # und JPEG-Qualität. Burst-Ereignisse behalten nur diese Vorschau, wenn ihre Einzelbilder gelöscht werden;
-# dieselbe Qualität nutzt der Endpunkt /vision/frame beim Verkleinern.
+# dieselbe Qualität nutzt der Endpunkt /vigilantia/frame beim Verkleinern.
 VISION_THUMB_WIDTH = 160
 VISION_THUMB_JPEG_QUALITY = 80
-# The vision's badge in the chat: events of the last minutes it counts, and how many of the newest it lists.
+# Vigilantia's badge in the chat: events of the last minutes it counts, and how many of the newest it lists.
 VISION_BADGE_WINDOW_MIN = 10
 VISION_BADGE_EVENTS = 10
 VISION_BADGE_REFRESH_SEC = 60    # the count asked again so older events leave the window
@@ -924,7 +935,7 @@ VISION_VLM_KEEP_ALIVE_DEFAULT = "30m"
 # A held key of the live view sends a sign of life this often; it must stay well below VISION_PTZ_DEADMAN_SEC.
 VISION_PTZ_HEARTBEAT_SEC = 0.4
 
-# The live view (vision page): what its settings may be (data/vision_preview.json) and the choices it offers.
+# The live view (Vigilantia page): what its settings may be (data/vigilantia/preview.json) and the choices it offers.
 VISION_PREVIEW_FPS_RANGE = (0.0, 30.0)              # 0 = a still image, renewed by hand
 VISION_LIVE_ANALYSIS_MIN_FPS = 2.0                  # a live analysis needs frames even while the view shows a still image
 VISION_PREVIEW_VLM_COOLDOWN_RANGE = (0.5, 300.0)    # seconds between two image analyses
@@ -937,7 +948,7 @@ VISION_PTZ_DEADMAN_SEC = 1.0
 
 # Ereignisquelle des Edge-AI-Triggers: ``onvif`` (Abonnement, keine Dauerlast auf
 # der Kamera) oder ``poll`` (``GetAiState``-Abfrage im Takt). Pro Installation in
-# ``plugins/tools/vision/settings.json`` (``watch.edge_ai_event_source``).
+# ``plugins/tools/vigilantia/settings.json`` (``watch.edge_ai_event_source``).
 VISION_EDGE_AI_EVENT_SOURCE = "onvif"
 VISION_EDGE_AI_EVENT_SOURCES = ("onvif", "poll")
 VISION_ONVIF_DEFAULT_PORT = 8000
@@ -948,7 +959,7 @@ VISION_ONVIF_RENEW_SEC = 120
 VISION_ONVIF_PULL_TIMEOUT_SEC = 5
 
 # Edge-AI-Burst und Vorlauf (Vigilantia): Standardwerte, pro Installation in
-# ``plugins/tools/vision/settings.json`` unter ``watch`` überschreibbar.
+# ``plugins/tools/vigilantia/settings.json`` unter ``watch`` überschreibbar.
 # * BURST_INTERVAL_SEC — Abstand der Dual-Snaps im Burst.
 # * BURST_LINGER_SEC — Nachlauf nach der letzten Personenmeldung. Die Kamera
 #   beendet die Meldung, wenn jemand ~10 s stillsteht, und meldet bei der
@@ -990,7 +1001,7 @@ VISION_FILM_KEYFRAME_SEC = 10
 # schreibt (Burst-Abschluss, Kapitel, Cluster); sie unterscheidet sie von Casus-Beschreibungen und vom Nachbeschreiben.
 VISION_ALERT_ANALYZED_BY = "alert-vlm"
 
-# Aufnahme auf Zuruf (Werkzeug ``vision_capture`` mit ``duration_s``): ein Agent nimmt eine Bilderfolge auf, die in Echtzeit
+# Aufnahme auf Zuruf (Werkzeug ``vigilantia_capture`` mit ``duration_s``): ein Agent nimmt eine Bilderfolge auf, die in Echtzeit
 # (Bildabstand = Abstand der Aufnahme) zu einem Film wird, ohne Beschleunigung (Peuqui 12.11.2026).
 # * RECORD_MAX_DURATION_S — Obergrenze der Aufnahmedauer; damit höchstens MAX_DURATION / MIN_INTERVAL Bilder
 #   (120 s / 0,2 s = 600), die zwischengespeichert auf der Platte liegen, nicht im Arbeitsspeicher.
@@ -1001,7 +1012,7 @@ VISION_RECORD_MIN_INTERVAL_S = 0.2
 
 # Schwellen der Gesichtserkennung (Cosine-Similarity): ab ``known`` ein
 # sicheres Match, zwischen ``unsure`` und ``known`` das unsichere Band.
-# In ``plugins/tools/vision/settings.json`` (``face_recognition``) überschreibbar.
+# In ``plugins/tools/vigilantia/settings.json`` (``face_recognition``) überschreibbar.
 VISION_FACE_THRESHOLD_KNOWN = 0.6
 VISION_FACE_THRESHOLD_UNSURE = 0.5
 
@@ -1584,7 +1595,7 @@ SANDBOX_WORK_DIR = "/tmp/aifred_sandbox"
 # interactions (click/fill/drag) and capture console messages + screenshots
 # so agents can verify their HTML/JS output actually works.
 # Chat-Bubble-Emoji der Kanäle ohne Plugin (Plugins liefern es selbst: BaseChannel.emoji, BaseChannel.side_channels)
-NON_PLUGIN_CHANNEL_EMOJIS = {"scheduler": "⏰", "webhook": "🪝", "vision": "📷", "inject": "📥"}
+NON_PLUGIN_CHANNEL_EMOJIS = {"scheduler": "⏰", "webhook": "🪝", VIGILANTIA_PLUGIN: "📷", "inject": "📥"}
 
 BROWSER_RENDER_CHANNEL = "chrome"            # Playwright browser channel (system Chrome)
 BROWSER_RENDER_TIMEOUT_SECONDS = 60          # hard cap for the whole render session

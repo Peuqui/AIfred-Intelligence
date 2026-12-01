@@ -193,13 +193,13 @@ def test_an_observing_read_is_asked_again_however_often_it_answers_the_same():
         return "nothing to see"
 
     kit = ToolKit(
-        tools=[Tool(name="vision_query_events", description="x", parameters={}, executor=look, tier=0, observes=True)],
+        tools=[Tool(name="vigilantia_query_events", description="x", parameters={}, executor=look, tier=0, observes=True)],
         _source="browser",
         _max_tier=4,
     )
 
     async def run():
-        return [await kit.execute("vision_query_events", {"source": "cam"}) for _ in range(6)]
+        return [await kit.execute("vigilantia_query_events", {"source": "cam"}) for _ in range(6)]
 
     results = asyncio.run(run())
     assert all("error" not in r for r in results)

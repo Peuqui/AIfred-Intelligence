@@ -83,7 +83,7 @@ def test_burst_films_go_with_the_last_event_of_their_happening(tmp_path: Path, m
     (day / "c-1_171500_wide.mp4").write_bytes(b"film")  # a second burst of the same happening
     (day / "c-10_170000_wide.mp4").write_bytes(b"film")  # another happening whose id starts the same
     (day / "c-2_170000_wide.mp4").write_bytes(b"film")
-    store = VisionStore(tmp_path / "vision.db")
+    store = VisionStore(tmp_path / "vigilantia.db")
     first = store.add_event("cam/door", "person", cluster_id="c-1")
     second = store.add_event("cam/door", "person", cluster_id="c-1")
     store.add_event("cam/door", "person", cluster_id="c-2")

@@ -2,7 +2,7 @@
 // The live view: the cameras shown, each with its picture (a stream at the chosen frame rate, or a still image
 // renewed by hand), its resolution and briefing, the head of a camera that can move (held keys, home), photos
 // in full resolution and its live analysis (the image model describing, faces recognised; lib/vision_live_analysis.py),
-// which lasts while a page follows it. What is shown and how often is kept by the server (data/vision_preview.json).
+// which lasts while a page follows it. What is shown and how often is kept by the server (data/vigilantia/preview.json).
 import {
   BrushCleaning, Camera, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, RefreshCw, ScanSearch, Sparkles, TriangleAlert, User, X, ZoomIn,
   ZoomOut,
@@ -41,10 +41,10 @@ async function show(view: LiveView | null): Promise<void> {
   live.value = view;
   speed.value ||= view.ptz_default_speed;
   for (const id of view.visible) {
-    if (!(id in resolutions)) resolutions[id] = (await call(() => api<ChoiceOption[]>(`vision/cameras/${id}/resolutions`))) ?? [];
+    if (!(id in resolutions)) resolutions[id] = (await call(() => api<ChoiceOption[]>(`vigilantia/cameras/${id}/resolutions`))) ?? [];
   }
 }
-onMounted(async () => show(await call(() => api<LiveView>("vision/live"))));
+onMounted(async () => show(await call(() => api<LiveView>("vigilantia/live"))));
 
 const shown = computed<CameraRow[]>(() => {
   const view = live.value;
@@ -53,7 +53,7 @@ const shown = computed<CameraRow[]>(() => {
   return focus.value ? visible.filter((camera) => camera.id === focus.value) : visible;
 });
 
-const change = async (body: object): Promise<void> => show(await call(() => send<LiveView>("vision/live", "PATCH", body)));
+const change = async (body: object): Promise<void> => show(await call(() => send<LiveView>("vigilantia/live", "PATCH", body)));
 function toggle(id: string): void {
   const visible = live.value?.visible ?? [];
   void change({ visible_sources: visible.includes(id) ? visible.filter((other) => other !== id) : [...visible, id] });
@@ -63,11 +63,11 @@ function toggle(id: string): void {
 function picture(camera: CameraRow): string {
   const fps = live.value?.settings.fps ?? 0;
   const version = `${camera.resolution}-${renewed.value}`;
-  return apiUrl(fps > 0 ? `vision/stream/${camera.id}?fps=${fps}&v=${version}` : `vision/snapshot/${camera.id}?v=${version}`);
+  return apiUrl(fps > 0 ? `vigilantia/stream/${camera.id}?fps=${fps}&v=${version}` : `vigilantia/snapshot/${camera.id}?v=${version}`);
 }
 
 async function keep(camera: CameraRow, body: object): Promise<void> {
-  const changed = await call(() => send<CameraRow>(`vision/cameras/${camera.id}`, "PATCH", body));
+  const changed = await call(() => send<CameraRow>(`vigilantia/cameras/${camera.id}`, "PATCH", body));
   if (changed && live.value) live.value.cameras = live.value.cameras.map((other) => (other.id === changed.id ? changed : other));
 }
 
@@ -76,23 +76,23 @@ let heartbeat: number | undefined;
 let held = "";
 async function press(camera: CameraRow, direction: string): Promise<void> {
   held = camera.id;
-  await call(() => send<void>(`vision/ptz/${camera.id}/press`, "POST", { direction, speed: speed.value }));
+  await call(() => send<void>(`vigilantia/ptz/${camera.id}/press`, "POST", { direction, speed: speed.value }));
   window.clearInterval(heartbeat);
-  heartbeat = window.setInterval(() => void api(`vision/ptz/${held}/keepalive`, { method: "POST" }), live.value?.ptz_heartbeat_ms);
+  heartbeat = window.setInterval(() => void api(`vigilantia/ptz/${held}/keepalive`, { method: "POST" }), live.value?.ptz_heartbeat_ms);
 }
 async function release(): Promise<void> {
   window.clearInterval(heartbeat);
   if (!held) return;
   const camera = held;
   held = "";
-  await call(() => send<void>(`vision/ptz/${camera}/release`, "POST"));
+  await call(() => send<void>(`vigilantia/ptz/${camera}/release`, "POST"));
 }
 onBeforeUnmount(() => void release());
-const home = (camera: CameraRow): Promise<unknown> => call(() => send<void>(`vision/ptz/${camera.id}/home`, "POST"));
+const home = (camera: CameraRow): Promise<unknown> => call(() => send<void>(`vigilantia/ptz/${camera.id}/home`, "POST"));
 
 async function photo(camera: CameraRow): Promise<void> {
   busy.value = camera.id;
-  const taken = await call(() => send<{ url: string }>(`vision/photo/${camera.id}`, "POST"));
+  const taken = await call(() => send<{ url: string }>(`vigilantia/photo/${camera.id}`, "POST"));
   busy.value = "";
   if (taken) photos[camera.id] = [taken.url, ...(photos[camera.id] ?? [])];
 }
@@ -116,7 +116,7 @@ const analysing = computed(() => Object.keys(live.value?.analysis ?? {}).length 
 
 async function analyse(camera: CameraRow, change: Partial<LiveAnalysisRow>): Promise<void> {
   busy.value = camera.id;
-  const running = await call(() => send<LiveAnalysisRow>(`vision/live/analysis/${camera.id}`, "PUT", { ...analysisOf(camera), ...change }));
+  const running = await call(() => send<LiveAnalysisRow>(`vigilantia/live/analysis/${camera.id}`, "PUT", { ...analysisOf(camera), ...change }));
   busy.value = "";
   if (!running || !live.value) return;
   const { [camera.id]: _left, ...others } = live.value.analysis;
@@ -133,7 +133,7 @@ onDeactivated(() => {
 onActivated(async () => {
   if (onScreen.value) return;                 // the first showing: onMounted loads
   onScreen.value = true;
-  await show(await call(() => api<LiveView>("vision/live")));
+  await show(await call(() => api<LiveView>("vigilantia/live")));
   follow();
 });
 
@@ -149,7 +149,7 @@ function follow(): void {
   for (const id of wanted) {
     if (streams.has(id)) continue;
     feeds[id] ??= emptyFeed();
-    const stream = new EventSource(apiUrl(`vision/events/${id}`));
+    const stream = new EventSource(apiUrl(`vigilantia/events/${id}`));
     stream.onmessage = (message: MessageEvent<string>) => {
       feeds[id] = received(feeds[id] ?? emptyFeed(), JSON.parse(message.data) as Record<string, unknown>);
     };
@@ -204,7 +204,7 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
         </label>
       </template>
       <button v-if="live.settings.fps === 0" :title="t('vision_preview_refresh_tooltip')" @click="renewed++"><RefreshCw :size="16" /></button>
-      <button :title="t('vision_preview_rescan_tooltip')" @click="call(() => send<LiveView>('vision/cameras/rescan', 'POST')).then(show)"><ScanSearch :size="16" /></button>
+      <button :title="t('vision_preview_rescan_tooltip')" @click="call(() => send<LiveView>('vigilantia/cameras/rescan', 'POST')).then(show)"><ScanSearch :size="16" /></button>
     </div>
     </Teleport>
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
@@ -268,7 +268,7 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
               <span class="times">{{ face.time }}</span>
               {{ face.name || t("vision_preview_face_unknown_label") }}{{ similarity(face.similarity) }}
             </span>
-            <a v-if="!face.name" class="tag" href="#/vision/persons">{{ t("vision_preview_face_enroll_button") }}</a>
+            <a v-if="!face.name" class="tag" href="#/vigilantia/persons">{{ t("vision_preview_face_enroll_button") }}</a>
             <button @click="forget(camera, face.key)">{{ t("vision_preview_face_discard_button") }}</button>
           </div>
         </section>

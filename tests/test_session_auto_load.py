@@ -3,7 +3,7 @@
 Login auto-load returns to the most recently active session. Activity is
 ``last_seen``: written by save_session() when content is stored and by
 touch_session() when the user switches to a session. Channel sessions
-(scheduler/vision/email) take part on purpose — after a restart the user wants
+(scheduler/vigilantia/email) take part on purpose — after a restart the user wants
 to see what came in.
 
 The chat picker orders by ``last_message_at`` instead: only a new message
@@ -125,7 +125,7 @@ def test_touch_preserves_content(session_dir):
         {
             "data": {"chat_history": [{"role": "user", "content": "hi"}], "title": "T"},
             "owner": OWNER,
-            "channel": "vision",
+            "channel": "vigilantia",
         },
     )
     before = load_session(SESSION_E)
@@ -137,7 +137,7 @@ def test_touch_preserves_content(session_dir):
 
     assert after["data"] == before["data"]
     assert after["owner"] == OWNER
-    assert after["channel"] == "vision"
+    assert after["channel"] == "vigilantia"
     assert after["created_at"] == before["created_at"]
     assert after["last_message_at"] == before["last_message_at"]
     assert after["last_seen"] > before["last_seen"]

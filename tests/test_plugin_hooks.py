@@ -235,7 +235,7 @@ def test_the_announce_endpoints_pass_the_cookie_gate_because_the_plugin_reports_
 @pytest.mark.parametrize("first", [
     "aifred.plugins.channels.freeecho2_channel.announce_api",
     "aifred.plugins.channels.freeecho2_channel",
-    "aifred.plugins.tools.vision",
+    "aifred.plugins.tools.vigilantia",
 ])
 def test_a_plugin_may_import_its_endpoint_module_first_and_the_built_api_serves_it(first: str) -> None:
     """Mounting is a build step, no import: a plugin's endpoint module imports from the API package, and whichever is
@@ -249,7 +249,7 @@ def test_a_plugin_may_import_its_endpoint_module_first_and_the_built_api_serves_
         "from aifred.lib.api import build_api\n"
         "paths = build_api().openapi()['paths']\n"
         "assert '/audio/announce' in paths and '/audio/announce/rooms' in paths, sorted(paths)\n"
-        "assert any(path.startswith('/vision/') for path in paths)\n"
+        "assert any(path.startswith('/vigilantia/') for path in paths)\n"
     )
     done = subprocess.run(
         [sys.executable, "-c", script], cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True,
@@ -283,7 +283,7 @@ def test_the_routers_of_tool_plugins_are_reported_by_their_plugins() -> None:
     from aifred.lib.api.app import vision_privacy_api
 
     reported = {plugin.name: getattr(plugin, "api", None) for plugin in plugin_registry.tool_plugins_on_or_off()}
-    assert reported["vision"] == PluginApi(vision_api, privacy=vision_privacy_api)
+    assert reported["vigilantia"] == PluginApi(vision_api, privacy=vision_privacy_api)
     assert reported["audio_player"] == PluginApi(player_router)
     assert reported["narrator"] == PluginApi(narrator_router)
 

@@ -10,7 +10,7 @@ import { useDescribers } from "../stores/describers";
 
 const describers = useDescribers();
 
-// Read anew whenever the page is shown: this machine's row names the image model, which the vision settings change.
+// Read anew whenever the page is shown: this machine's row names the image model, which changes elsewhere.
 onActivated(() => describers.load());
 onBeforeUnmount(() => describers.stop());
 </script>

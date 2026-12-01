@@ -1,6 +1,6 @@
-"""Tests für aifred.plugins.tools.vision — VisionPlugin tools.
+"""Tests für aifred.plugins.tools.vigilantia — VisionPlugin tools.
 
-Tests umgehen die echte ``data/vision/vision.db`` indem sie die Modul-
+Tests umgehen die echte ``data/vigilantia/vigilantia.db`` indem sie die Modul-
 Hilfsfunktionen ``_store`` / ``_watcher`` per monkeypatch auf eine tmp-DB
 umlenken. ``ollama`` wird gemockt — keine echten VLM-Calls.
 """
@@ -20,7 +20,7 @@ import pytest
 from fake_gpu_orc import FakeGpuOrc, install_fake_gpu_orc
 from fake_tts_service import FakeTTSService, catalog_row, install_fake_service
 
-import aifred.plugins.tools.vision as vp
+import aifred.plugins.tools.vigilantia as vp
 from aifred.lib.frame import Frame
 from aifred.lib.frame_sources import (
     SourceInfo,
@@ -32,6 +32,7 @@ from aifred.lib.plugin_base import PluginContext
 from aifred.lib.vision_filters.face_detect import FaceDetection
 from aifred.lib.vision_store import VisionStore
 from aifred.lib.vision_watcher import VisionWatcher
+from camera_folders import serve_camera_folders_from
 
 
 def run(coro):
@@ -130,7 +131,7 @@ def _isolate_registry():
 
 @pytest.fixture()
 def store(tmp_path: Path) -> VisionStore:
-    return VisionStore(tmp_path / "plugin_vision.db")
+    return VisionStore(tmp_path / "plugin_vigilantia.db")
 
 
 @pytest.fixture()
@@ -185,7 +186,7 @@ def _filter_test_sources(result: dict) -> list[dict]:
 class TestListSources:
     def test_no_test_sources_when_none_registered(self, patched_plugin, ctx):
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_list_sources"])
+        result = _exec_tool(tools["vigilantia_list_sources"])
         assert result["success"] is True
         test_sources = _filter_test_sources(result)
         assert test_sources == []
@@ -193,7 +194,7 @@ class TestListSources:
     def test_with_one_source(self, patched_plugin, ctx):
         register(FakeSource("cam/test-list"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_list_sources"])
+        result = _exec_tool(tools["vigilantia_list_sources"])
         test_sources = _filter_test_sources(result)
         assert len(test_sources) == 1
         assert test_sources[0]["source_id"] == "cam/test-list"
@@ -204,7 +205,7 @@ class TestListSources:
         # V4L2 rescan finds whatever hardware is on the host (or nothing) —
         # must not crash and return a structured response.
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_rescan_sources"])
+        result = _exec_tool(tools["vigilantia_rescan_sources"])
         assert result["success"] is True
         assert isinstance(result["ids"], list)
 
@@ -215,14 +216,14 @@ class TestListSources:
 class TestCapture:
     def test_unknown_source(self, patched_plugin, ctx):
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_capture"], source_id="cam/no")
+        result = _exec_tool(tools["vigilantia_capture"], source_id="cam/no")
         assert result["success"] is False
         assert "unknown source" in result["error"]
 
     def test_unavailable_source(self, patched_plugin, ctx):
         register(FakeUnavailableSource("cam/test-down"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_capture"], source_id="cam/test-down")
+        result = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-down")
         assert result["success"] is False
         assert "not available" in result["error"]
 
@@ -231,12 +232,11 @@ class TestCapture:
         # pollute data/: the plugin's folder (its upload_folders feed
         # get_image_url's path→URL mapping) and its save target.
         vig = tmp_path / "vigilantia"
-        monkeypatch.setattr(vp, "VIGILANTIA_DIR", vig)
-        monkeypatch.setattr(vp, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
+        serve_camera_folders_from(monkeypatch, vp, vig)
 
         register(FakeSource("cam/test-snap"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_capture"], source_id="cam/test-snap")
+        result = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-snap")
         assert result["success"] is True
         assert result["source_id"] == "cam/test-snap"
         assert "image_url" in result
@@ -253,13 +253,12 @@ class TestCapture:
         from aifred.lib.vision_filters.zone_mask import ZoneMask
 
         vig = tmp_path / "vigilantia"
-        monkeypatch.setattr(vp, "VIGILANTIA_DIR", vig)
-        monkeypatch.setattr(vp, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
+        serve_camera_folders_from(monkeypatch, vp, vig)
         everything_black = ZoneMask("cam/test-mask", 2, 2, np.full((2, 2), 2, dtype=np.uint8))   # 2 = blackout
         monkeypatch.setattr(vc, "load_zone_mask", lambda source_id: everything_black)
         register(FakeSource("cam/test-mask", frames=[_rect()]))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_capture"], source_id="cam/test-mask")
+        result = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-mask")
         assert result["success"] is True
         stored = vig / result["image_url"].removeprefix("/_upload/vigilantia/")
         picture = _gray(stored)
@@ -268,7 +267,7 @@ class TestCapture:
         # ... and without the mask it is there: the same photo of another camera
         monkeypatch.setattr(vc, "load_zone_mask", lambda source_id: None)
         register(FakeSource("cam/test-unmasked", frames=[_rect()]))
-        unmasked = _exec_tool(tools["vision_capture"], source_id="cam/test-unmasked")
+        unmasked = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-unmasked")
         picture = _gray(vig / unmasked["image_url"].removeprefix("/_upload/vigilantia/"))
         assert picture[50:190, 50:250].min() > 200
 
@@ -281,8 +280,7 @@ class TestAnalyze:
         # Redirect the vigilantia tree to tmp so snapshot saves there and
         # analyze can resolve the image_url back to a real file.
         vig = tmp_path / "vigilantia"
-        monkeypatch.setattr(vp, "VIGILANTIA_DIR", vig)
-        monkeypatch.setattr(vp, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
+        serve_camera_folders_from(monkeypatch, vp, vig)
 
     def test_analyze_calls_ollama_and_logs_event(
         self, patched_plugin, ctx, store, monkeypatch, tmp_path: Path
@@ -299,10 +297,10 @@ class TestAnalyze:
         register(FakeSource("cam/test-analyze"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
         # New flow: snapshot captures, analyze runs the VLM on its image_url.
-        snap = _exec_tool(tools["vision_capture"], source_id="cam/test-analyze")
+        snap = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-analyze")
         assert snap["success"] is True
         result = _exec_tool(
-            tools["vision_analyze"],
+            tools["vigilantia_analyze"],
             image_urls=[snap["image_url"]],
             source_id="cam/test-analyze",
             prompt="Was siehst du?",
@@ -318,7 +316,7 @@ class TestAnalyze:
     def test_record_a_film_then_analyze_it(
         self, patched_plugin, ctx, store, monkeypatch, tmp_path: Path
     ):
-        """vision_capture with duration_s → film in the vigilantia tree → vision_analyze on its film_url: the model gets pictures out of it."""
+        """vigilantia_capture with duration_s → film in the vigilantia tree → vigilantia_analyze on its film_url: the model gets pictures out of it."""
         import aifred.lib.vision_recording as vr
         from aifred.lib.config import VISION_DESCRIBE_MAX_FRAMES
 
@@ -335,19 +333,19 @@ class TestAnalyze:
         monkeypatch.setattr(ollama.AsyncClient, "generate", fake_generate)
         register(FakeSource("cam/test-record"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        recorded = _exec_tool(tools["vision_capture"], source_id="cam/test-record", duration_s=1.5, interval_s=0.2)
+        recorded = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-record", duration_s=1.5, interval_s=0.2)
         assert recorded["success"] is True and recorded["film_url"].endswith(".mp4")
         assert recorded["film_url"].startswith("/_upload/vigilantia/recordings/")
         assert recorded["n_frames"] >= 7
-        result = _exec_tool(tools["vision_analyze"], image_urls=[recorded["film_url"]], source_id="cam/test-record")
+        result = _exec_tool(tools["vigilantia_analyze"], image_urls=[recorded["film_url"]], source_id="cam/test-record")
         assert result["success"] is True and result["description"] == "Eine Person geht durchs Bild."
         assert result["film_url"] == recorded["film_url"] and result["image_url"] == ""
         assert 1 < seen["images"] <= VISION_DESCRIBE_MAX_FRAMES
         # a film goes in alone
-        mixed = _exec_tool(tools["vision_analyze"], image_urls=[recorded["film_url"], recorded["film_url"]])
+        mixed = _exec_tool(tools["vigilantia_analyze"], image_urls=[recorded["film_url"], recorded["film_url"]])
         assert mixed["success"] is False
         # limits of config.py are answered with the limit
-        too_long = _exec_tool(tools["vision_capture"], source_id="cam/test-record", duration_s=100000)
+        too_long = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-record", duration_s=100000)
         assert too_long["success"] is False and "at most" in too_long["error"]
 
     def test_analyze_empty_vlm_response_returns_error(
@@ -367,9 +365,9 @@ class TestAnalyze:
 
         register(FakeSource("cam/test-empty"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        snap = _exec_tool(tools["vision_capture"], source_id="cam/test-empty")
+        snap = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-empty")
         result = _exec_tool(
-            tools["vision_analyze"],
+            tools["vigilantia_analyze"],
             image_urls=[snap["image_url"]],
             source_id="cam/test-empty",
         )
@@ -381,7 +379,7 @@ class TestAnalyze:
         # not silently grab a frame.
         register(FakeSource("cam/test-noimg"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_analyze"], image_urls=[])
+        result = _exec_tool(tools["vigilantia_analyze"], image_urls=[])
         assert result["success"] is False
         assert "image_urls required" in result["error"]
 
@@ -400,10 +398,10 @@ class TestAnalyze:
         register(FakeSource("cam/test-multi", frames=[_blank(), _rect(), _blank()]))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
         # Three captures → analyze them as one sequence.
-        urls = [_exec_tool(tools["vision_capture"], source_id="cam/test-multi")["image_url"] for _ in range(3)]
+        urls = [_exec_tool(tools["vigilantia_capture"], source_id="cam/test-multi")["image_url"] for _ in range(3)]
         assert len(set(urls)) == 3
         result = _exec_tool(
-            tools["vision_analyze"],
+            tools["vigilantia_analyze"],
             image_urls=urls,
             source_id="cam/test-multi",
         )
@@ -428,8 +426,8 @@ class TestAnalyze:
         monkeypatch.setattr(ollama.AsyncClient, "generate", fake_generate)
         register(FakeSource("cam/test-default", frames=[_blank()]))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        url = _exec_tool(tools["vision_capture"], source_id="cam/test-default")["image_url"]
-        result = _exec_tool(tools["vision_analyze"], image_urls=[url], source_id="cam/test-default")
+        url = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-default")["image_url"]
+        result = _exec_tool(tools["vigilantia_analyze"], image_urls=[url], source_id="cam/test-default")
         assert result["success"] is True
         assert load_prompt("vision/default_question") in captured["prompt"]
         assert "Beschreibe knapp" not in captured["prompt"]
@@ -450,7 +448,7 @@ class TestEnrollFace:
         register(FakeSource("cam/test-enroll"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
         result = _exec_tool(
-            tools["vision_enroll_face"], name="Bob", source_id="cam/test-enroll"
+            tools["vigilantia_enroll_face"], name="Bob", source_id="cam/test-enroll"
         )
         assert result["success"] is False
         assert "no face" in result["error"]
@@ -477,7 +475,7 @@ class TestEnrollFace:
         register(FakeSource("cam/test-enroll-ok"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
         result = _exec_tool(
-            tools["vision_enroll_face"],
+            tools["vigilantia_enroll_face"],
             name="Alice",
             source_id="cam/test-enroll-ok",
             notes="from test",
@@ -518,12 +516,12 @@ class TestEnrollFace:
         register(FakeSource("cam/test-enroll-twice"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
         r1 = _exec_tool(
-            tools["vision_enroll_face"],
+            tools["vigilantia_enroll_face"],
             name="Charlie",
             source_id="cam/test-enroll-twice",
         )
         r2 = _exec_tool(
-            tools["vision_enroll_face"],
+            tools["vigilantia_enroll_face"],
             name="Charlie",
             source_id="cam/test-enroll-twice",
         )
@@ -539,7 +537,7 @@ class TestEnrollFace:
         register(FakeSource("cam/test-emptyname"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
         result = _exec_tool(
-            tools["vision_enroll_face"], name="  ", source_id="cam/test-emptyname"
+            tools["vigilantia_enroll_face"], name="  ", source_id="cam/test-emptyname"
         )
         assert result["success"] is False
 
@@ -550,13 +548,13 @@ class TestEnrollFace:
 class TestWatchTools:
     def test_start_then_stop(self, patched_plugin, ctx):
         # All three tool calls must run inside the SAME asyncio.run because
-        # vision_start_watch creates a background task on the current loop;
+        # vigilantia_start_watch creates a background task on the current loop;
         # a fresh loop in the next call would not see it.
         register(FakeSource("cam/test-watch", frames=[_blank()] * 50))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
 
         async def go():
-            start_raw = await tools["vision_start_watch"].executor(
+            start_raw = await tools["vigilantia_start_watch"].executor(
                 source_id="cam/test-watch", fps=10.0, run_face_detect=False
             )
             start = json.loads(start_raw)
@@ -565,12 +563,12 @@ class TestWatchTools:
 
             # Tiny breather so the task has scheduled itself
             await asyncio.sleep(0.02)
-            active_raw = await tools["vision_list_active_watches"].executor()
+            active_raw = await tools["vigilantia_list_active_watches"].executor()
             active = json.loads(active_raw)
             assert active["count"] >= 1
             assert any(w["source_id"] == "cam/test-watch" for w in active["watches"])
 
-            stop_raw = await tools["vision_stop_watch"].executor(
+            stop_raw = await tools["vigilantia_stop_watch"].executor(
                 source_id="cam/test-watch"
             )
             return json.loads(stop_raw)
@@ -580,7 +578,7 @@ class TestWatchTools:
 
     def test_start_unknown_source(self, patched_plugin, ctx):
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_start_watch"], source_id="cam/nada")
+        result = _exec_tool(tools["vigilantia_start_watch"], source_id="cam/nada")
         assert result["success"] is False
 
 
@@ -590,7 +588,7 @@ class TestWatchTools:
 class TestQueryEvents:
     def test_query_empty(self, patched_plugin, ctx):
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_query_events"])
+        result = _exec_tool(tools["vigilantia_query_events"])
         assert result["success"] is True
         assert result["count"] == 0
 
@@ -599,10 +597,10 @@ class TestQueryEvents:
         store.add_event("cam/x", "face_known", face_id=None)
         store.add_event("cam/y", "motion")
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        result = _exec_tool(tools["vision_query_events"], source_id="cam/x")
+        result = _exec_tool(tools["vigilantia_query_events"], source_id="cam/x")
         assert result["count"] == 2
         result2 = _exec_tool(
-            tools["vision_query_events"], source_id="cam/x", event_type="motion"
+            tools["vigilantia_query_events"], source_id="cam/x", event_type="motion"
         )
         assert result2["count"] == 1
         assert result2["events"][0]["event_type"] == "motion"
@@ -639,15 +637,15 @@ class TestPluginMeta:
     def test_get_tools_returns_expected_set(self, patched_plugin, ctx):
         names = {t.name for t in vp.plugin.get_tools(ctx)}
         assert names == {
-            "vision_list_sources",
-            "vision_rescan_sources",
-            "vision_capture",
-            "vision_analyze",
-            "vision_enroll_face",
-            "vision_start_watch",
-            "vision_stop_watch",
-            "vision_list_active_watches",
-            "vision_query_events",
+            "vigilantia_list_sources",
+            "vigilantia_rescan_sources",
+            "vigilantia_capture",
+            "vigilantia_analyze",
+            "vigilantia_enroll_face",
+            "vigilantia_start_watch",
+            "vigilantia_stop_watch",
+            "vigilantia_list_active_watches",
+            "vigilantia_query_events",
         }
 
 
@@ -694,7 +692,7 @@ class TestCaptureSources:
     sender allowlist), not e-mail (its allowlist knows "*" and domains, the sender is forgeable: a mail's text must not
     give an injected prompt an eye on the cameras)."""
 
-    CAMERA_TOOLS = {"vision_capture", "vision_analyze", "vision_query_events"}
+    CAMERA_TOOLS = {"vigilantia_capture", "vigilantia_analyze", "vigilantia_query_events"}
 
     @pytest.mark.parametrize("source", ["browser", "freeecho2", "telegram", "discord"])
     def test_own_channels_get_the_camera_tools(self, patched_plugin, source):
@@ -738,7 +736,7 @@ class TestVisionMode:
     def test_mode_on_demand_returns_all_tools(self, patched_plugin, ctx, monkeypatch):
         monkeypatch.setattr("aifred.lib.image_model.image_model", lambda: _image_model("on-demand"))
         names = {t.name for t in vp.plugin.get_tools(ctx)}
-        assert "vision_capture" in names
+        assert "vigilantia_capture" in names
         assert len(names) == 9
 
     def test_mode_live_returns_all_tools(self, patched_plugin, ctx, monkeypatch):
@@ -749,8 +747,7 @@ class TestVisionMode:
     @staticmethod
     def _patch_dirs(monkeypatch, tmp_path):
         vig = tmp_path / "vigilantia"
-        monkeypatch.setattr(vp, "VIGILANTIA_DIR", vig)
-        monkeypatch.setattr(vp, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
+        serve_camera_folders_from(monkeypatch, vp, vig)
 
     def test_mode_live_overrides_keep_alive_to_minus_one(
         self, patched_plugin, ctx, monkeypatch, tmp_path: Path
@@ -769,9 +766,9 @@ class TestVisionMode:
 
         register(FakeSource("cam/test-live"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        snap = _exec_tool(tools["vision_capture"], source_id="cam/test-live")
+        snap = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-live")
         _exec_tool(
-            tools["vision_analyze"],
+            tools["vigilantia_analyze"],
             image_urls=[snap["image_url"]], source_id="cam/test-live",
         )
         # live mode → int -1 (Ollama parses strings as duration; "-1"
@@ -795,9 +792,9 @@ class TestVisionMode:
 
         register(FakeSource("cam/test-od"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
-        snap = _exec_tool(tools["vision_capture"], source_id="cam/test-od")
+        snap = _exec_tool(tools["vigilantia_capture"], source_id="cam/test-od")
         _exec_tool(
-            tools["vision_analyze"],
+            tools["vigilantia_analyze"],
             image_urls=[snap["image_url"]], source_id="cam/test-od",
         )
         # settings.json hat "30m" als keep_alive — soll durchgereicht werden

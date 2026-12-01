@@ -365,7 +365,7 @@ _default_lock = Lock()
 
 
 def _detector_kwargs() -> dict[str, Any]:
-    """What the detector is built with: the vision settings (``face_recognition``: providers, gpu_id where "auto"
+    """What the detector is built with: the Vigilantia settings (``face_recognition``: providers, gpu_id where "auto"
     picks a card and None or no card free means the CPU, det_size, model_name), without providers there config's
     FACE_DETECT_USE_GPU. Read when the detector is made, by whoever needs it first: until 08.11.2026 only the vision
     plugin's tools applied the settings, and a watcher that came first after a start ran on the CPU until the next.

@@ -8,7 +8,7 @@ Kamera-Bilder) sind nicht session-gebunden.
 
 from __future__ import annotations
 
-from aifred.lib.camera_utils import VIGILANTIA_DIR
+from aifred.lib.camera_utils import MOTION_DIR
 from aifred.lib.vision_utils import UPLOAD_IMAGES_DIR, url_to_file_path
 
 
@@ -36,9 +36,9 @@ class TestSessionIsolation:
 
     def test_vigilantia_not_session_bound(self):
         # Kamera-Frames sind systemweit — die Session-Bindung gilt hier nicht.
-        p = url_to_file_path("/_upload/vigilantia/cam1/frame.jpg", "irgendeine-session")
+        p = url_to_file_path("/_upload/vigilantia/motion/cam1/2026-12-01/frame.jpg", "irgendeine-session")
         assert p is not None
-        assert p == (VIGILANTIA_DIR / "cam1" / "frame.jpg").resolve()
+        assert p == (MOTION_DIR / "cam1" / "2026-12-01" / "frame.jpg").resolve()
 
     def test_traversal_still_blocked(self):
         # Path-Traversal bleibt dicht (eigene Session, aber ../-Ausbruch).

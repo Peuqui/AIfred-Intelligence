@@ -1,4 +1,4 @@
-"""Zugriff auf die Vigilantia-Einstellungen (``plugins/tools/vision/settings.json``).
+"""Zugriff auf die Vigilantia-Einstellungen (``plugins/tools/vigilantia/settings.json``).
 
 SSOT für Pfad und Lesen in den Watcher-Modulen. Eine fehlende Datei ist
 eine frische Installation (leere Einstellungen); eine unlesbare oder
@@ -15,9 +15,10 @@ from pathlib import Path
 from typing import Any
 
 from .atomic_write import write_text_atomic
+from .config import VIGILANTIA_PLUGIN
 
 VISION_SETTINGS_PATH = (
-    Path(__file__).resolve().parents[1] / "plugins" / "tools" / "vision" / "settings.json"
+    Path(__file__).resolve().parents[1] / "plugins" / "tools" / VIGILANTIA_PLUGIN / "settings.json"
 )
 
 _write_lock = threading.Lock()

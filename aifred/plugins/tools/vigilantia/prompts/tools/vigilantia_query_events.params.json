@@ -3,7 +3,7 @@
   "properties": {
     "source_id": {
       "type": "string",
-      "description": "OPTIONAL camera filter. Omit to search ALL cameras (the usual case). If you set it, use an EXACT id from vision_list_sources or a prior tool result — never a guessed/remembered id, or you'll silently get zero results."
+      "description": "OPTIONAL camera filter. Omit to search ALL cameras (the usual case). If you set it, use an EXACT id from vigilantia_list_sources or a prior tool result — never a guessed/remembered id, or you'll silently get zero results."
     },
     "event_type": {
       "type": "string",

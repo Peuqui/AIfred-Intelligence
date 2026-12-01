@@ -6,7 +6,7 @@ Deckt die für eine „AIfred steuert den Kamerakopf"-Logik nötigen
 Operationen ab: ContinuousMove, Stop, AbsoluteMove, GotoPreset.
 
 Konfiguriert wird PTZ über dieselben Kamera-Einträge wie die RTSP-Quellen
-(``rtsp_cameras`` in ``plugins/tools/vision/settings.json``); zusätzlich::
+(``rtsp_cameras`` in ``plugins/tools/vigilantia/settings.json``); zusätzlich::
 
     {"name": "TrackMix", "host": "192.168.1.50", ...,
      "cred": "trackmix", "ptz": true, "onvif_port": 8000}

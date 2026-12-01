@@ -19,6 +19,7 @@ from starlette.testclient import TestClient
 from aifred.lib import casus, vision_store
 from aifred.lib.casus import EventFilter
 from aifred.lib.vision_store import VisionStore
+from camera_folders import serve_camera_folders_from
 
 START = datetime(2026, 11, 4, 14, 0, 0)
 
@@ -27,7 +28,7 @@ START = datetime(2026, 11, 4, 14, 0, 0)
 def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> VisionStore:
     """Two persons; an occurrence of three person events and one of two motion events (the last with a tele picture),
     a vehicle and an animal on their own, a known, an unsure (the recognition guesses a person) and an unknown face."""
-    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
     store = VisionStore()
     anna, bert = store.add_face("Anna"), store.add_face("Bert")
     events = [
@@ -73,7 +74,7 @@ def test_grouped_lists_one_row_per_occurrence_with_its_newest_event_and_counts_t
 
 
 def test_pages_neither_overlap_nor_skip_events_of_the_same_moment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
     store = VisionStore()
     for _ in range(7):
         store.add_event("cam/a", "motion", timestamp=START)          # a burst: the same timestamp
@@ -106,10 +107,10 @@ def test_the_film_runs_oldest_first_and_knows_its_tele_pictures(store: VisionSto
 @pytest.fixture
 def burst_films(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     """Two burst films (wide, zoom) of the occurrence "b" in the films tree (served below /_upload/vigilantia)."""
-    import aifred.plugins.tools.vision as vision_plugin
+    import aifred.plugins.tools.vigilantia as vision_plugin
     from aifred.lib import camera_utils
 
-    monkeypatch.setattr(vision_plugin, "VIGILANTIA_DIR", tmp_path / "vigilantia")      # the path tables (its upload folder)
+    serve_camera_folders_from(monkeypatch, vision_plugin, tmp_path / "vigilantia")      # the path tables (its upload folders)
     monkeypatch.setattr(camera_utils, "FILMS_DIR", tmp_path / "vigilantia" / "films")
     day = tmp_path / "vigilantia" / "films" / "cam_garden" / "2026-11-04"
     day.mkdir(parents=True)
@@ -150,14 +151,14 @@ def test_a_burst_occurrence_whose_films_are_missing_has_nothing_to_play(store: V
 def test_the_film_over_the_api_burst_films_or_pictures(client: TestClient, store: VisionStore, burst_films: list[Path]) -> None:
     motion = [row["id"] for row in store.list_events_with_summary() if row["cluster_id"] == "b"]
     persons = [row["id"] for row in store.list_events_with_summary() if row["cluster_id"] == "a"]
-    film = client.get(f"/vision/casus/events/{persons[0]}/film").json()
+    film = client.get(f"/vigilantia/casus/events/{persons[0]}/film").json()
     assert film["clips"] == [] and len(film["pictures"]) == 3        # no films for "a": its pictures, as before
-    assert client.get(f"/vision/casus/events/{motion[0]}/film").json()["clips"][0]["url"].endswith("b_140300_wide.mp4")
+    assert client.get(f"/vigilantia/casus/events/{motion[0]}/film").json()["clips"][0]["url"].endswith("b_140300_wide.mp4")
     _burst_over(store)
-    film = client.get(f"/vision/casus/events/{motion[0]}/film").json()
+    film = client.get(f"/vigilantia/casus/events/{motion[0]}/film").json()
     assert [clip["url"].rsplit("_", 1)[-1] for clip in film["clips"]] == ["wide.mp4", "zoom.mp4"] and film["pictures"] == []
     assert all(clip["label"] for clip in film["clips"])
-    page = client.get("/vision/casus/events", params={"grouped": "true"}).json()["events"]
+    page = client.get("/vigilantia/casus/events", params={"grouped": "true"}).json()["events"]
     burst_row = next(row for row in page if row["cluster_id"] == "b")
     assert (burst_row["has_frame"], burst_row["has_zoom"], burst_row["has_film"]) == (False, False, True)
     single = next(row for row in page if row["event_type"] == "vehicle")
@@ -181,7 +182,7 @@ def test_a_person_is_assigned_only_to_a_face_event_and_only_if_it_exists(store: 
 
 
 def test_an_event_stored_in_another_thread_wakes_a_follower(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
 
     async def follow() -> int:
         followed = vision_store.stored_events()
@@ -209,14 +210,14 @@ def client(store: VisionStore) -> Iterator[TestClient]:
 
 
 def test_the_page_the_slideshow_position_and_the_choices_over_the_api(client: TestClient) -> None:
-    page = client.get("/vision/casus/events", params={"grouped": "true"}).json()
+    page = client.get("/vigilantia/casus/events", params={"grouped": "true"}).json()
     assert page["total"] == 7 and page["page_size"] == 50 and "frame_path" not in page["events"][0]
     newest = page["events"][0]
     assert (newest["event_type"], newest["has_frame"], newest["has_zoom"]) == ("face_unknown", True, False)
-    second = client.get("/vision/casus/events", params={"offset": 1, "limit": 1}).json()
+    second = client.get("/vigilantia/casus/events", params={"offset": 1, "limit": 1}).json()
     assert [event["event_type"] for event in second["events"]] == ["face_unsure"] and second["total"] == 10
-    assert client.get("/vision/casus/events", params={"type": "ufo"}).status_code == 422
-    offered = client.get("/vision/casus/choices").json()
+    assert client.get("/vigilantia/casus/events", params={"type": "ufo"}).status_code == 422
+    offered = client.get("/vigilantia/casus/choices").json()
     assert [kind["id"] for kind in offered["types"]] == list(casus.TYPE_FILTERS)
     assert [source["id"] for source in offered["sources"]] == ["cam/garden"]
     assert [face["label"] for face in offered["faces"]] == ["Anna", "Bert"]
@@ -226,15 +227,15 @@ def test_assigning_and_deleting_over_the_api(client: TestClient, store: VisionSt
     rows = {row["event_type"]: row["id"] for row in store.list_events_with_summary()}
     anna = store.get_face_by_name("Anna")
     assert anna is not None
-    assert client.put(f"/vision/casus/events/{rows['face_unknown']}/face", json={"face_id": anna["id"]}).status_code == 204
-    assert client.put(f"/vision/casus/events/{rows['vehicle']}/face", json={"face_id": anna["id"]}).status_code == 422
-    assert client.put("/vision/casus/events/9999/face", json={"face_id": None}).status_code == 404
-    assert client.get("/vision/casus/events/9999/film").status_code == 404
-    assert client.delete(f"/vision/casus/events/{rows['vehicle']}").status_code == 204
-    assert client.delete(f"/vision/casus/events/{rows['vehicle']}").status_code == 404
-    deleted = client.post("/vision/casus/events/delete", json={"type": "person"}).json()
+    assert client.put(f"/vigilantia/casus/events/{rows['face_unknown']}/face", json={"face_id": anna["id"]}).status_code == 204
+    assert client.put(f"/vigilantia/casus/events/{rows['vehicle']}/face", json={"face_id": anna["id"]}).status_code == 422
+    assert client.put("/vigilantia/casus/events/9999/face", json={"face_id": None}).status_code == 404
+    assert client.get("/vigilantia/casus/events/9999/film").status_code == 404
+    assert client.delete(f"/vigilantia/casus/events/{rows['vehicle']}").status_code == 204
+    assert client.delete(f"/vigilantia/casus/events/{rows['vehicle']}").status_code == 404
+    deleted = client.post("/vigilantia/casus/events/delete", json={"type": "person"}).json()
     assert deleted == {"deleted": 3}
-    assert client.post("/vision/casus/events/delete", json={"face": "x"}).status_code == 422
+    assert client.post("/vigilantia/casus/events/delete", json={"face": "x"}).status_code == 422
     assert store.count_events() == 6
 
 
@@ -288,7 +289,7 @@ def test_one_event_at_a_time_goes_to_the_image_model_and_a_failure_is_kept(
 
 
 def test_an_event_without_a_picture_is_not_sent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, runs: None) -> None:
-    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
     event = VisionStore().add_event("cam/a", "vehicle")
     with pytest.raises(ValueError):
         casus.start_analysis(event)
@@ -365,19 +366,19 @@ def test_the_runs_over_the_api(client: TestClient, store: VisionStore, runs: Non
         return "ein Auto"
 
     monkeypatch.setattr(vision_event_analysis, "analyze_event_with_vlm", analyse)
-    assert client.get("/vision/casus/runs").json()["describe_all"]["message"] == ""
-    started = client.post(f"/vision/casus/events/{rows['vehicle']}/analyze")
+    assert client.get("/vigilantia/casus/runs").json()["describe_all"]["message"] == ""
+    started = client.post(f"/vigilantia/casus/events/{rows['vehicle']}/analyze")
     assert started.status_code == 202 and started.json()["analysis"]["running"] == rows["vehicle"]
-    assert client.post("/vision/casus/events/9999/analyze").status_code in (404, 409)
+    assert client.post("/vigilantia/casus/events/9999/analyze").status_code in (404, 409)
     deadline = time.monotonic() + 5
-    while client.get("/vision/casus/runs").json()["analysis"]["running"] and time.monotonic() < deadline:
+    while client.get("/vigilantia/casus/runs").json()["analysis"]["running"] and time.monotonic() < deadline:
         time.sleep(0.02)
-    assert client.get("/vision/casus/runs").json()["analysis"] == {"running": 0, "last": rows["vehicle"], "error": ""}
-    assert client.post("/vision/casus/events/9999/analyze").status_code == 404
+    assert client.get("/vigilantia/casus/runs").json()["analysis"] == {"running": 0, "last": rows["vehicle"], "error": ""}
+    assert client.post("/vigilantia/casus/events/9999/analyze").status_code == 404
 
 
 def test_the_badge_counts_the_last_minutes_and_lists_the_newest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
     store = VisionStore()
     now = datetime.now()
     for minutes_ago in (90, 30, 9, 2, 1):
@@ -390,8 +391,8 @@ def test_the_badge_over_the_api(client: TestClient, monkeypatch: pytest.MonkeyPa
     from aifred.lib import plugin_registry
     from aifred.lib.config import VISION_BADGE_EVENTS, VISION_BADGE_WINDOW_MIN
 
-    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: name == "vision")
-    badge = client.get("/vision/casus/recent").json()
+    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: name == "vigilantia")
+    badge = client.get("/vigilantia/casus/recent").json()
     assert "plugin_enabled" not in badge and badge["window_minutes"] == VISION_BADGE_WINDOW_MIN
     assert badge["recent"] == 0                                          # the fixture's events are from 04.11.
     assert len(badge["events"]) == min(VISION_BADGE_EVENTS, 10) and badge["refresh_seconds"] > 0
@@ -403,19 +404,19 @@ def test_deleting_stays_possible_with_vision_off_everything_else_is_refused(clie
     deleted with the plugin off (409 for every other vision endpoint)."""
     from aifred.lib import plugin_registry
 
-    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: name != "vision")
-    assert client.get("/vision/casus/recent").status_code == 409
-    assert client.get("/vision/casus/runs").status_code == 409
-    assert client.get("/vision/casus/events").json()["total"] == 10
-    assert [row["name"] for row in client.get("/vision/face/list").json()["faces"]] == ["Anna", "Bert"]
-    assert client.get("/vision/stored").json() == {"events": 10, "persons": [{"id": "1", "label": "Anna"}, {"id": "2", "label": "Bert"}]}
+    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: name != "vigilantia")
+    assert client.get("/vigilantia/casus/recent").status_code == 409
+    assert client.get("/vigilantia/casus/runs").status_code == 409
+    assert client.get("/vigilantia/casus/events").json()["total"] == 10
+    assert [row["name"] for row in client.get("/vigilantia/face/list").json()["faces"]] == ["Anna", "Bert"]
+    assert client.get("/vigilantia/stored").json() == {"events": 10, "persons": [{"id": "1", "label": "Anna"}, {"id": "2", "label": "Bert"}]}
     one = store.list_events_with_summary()[0]["id"]
-    assert client.delete(f"/vision/casus/events/{one}").status_code == 204
-    assert client.post("/vision/casus/events/delete", json={}).json() == {"deleted": 9}
+    assert client.delete(f"/vigilantia/casus/events/{one}").status_code == 204
+    assert client.post("/vigilantia/casus/events/delete", json={}).json() == {"deleted": 9}
     anna = store.get_face_by_name("Anna")
     assert anna is not None
-    assert client.delete(f"/vision/face/{anna['id']}").status_code == 200
-    assert client.get("/vision/stored").json() == {"events": 0, "persons": [{"id": "2", "label": "Bert"}]}
+    assert client.delete(f"/vigilantia/face/{anna['id']}").status_code == 200
+    assert client.get("/vigilantia/stored").json() == {"events": 0, "persons": [{"id": "2", "label": "Bert"}]}
 
 
 def test_deleting_every_person_with_vision_off_goes_through_the_single_delete(client: TestClient, store: VisionStore,
@@ -424,7 +425,7 @@ def test_deleting_every_person_with_vision_off_goes_through_the_single_delete(cl
     delete, with the plugin off."""
     from aifred.lib import personarium, plugin_registry
 
-    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: name != "vision")
+    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: name != "vigilantia")
     people = store.list_faces_with_summary()
     assert len(people) == 2
     for person in people:
@@ -439,12 +440,12 @@ def test_deleting_every_person_with_vision_off_goes_through_the_single_delete(cl
         return single(face_id)
 
     monkeypatch.setattr(personarium, "delete", recording_delete)
-    assert client.post("/vision/face/delete").json() == {"deleted": 2}
+    assert client.post("/vigilantia/face/delete").json() == {"deleted": 2}
     assert sorted(deleted_ids) == sorted(person["id"] for person in people)
-    assert client.get("/vision/stored").json()["persons"] == []
+    assert client.get("/vigilantia/stored").json()["persons"] == []
     assert store.list_faces_with_summary() == []
     assert all(store.list_embeddings(person["id"]) == [] for person in people)
-    assert client.post("/vision/face/delete").json() == {"deleted": 0}
+    assert client.post("/vigilantia/face/delete").json() == {"deleted": 0}
 
 
 def _burst_event_with_pictures(store: VisionStore) -> tuple[int, Path, Path]:
@@ -486,13 +487,13 @@ def test_deleting_events_by_filter_deletes_their_previews(store: VisionStore) ->
 def test_the_frame_endpoint_serves_the_preview_with_thumb_and_404s_without(client: TestClient, store: VisionStore) -> None:
     event, wide_thumb, tele_thumb = _burst_event_with_pictures(store)
     try:
-        row = next(r for r in client.get("/vision/casus/events", params={"limit": 50}).json()["events"] if r["id"] == event)
+        row = next(r for r in client.get("/vigilantia/casus/events", params={"limit": 50}).json()["events"] if r["id"] == event)
         assert (row["has_frame"], row["has_thumb"], row["has_zoom"], row["has_zoom_thumb"]) == (False, True, False, True)
-        wide = client.get("/vision/frame", params={"id": event, "thumb": 1})
+        wide = client.get("/vigilantia/frame", params={"id": event, "thumb": 1})
         assert wide.status_code == 200 and wide.content == wide_thumb.read_bytes()
-        assert client.get("/vision/frame", params={"id": event, "zoom": 1, "thumb": 1}).content == tele_thumb.read_bytes()
-        assert client.get("/vision/frame", params={"id": event}).status_code == 404   # no silent fallback to a picture
-        other = next(r["id"] for r in client.get("/vision/casus/events").json()["events"] if r["id"] != event)
-        assert client.get("/vision/frame", params={"id": other, "thumb": 1}).status_code == 404
+        assert client.get("/vigilantia/frame", params={"id": event, "zoom": 1, "thumb": 1}).content == tele_thumb.read_bytes()
+        assert client.get("/vigilantia/frame", params={"id": event}).status_code == 404   # no silent fallback to a picture
+        other = next(r["id"] for r in client.get("/vigilantia/casus/events").json()["events"] if r["id"] != event)
+        assert client.get("/vigilantia/frame", params={"id": other, "thumb": 1}).status_code == 404
     finally:
         shutil.rmtree(wide_thumb.parent, ignore_errors=True)

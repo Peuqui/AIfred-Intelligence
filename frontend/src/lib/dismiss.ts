@@ -1,4 +1,4 @@
-// A small window that opens beside its button (the dictation's settings, the vision's newest events) closes like a
+// A small window that opens beside its button (the dictation's settings, the newest camera events) closes like a
 // dialog (ModalDialog): a click or tap beside it, or Escape. The button lies inside ``box``, so it still toggles.
 import { type Ref, onBeforeUnmount, watch } from "vue";
 

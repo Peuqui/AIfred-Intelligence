@@ -16,7 +16,7 @@ Daraus ergeben sich drei abgeleitete Masken:
   Bewegungs-Schwellwert, damit Maskieren die Empfindlichkeit im beobachteten
   Bereich nicht senkt.
 
-Die Maske liegt pro Quelle in ``plugins/tools/vision/settings.json`` unter
+Die Maske liegt pro Quelle in ``plugins/tools/vigilantia/settings.json`` unter
 ``zone_masks[<source_id>]``::
 
     "zone_masks": {
@@ -107,7 +107,7 @@ class ZoneMask:
 
 
 def load_zone_mask(source_id: str) -> ZoneMask | None:
-    """Zonen-Maske einer Quelle aus der vision-settings.json laden.
+    """Zonen-Maske einer Quelle aus der settings.json von Vigilantia laden.
 
     ``None`` wenn keine (aktive, nicht-leere) Maske konfiguriert ist —
     dann läuft die Motion-Detection unverändert.

@@ -26,7 +26,7 @@ START = datetime(2026, 11, 19, 9, 0, 0)
 
 @pytest.fixture
 def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> VisionStore:
-    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
     monkeypatch.setattr(personarium, "_rematch", personarium.Rematch())
     return VisionStore()
 

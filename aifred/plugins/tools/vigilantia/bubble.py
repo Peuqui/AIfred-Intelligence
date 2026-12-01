@@ -1,4 +1,4 @@
-"""What the camera tools' results add to the turn's bubble (``VisionPlugin.tool_bubble``): the pictures and films they
+"""What the camera tools' results add to the turn's bubble (``VigilantiaPlugin.tool_bubble``): the pictures and films they
 took or analysed, the VLM's description with its metrics footer, and the VLM descriptions of queried events for the
 pictures and films the answer shows. Moved unchanged from the core's LLM pipeline (5c-2a): of a tool's result the core
 reads only its own protocol (``function_calling.SILENT_REPLY``, the error form), none of the camera tools' keys."""
@@ -23,7 +23,7 @@ def _source_alias(source_id: Any) -> str:
 
 
 def _event_descriptions(query_result: dict[str, Any]) -> dict[str, tuple[str, str]]:
-    """URL → (label, VLM description) for the events of a ``vision_query_events`` result. A single-picture event is
+    """URL → (label, VLM description) for the events of a ``vigilantia_query_events`` result. A single-picture event is
     keyed by its ``image_url``; a burst event has no picture any more, only films (``film_urls`` by lens), so its
     description hangs on each film URL."""
     described: dict[str, tuple[str, str]] = {}
@@ -45,7 +45,7 @@ def _event_descriptions(query_result: dict[str, Any]) -> dict[str, tuple[str, st
 
 
 def _analysis(result_text: str, bubble: ToolBubble) -> None:
-    """vision_analyze: the analysed picture (if any) and the VLM's description of it, shown like the core's describer
+    """vigilantia_analyze: the analysed picture (if any) and the VLM's description of it, shown like the core's describer
     shows its own (``image_describe.add_description``); the picture's label is the camera alias (e.g. "Türkamera")."""
     try:
         parsed = json.loads(result_text)
@@ -61,7 +61,7 @@ def tool_bubble(result_text: str) -> ToolBubble:
     if result_text and "vlm_raw" in result_text:
         _analysis(result_text, bubble)
 
-    # vision_capture (a photo, no VLM) returns image_url without vlm_raw, and for a burst all frames in image_urls —
+    # vigilantia_capture (a photo, no VLM) returns image_url without vlm_raw, and for a burst all frames in image_urls —
     # all of them are shown.
     if result_text and '"image_url"' in result_text and '"vlm_raw"' not in result_text:
         try:
@@ -75,7 +75,7 @@ def tool_bubble(result_text: str) -> ToolBubble:
         except (ValueError, json.JSONDecodeError):
             pass
 
-    # vision_capture with duration_s (and vision_analyze of a film): the film plays in the bubble.
+    # vigilantia_capture with duration_s (and vigilantia_analyze of a film): the film plays in the bubble.
     if result_text and '"film_url"' in result_text:
         try:
             parsed = json.loads(result_text)
@@ -87,7 +87,7 @@ def tool_bubble(result_text: str) -> ToolBubble:
         except (ValueError, json.JSONDecodeError):
             pass
 
-    # vision_query_events: the VLM description of each event, for the core to hang over the pictures and films the
+    # vigilantia_query_events: the VLM description of each event, for the core to hang over the pictures and films the
     # answer shows (URL → (label, description)). A burst event has no picture any more, only films (film_urls by
     # lens): its description hangs on each of them.
     if result_text and '"events"' in result_text and '"image_url"' in result_text:

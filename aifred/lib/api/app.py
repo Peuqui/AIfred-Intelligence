@@ -199,7 +199,7 @@ def mount_plugin_routers(app: FastAPI) -> None:
 # Defense in depth below the reverse proxy's login: the server listens on all
 # interfaces (LAN clients reach port 8002 directly, AIFRED_SERVER_HOST), so
 # without this gate anyone on the network (or an SSRF from a scraped page)
-# could hit /system/restart-*, /vision/snapshot, /sessions etc. Same
+# could hit /system/restart-*, /vigilantia/snapshot, /sessions etc. Same
 # cookie the web login sets (see AuthenticatedStaticFiles for the static
 # twin) — browser calls are same-origin and carry it automatically.
 #

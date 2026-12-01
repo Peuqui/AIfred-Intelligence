@@ -1,6 +1,6 @@
 """Learning a person from several poses (``lib/enrollment.py``): a session in the server, one at a time; the page
 gets each capture's pose, crop address and detection score, never the embedding. The camera's live picture for it
-comes over ``/vision/enroll/preview/{source}`` (the tele lens where the camera has one)."""
+comes over ``/vigilantia/enroll/preview/{source}`` (the tele lens where the camera has one)."""
 
 import asyncio
 
@@ -59,13 +59,13 @@ def _session(session: Session) -> EnrollSession:
     return EnrollSession(
         token=session.token, face_id=session.face_id, name=session.name, step=session.step,
         poses=[ChoiceOption(id=pose, label=t(f"multipose_pose_{pose}", lang=lang)) for pose in POSES],
-        captures=[EnrollCapture(pose=taken.pose, url=f"vision/enroll/{session.token}/captures/{index}", score=taken.score)
+        captures=[EnrollCapture(pose=taken.pose, url=f"vigilantia/enroll/{session.token}/captures/{index}", score=taken.score)
                   for index, taken in enumerate(session.captures)],
         preview_interval_ms=VISION_ENROLL_PREVIEW_MS,
     )
 
 
-@vision_api.post("/vision/enroll", response_model=EnrollSession, tags=["Vision"])
+@vision_api.post("/vigilantia/enroll", response_model=EnrollSession, tags=["Vigilantia"])
 async def enroll_start(start: EnrollStart) -> EnrollSession:
     """A new session (it replaces any other): more poses for a person, or a new one. 404 for no such person."""
     from ..enrollment import start as start_session
@@ -73,7 +73,7 @@ async def enroll_start(start: EnrollStart) -> EnrollSession:
     return _session(await asyncio.to_thread(start_session, start.face_id))
 
 
-@vision_api.get("/vision/enroll/preview/{source_id:path}", tags=["Vision"])
+@vision_api.get("/vigilantia/enroll/preview/{source_id:path}", tags=["Vigilantia"])
 async def enroll_preview(source_id: str) -> Response:
     """The camera's freshest picture for a face (JPEG; the tele lens where it has one). 404 for no such camera."""
     from ..enrollment import fresh_face_frame
@@ -82,7 +82,7 @@ async def enroll_preview(source_id: str) -> Response:
     return Response(content=bytes(frame.image_bytes), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
-@vision_api.post("/vision/enroll/{token}/capture", response_model=EnrollSession, tags=["Vision"])
+@vision_api.post("/vigilantia/enroll/{token}/capture", response_model=EnrollSession, tags=["Vigilantia"])
 async def enroll_capture(token: str, request: EnrollCaptureRequest) -> EnrollSession:
     """Take the pose asked for now from the camera (the face model finds the largest face, on the CPU unless set
     otherwise). 409 for a session no longer current, 404 for no such camera, 422 when no face is in the picture."""
@@ -91,14 +91,14 @@ async def enroll_capture(token: str, request: EnrollCaptureRequest) -> EnrollSes
     return _session(await capture(token, request.source_id))
 
 
-@vision_api.post("/vision/enroll/{token}/skip", response_model=EnrollSession, tags=["Vision"])
+@vision_api.post("/vigilantia/enroll/{token}/skip", response_model=EnrollSession, tags=["Vigilantia"])
 async def enroll_skip(token: str) -> EnrollSession:
     from ..enrollment import skip
 
     return _session(skip(token))
 
 
-@vision_api.delete("/vision/enroll/{token}/captures/last", response_model=EnrollSession, tags=["Vision"])
+@vision_api.delete("/vigilantia/enroll/{token}/captures/last", response_model=EnrollSession, tags=["Vigilantia"])
 async def enroll_undo(token: str) -> EnrollSession:
     """Take the last capture back; its pose is asked for again."""
     from ..enrollment import undo
@@ -106,14 +106,14 @@ async def enroll_undo(token: str) -> EnrollSession:
     return _session(undo(token))
 
 
-@vision_api.get("/vision/enroll/{token}/captures/{index}", tags=["Vision"])
+@vision_api.get("/vigilantia/enroll/{token}/captures/{index}", tags=["Vigilantia"])
 async def enroll_capture_crop(token: str, index: int) -> Response:
     from ..enrollment import crop
 
     return Response(content=crop(token, index), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
-@vision_api.post("/vision/enroll/{token}/finish", response_model=EnrollFinished, tags=["Vision"])
+@vision_api.post("/vigilantia/enroll/{token}/finish", response_model=EnrollFinished, tags=["Vigilantia"])
 async def enroll_finish(token: str, request: EnrollFinish) -> EnrollFinished:
     """Store the captures (the person made if new) and end the session; the recognition knows the poses at once. 409
     for a session no longer current, 422 without a capture or a new person without a name."""
@@ -126,7 +126,7 @@ async def enroll_finish(token: str, request: EnrollFinish) -> EnrollFinished:
     return EnrollFinished(face_id=face_id, message=t("multipose_saved", lang=get_language(), name=name, count=count))
 
 
-@vision_api.delete("/vision/enroll/{token}", status_code=204, tags=["Vision"])
+@vision_api.delete("/vigilantia/enroll/{token}", status_code=204, tags=["Vigilantia"])
 async def enroll_cancel(token: str) -> None:
     """End the session without storing anything."""
     from ..enrollment import cancel

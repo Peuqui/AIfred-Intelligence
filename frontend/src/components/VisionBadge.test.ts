@@ -1,4 +1,4 @@
-// The chat's vision badge follows the vision plugin's switch: off, it is gone, asks for nothing and holds no stream;
+// The chat's Vigilantia badge follows the Vigilantia plugin's switch: off, it is gone, asks for nothing and holds no stream;
 // on, it loads and listens again.
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
@@ -28,7 +28,7 @@ const { default: VisionBadge } = await import("./VisionBadge.vue");
 const { usePlugins } = await import("../stores/plugins");
 
 const overview = (enabled: boolean): PluginOverview =>
-  ({ tools: [{ name: "vision", label: "Vision", enabled }], channels: [], tiers: [] }) as unknown as PluginOverview;
+  ({ tools: [{ name: "vigilantia", label: "Vigilantia", enabled }], channels: [], tiers: [] }) as unknown as PluginOverview;
 const recent = { armed: true, has_watched_camera: true, window_minutes: 10, recent: 0, events: [], refresh_seconds: 60 };
 
 beforeEach(() => {
@@ -51,9 +51,9 @@ test("on: loads, shows itself and listens", async () => {
   usePlugins().overview = overview(true);
   const wrapper = mount(VisionBadge);
   await flushPromises();
-  expect(api).toHaveBeenCalledWith("vision/casus/recent");
+  expect(api).toHaveBeenCalledWith("vigilantia/casus/recent");
   expect(wrapper.find(".vigilantia").exists()).toBe(true);
-  expect(opened.map((source) => source.url)).toEqual(["/api/vision/casus/stream"]);
+  expect(opened.map((source) => source.url)).toEqual(["/api/vigilantia/casus/stream"]);
 });
 
 test("switched off live: the stream closes and the badge goes; on again: a new stream", async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The vision's settings: the eye (armed: every camera with its background switch watched, inside its window), the
+// Vigilantia's settings: the eye (armed: every camera with its background switch watched, inside its window), the
 // image model (loaded or not; which one is the Vision-LLM of the main settings and how it stays is the core's setting, both shown on the
 // settings page), face and person detection, how long events are kept, the alert rules, and per camera everything that belongs to it: name,
 // background, alerts with their types, quiet hours, active window, event interval, zones, its connection. A change
@@ -37,15 +37,15 @@ async function call<T>(work: () => Promise<T>): Promise<T | null> {
 const send = <T,>(path: string, method: string, body: object): Promise<T> => api<T>(path, { method, body: JSON.stringify(body) });
 
 onMounted(async () => {
-  settings.value = await call(() => api<VigilantiaRow>("vision/settings"));
-  cameras.value = (await call(() => api<LiveView>("vision/live")))?.cameras ?? [];
-  loaded.value = (await call(() => api<{ loaded: boolean }>("vision/model")))?.loaded ?? null;
-  rtsp.value = await call(() => api<RtspCameras>("vision/rtsp-cameras"));
+  settings.value = await call(() => api<VigilantiaRow>("vigilantia/settings"));
+  cameras.value = (await call(() => api<LiveView>("vigilantia/live")))?.cameras ?? [];
+  loaded.value = (await call(() => api<{ loaded: boolean }>("vigilantia/model")))?.loaded ?? null;
+  rtsp.value = await call(() => api<RtspCameras>("vigilantia/rtsp-cameras"));
   await loadRules();
 });
 
 const loadRules = async (): Promise<void> => {
-  rules.value = await call(() => api<AlertRules>("vision/alert-rules"));
+  rules.value = await call(() => api<AlertRules>("vigilantia/alert-rules"));
 };
 // A channel switched on or off: the channels an alert can go through are read anew.
 watch(() => usePlugins().overview, () => void loadRules());
@@ -56,34 +56,34 @@ const offSinks = computed(() => {
 });
 
 async function rule(category: string, body: object): Promise<void> {
-  rules.value = (await call(() => send<AlertRules>(`vision/alert-rules/${category}`, "PATCH", body))) ?? rules.value;
+  rules.value = (await call(() => send<AlertRules>(`vigilantia/alert-rules/${category}`, "PATCH", body))) ?? rules.value;
 }
 
 const rtspOf = (camera: CameraRow) => rtsp.value?.cameras.find((entry) => entry.source_id === camera.id) ?? null;
 async function connected(list: RtspCameras): Promise<void> {
   rtsp.value = list;
   connecting.value = "";
-  cameras.value = (await call(() => api<LiveView>("vision/cameras/rescan", { method: "POST" })))?.cameras ?? cameras.value;
+  cameras.value = (await call(() => api<LiveView>("vigilantia/cameras/rescan", { method: "POST" })))?.cameras ?? cameras.value;
 }
 
 async function arm(armed: boolean): Promise<void> {
   busy.value = true;
-  settings.value = (await call(() => send<VigilantiaRow>("vision/armed", "PUT", { armed }))) ?? settings.value;
+  settings.value = (await call(() => send<VigilantiaRow>("vigilantia/armed", "PUT", { armed }))) ?? settings.value;
   busy.value = false;
 }
 async function change(body: object): Promise<void> {
-  settings.value = (await call(() => send<VigilantiaRow>("vision/settings", "PATCH", body))) ?? settings.value;
+  settings.value = (await call(() => send<VigilantiaRow>("vigilantia/settings", "PATCH", body))) ?? settings.value;
 }
 async function power(): Promise<void> {
   busy.value = true;
-  loaded.value = (await call(() => send<{ loaded: boolean }>("vision/model", "PUT", { loaded: !loaded.value })))?.loaded ?? loaded.value;
+  loaded.value = (await call(() => send<{ loaded: boolean }>("vigilantia/model", "PUT", { loaded: !loaded.value })))?.loaded ?? loaded.value;
   busy.value = false;
 }
 function replaced(changed: CameraRow): void {
   cameras.value = cameras.value.map((other) => (other.id === changed.id ? changed : other));
 }
 async function keep(camera: CameraRow, body: object): Promise<void> {
-  const changed = await call(() => send<CameraRow>(`vision/cameras/${camera.id}`, "PATCH", body));
+  const changed = await call(() => send<CameraRow>(`vigilantia/cameras/${camera.id}`, "PATCH", body));
   if (changed) replaced(changed);
 }
 function alertType(camera: CameraRow, kind: string): void {

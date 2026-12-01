@@ -65,7 +65,7 @@ def test_the_reserve_holds_the_space_and_live_then_loads_at_once(world: tuple[Te
 
 
 def test_a_plugin_that_is_on_and_needs_it_holds_the_space_and_is_named(world: tuple[TestClient, dict[str, Any]]) -> None:
-    from aifred.plugins.tools.vision import plugin as vision
+    from aifred.plugins.tools.vigilantia import plugin as vision
 
     client, state = world
     state["on"] = [vision]
@@ -210,7 +210,7 @@ def test_an_unknown_mode_is_refused_and_nothing_is_written(world: tuple[TestClie
 
 def test_vision_needs_the_image_model_while_it_is_on() -> None:
     """The plugin reports its need itself; the core asks only plugins that are on, so with it off nothing is held."""
-    from aifred.plugins.tools.vision import plugin
+    from aifred.plugins.tools.vigilantia import plugin
 
     assert plugin.needs_image_model is True
 

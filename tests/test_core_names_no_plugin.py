@@ -100,7 +100,7 @@ GENERATED = {"api/schema.d.ts"}
 # must leave it (test below), so a plugin that has moved out cannot come back unnoticed.
 STILL_NAMED = {
     # Moves out with its code in a later package (Peuqui 30.11.2026: real plugins).
-    "vision": "5c: Vigilantia's page, its components and texts",
+    "vigilantia": "5c: Vigilantia's page, its components and texts",
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: the jobs page and its texts",
     # Found when the check was built (5a), not yet judged: the plugin's name is also an ordinary word or another
@@ -139,7 +139,7 @@ def _naming(names: set[str], files: list[Path] | None = None) -> list[str]:
 
 def test_the_core_interface_names_no_plugin() -> None:
     plugins = _tool_plugin_names()
-    assert {"narrator", "audio_player", "vision"} <= plugins.keys()
+    assert {"narrator", "audio_player", "vigilantia"} <= plugins.keys()
     naming = {plugin: _naming(names) for plugin, names in plugins.items() if plugin not in STILL_NAMED}
     assert {plugin: files for plugin, files in naming.items() if files} == {}
 
@@ -157,7 +157,8 @@ def test_the_list_of_names_still_carried_only_shrinks() -> None:
 # (Paket 5a, 01.12.2026), the number of files. Like STILL_NAMED, the list only shrinks.
 STILL_NAMED_IN_CODE = {
     # Moves out with its code in a later package (Peuqui 30.11.2026: real plugins).
-    "vision": "5c: Vigilantia's code still in the core; also the ordinary word for vision models, 123 files",
+    "vigilantia": "5c: Vigilantia's code still in the core (lib/vigilantia.py, camera_utils, its data in config.py, …), "
+                  "53 files at the rename (5c-3; before it the plugin's name was the ordinary word vision)",
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, 8 files",
     # Found when the check was built (5a), not yet judged. An ordinary word or a core package of the same name:
@@ -253,7 +254,7 @@ def test_the_plugin_import_check_sees_both_kinds_of_imports() -> None:
 
 
 # ── Plugin → Plugin by name: no plugin's code has a special case for another ────────────────────────────────────────
-# A string in a plugin's code that is another plugin's name ("freeecho2", "telegram", "vision") or one of its targets
+# A string in a plugin's code that is another plugin's name ("freeecho2", "telegram", "vigilantia") or one of its targets
 # ("freeecho2:…") is a special case for that plugin, a coupling as tight as an import (Befund R1 of 5b: the player
 # chose its target by channel names). What a plugin needs to know of another, the other reports through the core
 # (e.g. ``AudioOutputChannel.target_for``). Comments, docstrings and prompts may still mention another plugin.
@@ -323,8 +324,8 @@ def test_the_places_moved_to_hooks_import_no_vigilantia_module() -> None:
 
 # ── Core → a plugin's tool by name (5c-2c) ─────────────────────────────────────────────────────────────────────────
 # A string in the core's code that is the name of a plugin's tool is a special case for that plugin, as tight as its
-# name (5c-2c: the Recensio censor kept ``vision_analyze`` to look at screenshots; the core's own ``describe_image``
-# does that now). A plugin's tools are the descriptions in its ``prompts/tools/``.
+# name (5c-2c: the Recensio censor kept the camera plugin's analyze tool to look at screenshots; the core's own
+# ``describe_image`` does that now). A plugin's tools are the descriptions in its ``prompts/tools/``.
 
 # Strings that are a tool's name and an ordinary word of the core, with the reason:
 ORDINARY_TOOL_WORDS = {"rename": "the file operation of the file browser, the agents and the document sources"}
@@ -355,7 +356,7 @@ def _core_naming_plugin_tools() -> set[tuple[str, str]]:
 
 
 def test_the_core_code_names_no_tool_of_a_plugin() -> None:
-    assert {"vision_analyze", "vision_capture", "web_fetch"} <= _plugin_tool_names()
+    assert {"vigilantia_analyze", "vigilantia_capture", "web_fetch"} <= _plugin_tool_names()
     assert _core_naming_plugin_tools() - STILL_NAMING_PLUGIN_TOOLS.keys() == set()
 
 
@@ -401,9 +402,10 @@ def test_no_channel_imports_a_vigilantia_module() -> None:
 
 def test_the_alert_bus_has_no_word_of_the_camera() -> None:
     """No string of the bus is the camera's producer name or one of its alert categories (a special case for it)."""
+    from aifred.lib.config import VIGILANTIA_PLUGIN
     from aifred.lib.vision_alerts import VISION_RULE_CATEGORIES
 
-    words = {"vision", *VISION_RULE_CATEGORIES}
+    words = {VIGILANTIA_PLUGIN, *VISION_RULE_CATEGORIES}
     tree = dict(_lib_modules())["alert_bus.py"]
     naming = sorted({node.value for node in ast.walk(tree)
                      if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in words})
