@@ -424,13 +424,16 @@ const frontend: PluginFrontend = {
 export default frontend;
 ```
 
-- **Steckplätze:** Eine Kern-Seite setzt `<PluginSlot name="…" …>` an die Stelle; die Attribute des Platzes gehen an
+- **Steckplätze:** Die Namen stehen als Typ `SlotName` in `pluginFrontends.ts`, ein vertippter Name fällt bei
+  `vue-tsc` auf. Eine Kern-Seite setzt `<PluginSlot name="…" …>` an die Stelle; die Attribute des Platzes gehen an
   jeden Teil. Die Seite gestaltet die Teile über ihre Klassen. Bisher: `audio-voice-rows` (Zeilen `<tr>` der
   Stimmen-Tabelle der Seite Audio; Props `engine` = die gezeigte Engine, `call` = zeigt eine Ablehnung als Hinweis der
   Seite, ohne einen Hinweis der Seite zu löschen; eine Antwort, die erst nach einem Engine-Wechsel oder nach dem
   Ausblenden ankommt, darf der Teil nicht mehr schreiben; Klassen `who`, `apart` für den dickeren Trennstrich) und
   `audio-voice-hints` (Hinweise `<p class="hint">` unter der Tabelle).
 - **Seiten:** Die Route trägt das Plugin in `meta.plugin`; Menü und `PluginGate` zeigen sie nur, solange es an ist.
+  `after` nennt nur einen Eintrag des Kerns (nie den eines anderen Plugins). Ein Pfad, den schon eine Route des
+  Kerns oder ein anderes Plugin belegt, ist ein Fehler, ebenso ein `plugin.ts` ohne Default-Export.
 - **Texte:** Die `i18n.json` des Plugins ist die einzige Quelle. `GET /api/app/i18n/{lang}` liefert jeden Text eines
   Tool-Plugins als `<plugin>.<key>` neben den Kern-Texten; im Frontend also `t("<name>.<key>")`. Kein Kern-Schlüssel
   enthält einen Punkt (Test), daher kann kein Plugin-Text einen Kern-Text verdecken; zwischen Plugins trennt der Name.

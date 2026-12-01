@@ -424,7 +424,8 @@ const frontend: PluginFrontend = {
 export default frontend;
 ```
 
-- **Places:** a core page puts `<PluginSlot name="…" …>` where the parts go; the place's attributes reach every part.
+- **Places:** their names are the type `SlotName` in `pluginFrontends.ts`, so `vue-tsc` catches a mistyped one. A
+  core page puts `<PluginSlot name="…" …>` where the parts go; the place's attributes reach every part.
   The page styles the parts by its classes. So far: `audio-voice-rows` (rows `<tr>` of the voice table on the Audio
   page; props `engine` = the engine shown, `call` = shows a refusal as the page's notice
   without clearing one the page set; an answer that arrives only after the engine changed or the part left must not
@@ -432,6 +433,8 @@ export default frontend;
   classes `who`, `apart` for the thicker separating line) and `audio-voice-hints` (hints `<p class="hint">` below the
   table).
 - **Pages:** the route carries the plugin in `meta.plugin`; the menu and `PluginGate` show it only while it is on.
+  `after` names only a core entry (never another plugin's). A path a core route or another plugin already holds is an
+  error, and so is a `plugin.ts` without its default export.
 - **Texts:** the plugin's `i18n.json` is the only source. `GET /api/app/i18n/{lang}` hands out every text of a tool
   plugin as `<plugin>.<key>` beside the core's texts; in the frontend `t("<name>.<key>")`. No core key has a dot (a test
   checks it), so no plugin text can hide a core text; between plugins the name keeps them apart. The texts are read

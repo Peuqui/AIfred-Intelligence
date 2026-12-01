@@ -1,7 +1,8 @@
 """Kern → Plugin ist verboten (CLAUDE.md, Plugin-Atomarität): Der Kern (``aifred/lib``, seine Texte in
 ``aifred/lib/i18n``, das Frontend in ``frontend/src``) importiert kein Plugin, kennt keinen Sonderfall für die Kennung
-eines Kanals und nennt weder in der Oberfläche noch im Text seines Codes (Kommentare eingeschlossen) ein Tool-Plugin. Was ein Plugin beiträgt, meldet es über einen Hook oder bringt
-es in seinem eigenen Ordner mit. Jede Stelle schlägt hier an."""
+eines Kanals und nennt weder in der Oberfläche noch im Text seines Codes (Kommentare eingeschlossen) ein Tool-Plugin.
+Was ein Plugin beiträgt, meldet es über einen Hook oder bringt es in seinem eigenen Ordner mit. Jede Stelle schlägt
+hier an."""
 
 from __future__ import annotations
 
