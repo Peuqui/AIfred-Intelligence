@@ -1066,6 +1066,7 @@
   "previous_years_text": "{older} oder {newer}",
   "tool_describe_image": "Bild wird beschrieben …",
   "tool_group_images": "Bilder",
+  "tool_group_images_description": "Beschreibt die Bilder der Unterhaltung mit dem Bildmodell: Hochgeladenes, was ein Dateiwerkzeug als Bild vorbereitet, Bildschirmfotos und Diagramme, die ein Werkzeug erzeugt hat.",
   "tool_group_documents": "Scriptorium",
   "tool_group_documents_description": "Dateiarbeit im Dokumentenordner: auflisten, lesen (auch PDF-Seiten und Office-Dokumente), schreiben, gezielt ändern, kopieren, verschieben, umbenennen und löschen. Dazu die Dokumentensuche, die indexierte Dokumente nach Bedeutung und genauen Wörtern zugleich durchsucht. Hochgeladene Dateien werden von selbst indexiert, von Agenten geschriebene nur auf Anweisung.",
   "doc_page_hint": "Die Seite läuft hier eingebettet. Zum Speichern oder Weitergeben bitte „Herunterladen“ im Menü der Datei benutzen: nur damit werden alle Bibliotheken, Modelle und Schriften in die Datei geschrieben, sodass sie überall funktioniert. „Speichern unter“ im Browser lässt sie weg, die Seite läuft dann nur mit AIfred.",

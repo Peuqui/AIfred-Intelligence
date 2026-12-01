@@ -8,13 +8,13 @@ a reviewer's checking tools); until then a plugin that could be switched off. Wi
 the owner's contexts only (``security.in_owner_context``).
 
 What the model reads lives as files beside the other core tools: the descriptions and parameters in
-``prompts/tools/``, the instructions per granted tool in ``prompts/<lang>/document_tools/``.
+``prompts/tools/``, the instructions per granted tool in ``prompts/<lang>/document_tools/``. The group, its texts
+and where it is read: ``core_tool_groups.DOCUMENTS``.
 """
 
 import asyncio
-import functools
 import json
-from collections.abc import AsyncGenerator, Collection
+from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any
 
@@ -47,11 +47,8 @@ from .security import (
 from .upload_files import DOCUMENTS_URL
 from .vision_utils import is_image_file
 
-# The group of these tools where agents are granted tools (agent editor) and in a sub-agent's legend: core texts.
-GROUP_NAME_KEY = "tool_group_documents"
-GROUP_DESCRIPTION_KEY = "tool_group_documents_description"
-# The instructions per granted tool: prompts/<lang>/<this>/ (prompt_loader.load_tool_instructions).
-INSTRUCTIONS_AREA = "document_tools"
+# What write_file adds to its result for an HTML page (embedded in the chat): prompts/tools/<this>.txt, for the model.
+HTML_EMBEDDED_NOTE = "write_file_html_embedded"
 # Where search_documents' description and its folder parameter say which folders a search without a folder leaves out.
 SEPARATE_CORPORA_KEY = "SEPARATE_CORPORA"
 SEPARATE_CORPORA_PLACEHOLDER = "{" + SEPARATE_CORPORA_KEY + "}"
@@ -310,9 +307,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
         return (
             f"{result_json}\n\n"
             f"{OUTPUT_HTML_URL_MARKER}{DOCUMENTS_URL}/{rel}\n\n"
-            "The HTML file is automatically embedded in the chat. "
-            "Do NOT paste the code as a markdown block. "
-            "Just describe what was built."
+            f"{load_tool_description(PROJECT_ROOT, HTML_EMBEDDED_NOTE)}"
         )
 
     async def _write_file(filename: str, content: str) -> str:
@@ -984,22 +979,3 @@ def document_tool_status(tool_name: str, tool_args: dict[str, Any], lang: str) -
     elif tool_name == "chromadb_clear":
         return f"🗑️ {tool_args.get('collection_name', 'ChromaDB')}"
     return ""
-
-
-@functools.cache
-def instructed_tools() -> frozenset[str]:
-    """The tools the instructions are about: one fragment per tool in ``prompts/<lang>/document_tools/`` (a test holds
-    them equal to the tools). Read off the files, not by building the tools: building search_documents asks every
-    plugin, switched off too, for its folders (``separate_corpora_note``), and a system prompt must not load a plugin
-    that is off."""
-    from .prompt_loader import PROMPTS_DIR, prompt_languages
-
-    return frozenset(path.stem for lang in prompt_languages() for path in (PROMPTS_DIR / lang / INSTRUCTIONS_AREA).glob("*.txt")
-                     if path.stem != "_intro" and "+" not in path.stem)
-
-
-def document_tool_instructions(lang: str | None, granted_tools: Collection[str]) -> str:
-    """The instructions for the granted ones of these tools (``_intro`` once one of them is granted); "" for none."""
-    from .prompt_loader import PROMPTS_DIR, load_tool_instructions
-
-    return load_tool_instructions(PROMPTS_DIR, lang, granted_tools, instructed_tools, INSTRUCTIONS_AREA)

@@ -1,0 +1,1 @@
+The HTML file is automatically embedded in the chat. Do NOT paste the code as a markdown block. Just describe what was built.

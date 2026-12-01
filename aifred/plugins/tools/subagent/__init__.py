@@ -110,11 +110,10 @@ def delegation_legend(
     plugin, plus one line per plugin saying what it is. Everything comes from
     the plugins' own i18n texts and the agents' whitelists, derived on every
     toolkit build — a new, changed or disabled plugin shows up by itself. The
-    core's document tools are a group of their own, after the plugins', with
-    the core's texts."""
-    from ....lib import document_tools
+    core's groups (core_tool_groups) come after the plugins', with the core's
+    texts."""
     from ....lib.agent_config import get_agent_config
-    from ....lib.i18n import t
+    from ....lib.core_tool_groups import CORE_TOOL_GROUPS
     from ....lib.plugin_base import plugin_description, plugin_display_name
     from ....lib.plugin_registry import collect_plugin_tools
     from ....lib.security import filter_tools_by_tier
@@ -130,10 +129,9 @@ def delegation_legend(
         (plugin_display_name(owner, ctx.lang), plugin_description(owner, ctx.lang), allowed(tools))
         for owner, tools in collect_plugin_tools(sub_ctx)
     ]
-    offered.append((
-        t(document_tools.GROUP_NAME_KEY, lang=ctx.lang), t(document_tools.GROUP_DESCRIPTION_KEY, lang=ctx.lang),
-        allowed(document_tools.document_tools(sub_ctx)),
-    ))
+    offered += [
+        (group.name(ctx.lang), group.description(ctx.lang), allowed(group.tools(sub_ctx))) for group in CORE_TOOL_GROUPS
+    ]
 
     agent_lines: list[str] = []
     described: dict[str, str] = {}

@@ -1,12 +1,16 @@
 """Tool instructions describe only the tools an agent was granted — Codine,
 read-only over the Echo on 10.10.2026, was told about write_file and called it. The core's document tools
-(lib/document_tools.py) and the plugins share the loader (prompt_loader.load_tool_instructions)."""
+(lib/document_tools.py, the group core_tool_groups.DOCUMENTS) and the plugins share the loader
+(prompt_loader.load_tool_instructions)."""
 from __future__ import annotations
 
 import pytest
 
-from aifred.lib.document_tools import INSTRUCTIONS_AREA, document_tool_instructions
+from aifred.lib.core_tool_groups import DOCUMENTS, instructed_tools
 from aifred.lib.prompt_loader import PROMPTS_DIR
+
+INSTRUCTIONS_AREA = DOCUMENTS.instructions_area
+document_tool_instructions = DOCUMENTS.instructions
 
 READ_ONLY = {"list_files", "read_file", "search_in_file", "search_documents", "list_indexed", "list_orphaned", "chromadb_stats"}
 WRITING = ("write_file", "patch_file", "create_folder", "copy_file", "move_file", "rename", "delete_file",
@@ -48,14 +52,14 @@ def test_the_intro_comes_with_one_document_tool_and_not_without(lang: str) -> No
 
 @pytest.mark.parametrize("lang", ["de", "en"])
 def test_every_document_tool_has_its_own_fragment_and_no_fragment_names_another(lang: str) -> None:
-    """The intro's gate reads the tools off the fragments (document_tools.instructed_tools), not by building them."""
-    from aifred.lib.document_tools import document_tools, instructed_tools
+    """The intro's gate reads the tools off the fragments (core_tool_groups.instructed_tools), not by building them."""
+    from aifred.lib.document_tools import document_tools
     from aifred.lib.plugin_base import PluginContext
 
     single = {path.stem for path in (PROMPTS_DIR / lang / INSTRUCTIONS_AREA).glob("*.txt")
               if path.stem != "_intro" and "+" not in path.stem}
     tools = {tool.name for tool in document_tools(PluginContext(agent_id="a", lang=lang, session_id="s"))}
-    assert single == tools == instructed_tools() == EVERY_TOOL
+    assert single == tools == instructed_tools(INSTRUCTIONS_AREA) == EVERY_TOOL
 
 
 def test_the_sandbox_names_only_importable_libraries() -> None:

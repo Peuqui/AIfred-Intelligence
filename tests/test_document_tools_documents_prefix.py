@@ -75,3 +75,19 @@ def test_a_path_without_the_prefix_still_works(tools: dict[str, Tool], tmp_path:
     assert _answer(tools["read_file"], filename="sub/neu.txt")["content"].strip() == "inhalt"
     # only the FIRST component is the documents folder's own name; a folder further down may carry it
     assert "error" not in _answer(tools["write_file"], filename="sub/documents/a.txt", content="a")
+
+
+def test_the_note_on_an_embedded_html_page_comes_from_its_prompt_file(
+    tools: dict[str, Tool], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What write_file tells the model about a page it embeds is a prompt file (prompts/tools/), not text in the code."""
+    from aifred.lib import document_tools as module
+    from aifred.lib.chat_output import OUTPUT_HTML_URL_MARKER
+
+    root = tmp_path / "root"
+    (root / "prompts" / "tools").mkdir(parents=True)
+    (root / "prompts" / "tools" / f"{module.HTML_EMBEDDED_NOTE}.txt").write_text("NOTE FROM THE FILE\n", encoding="utf-8")
+    monkeypatch.setattr(module, "PROJECT_ROOT", root)
+    monkeypatch.setattr(module, "DOCUMENTS_DIR", file_manager.DOCUMENTS_DIR)
+    text = str(asyncio.run(tools["write_file"].executor(filename="seite.html", content="<p>x</p>")))
+    assert text.endswith(f"{OUTPUT_HTML_URL_MARKER}/_upload/documents/seite.html\n\nNOTE FROM THE FILE")

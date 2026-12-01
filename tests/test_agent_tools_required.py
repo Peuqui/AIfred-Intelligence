@@ -18,7 +18,7 @@ from starlette.testclient import TestClient
 
 from aifred.lib import agent_bundle, agent_config, agent_memory, job_notes, plugin_registry, prompt_loader
 from aifred.lib.agent_config import config_from_raw, create_agent, load_agents
-from aifred.lib.document_tools import document_tool_instructions
+from aifred.lib.core_tool_groups import DOCUMENTS
 from aifred.lib.function_calling import Tool
 from aifred.lib.plugin_base import PluginContext, load_plugin_instructions
 from aifred.lib.security import TIER_WRITE_DATA
@@ -216,9 +216,9 @@ def test_plugin_instructions_need_the_granted_tools_there_is_no_all(monkeypatch:
     fragment = (plugin_dir_of(plugin) / "prompts" / "de" / "web_search.txt").read_text(encoding="utf-8").strip()
     assert load_plugin_instructions(plugin, "de", {"web_search"}) == f"{intro}\n\n{fragment}"
     with pytest.raises(TypeError):
-        document_tool_instructions("de")  # type: ignore[call-arg]
-    assert document_tool_instructions("de", set()) == ""
-    assert "read_file" in document_tool_instructions("de", {"read_file"})
+        DOCUMENTS.instructions("de")  # type: ignore[call-arg]
+    assert DOCUMENTS.instructions("de", set()) == ""
+    assert "read_file" in DOCUMENTS.instructions("de", {"read_file"})
 
 
 def test_the_measured_prompt_follows_the_agents_list(agents_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
