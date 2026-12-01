@@ -6,13 +6,16 @@ and context. Which model it is, is not set here: the Vision-LLM of the main sett
 Its space is held (the calibration plans the main model beside it, the ``-vlm-<key>`` variants) when this setting asks
 for it (``reserve``) or a tool plugin that is on needs the image model at any moment (``needs_image_model``, e.g. a tool
 that looks at a camera in the middle of an answer): one rule, no second switch for the same thing. Always loaded
-(``live``) takes effect only while the space is held: it loads at the server's start and when it is switched on.
+(``live``) takes effect only while the space is held (:func:`live_in_effect`): it loads at the server's start and when
+it comes into effect, and it is unloaded when it goes out of effect (:func:`follow_live`, after a change of the setting
+and after every plugin switch).
 
 For every interface (the settings page of Vue): the setting as it stands and a change of its mode or reserve.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -56,22 +59,36 @@ class ImageModel:
 FIELDS = ("mode", "reserve", "host", "keep_alive", "num_ctx")
 
 
+def _invalid(name: str, rule: str, value: object) -> ValueError:
+    """The error for one field: its name, what it must be and the type it has, never the value (a host may be a
+    private address)."""
+    return ValueError(f"{SETTINGS_KEY}.{name} must be {rule}, is a {type(value).__name__}")
+
+
 def parse(stored: dict[str, Any]) -> ImageModel:
-    """The setting as ``stored`` holds it; what it does not hold has its default. A mode not in :data:`MODES` or a field
-    not in :data:`FIELDS` is an error (ValueError), not a default."""
+    """The setting as ``stored`` holds it; what it does not hold has its default. A field not in :data:`FIELDS`, a
+    value of the wrong type, a mode not in :data:`MODES` or a context below 1 is an error (ValueError, without the
+    value), not a default."""
     unknown = sorted(set(stored) - set(FIELDS))
     if unknown:
         raise ValueError(f"{SETTINGS_KEY} has unknown fields {unknown}")
-    mode = str(stored.get("mode", MODES[0]))
-    if mode not in MODES:
-        raise ValueError(f"{SETTINGS_KEY}.mode must be one of {MODES}, is {mode!r}")
-    return ImageModel(
-        mode=mode,
-        reserve=bool(stored.get("reserve", False)),
-        host=stored.get("host") or None,
-        keep_alive=str(stored.get("keep_alive", VISION_VLM_KEEP_ALIVE_DEFAULT)),
-        num_ctx=int(stored.get("num_ctx", VLM_NUM_CTX)),
-    )
+    mode = stored.get("mode", MODES[0])
+    if not isinstance(mode, str) or mode not in MODES:
+        raise _invalid("mode", f"one of {MODES}", mode)
+    reserve = stored.get("reserve", False)
+    if not isinstance(reserve, bool):
+        raise _invalid("reserve", "true or false", reserve)
+    host = stored.get("host")
+    if host is not None and not isinstance(host, str):
+        raise _invalid("host", "a text or null", host)
+    keep_alive = stored.get("keep_alive", VISION_VLM_KEEP_ALIVE_DEFAULT)
+    if not isinstance(keep_alive, str):
+        raise _invalid("keep_alive", "a text (a duration such as \"30m\")", keep_alive)
+    num_ctx = stored.get("num_ctx", VLM_NUM_CTX)
+    # a bool is an int to Python, never a context
+    if isinstance(num_ctx, bool) or not isinstance(num_ctx, int) or num_ctx < 1:
+        raise _invalid("num_ctx", "a whole number of at least 1", num_ctx)
+    return ImageModel(mode=mode, reserve=reserve, host=host or None, keep_alive=keep_alive, num_ctx=num_ctx)
 
 
 def image_model() -> ImageModel:
@@ -99,15 +116,35 @@ def space_held() -> bool:
     return image_model().reserve or bool(plugins_needing_it())
 
 
-async def change(*, mode: str | None = None, reserve: bool | None = None) -> ImageModel:
-    """Change the mode or the reserve. A change that lets live take effect (switched to live, or the space newly held
-    in live mode) loads the image model at once. :class:`Invalid` for a mode not in :data:`MODES` and
-    :class:`NotDone` when settings.json could not be written; nothing is written then."""
+def live_in_effect() -> bool:
+    """Whether "always loaded" takes effect now: the mode is live AND the space is held. The one rule for both
+    directions (:func:`follow_live`)."""
+    return image_model().mode == "live" and space_held()
+
+
+async def follow_live(was_in_effect: bool) -> None:
+    """Bring the image model in line after a change that may have moved :func:`live_in_effect` (the setting, a plugin
+    switched on or off), given whether it was in effect before: newly in effect → load it; no longer → unload it, so
+    the calibration, which then plans the main model without the ``-vlm-`` reserve, does not plan beside a model that
+    still holds its card. The one place both directions are decided.
+
+    Raises:
+        ServiceControlRefused: llama-swap refused to unload (``vision_prewarm.unload_vlm_model``).
+    """
+    from .vision_prewarm import get_active_vlm_model, prewarm_vlm, unload_vlm_model
+
+    in_effect = await asyncio.to_thread(live_in_effect)
+    if in_effect and not was_in_effect:
+        await prewarm_vlm()
+    elif was_in_effect and not in_effect:
+        model = await asyncio.to_thread(get_active_vlm_model)
+        if model:
+            await unload_vlm_model(model)
+
+
+def _store(mode: str | None, reserve: bool | None) -> None:
     from .settings import persisted_settings, update_settings
 
-    if mode is not None and mode not in MODES:
-        raise Invalid("unknown_mode", value=mode)
-    before, held_before = image_model(), space_held()
     stored = dict(persisted_settings().get(SETTINGS_KEY) or {})
     if mode is not None:
         stored["mode"] = mode
@@ -115,9 +152,16 @@ async def change(*, mode: str | None = None, reserve: bool | None = None) -> Ima
         stored["reserve"] = reserve
     if not update_settings({SETTINGS_KEY: stored}):
         raise NotDone("settings_not_saved")
-    after = image_model()
-    if after.mode == "live" and space_held() and not (before.mode == "live" and held_before):
-        from .vision_prewarm import prewarm_vlm
 
-        await prewarm_vlm()
-    return after
+
+async def change(*, mode: str | None = None, reserve: bool | None = None) -> ImageModel:
+    """Change the mode or the reserve; the image model follows (:func:`follow_live`: loaded when live takes effect,
+    unloaded when it no longer does). :class:`Invalid` for a mode not in :data:`MODES` and :class:`NotDone` when
+    settings.json could not be written; nothing is written then. Reading and writing run in a thread (files, and the
+    plugin registry asked for the need)."""
+    if mode is not None and mode not in MODES:
+        raise Invalid("unknown_mode", value=mode)
+    was_in_effect = await asyncio.to_thread(live_in_effect)
+    await asyncio.to_thread(_store, mode, reserve)
+    await follow_live(was_in_effect)
+    return await asyncio.to_thread(image_model)

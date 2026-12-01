@@ -556,7 +556,8 @@ denn auch die Bildbeschreibung im Chat braucht es:
 
 - **`mode`** — `on-demand` (Standard): das VLM lädt bei Bedarf und bleibt `keep_alive` (typisch 30 min);
   `live`: es bleibt dauerhaft geladen (`keep_alive=-1`) für Always-On-/Türsteher-Überwachung, lädt beim
-  Umschalten und beim Serverstart, solange sein Platz freigehalten wird.
+  Umschalten und beim Serverstart, solange sein Platz freigehalten wird, und wird entladen, sobald das nicht mehr gilt
+  (Reserve aus, zurück auf on-demand, das letzte Plugin mit Bedarf abgeschaltet; `image_model.follow_live`).
 - **`reserve`** — Platz auf den Karten freihalten, auch ohne Plugin, das ihn braucht.
 - **`host`**, **`keep_alive`**, **`num_ctx`** — der Ollama-Seitenkanal (nur in der Datei).
 

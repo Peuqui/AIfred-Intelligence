@@ -48,7 +48,7 @@ onActivated(() => call(() => api<ImageModelState>("image-model")));
       </label>
       <p class="hint">{{ t("image_model_reserve_help") }}</p>
       <p v-if="state.needed_by.length" class="hint held">{{ t("image_model_held_by", { plugins: state.needed_by.join(", ") }) }}</p>
-      <p v-else-if="!state.held" class="hint">{{ t("image_model_not_held") }}</p>
+      <p v-else-if="!state.held && state.mode === 'live'" class="hint">{{ t("image_model_not_held") }}</p>
     </template>
   </article>
 </template>

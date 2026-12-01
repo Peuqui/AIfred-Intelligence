@@ -5,8 +5,10 @@ held by the reserve or by a plugin that is on and needs it (``needs_image_model`
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import json
+import threading
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -22,15 +24,20 @@ def world(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, dict[str, Any]]:
     from aifred.lib.api.app import api_app
     from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
 
-    state: dict[str, Any] = {"on": [], "prewarms": 0}
+    state: dict[str, Any] = {"on": [], "prewarms": 0, "unloads": []}
 
     async def prewarm(**_kwargs: Any) -> bool:
         state["prewarms"] += 1
         return True
 
+    async def unload(model: str, host: str | None = None) -> bool:
+        state["unloads"].append(model)
+        return True
+
     monkeypatch.setattr(plugin_registry, "discover_tools", lambda: list(state["on"]))
     monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda _name: False)       # every plugin off
     monkeypatch.setattr(vision_prewarm, "prewarm_vlm", prewarm)
+    monkeypatch.setattr(vision_prewarm, "unload_vlm_model", unload)
     monkeypatch.setattr(vision_routing, "settings_model", lambda role: "Vision-LLM-27B" if role == "vision" else "")
     client = TestClient(api_app)
     client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
@@ -67,6 +74,131 @@ def test_a_plugin_that_is_on_and_needs_it_holds_the_space_and_is_named(world: tu
     assert image_model.space_held() is True
     state["on"] = []
     assert image_model.space_held() is False
+
+
+def test_the_image_model_unloads_when_live_goes_out_of_effect(world: tuple[TestClient, dict[str, Any]]) -> None:
+    """Both directions at one place (image_model.follow_live): the reserve taken back, or live set back to on demand,
+    unloads the model, so the calibration that then plans without the -vlm- reserve does not plan beside it."""
+    client, state = world
+    client.patch("/image-model", json={"mode": "live", "reserve": True})
+    assert (state["prewarms"], state["unloads"]) == (1, [])
+    client.patch("/image-model", json={"reserve": False})
+    assert state["unloads"] == ["Vision-LLM-27B"]
+    client.patch("/image-model", json={"reserve": True})
+    assert state["prewarms"] == 2
+    client.patch("/image-model", json={"mode": "on-demand"})
+    assert state["unloads"] == ["Vision-LLM-27B", "Vision-LLM-27B"]
+    client.patch("/image-model", json={"reserve": False})
+    assert (state["prewarms"], len(state["unloads"])) == (2, 2)          # on demand: nothing was in effect
+
+
+def test_switching_the_last_plugin_that_needs_it_follows_the_image_model(
+    world: tuple[TestClient, dict[str, Any]], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A plugin switch moves the held space; plugin_admin lets the image model follow generically (no plugin name)."""
+    from aifred.lib import browser_push, plugin_admin, plugin_background
+
+    _client, state = world
+
+    class _Eye:
+        name = "eye"
+        needs_image_model = True
+
+    eye = _Eye()
+    switched = {"eye": True}
+    state["on"] = [eye]
+
+    async def nothing() -> None:
+        return None
+
+    def switch(on: bool) -> bool:
+        switched["eye"] = on
+        state["on"] = [eye] if on else []
+        return True
+
+    monkeypatch.setattr(plugin_registry, "list_all_plugins", lambda: [{"name": "eye", "type": "tool"}])
+    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: switched.get(name, False))
+    monkeypatch.setattr(plugin_registry, "get_tool_plugin", lambda name: eye if switched["eye"] else None)
+    monkeypatch.setattr(plugin_registry, "disable_plugin", lambda name: switch(False))
+    monkeypatch.setattr(plugin_registry, "enable_plugin", lambda name: switch(True))
+    monkeypatch.setattr(plugin_background, "sync_background_parts", nothing)
+    monkeypatch.setattr(browser_push, "notify_changed", lambda _what: None)
+    settings.update_settings({"image_model": {"mode": "live"}})
+    asyncio.run(plugin_admin.set_tool("eye", False))
+    assert (state["prewarms"], state["unloads"]) == (0, ["Vision-LLM-27B"])
+    asyncio.run(plugin_admin.set_tool("eye", True))
+    assert (state["prewarms"], state["unloads"]) == (1, ["Vision-LLM-27B"])
+
+
+def test_a_change_reads_and_writes_off_the_event_loop(
+    world: tuple[TestClient, dict[str, Any]], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The setting's file and the plugin registry (asked for the need) block: change() runs them in a thread."""
+    seen: list[int] = []
+    real_live, real_store = image_model.live_in_effect, image_model._store
+
+    def live() -> bool:
+        seen.append(threading.get_ident())
+        return real_live()
+
+    def store(mode: str | None, reserve: bool | None) -> None:
+        seen.append(threading.get_ident())
+        real_store(mode, reserve)
+
+    monkeypatch.setattr(image_model, "live_in_effect", live)
+    monkeypatch.setattr(image_model, "_store", store)
+
+    async def scenario() -> int:
+        await image_model.change(reserve=True)
+        return threading.get_ident()
+
+    loop_thread = asyncio.run(scenario())
+    assert len(seen) == 3 and loop_thread not in seen
+
+
+def test_every_mode_has_its_label_in_both_languages() -> None:
+    """The label's key comes from the mode (api/image_model.py): each mode needs it, else the page shows the bare key."""
+    for language in ("de", "en"):
+        texts = json.loads((Path(__file__).resolve().parent.parent / "aifred" / "lib" / "i18n" / f"{language}.json")
+                           .read_text(encoding="utf-8"))
+        assert all(f"image_model_mode_{mode.replace('-', '_')}" in texts for mode in image_model.MODES), language
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("num_ctx", None), ("num_ctx", "8192"), ("num_ctx", True), ("num_ctx", 0), ("reserve", "yes"),
+    ("host", 5), ("keep_alive", 30), ("mode", ["live"]),
+])
+def test_a_value_of_the_wrong_type_is_a_value_error_without_the_value(field: str, value: Any) -> None:
+    with pytest.raises(ValueError, match=f"image_model.{field} must be") as refused:
+        image_model.parse({field: value})
+    assert str(refused.value).endswith(f", is a {type(value).__name__}")       # the type, never the value
+
+
+def test_a_space_held_by_the_reserve_alone_picks_the_vlm_variant(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no plugin at all, the reserve makes the calibration's choice (resolve_effective_suffix) take the -vlm-
+    variant and resolve_vlm_reserve reserve the model's measured need."""
+    from aifred.lib import vlm_stress_prewarm, vlm_vram_cache
+    from aifred.lib.calibration.llamaswap_io import resolve_effective_suffix
+    from aifred.lib.config import VLM_HEADROOM_MIB
+
+    config = tmp_path / "config.yaml"
+    config.write_text("models:\n  Base: {}\n  Base-vlm-smallvl: {}\n")
+    monkeypatch.setattr(plugin_registry, "discover_tools", list)                     # no plugin needs it
+    monkeypatch.setattr(vision_prewarm, "get_active_vlm_key", lambda: "smallvl")
+    monkeypatch.setattr(vision_routing, "settings_model", lambda role: "Small-VL" if role == "vision" else "")
+    monkeypatch.setattr("aifred.lib.vision_gpu_select.pick_vlm_gpu", lambda: 1)
+    monkeypatch.setattr(vlm_stress_prewarm, "_query_gpu_uuid", lambda _gpu: "GPU-1")
+    monkeypatch.setattr(vlm_vram_cache, "get", lambda _model, _ctx: 6000)
+
+    def suffix() -> str:
+        return resolve_effective_suffix(config, "Base", "llamacpp", speed_on=False, has_speed_variant=False,
+                                        tts_active=False)
+
+    assert suffix() == ""
+    assert asyncio.run(vlm_stress_prewarm.resolve_vlm_reserve(4096)) == (None, 0)
+    settings.update_settings({"image_model": {"reserve": True}})
+    assert suffix() == "-vlm-smallvl"
+    assert asyncio.run(vlm_stress_prewarm.resolve_vlm_reserve(4096)) == ("GPU-1", 6000 + VLM_HEADROOM_MIB)
 
 
 def test_an_unknown_mode_is_refused_and_nothing_is_written(world: tuple[TestClient, dict[str, Any]]) -> None:
@@ -145,6 +277,25 @@ def test_an_unknown_mode_or_field_is_not_moved(plugin_file: Path) -> None:
             _script().migrate(dry_run=False)
         assert json.loads(plugin_file.read_text()) == broken
     assert "image_model" not in json.loads(settings.SETTINGS_FILE.read_text()) and _backups(plugin_file) == []
+
+
+@pytest.mark.parametrize("broken", [{"vlm": {"num_ctx": None}}, {"vlm": {"host": 11434}}, {"vlm": "fast"},
+                                    {"vision_mode": None}])
+def test_an_invalid_value_stops_the_script_without_naming_it(plugin_file: Path, broken: dict[str, Any]) -> None:
+    plugin_file.write_text(json.dumps(broken))
+    with pytest.raises(SystemExit, match="cannot be moved") as stopped:
+        _script().migrate(dry_run=False)
+    assert "11434" not in str(stopped.value) and "fast" not in str(stopped.value)
+    assert json.loads(plugin_file.read_text()) == broken and _backups(plugin_file) == []
+    assert "image_model" not in json.loads(settings.SETTINGS_FILE.read_text())
+
+
+def test_a_plugin_file_that_cannot_be_read_stops_the_script(plugin_file: Path) -> None:
+    plugin_file.write_text("{ not json")
+    with pytest.raises(SystemExit, match="cannot be read"):
+        _script().migrate(dry_run=False)
+    assert plugin_file.read_text() == "{ not json" and _backups(plugin_file) == []
+    assert json.loads(settings.SETTINGS_FILE.read_text()) == {"ui_language": "de"}
 
 
 def test_the_script_stops_when_the_core_settings_cannot_be_read(plugin_file: Path) -> None:

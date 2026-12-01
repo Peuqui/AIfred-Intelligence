@@ -799,7 +799,7 @@ ollama pull qwen3-vl:8b-instruct-q8_0    # ~11 GB VRAM, more accurate
 2. Einstellungen → „Bildmodell“ (Kern-Einstellung `image_model` in `data/settings.json`):
    - Modus `on-demand` („Bei Bedarf“, Standard) – das VLM lädt bei der ersten Anfrage
    - Modus `live` („Immer geladen“) – das VLM bleibt im VRAM (geringere Latenz, höhere Leerlaufkosten);
-     wirkt nur, solange sein Platz freigehalten wird
+     wirkt nur, solange sein Platz freigehalten wird; fällt der Platz weg, wird es entladen
    - „Platz auf den Grafikkarten freihalten“ – die Kalibrierung plant das Hauptmodell so, dass das VLM jederzeit
      daneben passt; ein eingeschaltetes Plugin, das das Bildmodell jederzeit braucht (Vigilantia), hält den Platz
      ohnehin frei

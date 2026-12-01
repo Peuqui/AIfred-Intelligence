@@ -139,8 +139,13 @@ async def set_tool(name: str, enabled: bool) -> None:
     """Switch a tool plugin on or off (its ``.disabled`` marker). ``Missing`` for no such plugin. An OAuth plugin
     without its connection offers no tools until connected (its form; the list says ``needs_connection``).
     Off means off at once: the plugin's own ``on_switched_off`` runs first (while it is still loaded), then its
-    background parts stop; switching it on lets its ``on_switched_on`` run before they start."""
+    background parts stop; switching it on lets its ``on_switched_on`` run before they start. The image model follows
+    a need the plugin reports (``image_model.follow_live``: loaded or unloaded when "always loaded" comes into or goes
+    out of effect)."""
+    import asyncio
+
     from .browser_push import notify_changed
+    from .image_model import follow_live, live_in_effect
     from .plugin_background import sync_background_parts
     from .plugin_registry import (
         disable_plugin,
@@ -154,6 +159,7 @@ async def set_tool(name: str, enabled: bool) -> None:
         raise Missing("no_plugin", plugin=name)
     if enabled == is_plugin_enabled(name):
         return
+    live_before = await asyncio.to_thread(live_in_effect)
     if not enabled:
         hook = getattr(get_tool_plugin(name), "on_switched_off", None)
         if hook is not None:
@@ -166,6 +172,8 @@ async def set_tool(name: str, enabled: bool) -> None:
             hook()
     await sync_background_parts()
     notify_changed("plugins")
+    # After the switch is done and shown: a refused unload is the image model's error, not the switch's.
+    await follow_live(live_before)
 
 
 def _lang() -> str:

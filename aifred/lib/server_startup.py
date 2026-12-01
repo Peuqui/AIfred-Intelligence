@@ -45,7 +45,6 @@ async def start_process_tasks() -> None:
     from .image_model import image_model
     from .vision_prewarm import prewarm_vlm
     if image_model().mode == "live":
-        log_message("🎥 Vision pre-warm: starting (mode=live)")
         asyncio.create_task(prewarm_vlm())
 
     # Lookup-Cache cleanup task (Speculative-Decoding-Caches einsammeln)

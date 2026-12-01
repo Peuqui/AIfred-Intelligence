@@ -790,7 +790,7 @@ ollama pull qwen3-vl:8b-instruct-q8_0    # ~11 GB VRAM, more accurate
 2. Settings → "Image model" (the core setting `image_model` in `data/settings.json`):
    - mode `on-demand` ("On demand", default) — the VLM loads on the first request
    - mode `live` ("Always loaded") — the VLM stays resident in VRAM (lower latency, higher idle cost); takes
-     effect only while its space is held
+     effect only while its space is held; when the space goes, it is unloaded
    - "Hold space on the graphics cards" — the calibration plans the main model so that the VLM fits beside it at any
      moment; a plugin that is on and needs the image model at any moment (Vigilantia) holds the space anyway
    - In the file only: `host`, `keep_alive`, `num_ctx` for the Ollama side channel

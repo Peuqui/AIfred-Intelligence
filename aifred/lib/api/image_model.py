@@ -12,8 +12,6 @@ from ..logging_utils import log_message
 from .app import api_app
 from .schemas import ChoiceOption
 
-MODE_LABELS = {"on-demand": "image_model_mode_on_demand", "live": "image_model_mode_live"}
-
 
 class ImageModelState(BaseModel):
     model: str = Field(description="The Vision-LLM of the main settings ('' = none set)")
@@ -32,7 +30,7 @@ class ImageModelChange(BaseModel):
 
 def _state() -> ImageModelState:
     from ..i18n import t
-    from ..image_model import MODES, image_model, plugins_needing_it
+    from ..image_model import MODES, image_model, plugins_needing_it, space_held
     from ..plugin_registry import plugin_label
     from ..prompt_loader import get_language
     from ..vision_prewarm import get_active_vlm_model
@@ -43,9 +41,9 @@ def _state() -> ImageModelState:
     return ImageModelState(
         model=get_active_vlm_model() or "",
         mode=setting.mode,
-        modes=[ChoiceOption(id=mode, label=t(MODE_LABELS[mode], lang=lang)) for mode in MODES],
+        modes=[ChoiceOption(id=mode, label=t(f"image_model_mode_{mode.replace('-', '_')}", lang=lang)) for mode in MODES],
         reserve=setting.reserve,
-        held=setting.reserve or bool(needing),
+        held=space_held(),
         needed_by=needing,
     )
 

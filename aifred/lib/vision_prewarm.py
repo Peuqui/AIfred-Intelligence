@@ -24,6 +24,7 @@ import logging
 from typing import Any
 
 from .image_model import image_model, space_held
+from .logging_utils import log_message
 from .ollama_models import OLLAMA_ERRORS
 
 logger = logging.getLogger(__name__)
@@ -122,10 +123,7 @@ async def prewarm_vlm(
 
         from .config import BACKEND_URLS
         url = BACKEND_URLS["llamacpp"].rstrip("/") + "/chat/completions"
-        logger.info(
-            "prewarm_vlm: loading describer profile %s via llama-swap "
-            "(timeout=%.0fs)", visiond, timeout_seconds,
-        )
+        log_message(f"🖼️ Image model pre-warm: loading the describer profile {visiond} via llama-swap")
         try:
             async with httpx.AsyncClient(timeout=timeout_seconds) as hc:
                 resp = await hc.post(url, json={
@@ -166,10 +164,7 @@ async def prewarm_vlm(
     # plus prompt and response with room to spare.
     # The context of the core setting image_model, the same as every Ollama call of the analysis (at most VLM_NUM_CTX).
     num_ctx = setting.ollama_num_ctx()
-    logger.info(
-        "prewarm_vlm: loading model=%s keep_alive=%s num_ctx=%d timeout=%.0fs",
-        model, keep_alive, num_ctx, timeout_seconds,
-    )
+    log_message(f"🖼️ Image model pre-warm: loading {model} over Ollama (keep_alive={keep_alive}, num_ctx={num_ctx})")
     try:
         # Empty prompt + keep_alive → Ollama loads the model and immediately
         # returns done=true. This is the documented warm-up pattern.

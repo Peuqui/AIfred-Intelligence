@@ -533,7 +533,8 @@ description needs it too:
 
 - **`mode`** — `on-demand` (default): the VLM loads when needed and stays `keep_alive` (typically 30 min); `live`:
   it stays loaded (`keep_alive=-1`) for always-on / doorkeeper surveillance, loads when switched on and at server
-  start, while its space is held.
+  start, while its space is held, and is unloaded as soon as that no longer holds (reserve off, back to on-demand, the
+  last plugin with the need switched off; `image_model.follow_live`).
 - **`reserve`** — hold its space on the cards even without a plugin that needs it.
 - **`host`**, **`keep_alive`**, **`num_ctx`** — the Ollama side channel (in the file only).
 

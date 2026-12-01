@@ -335,7 +335,7 @@
   "image_model_mode_label": "Mode",
   "image_model_mode_on_demand": "On demand",
   "image_model_mode_live": "Always loaded (live)",
-  "image_model_mode_help": "On demand: the image model loads on the first request (default). Always loaded: it loads when switched on and at server start and stays loaded while its space is held.",
+  "image_model_mode_help": "On demand: the image model loads on the first request (default). Always loaded: it loads when switched on and at server start and stays loaded while its space is held; when the space goes, it is unloaded.",
   "image_model_reserve_label": "Hold space on the graphics cards",
   "image_model_reserve_help": "The calibration plans the main model so that the image model fits beside it at any moment. A plugin that is on and needs the image model at any moment holds the space anyway.",
   "image_model_held_by": "Space is held for: {plugins}",

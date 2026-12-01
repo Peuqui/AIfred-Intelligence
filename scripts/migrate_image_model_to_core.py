@@ -4,7 +4,9 @@
 (``vision_settings.VISION_SETTINGS_PATH``) into AIfred's settings.json (``settings.SETTINGS_FILE``, under
 ``AIFRED_DATA_DIR``) as ``image_model`` (``mode``, ``host``, ``keep_alive``, ``num_ctx``), and leave the plugin's file.
 
-The moved setting is checked first (``image_model.parse``); a copy of each file it changes goes beside it
+The moved setting is checked first (``image_model.parse``): a plugin file that cannot be read or a value of the wrong
+type (``num_ctx`` null …) stops it with a message that names the field, never the value, and nothing is written. A
+copy of each file it changes goes beside it
 (<name>.bak-image-model). It stops loudly when settings.json already holds ``image_model`` (nothing is written then).
 Without the old keys in the plugin's settings there is nothing to move. ``--dry-run`` only prints. It prints the keys,
 never their values. Run it with the service stopped.
@@ -38,7 +40,10 @@ def _backup(path: Path) -> None:
 
 def _moved(plugin: dict[str, Any], plugin_path: Path) -> dict[str, Any]:
     """The plugin's old keys as the core's setting, checked like the core reads it."""
-    moved = dict(plugin.get(OLD_SECTION) or {})
+    section = plugin.get(OLD_SECTION) or {}
+    if not isinstance(section, dict):
+        raise SystemExit(f"{plugin_path}: '{OLD_SECTION}' cannot be moved: it is no object but a {type(section).__name__}")
+    moved = dict(section)
     if OLD_MODE in plugin:
         moved["mode"] = plugin[OLD_MODE]
     try:
@@ -59,7 +64,10 @@ def migrate(dry_run: bool) -> dict[str, Any] | None:
         core = loaded
     if SETTINGS_KEY in core:
         raise SystemExit(f"{core_path} already holds '{SETTINGS_KEY}': nothing written")
-    plugin = vision_settings.load_vision_settings()
+    try:
+        plugin = vision_settings.load_vision_settings()
+    except ValueError as error:
+        raise SystemExit(f"{plugin_path} cannot be read: {error}") from error
     if OLD_MODE not in plugin and OLD_SECTION not in plugin:
         print(f"{plugin_path}: no '{OLD_MODE}' and no '{OLD_SECTION}', nothing to move")
         return None

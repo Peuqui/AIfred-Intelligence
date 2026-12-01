@@ -312,7 +312,7 @@
   "image_model_mode_label": "Modus",
   "image_model_mode_on_demand": "Bei Bedarf",
   "image_model_mode_live": "Immer geladen (live)",
-  "image_model_mode_help": "Bei Bedarf: Das Bildmodell lädt bei der ersten Anfrage (Standard). Immer geladen: Es lädt beim Umschalten und beim Serverstart und bleibt geladen, solange sein Platz freigehalten wird.",
+  "image_model_mode_help": "Bei Bedarf: Das Bildmodell lädt bei der ersten Anfrage (Standard). Immer geladen: Es lädt beim Umschalten und beim Serverstart und bleibt geladen, solange sein Platz freigehalten wird; fällt der Platz weg, wird es entladen.",
   "image_model_reserve_label": "Platz auf den Grafikkarten freihalten",
   "image_model_reserve_help": "Die Kalibrierung plant das Hauptmodell so, dass das Bildmodell jederzeit daneben passt. Ein eingeschaltetes Plugin, das das Bildmodell jederzeit braucht, hält den Platz ohnehin frei.",
   "image_model_held_by": "Platz wird freigehalten für: {plugins}",

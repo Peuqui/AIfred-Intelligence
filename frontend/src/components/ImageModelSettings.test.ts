@@ -33,10 +33,14 @@ test("the plugins that hold the space are named as text", async () => {
   expect(wrapper.text()).not.toContain("image_model_not_held");
 });
 
-test("without held space the card says that always loaded waits for it; the reserve goes to the core's setting", async () => {
+test("without held space only live says that it waits for the space; the reserve goes to the core's setting", async () => {
   state = base({});
   const wrapper = mount(Page);
   await flushPromises();
+  expect(wrapper.text()).not.toContain("image_model_not_held");   // on demand: nothing waits for the space
+  await wrapper.find("select").setValue("live");
+  await flushPromises();
+  expect(api).toHaveBeenLastCalledWith("image-model", { method: "PATCH", body: JSON.stringify({ mode: "live" }) });
   expect(wrapper.text()).toContain("image_model_not_held");
   await wrapper.find("input[type=checkbox]").setValue(true);
   await flushPromises();
