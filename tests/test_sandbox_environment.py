@@ -15,13 +15,13 @@ import json
 
 import pytest
 
-from aifred.lib import sandbox
+from aifred.plugins.tools.sandbox import execution
 
 SESSION_ID = "0123456789abcdef0123456789abcdef"
 
 
 def _environment_inside() -> dict[str, str]:
-    result = asyncio.run(sandbox.execute_sandboxed_code(
+    result = asyncio.run(execution.execute_sandboxed_code(
         "import json, os\nprint(json.dumps(dict(os.environ)))\n", session_id=SESSION_ID,
     ))
     assert result.exit_code == 0, result.stderr
@@ -36,7 +36,7 @@ def test_a_variable_of_aifred_does_not_reach_the_code(monkeypatch: pytest.Monkey
 
 def test_the_first_process_of_the_sandbox_holds_no_variable_of_aifred(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SANDBOX_TEST_API_KEY", "streng-geheim")
-    result = asyncio.run(sandbox.execute_sandboxed_code(
+    result = asyncio.run(execution.execute_sandboxed_code(
         "print(open('/proc/1/environ', 'rb').read().decode(errors='replace'))\n", session_id=SESSION_ID,
     ))
     assert result.exit_code == 0, result.stderr

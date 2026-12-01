@@ -1,4 +1,5 @@
-"""Headless-browser rendering for sandbox-generated HTML.
+"""Headless-browser rendering for sandbox-generated HTML (the plugin's render_html tool; which file a URL means and
+which folder the page may load from is the core's, lib/sandbox.py).
 
 Backs the generic ``render_html`` tool: loads an HTML file previously
 produced by ``execute_code`` (SANDBOX_HTML_URL) in headless Chrome via
@@ -23,9 +24,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ....lib.logging_utils import log_message
+from ....lib.vendor_files import vendor_file
 from .config import BROWSER_CONSOLE_IGNORE_PATTERNS
-from .logging_utils import log_message
-from .vendor_files import vendor_file
 
 
 @dataclass
@@ -44,60 +45,6 @@ _IGNORED_CONSOLE = tuple(re.compile(pattern) for pattern in BROWSER_CONSOLE_IGNO
 def console_message_ignored(text: str) -> bool:
     """Is this console message one the model does not get to see (``BROWSER_CONSOLE_IGNORE_PATTERNS``)?"""
     return any(pattern.search(text) for pattern in _IGNORED_CONSOLE)
-
-
-def resolve_sandbox_html_path(html_url: str, session_id: str) -> Path | None:
-    """Map a render_html URL to its file on disk.
-
-    Two accepted sources (path-traversal guarded each):
-      - SANDBOX_HTML_URL: /_upload/sandbox_output/<THIS session>/<hash>.html —
-        other sessions' outputs stay unreachable (session isolation).
-      - Documents: /_upload/documents/<path>.html (or bare documents/<path>.html)
-        — the shared agent workspace; deliverables saved there can be rendered
-        and verified DIRECTLY, without copying them into the sandbox first.
-        No session check: documents/ is readable by every agent anyway.
-
-    Accepts URLs with or without the scheme+host prefix.
-    """
-    from .sandbox import (
-        SANDBOX_OUTPUT_NAME_RE,
-        _safe_session_subdir,
-        documents_html_path,
-    )
-
-    documents_file = documents_html_path(html_url)
-    if documents_file is not None:
-        return documents_file
-
-    # Strip scheme+host if present, keep the path part
-    path_part = html_url.split("://", 1)[-1]
-    if "/" in path_part and "://" in html_url:
-        path_part = "/" + path_part.split("/", 1)[1]
-
-    # Session sandbox output
-    session_dir = _safe_session_subdir(session_id)
-    if session_dir is None:
-        return None
-
-    prefix = f"/_upload/sandbox_output/{session_id}/"
-    if not path_part.startswith(prefix):
-        return None
-    filename = path_part[len(prefix):]
-    if not filename.endswith(".html") or not SANDBOX_OUTPUT_NAME_RE.match(filename):
-        return None
-
-    candidate = session_dir / filename
-    return candidate if candidate.is_file() else None
-
-
-def page_area(html_path: Path, session_id: str) -> Path:
-    """The folder a rendered page may load files from: the documents folder for a document, the session's
-    sandbox output for a sandbox page."""
-    from .config import DOCUMENTS_DIR
-    from .sandbox import session_output_dir
-
-    documents = Path(DOCUMENTS_DIR).resolve()
-    return documents if html_path.resolve().is_relative_to(documents) else session_output_dir(session_id).resolve()
 
 
 def file_url_inside(url_path: str, area: Path) -> bool:
@@ -161,18 +108,20 @@ async def render_html_in_browser(
     screenshot/evaluate), and always takes a final screenshot. Console messages and
     uncaught page errors are collected throughout.
     """
+    from ....lib.sandbox import (
+        SCREENSHOT_STEM,
+        _sandbox_url,
+        output_filename,
+        page_area,
+        resolve_sandbox_html_path,
+        session_output_dir,
+    )
     from .config import (
         BROWSER_RENDER_ACTION_TIMEOUT_MS,
         BROWSER_RENDER_CHANNEL,
         BROWSER_RENDER_DEFAULT_WAIT_MS,
         BROWSER_RENDER_TIMEOUT_SECONDS,
         BROWSER_RENDER_WINDOW_SIZE,
-    )
-    from .sandbox import (
-        SCREENSHOT_STEM,
-        _sandbox_url,
-        output_filename,
-        session_output_dir,
     )
 
     html_path = resolve_sandbox_html_path(html_url, session_id)
@@ -232,7 +181,7 @@ async def render_html_in_browser(
                 # from VENDOR_DIR (basename only, no traversal).
                 from urllib.parse import urlparse as _urlparse
 
-                from .config import VENDOR_URL
+                from ....lib.config import VENDOR_URL
 
                 _vendor_types = {".js": "text/javascript", ".css": "text/css"}
 

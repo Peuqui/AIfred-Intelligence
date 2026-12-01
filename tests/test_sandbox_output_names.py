@@ -8,6 +8,7 @@ import uuid
 import pytest
 
 from aifred.lib import config, sandbox
+from aifred.plugins.tools.sandbox import execution
 from aifred.lib.bubble import KIND_SANDBOX_HTML, BubbleArtifact, render_bubble
 
 SESSION = uuid.uuid4().hex
@@ -29,7 +30,7 @@ def test_same_page_under_two_names_and_two_runs_is_one_output(tmp_path, output_r
         work.mkdir()
         (work / "fibonacci.html").write_text(PAGE, encoding="utf-8")
         (work / "zweitname.html").write_text(PAGE, encoding="utf-8")
-        urls.extend(sandbox._collect_html(work, SESSION))
+        urls.extend(execution._collect_html(work, SESSION))
     assert len(set(urls)) == 1
     (name,) = [p.name for p in (output_root / SESSION).iterdir()]
     assert name == f"fibonacci-{sandbox.content_hash(PAGE.encode())}.html"
@@ -42,7 +43,7 @@ def test_common_name_with_different_content_keeps_both(tmp_path, output_root):
         work = tmp_path / f"run{run}"
         work.mkdir()
         (work / "index.html").write_text(page, encoding="utf-8")
-        urls.extend(sandbox._collect_html(work, SESSION))
+        urls.extend(execution._collect_html(work, SESSION))
     assert len(set(urls)) == 2
     assert all(u.rsplit("/", 1)[-1].startswith("index-") for u in urls)
 
@@ -60,14 +61,14 @@ def test_different_pages_get_different_names(tmp_path, output_root):
     work.mkdir()
     (work / "a.html").write_text(PAGE, encoding="utf-8")
     (work / "b.html").write_text(PAGE.replace("Nächste", "Weiter"), encoding="utf-8")
-    assert len(sandbox._collect_html(work, SESSION)) == 2
+    assert len(execution._collect_html(work, SESSION)) == 2
 
 
 def test_output_path_resolves_only_real_sandbox_files(tmp_path, output_root):
     work = tmp_path / "run"
     work.mkdir()
     (work / "fibonacci.html").write_text(PAGE, encoding="utf-8")
-    (url,) = sandbox._collect_html(work, SESSION)
+    (url,) = execution._collect_html(work, SESSION)
     path = sandbox.sandbox_output_path(url)
     assert path is not None and path.read_text(encoding="utf-8") == PAGE
     assert sandbox.sandbox_output_path(f"/_upload/sandbox_output/{SESSION}/../x.html") is None
@@ -79,7 +80,7 @@ def test_bubble_shows_page_collapsed_with_its_source(tmp_path, output_root):
     work = tmp_path / "run"
     work.mkdir()
     (work / "fibonacci.html").write_text(PAGE, encoding="utf-8")
-    (url,) = sandbox._collect_html(work, SESSION)
+    (url,) = execution._collect_html(work, SESSION)
     html = render_bubble("Fertig.", [BubbleArtifact(KIND_SANDBOX_HTML, {"url": url}, offset=0)])
     assert "<details data-sandbox" in html and "<details open" not in html
     assert f'src="{url}"' in html

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from aifred.lib import sandbox
+from aifred.plugins.tools.sandbox import execution
 
 SESSION_ID = "0123456789abcdef0123456789abcdef"
 LIMIT_SECONDS = 4
@@ -25,11 +25,11 @@ LIMIT_SECONDS = 4
 
 @pytest.fixture(autouse=True)
 def short_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sandbox, "SANDBOX_TIMEOUT_SECONDS", LIMIT_SECONDS)
+    monkeypatch.setattr(execution, "SANDBOX_TIMEOUT_SECONDS", LIMIT_SECONDS)
 
 
-def _run(code: str) -> sandbox.SandboxResult:
-    return asyncio.run(sandbox.execute_sandboxed_code(code, session_id=SESSION_ID))
+def _run(code: str) -> execution.SandboxResult:
+    return asyncio.run(execution.execute_sandboxed_code(code, session_id=SESSION_ID))
 
 
 def test_computing_with_all_math_threads_may_use_the_whole_time() -> None:

@@ -1,18 +1,17 @@
 """Sandbox (execute_code) plugin.
 
-Vollständig atomarisiert (2026-08-12): die Tool-Fassade (früher
-``lib/sandbox_tools.py``) lebt hier im Plugin — Descriptions kommen aus
-``prompts/tools/`` (load_tool_description-Konvention), die Anleitung aus
-den ``prompts/<de|en>/``-Fragmenten (granted_tools-gated). Die
-Maschinerie (Container-Ausführung, Headless-Chrome) bleibt lib:
-``lib/sandbox.py`` und ``lib/browser_render.py``.
+Die Tool-Fassade hier, Descriptions aus ``prompts/tools/`` (load_tool_description-Konvention), die Anleitung aus den
+``prompts/<de|en>/``-Fragmenten (granted_tools-gated). Die Maschinerie liegt ebenfalls im Plugin (seit Paket 6a,
+01.12.2026): die Ausführung in bubblewrap in ``execution.py``, der Headless-Chrome in ``browser_render.py``, ihre
+Grenzen in ``config.py``. Kern bleibt der Ausgabeordner der Sitzung samt URLs und Marker-Zeilen (``lib/sandbox.py``),
+den auch andere Plugins, Kanäle und der Teilauftrags-Kern nutzen.
 """
 
 import json
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from ....lib.config import SANDBOX_TIMEOUT_SECONDS, VENDOR_URL
+from ....lib.config import VENDOR_URL
 from ....lib.function_calling import Tool
 from ....lib.i18n import t
 from ....lib.logging_utils import log_message
@@ -23,6 +22,7 @@ from ....lib.sandbox import (
     SANDBOX_VISION_FOCUS_MARKER,
 )
 from ....lib.security import TIER_WRITE_DATA
+from .config import SANDBOX_TIMEOUT_SECONDS
 
 
 def _looks_like_html_document(text: str) -> bool:
@@ -48,7 +48,7 @@ _HTML_IN_STDOUT_HINT = (
 def _available_libraries() -> str:
     """The libraries a sandbox run can import, for the tool descriptions.
 
-    The sandbox runs AIfred's own venv (lib.sandbox), so what imports here
+    The sandbox runs AIfred's own venv (execution.py), so what imports here
     imports there. Candidates and their purpose live in
     prompts/tools/sandbox_libraries.json; only installed ones are named —
     the list says what the sandbox really has, not what it might have.
@@ -81,7 +81,7 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
     """
 
     async def _run(code: str, description: str, allow_write: bool) -> str:
-        from ....lib.sandbox import execute_sandboxed_code
+        from .execution import execute_sandboxed_code
 
         if not code or not code.strip():
             return json.dumps({"error": "No code provided"})
@@ -150,7 +150,7 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
         html_url: str, wait_ms: int = 0, actions: list | None = None,
         vision_focus: str = "",
     ) -> str:
-        from ....lib.browser_render import render_html_in_browser
+        from .browser_render import render_html_in_browser
 
         if not html_url or not html_url.strip():
             return json.dumps({"error": "No html_url provided"})

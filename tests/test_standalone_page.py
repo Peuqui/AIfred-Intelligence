@@ -68,7 +68,7 @@ def test_the_standalone_page_runs_in_the_sandbox_frame_without_a_server(tmp_path
     async def run() -> None:
         from playwright.async_api import async_playwright
 
-        from aifred.lib.config import BROWSER_RENDER_CHANNEL
+        from aifred.plugins.tools.sandbox.config import BROWSER_RENDER_CHANNEL
 
         async def only_local(route) -> None:
             if route.request.url.split(":", 1)[0] in ("file", "data", "blob", "about"):

@@ -1,4 +1,5 @@
-"""Tests for aifred.lib.browser_render (render_html tool backend)."""
+"""Tests for the sandbox plugin's browser_render (render_html tool backend) and the URL resolution of the core
+(lib/sandbox.resolve_sandbox_html_path)."""
 
 import asyncio
 import shutil
@@ -6,15 +7,15 @@ import uuid
 
 import pytest
 
-from aifred.lib.browser_render import (
+from aifred.lib.sandbox import resolve_sandbox_html_path
+from aifred.lib.vendor_files import vendor_file
+from aifred.plugins.tools.sandbox import _looks_like_html_document
+from aifred.plugins.tools.sandbox.browser_render import (
     RenderResult,
     _apply_action,
     console_message_ignored,
     render_html_in_browser,
-    resolve_sandbox_html_path,
 )
-from aifred.lib.vendor_files import vendor_file
-from aifred.plugins.tools.sandbox import _looks_like_html_document
 
 SESSION = uuid.uuid4().hex  # 32-hex like real session ids
 
