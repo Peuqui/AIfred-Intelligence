@@ -657,6 +657,28 @@ class TestPluginMeta:
         }
 
 
+class TestShutdown:
+    def test_every_watch_ends_then_the_cameras_log_out_even_when_the_watcher_fails(self, monkeypatch):
+        """The server's end (``on_shutdown``, until 5c-2a called by name from server_startup): the camera logout runs
+        even when ending the watches fails."""
+        from aifred.lib import vision_snap
+
+        calls: list[str] = []
+
+        class _Watcher:
+            async def shutdown(self) -> None:
+                calls.append("watches")
+                raise RuntimeError("a camera hangs")
+
+        async def close_clients() -> None:
+            calls.append("logout")
+
+        monkeypatch.setattr(vp, "get_default_watcher", lambda: _Watcher())
+        monkeypatch.setattr(vision_snap, "close_clients", close_clients)
+        run(vp.plugin.on_shutdown())
+        assert calls == ["watches", "logout"]
+
+
 class TestCaptureSources:
     """Who gets the camera tools: the user's own channels (the web page, the puck, Telegram and Discord with their
     sender allowlist), not e-mail (its allowlist knows "*" and domains, the sender is forgeable: a mail's text must not

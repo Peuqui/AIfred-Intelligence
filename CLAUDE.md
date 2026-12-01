@@ -44,7 +44,8 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Tests des Plugins fanden es nicht.
 - **Aus heißt aus** (Peuqui 14.11.2026): Ist ein Plugin abgeschaltet, ist alles aus, was nur ihm gehört,
   sofort beim Umschalten und ebenso beim Dienststart. Jedes Tool-Plugin nennt seine Hintergrundteile selbst
-  (`background_parts()` → `BackgroundPart`, optional `on_switched_off()` / `on_switched_on()`); EINE Stelle,
+  (`background_parts()` → `BackgroundPart`, optional `on_switched_off()` / `on_switched_on()`, beim Ende des Servers
+  `on_shutdown()`, an oder aus); EINE Stelle,
   `lib/plugin_background.sync_background_parts()`, gleicht sie an den Plugin-Zustand an (Start und nach jedem
   Umschalten in `plugin_admin`). Ein Kanal ist an, wenn sein Hauptschalter `monitor` in `channel_toggles` an ist
   (`plugin_registry.channel_is_on` / `on_channels` / `require_channel_on`): aus heißt kein Listener, keine

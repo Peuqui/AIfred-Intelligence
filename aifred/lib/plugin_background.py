@@ -17,7 +17,12 @@ import asyncio
 from .logging_utils import log_message
 from .message_hub import message_hub
 from .plugin_base import BackgroundPart
-from .plugin_registry import all_channels, channel_switch, discover_tools
+from .plugin_registry import (
+    all_channels,
+    channel_switch,
+    discover_tools,
+    tool_plugins_on_or_off,
+)
 
 _server_tasks: dict[str, asyncio.Task[None]] = {}
 
@@ -68,3 +73,19 @@ def stop_server_tasks() -> None:
     """The server shuts down: its loop's parts end with it (the hub stops its own workers)."""
     for name in list(_server_tasks):
         _server_tasks.pop(name).cancel()
+
+
+async def shut_down_plugins() -> None:
+    """The server shuts down: every tool plugin's ``on_shutdown``, awaited one after the other. On or off: what a plugin
+    opened while it was on (a login at a device) can outlive its switch. A hook that fails is logged and the next one
+    runs: one plugin must not keep another from closing what it holds."""
+    from .logging_utils import log_exception
+
+    for plugin in tool_plugins_on_or_off():
+        hook = getattr(plugin, "on_shutdown", None)
+        if hook is None:
+            continue
+        try:
+            await hook()
+        except Exception as exc:  # noqa: BLE001 — shutting down: the other plugins' hooks must still run, logged
+            log_exception(f"Shutdown: plugin '{plugin.name}'", exc)

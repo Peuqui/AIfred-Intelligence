@@ -151,3 +151,50 @@ def test_a_channel_with_the_listener_off_does_not_listen(world: dict[str, Any]) 
     _toggles(mail={"monitor": True, "listener": False})
     asyncio.run(plugin_background.sync_background_parts())
     assert "mail" not in world["hub"].workers
+
+
+class _ClosingPlugin:
+    """A tool plugin that holds something until the server ends (a login at a device)."""
+
+    def __init__(self, name: str, log: list[str], fails: bool = False) -> None:
+        self.name = name
+        self._log = log
+        self._fails = fails
+
+    async def on_shutdown(self) -> None:
+        self._log.append(self.name)
+        if self._fails:
+            raise RuntimeError("the device does not answer")
+
+
+def test_the_server_end_awaits_every_plugins_shutdown_after_the_hub(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Until 5c-2a the server's end called the camera watcher and the camera clients by name; now every tool plugin
+    closes what it holds through ``on_shutdown``, on or off, after the hub stopped, and a failing one does not keep the
+    others from closing theirs."""
+    from aifred.lib import config, message_hub, server_startup, vision_autostart
+
+    log: list[str] = []
+
+    class _StoppingHub:
+        async def stop_all(self) -> None:
+            log.append("hub")
+
+    async def nothing() -> int:
+        return 0
+
+    plugins = [_ClosingPlugin("alpha", log, fails=True), _Plugin("plain"), _ClosingPlugin("beta", log)]
+    monkeypatch.setattr(config, "MESSAGE_HUB_OWNER", "ki")
+    monkeypatch.setattr(message_hub, "message_hub", _StoppingHub())
+    monkeypatch.setattr(plugin_background, "sync_background_parts", nothing)
+    monkeypatch.setattr(vision_autostart, "start_all_background_watchers", nothing)
+    monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", lambda: plugins)
+    logged: list[str] = []
+    monkeypatch.setattr("aifred.lib.logging_utils.log_exception", lambda text, _exc: logged.append(text))
+
+    async def scenario() -> None:
+        async with server_startup.message_hub_lifespan():
+            assert log == []
+
+    asyncio.run(scenario())
+    assert log == ["hub", "alpha", "beta"]
+    assert logged == ["Shutdown: plugin 'alpha'"]

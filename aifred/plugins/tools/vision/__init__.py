@@ -190,6 +190,20 @@ class VisionPlugin:
 
         await set_armed(False)
 
+    async def on_shutdown(self) -> None:
+        """The server shuts down: every watch ends, then the shared snap and AI clients of the cameras log out
+        (a Reolink logout frees the session; without it every restart left one behind and filled the camera's
+        "max session" quota)."""
+        from ....lib.logging_utils import log_exception
+
+        try:
+            await get_default_watcher().shutdown()
+        except Exception as exc:  # noqa: BLE001 — shutting down: the camera logout below must still run
+            log_exception("Shutdown: vision watcher", exc)
+        from ....lib.vision_snap import close_clients
+
+        await close_clients()
+
     def get_prompt_instructions(
         self, lang: str, granted_tools: set[str]
     ) -> str:

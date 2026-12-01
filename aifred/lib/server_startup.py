@@ -1,7 +1,7 @@
 """What AIfred starts once per process, with or without a browser: the debug log and the platform line, the background
 tasks (cleanups of lookup caches, vision, the session trash, the audit log and the vLLM compile cache), the
 vision pre-warm in live mode, the GPU detection and an empty Ollama; and the lifespans of the server: the event loop's
-watchdog, the session events' loop, the check of agents.json, the Message Hub with the plugins' background parts and Vigilantia's background watchers, the service status, the local hold.
+watchdog, the session events' loop, the check of agents.json, the Message Hub with the plugins' background parts (and, at the end, their ``on_shutdown``) and Vigilantia's background watchers, the service status, the local hold.
 
 The server (aifred/server.py) runs them all from its lifespan (``SERVER_LIFESPANS``).
 """
@@ -128,7 +128,11 @@ async def message_hub_lifespan() -> AsyncIterator[None]:
     """
     from .config import MESSAGE_HUB_OWNER
     from .message_hub import message_hub
-    from .plugin_background import stop_server_tasks, sync_background_parts
+    from .plugin_background import (
+        shut_down_plugins,
+        stop_server_tasks,
+        sync_background_parts,
+    )
 
     if not MESSAGE_HUB_OWNER:
         raise RuntimeError(
@@ -152,22 +156,9 @@ async def message_hub_lifespan() -> AsyncIterator[None]:
     try:
         yield
     finally:
-        from .logging_utils import log_exception
         stop_server_tasks()
         await message_hub.stop_all()
-        try:
-            from .vision_watcher import get_default_watcher
-            await get_default_watcher().shutdown()
-        except Exception as exc:  # noqa: BLE001 — shutting down: the camera logout below must still run
-            log_exception("Shutdown: vision watcher", exc)
-        # Geteilte Kamera-Snap-/AI-Clients sauber abmelden (Reolink-Logout →
-        # gibt die Session frei). Gegen Token-Leaks bei Service-Neustarts,
-        # die sonst das „max session"-Kontingent der Kamera füllen.
-        try:
-            from .vision_snap import close_clients
-            await close_clients()
-        except Exception as exc:  # noqa: BLE001 — shutting down: logged, nothing else depends on it
-            log_exception("Shutdown: camera clients", exc)
+        await shut_down_plugins()
 
 
 @contextlib.asynccontextmanager
