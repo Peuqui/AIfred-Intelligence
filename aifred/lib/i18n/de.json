@@ -1046,7 +1046,7 @@
   "error_agent_id_taken": "„{agent}“ ist schon der Name eines Prompt-Ordners, der keinem Agenten gehört (prompts/…/{agent}); bitte eine andere Kennung wählen.",
   "error_base_agent_stays": "{agent} ist der Grundagent und wird nie gelöscht.",
   "error_system_agent_stays": "{agent} ist ein Systemagent und trägt einen internen Ablauf.",
-  "error_agent_role_unknown": "„{agent}“ hat die Rolle „{role}“, die es nicht mehr gibt (nur agent und system). Einmal scripts/migrate_agent_roles.py laufen lassen.",
+  "error_agent_role_unknown": "„{agent}“ hat die Rolle „{role}“, die es nicht mehr gibt (nur agent und system).",
   "error_agent_color_format": "„{agent}“ hat die Farbe „{color}“; erwartet wird #rrggbb.",
   "error_agent_tools_format": "„{agent}“ hat keine Werkzeugliste: „tools“ muss eine Liste von Werkzeugnamen sein, für keine Werkzeuge eine leere. Fehlt der Eintrag oder ist er null, heißt das nicht mehr „alle Werkzeuge“.",
   "error_no_chat_agent": "Einen Chat-Agenten „{agent}“ gibt es nicht.",

@@ -567,8 +567,7 @@ denn auch die Bildbeschreibung im Chat braucht es:
 
 Das Plugin meldet `needs_image_model` (solange es an ist): Ein Werkzeug kann mitten in einer Antwort eine Kamera
 ansehen, also hält der Kern den Platz des Bildmodells frei (`image_model.space_held`), unabhängig davon, ob das Auge
-scharf ist. Beim Umzug zieht `scripts/migrate_image_model_to_core.py` die alten Schlüssel `vision_mode` und `vlm`
-einmalig aus der `settings.json` des Plugins in den Kern.
+scharf ist.
 
 ## Konfiguration
 
@@ -611,41 +610,6 @@ Alles, was Vigilantia speichert, liegt unter `data/vigilantia/` (`config.VIGILAN
 
 Ausgeliefert werden nur die Bild- und Film-Ordner (`upload_folders` des Plugins); die Datenbank, `preview.json` und
 `models/` sind nie unter `/_upload/` erreichbar und nie Anhang eines Kanals.
-
-### Umzug vom alten Namen `vision` (Paket 5c-3, einmalig)
-
-Bis 01.12.2026 hieß das Plugin `vision`; seine Datenbank lag in `data/vision/vision.db`, die Gesichter in
-`data/vision/faces/`, die Einstellungen der Live-Ansicht in `data/vision_preview.json`, seine Einstellungen in
-`aifred/plugins/tools/vision/settings.json`. `scripts/migrate_vision_to_vigilantia.py` zieht alles einmalig um, auch
-die Regeln in `data/alert_rules.json` (Erzeuger `vigilantia`). Auf dem Mini, in dieser Reihenfolge:
-
-1. Dienst stoppen (`systemctl stop aifred-intelligence.service`), **vor** dem Aktualisieren des Codes: Die Unit hat
-   `Restart=always`, und der laufende Prozess lädt Module nach, die es dann nicht mehr gibt.
-2. Code aktualisieren (merge).
-3. `venv/bin/python scripts/migrate_vision_to_vigilantia.py --dry-run`: zeigt Pfade, Dateizahlen, Größen und was den
-   Lauf aufhalten würde.
-4. Ohne `--dry-run` laufen lassen.
-5. Dienst starten.
-
-Das Skript hält vor jedem Schreiben an, wenn der Dienst läuft oder ein Prozess die Datenbank offen hält (mit PID), wenn
-ein Ziel schon existiert oder `data/alert_rules.json` schon Regeln von `vigilantia` hat. Lief der neue Code schon einmal
-vor dem Skript, hat er am Start eine leere `vigilantia.db` bzw. einen leeren `faces/`-Ordner angelegt: Das Skript nennt
-diesen Fall und die Pfade, die nach Prüfung von Hand weg müssen; es löscht selbst nichts.
-
-Vor dem Verschieben legt es eine vollständige Kopie unter `data/vision.bak-<Datum>-<Zeit>/` an (`data/…` wie unter
-`data/`, `plugin/…` die Dateien des Plugin-Ordners), vergleicht sie (SHA-256 je Datei, Zeilen je Tabelle) und vergleicht
-nach dem Verschieben noch einmal. Ein zweiter Lauf nach einem, der mittendrin stehen blieb, vergleicht zuerst, was der
-erste schon verschoben hat, mit dessen Kopie.
-
-**Die Sicherung danach löschen:** Sie enthält die ganze Gesichtsdatenbank und entgeht der Aufbewahrungsfrist und dem
-Löschen von Personen. Sobald das Ergebnis geprüft ist (Personen, Ereignisse und Kameras auf der Seite Vigilantia),
-`data/vision.bak-*` löschen.
-
-**Wiederherstellen** (solange die Sicherung da ist): Dienst stoppen, die neuen Orte beiseitelegen
-(`data/vigilantia/vigilantia.db` samt `-wal`/`-shm`, `data/vigilantia/faces/`, `data/vigilantia/preview.json`,
-`settings.json` und `.disabled` in `aifred/plugins/tools/vigilantia/`), den Inhalt von `<Sicherung>/data/` nach `data/`
-kopieren (`cp -a <Sicherung>/data/. data/`, das bringt auch die alte `alert_rules.json` zurück) und
-`<Sicherung>/plugin/*` nach `aifred/plugins/tools/vision/`; dann das Skript wieder laufen lassen.
 
 ## Anwendungsbeispiele
 

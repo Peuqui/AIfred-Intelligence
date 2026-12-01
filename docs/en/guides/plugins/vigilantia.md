@@ -543,9 +543,7 @@ description needs it too:
 - **`host`**, **`keep_alive`**, **`num_ctx`** — the Ollama side channel (in the file only).
 
 The plugin reports `needs_image_model` (while it is on): a tool may look at a camera in the middle of an answer, so
-the core holds the image model's space (`image_model.space_held`), whether the eye is armed or not. At the move,
-`scripts/migrate_image_model_to_core.py` takes the old keys `vision_mode` and `vlm` once from the plugin's
-`settings.json` into the core.
+the core holds the image model's space (`image_model.space_held`), whether the eye is armed or not.
 
 ## Configuration
 
@@ -588,39 +586,6 @@ Everything Vigilantia stores lies under `data/vigilantia/` (`config.VIGILANTIA_D
 
 Only the picture and film folders are served (the plugin's `upload_folders`); the database, `preview.json` and
 `models/` are never reachable under `/_upload/` and never a channel's attachment.
-
-### Move from the old name `vision` (Paket 5c-3, once)
-
-Until 01.12.2026 the plugin was called `vision`; its database lay in `data/vision/vision.db`, the faces in
-`data/vision/faces/`, the live view's settings in `data/vision_preview.json`, its settings in
-`aifred/plugins/tools/vision/settings.json`. `scripts/migrate_vision_to_vigilantia.py` moves everything once, the rules
-in `data/alert_rules.json` too (producer `vigilantia`). On the Mini, in this order:
-
-1. Stop the service (`systemctl stop aifred-intelligence.service`) **before** updating the code: the unit has
-   `Restart=always`, and the running process loads modules that are gone then.
-2. Update the code (merge).
-3. `venv/bin/python scripts/migrate_vision_to_vigilantia.py --dry-run`: shows paths, numbers of files, sizes and what
-   would stop the run.
-4. Run it without `--dry-run`.
-5. Start the service.
-
-The script stops before writing anything when the service runs or a process holds the database open (with its PID),
-when a target exists already or `data/alert_rules.json` holds rules of `vigilantia` already. If the new code ran once
-before the script, it made an empty `vigilantia.db` or an empty `faces/` folder at its start: the script names this
-case and the paths to remove by hand after checking; it deletes nothing itself.
-
-Before moving it makes a full copy under `data/vision.bak-<date>-<time>/` (`data/…` as below `data/`, `plugin/…` the
-plugin folder's files), compares it (SHA-256 per file, rows per table) and compares again after the move. A second run
-after one that stopped halfway first compares what the first one moved with its copy.
-
-**Delete the backup afterwards:** it holds the whole face database and is beyond the retention and the deleting of
-persons. Once the result is checked (persons, events and cameras on the Vigilantia page), delete `data/vision.bak-*`.
-
-**Restoring** (while the backup is there): stop the service, set the new places aside
-(`data/vigilantia/vigilantia.db` with `-wal`/`-shm`, `data/vigilantia/faces/`, `data/vigilantia/preview.json`,
-`settings.json` and `.disabled` in `aifred/plugins/tools/vigilantia/`), copy the content of `<backup>/data/` to `data/`
-(`cp -a <backup>/data/. data/`, which brings back the old `alert_rules.json` too) and `<backup>/plugin/*` to
-`aifred/plugins/tools/vision/`; then run the script again.
 
 ## Usage examples
 

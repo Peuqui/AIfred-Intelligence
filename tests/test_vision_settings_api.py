@@ -192,7 +192,7 @@ def test_an_alert_rule_switches_a_channel_and_the_description_and_the_dispatcher
     client, _state, _file = world
     rules_file = tmp_path / "alert_rules.json"
     rules_file.write_text(json.dumps([{"rule_id": "other", "producer": "calendar", "sinks": ["email"]}]))
-    monkeypatch.setattr(alert_bus, "rules_path", lambda: rules_file)
+    monkeypatch.setattr(alert_bus, "_rules_path", lambda: rules_file)
     monkeypatch.setattr(plugin_registry, "all_channels", lambda: {"telegram": object(), "freeecho2": object()})
     monkeypatch.setattr(plugin_base, "plugin_display_name", lambda plugin, lang: "Kanal")
     reloads: list[int] = []

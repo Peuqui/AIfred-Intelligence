@@ -1,12 +1,8 @@
 """The line-up of every discussion mode (lib/mode_lineups.py): each mode remembers who sits where, the last choice
-wins (in the session and globally), a session entering a mode takes the global line-up, there are no defaults, and
-scripts/migrate_mode_lineups.py brings the old session files over."""
+wins (in the session and globally), a session entering a mode takes the global line-up, and there are no defaults."""
 
-import importlib.util
-import json
 from collections.abc import Iterator
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import pytest
@@ -116,71 +112,3 @@ def test_a_place_the_mode_does_not_have_is_refused_and_nothing_is_stored(session
     with pytest.raises(Invalid):
         apply_config_changes(FIRST, {"debate_seats": {"critic": "sokrates"}})
 
-
-# ── scripts/migrate_mode_lineups.py ──────────────────────────────────────
-
-
-def _script() -> ModuleType:
-    path = Path(__file__).resolve().parent.parent / "scripts" / "migrate_mode_lineups.py"
-    spec = importlib.util.spec_from_file_location("migrate_mode_lineups", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _old_session(directory: Path, name: str, **config: Any) -> Path:
-    path = directory / f"{name}.json"
-    path.write_text(json.dumps({"data": {"config": {"active_agent": "aifred", "multi_agent_mode": "standard", "incognito": False,
-                                                    "interjections": True, **config}}}), encoding="utf-8")
-    return path
-
-
-def _config(path: Path) -> dict[str, Any]:
-    config: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))["data"]["config"]
-    return config
-
-
-def test_the_migration_script_converts_old_sessions_after_a_backup(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    debate = _old_session(tmp_path, "debate", multi_agent_mode="recensio", active_agent="codine",
-                          debate_seats={"critic": "hal", "judge": "x"}, symposion_agents=["hal", "codine"])
-    standard = _old_session(tmp_path, "standard", debate_seats={"critic": "hal"}, symposion_agents=[])
-    empty = _old_session(tmp_path, "empty", debate_seats={}, symposion_agents=[])
-    current = _old_session(tmp_path, "current", lineups={"tribunal": {"main": "aifred"}})
-    originals = {path: path.read_text(encoding="utf-8") for path in (debate, standard, empty, current)}
-    script = _script()
-
-    assert script.migrate_directory(tmp_path, dry_run=True) == 3
-    assert {path: path.read_text(encoding="utf-8") for path in originals} == originals        # a dry run writes nothing
-    assert list(tmp_path.glob("*.bak-lineups")) == []
-
-    assert script.migrate_directory(tmp_path, dry_run=False) == 3
-    assert _config(debate) == {
-        "active_agent": "codine", "multi_agent_mode": "recensio", "incognito": False, "interjections": True,
-        "lineups": {"recensio": {"main": "codine", "critic": "hal"}, "symposion": {"agents": ["hal", "codine"]}},
-    }
-    assert _config(standard)["lineups"] == {} and "debate_seats" not in _config(standard)      # the seats belonged to no mode
-    assert _config(empty)["lineups"] == {} and "symposion_agents" not in _config(empty)
-    assert current.read_text(encoding="utf-8") == originals[current]                           # nothing to do
-    assert {path.name for path in tmp_path.glob("*.bak-lineups")} == {"debate.json.bak-lineups", "standard.json.bak-lineups", "empty.json.bak-lineups"}
-    assert (tmp_path / "debate.json.bak-lineups").read_text(encoding="utf-8") == originals[debate]
-    assert script.migrate_directory(tmp_path, dry_run=False) == 0                              # a second run finds nothing
-    assert "line-up of recensio" in capsys.readouterr().out
-
-
-def test_the_migration_keeps_the_last_choice_of_each_mode_for_new_sessions(tmp_path: Path) -> None:
-    import os
-
-    from aifred.lib.settings import persisted_settings
-
-    older = _old_session(tmp_path, "older", lineups={"recensio": {"main": "sokrates", "critic": "salomo"}})
-    newer = _old_session(tmp_path, "newer", lineups={"recensio": {"main": "codine", "critic": "hal"},
-                                                     "symposion": {"agents": ["hal", "codine"]}})
-    os.utime(older, (1_000_000, 1_000_000))
-    os.utime(newer, (2_000_000, 2_000_000))
-    script = _script()
-    expected = {"recensio": {"main": "codine", "critic": "hal"}, "symposion": {"agents": ["hal", "codine"]}}
-    assert script.seed_last_lineups(tmp_path, dry_run=True) == expected
-    assert persisted_settings()["last_lineups"] == {}                         # a dry run writes nothing
-    script.seed_last_lineups(tmp_path, dry_run=False)
-    assert persisted_settings()["last_lineups"] == expected                  # the session used last wins

@@ -56,7 +56,7 @@ FACE_DETECT_ROI_DEDUPE_IOU = 0.3
 # ============================================================
 # The name of the camera plugin (its folder under plugins/tools/): its switch, its settings, the producer of its
 # alerts and the channel of their sessions. Everything it stores lies under data/vigilantia/ (since Paket 5c-3,
-# 01.12.2026; scripts/migrate_vision_to_vigilantia.py moved it there from the places of the old name).
+# 01.12.2026).
 VIGILANTIA_PLUGIN = "vigilantia"
 VIGILANTIA_DIR = DATA_DIR / VIGILANTIA_PLUGIN
 VIGILANTIA_DB_PATH = VIGILANTIA_DIR / "vigilantia.db"           # cameras, events, persons and their face embeddings

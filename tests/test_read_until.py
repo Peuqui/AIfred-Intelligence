@@ -1,8 +1,6 @@
 """The read mark of a session (lib/session_storage.py ``mark_read_until``, POST /api/sessions/{id}/read)."""
 
 import asyncio
-import importlib.util
-import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -137,19 +135,3 @@ def test_a_tab_that_reconnects_gets_only_the_newest_mark(client: TestClient) -> 
     marks = [event.data for event in session_events._channel(MINE).replay if event.kind == "read_until"]
     assert marks == [{"timestamp": T4}]
 
-
-def test_migration_sets_missing_fields_and_leaves_present_ones(tmp_path: Path) -> None:
-    spec = importlib.util.spec_from_file_location("migrate_read_until", Path(__file__).parents[1] / "scripts" / "migrate_read_until.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
-    def write(name: str, session: dict[str, Any]) -> None:
-        (tmp_path / f"{name}.json").write_text(json.dumps(session), encoding="utf-8")
-
-    write("missing", {"data": {"chat_history": _history()}})
-    write("present", {"read_until": T1, "data": {"chat_history": _history()}})
-    write("empty", {"data": {}})
-    assert module.migrate_directory(tmp_path) == 2
-    read = {name: json.loads((tmp_path / f"{name}.json").read_text())["read_until"] for name in ("missing", "present", "empty")}
-    assert read == {"missing": T4, "present": T1, "empty": ""}

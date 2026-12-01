@@ -1,8 +1,7 @@
 """The camera plugin is ``vigilantia`` since Paket 5c-3 (01.12.2026), its data lie under ``data/vigilantia/``. "Vision"
 stays the word of the core for the image model (the Vision-LLM, the agent ``vision``, ``vision_routing`` …), so this
 check does not ban the word: it bans the old plugin's name where it meant the plugin (its folder and package, its
-switch, the producer of its alerts, its tools, its API and page paths) and its old data places. Only the one-time move
-(scripts/migrate_vision_to_vigilantia.py) and the documentation's sections on the move still know them; tests and the
+switch, the producer of its alerts, its tools, its API and page paths) and its old data places. Tests and the
 documentation that is history are not read."""
 
 from __future__ import annotations
@@ -11,7 +10,6 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MIGRATION = ROOT / "scripts" / "migrate_vision_to_vigilantia.py"
 GENERATED = ROOT / "frontend" / "src" / "api" / "schema.d.ts"
 
 # Each pattern with a line it caught before the rename (the check would be blind without them).
@@ -57,8 +55,6 @@ OLD_PLUGIN = {
 # What may stand in a line although a pattern would take it: the core's prompt folder of the image model
 # (prompts/<lang>/vision/…, loaded as "vision/<name>"). Only this span is taken out of the line, not the line.
 ALLOWED = re.compile(r"""["'`]vision/(default_question|task_|sandbox_screenshot|image_|alert_description)""")
-# A section of the documentation whose heading names the move (Paket 5c-3) tells where the data lay before it.
-MOVE_SECTION = "5c-3"
 # Documentation that is history, kept as it was written.
 HISTORY = ("docs/de/architecture/vue-migration/", "PLUGIN_REVIEW_", "INFRA_ENTSCHLACKUNG_", "TODO.md")
 
@@ -69,22 +65,8 @@ def _files() -> list[Path]:
     found = [path for folder, patterns in globs for pattern in patterns
              for path in ((ROOT / folder).rglob(pattern) if folder != "." else ROOT.glob(pattern))
              if path.is_file() and "node_modules" not in path.parts and "__pycache__" not in path.parts]
-    files = {*found, ROOT / "data" / "agents.json"} - {MIGRATION, GENERATED}
+    files = {*found, ROOT / "data" / "agents.json"} - {GENERATED}
     return sorted(path for path in files if not any(mark in path.relative_to(ROOT).as_posix() for mark in HISTORY))
-
-
-def _without_the_move_sections(text: str) -> str:
-    """A Markdown text without its sections whose heading names the move, up to the next heading of their level."""
-    kept, skipping = [], 0
-    for line in text.splitlines():
-        level = len(line) - len(line.lstrip("#")) if line.startswith("#") else 0
-        if skipping and level and level <= skipping:
-            skipping = 0
-        if level and MOVE_SECTION in line:
-            skipping = level
-        if not skipping:
-            kept.append(line)
-    return "\n".join(kept)
 
 
 def _hits(text: str) -> list[str]:
@@ -106,7 +88,7 @@ def test_the_core_s_image_model_words_are_no_hit() -> None:
 
 def test_nothing_names_the_old_plugin_or_its_data() -> None:
     naming = {path.relative_to(ROOT).as_posix(): hits for path in _files()
-              if (hits := _hits(_without_the_move_sections(path.read_text(encoding="utf-8", errors="replace"))))}
+              if (hits := _hits(path.read_text(encoding="utf-8", errors="replace")))}
     assert naming == {}
 
 

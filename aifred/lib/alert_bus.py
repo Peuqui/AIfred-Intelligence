@@ -19,7 +19,6 @@ import logging
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .atomic_write import write_text_atomic
@@ -27,6 +26,8 @@ from .envelope import Attachment
 from .user_error import Conflict
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from .envelope import ReplyPart
 
 logger = logging.getLogger(__name__)
@@ -386,8 +387,7 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
 
 # ── Runtime: central rule config + shared dispatcher ──────────────────────
 
-def rules_path() -> Path:
-    """The rule file (``data/alert_rules.json``); also the one place a migration script finds it."""
+def _rules_path() -> Path:
     from .config import DATA_DIR
     return DATA_DIR / "alert_rules.json"
 
@@ -398,7 +398,7 @@ def load_rules() -> list[AlertRule]:
     default. Unknown keys are ignored so the schema can grow."""
     import json
 
-    path = rules_path()
+    path = _rules_path()
     if not path.exists():
         return []
     try:
@@ -431,7 +431,7 @@ def rule_entries() -> list[Any]:
     shows and changes its own rules (``save_rule_entries``)."""
     import json
 
-    path = rules_path()
+    path = _rules_path()
     entries: list[Any] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
     return entries
 
@@ -440,7 +440,7 @@ def save_rule_entries(entries: list[Any]) -> None:
     """Write the rules back; the dispatcher reads them again at once."""
     import json
 
-    write_text_atomic(rules_path(), json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
+    write_text_atomic(_rules_path(), json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
     reload_rules()
 
 

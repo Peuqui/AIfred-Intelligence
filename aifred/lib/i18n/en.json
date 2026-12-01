@@ -1046,7 +1046,7 @@
   "error_agent_id_taken": "“{agent}” is already the name of a prompt folder that belongs to no agent (prompts/…/{agent}); please choose another id.",
   "error_base_agent_stays": "{agent} is the base agent: it is never deleted.",
   "error_system_agent_stays": "{agent} is a system agent: it backs an internal workflow.",
-  "error_agent_role_unknown": "“{agent}” has the role “{role}”, which no longer exists (only agent and system). Run scripts/migrate_agent_roles.py once.",
+  "error_agent_role_unknown": "“{agent}” has the role “{role}”, which no longer exists (only agent and system).",
   "error_agent_color_format": "“{agent}” has the colour “{color}”; #rrggbb is expected.",
   "error_agent_tools_format": "“{agent}” has no tool list: “tools” must be a list of tool names, an empty one for no tools. A missing entry or null no longer means “every tool”.",
   "error_no_chat_agent": "There is no chat agent “{agent}”.",

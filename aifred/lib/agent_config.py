@@ -104,7 +104,8 @@ def config_from_raw(data: dict) -> AgentConfig:
     raw_aliases = data.get("aliases") or []
     aliases = [str(a).strip().lower() for a in raw_aliases if isinstance(a, str) and a.strip()]
     if data["role"] not in VALID_ROLES:
-        # The roles of the Reflex time (main, critic, judge, custom): scripts/migrate_agent_roles.py turns them into "agent".
+        # The roles of the Reflex time (main, critic, judge, custom) are gone: who critiques and judges is a seat of
+        # the session, not a property of the agent.
         raise Invalid("agent_role_unknown", agent=data["display_name"], role=data["role"])
     if not re.fullmatch(AGENT_COLOR_PATTERN, data["color"]):
         raise Invalid("agent_color_format", agent=data["display_name"], color=data["color"])
