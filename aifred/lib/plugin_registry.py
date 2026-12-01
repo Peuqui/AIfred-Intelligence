@@ -367,7 +367,7 @@ def _forget_tool_lists() -> None:
 def list_all_plugins() -> list[dict[str, str]]:
     """List all tool plugins, switched on or off, with status (a channel is switched by its settings, not listed here).
 
-    Returns: [{"name": "epim", "file": "epim", "type": "tool", "enabled": "1"}, ...]
+    Returns: [{"name": "<folder>", "file": "<folder>", "type": "tool", "enabled": "1"}, ...]
     """
     result: list[dict[str, str]] = []
 

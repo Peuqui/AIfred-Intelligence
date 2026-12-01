@@ -272,7 +272,7 @@ def _is_vision_model_by_name(model_name: str) -> bool:
         True if name matches known vision model patterns
 
     Note:
-        Pattern list based on 2024/2025 VLM landscape research.
+        Pattern list based on a 2024/2025 survey of VLM architectures.
         See: https://github.com/gokayfem/awesome-vlm-architectures
     """
     # Comprehensive list of Vision-Language Model name patterns (2024/2025)

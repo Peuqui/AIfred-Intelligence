@@ -1,6 +1,6 @@
 """Vision-Routing — WER ein Bild beschreibt (SSOT für alle Bildpfade).
 
-* :func:`image_describer` — Regel A (Bild als Text: blindes Hauptmodell, Debatte, Symposion, Sandbox-Screenshots,
+* :func:`image_describer` — Regel A (Bild als Text: blindes Hauptmodell, Debatte, Symposion, Bildschirmfotos gerenderter Seiten,
   die Bilder einer Unterhaltung in ``describe_image``): die Liste vor dem sehenden Hauptmodell. Direkt zum Modell geht ein
   Bild nur im Zug eines einzelnen sehenden Agenten (:func:`sees_images_itself`).
 * :func:`camera_describer` — Regel B (Kamerabilder eines Plugins: Watcher,
@@ -222,7 +222,7 @@ def settings_model(role: str) -> str:
 def loaded_seeing_profile() -> str | None:
     """AIfreds eingestelltes Modell (in jeder Variante), wenn es geladen ist und selbst sieht — nie das
     Profil einer anderen Sitzung (14.11.2026: nachts wurden Kamerabilder mit dem
-    GLM-Testmodell von vllm-research, rund 30 Anfragen in deren Messung). ``None`` sonst."""
+    GLM-Testmodell der Messreihe eines Nachbarprojekts beschrieben, rund 30 Anfragen). ``None`` sonst."""
     from .config import get_effective_model_from_settings
     from .vision_utils import has_native_vision
     from .vlm_naming import is_visiond_profile
@@ -318,7 +318,7 @@ def sees_images_itself(main_model: str) -> bool:
 
 def image_describer(main_model: str) -> Describer:
     """Regel A: wer ein Bild als Text beschreibt, wenn es nicht direkt zum Modell geht (blindes Hauptmodell, eine
-    Debatte oder das Symposion, jedes Werkzeugbild wie Sandbox-Screenshots und ``describe_image``).
+    Debatte oder das Symposion, jedes Werkzeugbild wie Bildschirmfotos gerenderter Seiten und ``describe_image``).
 
     Der erste eingeschaltete Describer der Beschreiber-Liste, der jetzt kann (der Eintrag „Hauptmodell“ zählt hier
     nicht, das Hauptmodell hat seine eigene Stufe): ein Modell eines anderen Rechners, wenn es antwortet. Sonst

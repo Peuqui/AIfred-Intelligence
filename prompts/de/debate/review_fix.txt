@@ -2,7 +2,7 @@ KORREKTUR {round_num}
 
 {critic_agent} hat deine Arbeit geprüft; die Prüfung ist der letzte Beitrag in der History.
 
-Deine Aufgabe: Behebe die Befunde, in den Dateien selbst (patch_file, write_file oder in der Sandbox), nicht nur in der Antwort.
+Deine Aufgabe: Behebe die Befunde, in den Dateien selbst (mit deinen Werkzeugen zum Schreiben von Dateien oder Ausführen von Code), nicht nur in der Antwort.
 Deine bisher angelegten oder geänderten Dateien: Neu: {new_files}; Geändert: {changed_files}; Gelöscht: {deleted_files}
 
 - Behebe jeden Befund, den du nachvollziehen kannst, und prüfe danach selbst, ob es läuft.

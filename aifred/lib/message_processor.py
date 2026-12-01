@@ -218,7 +218,7 @@ async def process_inbound(message: InboundMessage) -> OutboundMessage | None:
     the channel when it answers automatically. None when no agent answered.
 
     Uses the Debug Bus (session_scope) so all debug() calls from any
-    depth (tools, research, plugins) automatically go to the session.
+    depth (tools, plugins) automatically go to the session.
     """
     # Kalibrier-Gate: Während einer GPU-Kalibrierung gehört das VRAM
     # exklusiv der Messung — eine Inferenz würde llama-swap neu starten

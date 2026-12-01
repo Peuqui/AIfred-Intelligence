@@ -167,7 +167,7 @@ class ToolKit:
     @property
     def session_id(self) -> str:
         """Session context — lets the tool loop resolve session-scoped
-        artifact paths (sandbox screenshots) without reaching into the
+        artifact paths (screenshots of rendered pages) without reaching into the
         private audit field."""
         return self._session_id
 

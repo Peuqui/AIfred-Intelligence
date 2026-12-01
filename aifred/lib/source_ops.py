@@ -1,6 +1,6 @@
 """What the file requester's actions do in an area that is a document source (lib/file_areas.py ``source-<key>``,
-Nextcloud, Google Drive …): AreaOps over lib/document_sources.py. The id of a source's item is its path in the area
-(Nextcloud's id is the path; Drive's is an opaque id, which works the same). Reading, searching and uploading are
+a plugin's cloud storage …): AreaOps over lib/document_sources.py. The id of a source's item is its path in the area
+(one source's id is the path, another's an opaque id, which works the same). Reading, searching and uploading are
 the base protocol; changing (folder, rename, move, copy, delete) only a source that is an ``EditableDocumentSource``.
 Every change follows the search index: rename and move carry the indexed sections along, delete takes them away, copy
 leaves them (the copy is a new file, indexed when the user asks).

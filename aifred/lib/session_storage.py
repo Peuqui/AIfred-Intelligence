@@ -46,7 +46,7 @@ SESSION_ID_RE = re.compile(r"^[a-f0-9]{32}$")
 # the later writer silently overwrites the earlier one (lost update).
 # One global RLock, deliberately not per-session: session ops are
 # ms-scale file I/O, strictly serial is the simplest correct model
-# (same decision as the EPIM DB serialization, EP6). RLock because the
+# (same decision as a plugin's serialized database access). RLock because the
 # multi-step writers (turn_service._append etc.) nest into the locked
 # helpers here. New RMW functions MUST take this lock.
 session_rmw_lock = threading.RLock()

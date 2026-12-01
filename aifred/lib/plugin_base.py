@@ -1,7 +1,7 @@
 """Base classes for the AIfred plugin system.
 
 Two plugin types:
-- ToolPlugin: Provides tools the LLM can call (search, EPIM, sandbox, ...)
+- ToolPlugin: Provides tools the LLM can call (search, a calendar, running code, ...)
 - BaseChannel: Receives/sends messages via external services (mail, chat services, ...)
 
 Both are discovered automatically from aifred/plugins/tools/ and
@@ -192,7 +192,7 @@ def load_tool_parameters(
 def load_plugin_settings(plugin_file: str | Path) -> dict[str, str]:
     """``settings.json`` neben dem Plugin lesen — das Tool-Plugin-Pendant
     zu :meth:`BaseChannel.load_settings` (SSOT statt Boilerplate pro
-    Plugin; vorher hielten bible und google_suite je eine eigene Kopie).
+    Plugin; vorher hielten zwei Plugins je eine eigene Kopie).
 
     Args:
         plugin_file: ``__file__`` des Plugin-Moduls.
@@ -212,7 +212,7 @@ def save_plugin_settings(plugin_file: str | Path, settings: dict[str, str]) -> N
     :func:`load_plugin_settings`). Der Save-Pfad der Plugin-Verwaltung ruft die
     ``_save_settings``-Methode des Plugins (Duck-Typing-Konvention,
     ``plugin_admin``), die hierher delegiert — plugin-eigene
-    Nacharbeit (z.B. Cache-Reload bei bible) bleibt dort."""
+    Nacharbeit (z.B. ein Cache-Reload) bleibt dort."""
     import json
     from pathlib import Path
     path = Path(plugin_file).parent / "settings.json"

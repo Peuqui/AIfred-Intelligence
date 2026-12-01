@@ -35,7 +35,7 @@ class FileArea:
 
 @dataclass(frozen=True)
 class SourceArea(FileArea):
-    """A document source (Nextcloud, Google Drive …) as an area: ``source-<key>``. Its place is the source's name, its
+    """A document source (a plugin's cloud storage …) as an area: ``source-<key>``. Its place is the source's name, its
     actions what the source says it can (lib/source_ops.py), the work is the source's."""
 
     source: DocumentSource = field(kw_only=True)

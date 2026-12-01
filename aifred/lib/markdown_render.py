@@ -1,13 +1,13 @@
 """Markdown rendering helpers for outbound channel messages.
 
 LLM agents produce Markdown — the browser UI renders it natively, but
-external channels (Email, Telegram, EPIM, …) cannot. Each channel plugin
+external channels (Email, Telegram, …) cannot. Each channel plugin
 calls one of the helpers below to convert the agent output into a format
 its destination understands:
 
 * :func:`md_to_html` — full HTML (for email's ``text/html`` part).
 * :func:`md_to_plain` — Markdown markers stripped, structure preserved
-  (for email's ``text/plain`` fallback, Telegram, EPIM, …).
+  (for email's ``text/plain`` fallback, Telegram, …).
 
 Pure functions: input string → output string. No state, no I/O.
 """
@@ -98,7 +98,7 @@ def md_to_plain(md: str) -> str:
 
     Used by:
     * email channel as ``text/plain`` fallback alongside HTML;
-    * telegram, EPIM, and any other channel that expects raw text.
+    * telegram and any other channel that expects raw text.
     """
     if not md:
         return ""

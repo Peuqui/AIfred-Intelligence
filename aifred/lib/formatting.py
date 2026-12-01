@@ -276,7 +276,7 @@ def format_metadata(metadata_text: str) -> str:
     Format metadata (inference times, sources, etc.) as italic text in parentheses.
 
     Args:
-        metadata_text: Metadata text, e.g., "Inference: 1.3s    Source: Web Research"
+        metadata_text: Metadata text, e.g., "Inference: 1.3s    Source: Documents"
                        (4 spaces as separator between values)
 
     Returns:

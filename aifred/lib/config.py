@@ -44,7 +44,7 @@ REPO_URL = "https://github.com/Peuqui/AIfred-Intelligence"
 # AIFRED_DATA_DIR relocates it; the test suite sets it so a test run never touches the checkout's data/.
 DATA_DIR = Path(os.environ.get("AIFRED_DATA_DIR", str(PROJECT_ROOT / "data")))
 
-# The JS libraries mirrored for sandbox artifacts (three.js, d3, plotly, chart.js): the server serves them under
+# The JS libraries mirrored for the pages the agents generate (three.js, d3, plotly, chart.js): the server serves them under
 # VENDOR_URL, the render browser fulfils the same URLs from the folder. Generated HTML names them root-relative,
 # so one artifact works in the user's browser on any host and in the render browser.
 # three.min.js is three.js r160 (the last release with a classic script) without the line at its start that warned of
@@ -551,7 +551,7 @@ MAX_SWAP_INCREASE_MB = 512  # Max swap increase per test iteration
 # context_manager.compress_tool_loop).
 # Trigger: At what share of the context window compression occurs. 0.85 keeps
 # ~15% of the window for thinking and answer (~34K tok at 225K ctx): the tool
-# loop's old stop at 0.85 was set from a 1h research loop that died at 92%
+# loop's old stop at 0.85 was set from a 1h tool loop that died at 92%
 # mid-answer (2026-08-15).
 HISTORY_COMPRESSION_TRIGGER = 0.85  # 85% - when to compress
 
@@ -727,7 +727,7 @@ VISION_DESCRIBE_MAX_FRAMES = 10
 
 # Eine Bildbeschreibung hat keine Längengrenze: Ihre Grenze ist der Kontext des
 # Modells (Peuqui 13.11.2026; der frühere Deckel von 768 Token schnitt echte
-# Beschreibungen von Sandbox-Screenshots mitten im Satz ab und hätte einen
+# Beschreibungen von Bildschirmfotos gerenderter Seiten mitten im Satz ab und hätte einen
 # denkenden Beschreiber vor der Antwort aufgebraucht). Gegen die Satzschleife
 # eines kleinen VLM (24.08.2026: ~10.000 Zeichen aus 10 fast gleichen Frames)
 # liest der Aufruf die Antwort als Strom und bricht ab, sobald ein Satz
@@ -1109,8 +1109,8 @@ TRANSCRIPT_TO_DOCUMENTS_THRESHOLD_CHARS = 4000
 LLAMACPP_DRAFT_SIDECAR_BUDGET_MIB = 2048
 
 # Empirical ratio: MB of VRAM per context token
-# Based on KV cache measurements and research:
-# - LLaMA-2 7B: ~0.5 MB/token (research baseline)
+# Based on KV cache measurements and published figures:
+# - LLaMA-2 7B: ~0.5 MB/token (published baseline)
 # - Qwen3-4B Q4_K_M: ~0.15 MB/token (empirically tested, 120k tokens @ 21GB VRAM)
 # - Qwen3-30B-A3B MoE Q4_K_M: ~0.10 MB/token (empirically tested, 26.2k tokens @ 22GB VRAM)
 # Different ratios for Dense vs MoE models:
@@ -1313,8 +1313,8 @@ DOCUMENT_SEARCH_NEIGHBOR_WINDOW = 1 # ±N neighbor chunks returned per hit. Comp
                                      # K-1 and K+1 so the model sees the full sentence/paragraph
                                      # context, not just a fragment. 0 = off, 1 = standard, 2 = wide.
 # Relevance gating for the search_documents tool. The aifred_documents
-# collection uses ChromaDB's default L2 distance. Measured on the indexed
-# Bible corpus (bge-m3 embeddings): a verbatim-quote query bottoms out at
+# collection uses ChromaDB's default L2 distance. Measured on an indexed
+# corpus of verses (bge-m3 embeddings): a verbatim-quote query bottoms out at
 # ~0.67, a topical query sits at ~0.77-1.07, clearly off-topic text lands
 # at ~1.34+. There is no sharp relevance cliff — these thresholds only
 # separate on-topic from off-topic and gate the pagination hint; they do
@@ -1433,7 +1433,7 @@ UI_FONT_SIZE = "15px"
 UI_FONT_SIZE_SMALL = "0.85rem"
 SANDBOX_OUTPUT_DIR = DATA_DIR / "sandbox_output"
 # Max size of a file a channel *_send tool may attach. Guards against a
-# huge sandbox/upload file stalling the send or hitting provider limits
+# huge generated or uploaded file stalling the send or hitting provider limits
 # (bot APIs: 50 MB, most SMTP: ~25 MB). env-overridable.
 OUTBOUND_ATTACHMENT_MAX_BYTES = int(os.environ.get("OUTBOUND_ATTACHMENT_MAX_BYTES", str(20 * 1024 * 1024)))
 

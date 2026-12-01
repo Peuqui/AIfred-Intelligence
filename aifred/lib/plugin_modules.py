@@ -1,6 +1,6 @@
-"""Per-module access levels for plugins whose data falls into modules — EPIM
-(calendar, contacts, notes, …), Nextcloud (calendars, contacts, tasks) and
-the Google Suite (its services).
+"""Per-module access levels for plugins whose data falls into modules — a
+personal information manager (calendar, contacts, notes, …), a cloud
+(calendars, contacts, tasks), a suite of services (one module per service).
 
 Each module is ``off``, ``read`` or ``write`` in the plugin's own settings.
 The labels of the three levels live in every plugin's ``i18n.json`` under
@@ -20,7 +20,7 @@ LEVEL_LABEL_KEYS = {level: f"module_access_{level}" for level in ACCESS_LEVELS}
 
 
 def module_setting_key(prefix: str, module: str) -> str:
-    """``("EPIM", "contacts")`` → ``EPIM_MODULE_CONTACTS``."""
+    """``("PIM", "contacts")`` → ``PIM_MODULE_CONTACTS``."""
     return f"{prefix}_MODULE_{module.upper()}"
 
 

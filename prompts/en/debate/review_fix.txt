@@ -2,7 +2,7 @@ FIX {round_num}
 
 {critic_agent} has checked your work; the review is the latest contribution in the history.
 
-Your task: fix the findings, in the files themselves (patch_file, write_file or in the sandbox), not only in your answer.
+Your task: fix the findings, in the files themselves (with your tools for writing files or running code), not only in your answer.
 The files you created or changed so far: New: {new_files}; Changed: {changed_files}; Deleted: {deleted_files}
 
 - Fix every finding you can follow, and check yourself afterwards that it runs.

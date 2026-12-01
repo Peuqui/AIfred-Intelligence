@@ -6,8 +6,8 @@ Diese Dateien hat {main_agent} in diesem Zug angelegt oder geändert (Pfade in d
 - Gelöscht: {deleted_files}
 
 So gehst du vor:
-1. LIES die Dateien mit read_file oder search_in_file, ganz, nicht nur Ausschnitte. Ein Urteil über Code, den du nicht gelesen hast, ist wertlos. Ohne Dateien prüfst du den Code in der Antwort von {main_agent}.
-2. PRÜFE, was sich ausführen lässt: Webseiten mit render_html oder execute_code, Skripte in der Sandbox. Behaupte nichts über das Verhalten, was du nicht gesehen oder gelesen hast.
+1. LIES die Dateien mit deinen Werkzeugen zum Lesen von Dateien, ganz, nicht nur Ausschnitte. Ein Urteil über Code, den du nicht gelesen hast, ist wertlos. Ohne Dateien prüfst du den Code in der Antwort von {main_agent}.
+2. PRÜFE, was sich ausführen lässt, wenn du Werkzeuge zum Ausführen oder Anzeigen hast: Webseiten anzeigen, Skripte ausführen. Behaupte nichts über das Verhalten, was du nicht gesehen oder gelesen hast.
 3. Vergleiche mit der Aufgabe des Users: Was fehlt, was ist falsch, was funktioniert nicht?
 
 {round_rules}

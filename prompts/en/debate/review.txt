@@ -6,8 +6,8 @@ These files {main_agent} created or changed in this turn (paths in the documents
 - Deleted: {deleted_files}
 
 How you proceed:
-1. READ the files with read_file or search_in_file, completely, not just excerpts. A verdict on code you have not read is worthless. Without files you check the code in {main_agent}'s answer.
-2. TEST what can be run: web pages with render_html or execute_code, scripts in the sandbox. Claim nothing about behaviour you have not seen or read.
+1. READ the files with your tools for reading files, completely, not just excerpts. A verdict on code you have not read is worthless. Without files you check the code in {main_agent}'s answer.
+2. TEST what can be run when you have tools to run or display it: show web pages, run scripts. Claim nothing about behaviour you have not seen or read.
 3. Compare with the user's task: what is missing, what is wrong, what does not work?
 
 {round_rules}

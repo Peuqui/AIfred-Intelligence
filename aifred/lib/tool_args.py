@@ -1,4 +1,4 @@
-"""Strict parsing of tool arguments (shared by the EPIM and Nextcloud plugins).
+"""Strict parsing of tool arguments (shared by the plugins whose tools take dates, times and lists).
 
 The model sends JSON; nothing in this module guesses. A value that is not in
 the documented form raises :class:`InvalidValue` with a message the model can

@@ -31,10 +31,10 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # TIER CONSTANTS
 # ============================================================
-TIER_READONLY = 0       # calculator, web_search, epim_search, list/search_documents
+TIER_READONLY = 0       # reading: arithmetic, a web search, reading a calendar, list/search_documents
 TIER_COMMUNICATE = 1    # sending a message on a channel
-TIER_WRITE_DATA = 2     # epim_create, epim_update, store_memory, execute_code(_write), write/delete_file
-TIER_WRITE_SYSTEM = 3   # epim_delete, managing a mailbox, chromadb_clear, Drive/Tasks deletes
+TIER_WRITE_DATA = 2     # writing data: an appointment, store_memory, running code, write/delete_file
+TIER_WRITE_SYSTEM = 3   # deleting a calendar's entries, managing a mailbox, chromadb_clear, deletes in a cloud
 TIER_ADMIN = 4          # Shell, unrestricted code execution (future)
 
 # Default max tier of the core's own sources. A channel reports its own (BaseChannel.default_tier).

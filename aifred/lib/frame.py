@@ -1,7 +1,7 @@
 """The frame: one encoded image with its source, time and metadata.
 
 A neutral data class of the core, imported by everything that hands images on (the image describer of the chat, the
-sandbox screenshots, the camera pipeline). Importing it does nothing else: no source is scanned or registered (the
+screenshots of rendered pages, the camera pipeline). Importing it does nothing else: no source is scanned or registered (the
 cameras' registry lives in ``frame_sources``).
 
 The data model is deliberately a frame, not a camera: a video is a sequence of frames with the same

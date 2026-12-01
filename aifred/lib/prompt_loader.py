@@ -228,7 +228,7 @@ def _build_standard_placeholders(lang: str) -> dict:
 
     Single source of truth for both :func:`load_prompt` (prompt-tree files) and
     :func:`render_standard_placeholders` (plugin instruction fragments), so a
-    plugin prompt like the EPIM intro can carry ``{upcoming_week}`` instead
+    plugin prompt like the intro of a calendar plugin can carry ``{upcoming_week}`` instead
     of a hardcoded, quickly-stale snapshot.
     """
     from datetime import datetime, timedelta

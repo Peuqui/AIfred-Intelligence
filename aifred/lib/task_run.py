@@ -2,7 +2,7 @@
 its caller.
 
 The core of every delegation: a plugin's tool that hands a task to an agent and the plan engine (``plan_engine``, the
-parts of a task plan, also of Horarium's jobs) both start a ``TaskSession``. The caller's rules (allowed tiers, depth)
+parts of a task plan, also of a scheduled job's) both start a ``TaskSession``. The caller's rules (allowed tiers, depth)
 come in as parameters; the transcript labels live in ``lib/i18n``, one text for every caller.
 
 ``run`` yields ``progress``, ``work``, ``artifacts`` and ``result`` events like a tool executor. ``follow_up`` sends one
@@ -352,7 +352,7 @@ class TaskSession:
         footer = performance_footer_text(pipeline_result.metadata_dict) if pipeline_result is not None else ""
 
         # The transcript, then everything the sub-agent's own tools produced for
-        # the bubble (nested transcripts, sources, sandbox pages, camera images,
+        # the bubble (nested transcripts, sources, generated pages, camera images,
         # VLM descriptions): one artifact list for the caller's turn, shown where
         # the caller delegated, exactly as if the caller's tools had produced it.
         transcript_artifact = BubbleArtifact(KIND_COLLAPSIBLE, {
@@ -369,7 +369,7 @@ class TaskSession:
         if not report:
             yield {"result": json.dumps({"error": labels["no_report"]})}
             return
-        # The caller's model needs the sandbox URLs too (render_html takes them):
+        # The caller's model needs the URLs of the generated files too (a tool may take them):
         # marker lines lead the report so a capped result cannot cut them off. The
         # caller's pipeline already has these pages as artifacts and does not show
         # them twice.

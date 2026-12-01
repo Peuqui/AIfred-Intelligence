@@ -29,7 +29,7 @@ class ChatInjectResponse(BaseModel):
 async def inject_message(request: ChatInjectRequest):
     """
     A message into a session as the user's own input (Agent-Orc and other tools): the server runs the turn as if it
-    had been written in the chat — intent, research, the discussion modes, compression — and every open tab of the
+    had been written in the chat — intent, tool calls, the discussion modes, compression — and every open tab of the
     session sees it live. With a turn running in the session the message waits behind it (the session's queue).
 
     Requires session_id to identify the target session (GET /api/sessions lists them).

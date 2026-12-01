@@ -11,7 +11,7 @@ Design notes
   request takes priority).
 * The registry only stores ``asyncio.Task`` references — cancellation
   propagates naturally through ``await`` points to LLM streaming, tool calls,
-  TTS generation, web-research, etc.
+  TTS generation, a plugin's tool, etc.
 
 Limitations
 -----------

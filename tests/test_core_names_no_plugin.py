@@ -157,17 +157,9 @@ STILL_NAMED_IN_CODE = {
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, 8 files",
     # Found when the check was built (5a), not yet judged. An ordinary word or a core package of the same name:
-    "research": "open: the core's research package (lib/research) and the word, 17 files",
     "sandbox": "open: the core's sandbox (lib/sandbox.py, its output folder) and the word, 27 files",
     "workspace": "open: the word for the documents folder, 12 files",
     "subagent": "open: lib/subagent_run.py (core of delegate_task and task plans) names the plugin, 4 files",
-    # Comments and docstrings that name the plugin whose helper a core module is, or give it as an example:
-    "bible": "open: config.py (separate corpora), reference_lookup.py, plugin_base.py, 3 files",
-    "judaica": "open: config.py (DOCUMENT_SEARCH_SEPARATE_CORPORA), reference_lookup.py, document_store.py, 3 files",
-    "epim": "open: security.py (tier examples), tool_args.py, markdown_render.py, firebird_embedded.py, …, 9 files",
-    "nextcloud": "open: document sources (file_areas.py, source_ops.py, api/documents.py), tool_args.py, …, 5 files",
-    "google_suite": "open: plugin_base.py, plugin_modules.py, 2 files",
-    "calculator": "open: security.py (tier examples), 1 file",
 }
 
 

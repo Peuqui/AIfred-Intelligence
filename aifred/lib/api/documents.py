@@ -1,6 +1,6 @@
 """Documents for the Vue app's documents page: what the search index does with the files the file browser shows
 (the local documents folder, data/documents/, and the further sources the enabled plugins offer, lib.document_sources,
-e.g. Nextcloud). Browsing, uploading, previewing and downloading are the file API's (``/files/{area}``, api/files.py):
+e.g. a cloud storage). Browsing, uploading, previewing and downloading are the file API's (``/files/{area}``, api/files.py):
 this module has the list of the sources, indexing (lib.document_indexing, a server job the page asks about),
 taking files out of the index, and the care of the index.
 

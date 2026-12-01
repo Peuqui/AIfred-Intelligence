@@ -1,4 +1,4 @@
-"""Gemeinsame Parser-Primitiva für Schrift-Referenz-Plugins (bible, judaica).
+"""Gemeinsame Parser-Primitiva für Schrift-Referenz-Plugins (Bibelstellen, jüdische Quellen).
 
 Minimal-Kern (Entscheidung Peuqui 2026-08-12, „Option 2"): NUR die
 wirklich identischen, fehleranfälligen Bausteine — Namens-Normalisierung
@@ -18,7 +18,7 @@ def normalize_name(name: str) -> str:
     ohne Punkte/Whitespace/Kommas.
 
     Superset der beiden früheren Plugin-Kopien — die drifteten bereits
-    beim Komma-Handling auseinander (judaica strippte Kommas, bible nicht).
+    beim Komma-Handling auseinander (die eine strippte Kommas, die andere nicht).
     """
     return re.sub(r"[.\s,]", "", name).lower()
 
