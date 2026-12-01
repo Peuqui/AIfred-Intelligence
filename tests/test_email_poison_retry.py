@@ -104,3 +104,30 @@ class TestBoundedRetry:
         imap.uid.side_effect = OSError("STORE failed")
         ch._quarantine_uid(imap, b"42")  # darf NICHT werfen
         channel_log.assert_called()
+
+
+class TestSystemFault:
+    def test_a_settings_file_that_cannot_be_read_counts_against_no_mail(self, monkeypatch, tmp_path):
+        from aifred.lib import settings
+
+        ch = _channel(monkeypatch)
+        monkeypatch.setattr(settings, "SETTINGS_FILE", tmp_path / "settings.json")
+        settings.SETTINGS_FILE.write_text("{ kaputt", encoding="utf-8")
+        imap = MagicMock()
+        processed: list[bytes] = []
+
+        async def once(self, imap, uid):
+            settings.load_settings()   # what security.resolve_tier_for_sender does for a mail
+            processed.append(uid)
+
+        with patch("aifred.plugins.channels.email_channel.config.EMAIL_MAX_PROCESS_ATTEMPTS", 2), \
+                patch.object(EmailChannel, "_process_uid_once", once):
+            for _ in range(5):   # more rounds than attempts a mail has
+                with pytest.raises(settings.SettingsFileError):
+                    run(ch._process_uid(imap, b"7"))
+            assert ec._uid_failures == {}
+            ch._quarantine_uid.assert_not_called()
+            ch._update_checkpoint.assert_not_called()
+            settings.SETTINGS_FILE.write_text("{}", encoding="utf-8")   # repaired
+            run(ch._process_uid(imap, b"7"))
+        assert processed == [b"7"]

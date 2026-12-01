@@ -27,6 +27,7 @@ from .config import (
 from ....lib.plugin_base import PORT_NUMBER, BaseChannel, CredentialField
 from ....lib.logging_utils import log_message
 from ....lib.security import TIER_COMMUNICATE
+from ....lib.user_error import SystemFault
 
 if TYPE_CHECKING:
     from ....lib.envelope import InboundMessage, OutboundMessage
@@ -456,6 +457,10 @@ class EmailChannel(BaseChannel):
             await self._process_uid_once(imap, uid)
             _uid_failures.pop(uid.decode(), None)  # success → clear counter
             return
+        except SystemFault as exc:
+            # Not the mail's fault: no attempt counts against it, it stays unprocessed and comes again after the repair.
+            self.channel_log(f"Email Plugin: UID {uid.decode()} not processed, the system cannot work: {exc}", "error")
+            raise
         except Exception as exc:
             key = uid.decode()
             attempts = _uid_failures.get(key, 0) + 1

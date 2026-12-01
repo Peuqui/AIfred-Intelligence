@@ -39,6 +39,14 @@ class UserError(Exception):
         return self.message("en")
 
 
+class SystemFault(UserError):
+    """A fault of the system, not of the message, request or job that met it (a settings file that cannot be read).
+    Retry, poison and failure-count logic (the e-mail listener, the hub's workers, Horarium) must not count it against
+    them: the work stays undone and comes again after the repair. It is logged loudly where it is met (500)."""
+
+    status = 500
+
+
 class Invalid(UserError, ValueError):
     """A value the rule does not take (422)."""
 

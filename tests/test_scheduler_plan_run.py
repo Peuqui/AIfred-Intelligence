@@ -598,3 +598,25 @@ def test_a_new_job_with_a_table_but_no_notes_yet_gets_both_texts(monkeypatch) ->
     assert not job_notes.has_notes(notes_file)
     text = sched._notes_text(job, "de")
     assert "gibt es noch nicht" in text and "Datentabellen dieses Jobs: `werte.tsv`." in text
+
+
+def test_a_job_the_system_could_not_run_is_not_marked_failed_and_comes_again(monkeypatch) -> None:
+    """A settings.json that cannot be read is the system's fault: a one-shot job stays enabled, nothing counts against it."""
+    from aifred.lib import settings
+
+    store = sched.get_job_store()
+    job = store.add("Einmal", "once", "2099-01-01T10:00:00", {**PAYLOAD}, max_tier=TIER_WRITE_DATA, keeps_notes=True)
+
+    async def broken(_job: sched.Job) -> None:
+        raise settings.SettingsFileError("settings_unreadable", path=settings.SETTINGS_FILE, reason="kaputt")
+
+    monkeypatch.setattr(sched, "_execute_job", broken)
+
+    async def scenario() -> None:
+        sched.claim_job(job.job_id)
+        await sched._run_due_job(store, job)
+
+    asyncio.run(scenario())
+    kept = store.get(job.job_id)
+    assert kept is not None and kept.enabled and kept.retry_count == 0
+    assert sched._running_job_ids == {}

@@ -37,7 +37,7 @@ from .logging_utils import log_exception, log_message
 from .security import JOB_DEFAULT_TIER
 from .task_plan import PLAN_KEYS, TaskPlan, plan_problem
 from .tts_voices import Sender
-from .user_error import Invalid
+from .user_error import Invalid, SystemFault
 
 if TYPE_CHECKING:
     from .plan_engine import PartDone
@@ -576,6 +576,9 @@ async def _run_due_job(store: JobStore, job: Job) -> None:
         await _execute_job(job)
         store.mark_executed(job.job_id)
         log_message(f"Horarium: job '{job.name}' completed")
+    except SystemFault as exc:
+        # Not the job's fault: it is not marked (a one-shot job stays enabled) and comes again after the repair.
+        log_exception(f"Horarium: job '{job.name}' not run, the system cannot work", exc)
     except Exception as exc:  # noqa: BLE001 — one failing job must not end the loop
         log_exception(f"Horarium: job '{job.name}' failed", exc)
         store.mark_failed(job.job_id)

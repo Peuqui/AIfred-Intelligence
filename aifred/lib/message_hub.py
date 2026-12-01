@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from .config import MESSAGE_HUB_THREAD_TIMEOUT_SEC
 from .logging_utils import LogCategory, log_exception, log_message
+from .user_error import SystemFault
 
 
 def _hub_log(msg: str, level: LogCategory = "info") -> None:
@@ -261,6 +262,10 @@ class MessageHub:
             except asyncio.CancelledError:
                 _hub_log(f"Message Hub: worker '{worker.name}' stopped")
                 return
+            except SystemFault as exc:
+                # Not the worker's fault: it does not count toward the permanent-dead cap and tries again after the repair.
+                log_exception(f"Message Hub: worker '{worker.name}' stopped by a fault of the system", exc)
+                await asyncio.sleep(_MAX_BACKOFF_SECONDS)
             except Exception as exc:  # noqa: BLE001 — the supervisor restarts a crashed worker with backoff
                 log_exception(f"Message Hub: worker '{worker.name}' crashed", exc)
                 # Reset the counter ONLY if the worker had been running stably
