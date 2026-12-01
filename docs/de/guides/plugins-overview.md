@@ -292,25 +292,25 @@ Druckt Dateien aus dem Dokumentenbereich über CUPS und meldet Druckerzustand, W
 
 ---
 
-### Vision (Kamera + VLM)
+### Vigilantia (Kamera + VLM)
 
-**Datei:** `plugins/tools/vision/`
+**Datei:** `plugins/tools/vigilantia/`
 
-Tools für das Vision-Subsystem — Bild-Snapshots, VLM-Analyse, Gesichtserkennung und Watcher-Steuerung. Aufbauend auf der FrameHub-Pipeline und der Personarium-Identitäten-Datenbank.
+Werkzeuge des Kamera-Plugins Vigilantia — Bild-Snapshots, VLM-Analyse, Gesichtserkennung und Watcher-Steuerung. Aufbauend auf der FrameHub-Pipeline und der Personarium-Identitäten-Datenbank.
 
 | Tool | Beschreibung | Tier |
 |------|-------------|------|
-| `vision_list_sources` | Verfügbare Kameraquellen mit Status auflisten | READONLY |
-| `vision_rescan_sources` | Source-Discovery neu starten (z.B. nach Hardware-Wechsel) | READONLY |
-| `vision_capture` | Foto oder Film einer Quelle aufnehmen | READONLY |
-| `vision_analyze` | VLM-Analyse eines Kamerabilds oder -films (Bilder des Chats: Kern-Werkzeug `describe_image`) | READONLY |
-| `vision_enroll_face` | Gesicht zur Personarium-Datenbank hinzufügen (Identitäts-Enrollment) | WRITE_DATA |
-| `vision_start_watch` | Background-Watcher (Motion + Face + optional VLM) auf einer Quelle starten | WRITE_DATA |
-| `vision_stop_watch` | Background-Watcher auf einer Quelle stoppen | WRITE_DATA |
-| `vision_list_active_watches` | Aktive Watcher auflisten | READONLY |
-| `vision_query_events` | Vergangene Vision-Events durchsuchen (Filter: Typ, Quelle, Face-ID, Zeitraum) | READONLY |
+| `vigilantia_list_sources` | Verfügbare Kameraquellen mit Status auflisten | READONLY |
+| `vigilantia_rescan_sources` | Source-Discovery neu starten (z.B. nach Hardware-Wechsel) | READONLY |
+| `vigilantia_capture` | Foto oder Film einer Quelle aufnehmen | READONLY |
+| `vigilantia_analyze` | VLM-Analyse eines Kamerabilds oder -films (Bilder des Chats: Kern-Werkzeug `describe_image`) | READONLY |
+| `vigilantia_enroll_face` | Gesicht zur Personarium-Datenbank hinzufügen (Identitäts-Enrollment) | WRITE_DATA |
+| `vigilantia_start_watch` | Background-Watcher (Motion + Face + optional VLM) auf einer Quelle starten | WRITE_DATA |
+| `vigilantia_stop_watch` | Background-Watcher auf einer Quelle stoppen | WRITE_DATA |
+| `vigilantia_list_active_watches` | Aktive Watcher auflisten | READONLY |
+| `vigilantia_query_events` | Vergangene Kamera-Ereignisse durchsuchen (Filter: Typ, Quelle, Face-ID, Zeitraum) | READONLY |
 
-> **Details:** [Vision Plugin](plugins/vision.md)
+> **Details:** [Plugin Vigilantia](plugins/vigilantia.md)
 
 ---
 
@@ -421,9 +421,9 @@ Voice-Channel für das FreeEcho.2-Gerät (siehe Sprachsteuerungs-Hinweis oben). 
 
 ### Vigilantia (Kamera-Überwachung)
 
-**Code:** `aifred/lib/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`) — **kein Plugin**, sondern fest integriertes Subsystem
+**Code:** noch in `aifred/lib/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`) — gehört zum Plugin Vigilantia und zieht in einem späteren Schritt in seinen Ordner
 
-Kontinuierliche Kamera-Überwachung — Master Eye, Background-Watcher, Casus Event-Browser, Personarium-Identitäten-Datenbank. Baut auf der FrameHub-Pipeline auf (Frame-Quellen: RTSP + V4L2 in `aifred/lib/frame_sources/`); die LLM-seitigen Tools liegen im [Vision-Tool-Plugin](#vision-kamera--vlm).
+Kontinuierliche Kamera-Überwachung — Master Eye, Background-Watcher, Casus Event-Browser, Personarium-Identitäten-Datenbank. Baut auf der FrameHub-Pipeline auf (Frame-Quellen: RTSP + V4L2 in `aifred/lib/frame_sources/`); die LLM-seitigen Werkzeuge stehen unter [Vigilantia (Kamera + VLM)](#vigilantia-kamera--vlm).
 
 **Features:**
 - **Master Eye + Per-Source Watcher** im Message-Hub-Worker-Prozess (überlebt Browser-Disconnects)
@@ -435,7 +435,7 @@ Kontinuierliche Kamera-Überwachung — Master Eye, Background-Watcher, Casus Ev
 - **Beschreiber-Liste** auch für die Bulk-VLM-Analyse — jedes Vorkommnis fragt die Liste, kann keiner beschreiben, hält der Lauf an
 - **Vigilantia-Feed Live-Card** auf der Hauptseite zeigt die letzten N Events aller Quellen
 
-Die LLM-seitigen Tools für Vision (snapshot, analyze, enroll_face, start_watch etc.) liegen unter [Vision](#vision-kamera--vlm) — Vigilantia ist der dauerhafte Überwachungs-Layer darüber.
+Die LLM-seitigen Werkzeuge (capture, analyze, enroll_face, start_watch usw.) stehen unter [Vigilantia (Kamera + VLM)](#vigilantia-kamera--vlm); die Überwachung ist die dauerhafte Schicht darüber.
 
 ---
 
@@ -453,7 +453,7 @@ aifred/plugins/
 │   ├── translator/         # DeepL-Übersetzung
 │   ├── narrator/           # Dokument → MP3 (narrate_file)
 │   ├── printer/            # Drucken + Druckerstatus (CUPS)
-│   ├── vision/             # Kamera-Snapshots, VLM, Gesichtserkennung
+│   ├── vigilantia/         # Kamera-Snapshots, VLM, Gesichtserkennung
 │   ├── bible/              # Bibel-Lookup + thematische Suche
 │   ├── judaica/            # Jüdischer Quellkorpus
 │   ├── epim/               # EPIM-Datenbank

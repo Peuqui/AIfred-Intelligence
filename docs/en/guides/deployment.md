@@ -795,7 +795,7 @@ ollama pull qwen3-vl:8b-instruct-q8_0    # ~11 GB VRAM, more accurate
      moment; a plugin that is on and needs the image model at any moment (Vigilantia) holds the space anyway
    - In the file only: `host`, `keep_alive`, `num_ctx` for the Ollama side channel
 3. (Optional) Configure face recognition:
-   - Settings → Vision → Face Recognition → Execution Provider
+   - Vigilantia → Settings → Face Recognition → Execution Provider
      (CUDA / CPU / CoreML)
    - Threshold for "known" vs "unsure" classification
 
@@ -817,7 +817,7 @@ review.
 
 ### First-time setup
 
-1. Enable the **Vigilantia** channel plugin in the Plugin Manager
+1. Enable the **Vigilantia** plugin in the Plugin Manager
 2. Restart the Message Hub workers (it's loaded at start)
 3. Open the **Casus** modal — it lists detected camera sources
 
@@ -841,7 +841,7 @@ runs are fast.
 ### Start a watcher
 
 ```
-LLM: vision_start_watch(source="webcam0", motion=true, face=true, vlm_on_motion=false)
+LLM: vigilantia_start_watch(source="webcam0", motion=true, face=true, vlm_on_motion=false)
 ```
 
 Or via the Casus UI: select a source → "Start watcher". The watcher
@@ -850,7 +850,7 @@ disconnects**.
 
 ### Configure thresholds
 
-Settings → Vision → Vigilantia:
+Vigilantia → Settings:
 
 - `motion.min_area_ratio` — fraction of the frame that must change
   before a motion event fires (default 0.02 = 2%)

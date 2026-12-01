@@ -174,7 +174,7 @@ Two independent toggles per agent in the LLM settings:
   from the agent's default in `agents.json`. The same model can think differently in two
   rows — e.g. GLM as main model with one level for chat and GLM in the vision row with
   another one for image descriptions.
-- **Image descriptions** (camera, `describe_image`, `vision_analyze`, event analysis, the Symposion
+- **Image descriptions** (camera, `describe_image`, `vigilantia_analyze`, event analysis, the Symposion
   description) are the vision agent's task: they think as the vision row says for the
   model that describes, whether that is the vision LLM, a describer of another machine or
   the main model. A chat image the main model answers itself (VL Direct) follows the row

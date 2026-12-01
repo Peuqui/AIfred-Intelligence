@@ -150,16 +150,16 @@ Einrichtung: [Telegram](docs/de/guides/telegram-setup.md) · [Discord](docs/de/g
 
 **Bildanalyse im Chat** — mehrere Bilder pro Nachricht ablegen (Obergrenze: `MAX_IMAGES_PER_MESSAGE` in `config.py`, inklusive Crop-Dialog), Folgefragen zum selben Bild, ein eigenes Vision-LLM (Qwen3-VL, DeepSeek-OCR, Ministral, jedes llama.cpp-Modell mit `--mmproj`) übergibt strukturiertes JSON an das Haupt-LLM.
 
-**Vigilantia — Kameraüberwachung.** Der Watch-Modus der Vision-Pipeline macht AIfred zu einem kontinuierlichen Überwachungs-Agenten:
+**Vigilantia — Kameraüberwachung.** Das Kamera-Plugin Vigilantia macht AIfred zu einem kontinuierlichen Überwachungs-Agenten:
 
 - **Quellen** — Webcams (V4L2/MJPEG) und RTSP-/IP-Kameras; Zugangsdaten nur über den Credential Broker, nie geloggt oder dem LLM gezeigt
 - **Watcher pro Kamera** — Bewegungserkennung mit Zonen-Masken (ignorieren / DSGVO-Schwärzung / Region of Interest, über den Live-Stream gemalt), Gesichtserkennung (InsightFace) gegen die Identitäten-Datenbank **Personarium**, eigene YOLO-Bestätigung für Person-/Fahrzeug-/Tier-Ereignisse von KI-Kameras
 - **Benannte, zusammengefasste Alerts** — ein Alert pro Vorkommnis, jede erkannte Person beim Namen genannt, Unbekannte und Fahrzeuge gezählt
 - **Casus-Event-Browser** — Filter, Slideshow, VLM-Analyse pro Event oder im Bulk, Clustering fast identischer Events (pHash); nächtliche Auto-Beschreibung, damit die Chronik morgens vollständig ist
-- **Vision-Tools für das LLM** — Snapshot, Analyse, Gesichter enrollen, Watches starten/stoppen, Events abfragen
+- **Werkzeuge für das LLM** (`vigilantia_*`) — Snapshot, Analyse, Gesichter enrollen, Watches starten/stoppen, Events abfragen
 - **Side-Channel-GPU** — das VLM bekommt seinen gemessenen VRAM auf einer separaten Karte, kalibriert zusammen mit dem Haupt-LLM
 
-Details: [Vision-/Vigilantia-Plugin](docs/de/guides/plugins/vision.md).
+Details: [Plugin Vigilantia](docs/de/guides/plugins/vigilantia.md).
 
 ### ⚙️ Lokale LLM-Infrastruktur
 

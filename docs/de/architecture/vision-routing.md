@@ -48,7 +48,7 @@ Kalibrierung entdeckt ihre Describer-Auswahl aus genau diesen Profilen
 Die Reserve stellt die Kalibrierung: Sobald der Platz des Bildmodells freigehalten wird
 (`image_model.space_held` in [`aifred/lib/image_model.py`](../../../aifred/lib/image_model.py): die Kern-Einstellung
 „Platz auf den Grafikkarten freihalten“ oder ein eingeschaltetes Plugin, das `needs_image_model` meldet, z. B.
-Vigilantia; bis 5c-2b hing das am Schalter des Vision-Plugins),
+Vigilantia; bis 5c-2b hing das am Schalter des Kamera-Plugins),
 wählt `resolve_variant_suffix`
 ([`aifred/lib/calibration/llamaswap_io.py`](../../../aifred/lib/calibration/llamaswap_io.py))
 für das Chat-LLM das `<base>-vlm-<key>`-Profil, das den Reserve-Slot
@@ -65,7 +65,7 @@ mehreren Minuten dauern).
 **Die Beschreiber-Liste** ([`aifred/lib/describer_list.py`](../../../aifred/lib/describer_list.py), eine Kern-Einstellung in `data/settings.json` unter `describers`; „Grundeinstellungen laden“ setzt sie mit zurück, wie die TTS-Liste),
 in den Einstellungen („Bildbeschreiber (Reihenfolge)“) bearbeitet wie die TTS-Liste (Pfeile, Schalter): Einträge sind ein Modell
 eines anderen Rechners (`<rechner>/<modell>`), dieser Rechner (das Vision-LLM der Haupteinstellungen über
-sein `-visiond`-Profil, in der Liste mit dem Namen des Rechners, `lib/machine.py`; es gibt kein zweites Bildmodell in den Vigilantia-Einstellungen, dort steht sein Name nur zur Anzeige; der Eintrag bleibt auch bei abgeschaltetem Vision-Plugin, seit 5c-2b, denn die Bildbeschreibung im Chat ist Kern) und das Hauptmodell, wenn es selbst sieht. Der erste eingeschaltete Eintrag, der
+sein `-visiond`-Profil, in der Liste mit dem Namen des Rechners, `lib/machine.py`; es gibt kein zweites Bildmodell in den Vigilantia-Einstellungen, dort steht sein Name nur zur Anzeige; der Eintrag bleibt auch bei abgeschaltetem Plugin Vigilantia, seit 5c-2b, denn die Bildbeschreibung im Chat ist Kern) und das Hauptmodell, wenn es selbst sieht. Der erste eingeschaltete Eintrag, der
 jetzt kann, beschreibt. Die angezeigte und gespeicherte Liste ist immer der Abgleich mit dem, was da ist:
 Neues kommt ausgeschaltet ans Ende, ein Modell, das ein antwortender Rechner nicht mehr hat, fällt raus,
 die Einträge eines Rechners, der nicht antwortet, bleiben. Ohne gespeicherte Liste: dieser Rechner, dann das
@@ -92,7 +92,7 @@ gäbe ihm nur Text. Dort wird kein Beschreiber gewählt. In einer Debatte oder i
 Bild; alle lesen dieselbe Beschreibung, und die Wahl ist Regel A.
 
 **Regel B — `camera_describer(vlm_model, explicit=…)`** (Vigilantia-Watcher,
-Event-Analyse, Bulk, jedes Kamerabild im Werkzeug `vision_analyze` des Plugins, mit oder ohne `source_id`):
+Event-Analyse, Bulk, jedes Kamerabild im Werkzeug `vigilantia_analyze` des Plugins, mit oder ohne `source_id`):
 
 1. Der erste eingeschaltete Eintrag der Liste, der jetzt kann: ein Modell eines anderen Rechners (antwortet,
    nicht freigehalten, passt dort), dieser Rechner (das Kamera-VLM, z.B. das 4B, passt neben das Geladene
@@ -171,7 +171,7 @@ Profil dort erscheint von selbst, ausgeschaltet am Ende.
   Describer dieses Rechners (`load_in_progress`), wenn jemand dessen Karten freihält. Ein schon geladener
   Describer wird dann ebenfalls nicht benutzt (`fitting_visiond`, `check_fits` fragen den Hold zuerst), und
   jede Beschreibungsanfrage geht durch `vision_analyzer.analyze_sequence`, das ein Pflicht-Argument `while_held`
-  hat: im Zug (`describe_image`, `vision_analyze`, Sandbox-Screenshots) `"wait"`, bei Vigilantia (Watcher, Alarme, Burst, Casus,
+  hat: im Zug (`describe_image`, `vigilantia_analyze`, Sandbox-Screenshots) `"wait"`, bei Vigilantia (Watcher, Alarme, Burst, Casus,
   Nachbeschreiben) `"refuse"` (`NoVisionModelError`, wie „kein Describer frei“). Die Frage stellt
   `lib/gpu_hold.py` beim GPU-Orc des Rechners, auf dem der Describer läuft.
 - **Ausfall mitten in der Anfrage:** `describe_with_second_attempt` (alle Bildwege). Antwortet der

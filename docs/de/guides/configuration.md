@@ -173,7 +173,7 @@ Zwei voneinander unabhängige Schalter pro Agent in den LLM-Einstellungen:
   auf dem sie noch nie lief, beginnt mit der Grundeinstellung des Agenten aus `agents.json`.
   Dasselbe Modell kann in zwei Zeilen verschieden denken — etwa GLM als Hauptmodell mit einer
   Stufe für den Chat und GLM in der Vision-Zeile mit einer anderen für Bildbeschreibungen.
-- **Bildbeschreibungen** (Kamera, `describe_image`, `vision_analyze`, Ereignisauswertung, die Beschreibung im
+- **Bildbeschreibungen** (Kamera, `describe_image`, `vigilantia_analyze`, Ereignisauswertung, die Beschreibung im
   Symposion) sind Aufgabe des Vision-Agenten: Sie denken, wie die Vision-Zeile es für das
   beschreibende Modell sagt — ob das das Vision-LLM ist, ein Beschreiber eines anderen
   Rechners oder das Hauptmodell. Ein Chat-Bild, das das Hauptmodell selbst beantwortet

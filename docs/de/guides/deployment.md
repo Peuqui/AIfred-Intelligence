@@ -805,7 +805,7 @@ ollama pull qwen3-vl:8b-instruct-q8_0    # ~11 GB VRAM, more accurate
      ohnehin frei
    - Nur in der Datei: `host`, `keep_alive`, `num_ctx` für den Ollama-Seitenkanal
 3. (Optional) Konfiguriere die Gesichtserkennung:
-   - Einstellungen → Vision → Gesichtserkennung → Ausführungsanbieter
+   - Vigilantia → Einstellungen → Gesichtserkennung → Ausführungsanbieter
      (CUDA / CPU / CoreML)
    - Schwellenwert für die Klassifizierung „bekannt“ vs. „unsicher“
 
@@ -827,7 +827,7 @@ Wird auf die Bildverarbeitungspipeline aufgesetzt. Verwandelt AIfred in einen Ag
 
 ### Ersteinrichtung
 
-1. Aktiviere das **Vigilantia**-Kanal-Plugin im Plugin-Manager
+1. Aktiviere das Plugin **Vigilantia** im Plugin-Manager
 2. Starte die Message-Hub-Worker neu (es wird beim Start geladen)
 3. Öffne das **Casus**-Modal – dort werden erkannte Kameraquellen aufgelistet
 
@@ -851,7 +851,7 @@ Läufe sind schnell.
 ### Einen Watcher starten
 
 ```
-LLM: vision_start_watch(source="webcam0", motion=true, face=true, vlm_on_motion=false)
+LLM: vigilantia_start_watch(source="webcam0", motion=true, face=true, vlm_on_motion=false)
 ```
 
 Oder über die Casus-Benutzeroberfläche: Quelle auswählen → „Watcher starten“. Der Watcher
@@ -860,7 +860,7 @@ weiterläuft**.
 
 ### Schwellenwerte konfigurieren
 
-Einstellungen → Vision → Vigilantia:
+Vigilantia → Einstellungen:
 
 - `motion.min_area_ratio` — Anteil des Bildes, der sich ändern muss,
   bevor ein Bewegungsereignis ausgelöst wird (Standard 0,02 = 2 %)

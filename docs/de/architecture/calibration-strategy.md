@@ -81,7 +81,7 @@ Karten bei der vLLM-Kalibration).
   Sammelkarte. TTS-Container bekommen deren UUID über `get_tts_gpu_uuid()`
   ([`process_utils.py`](../../../aifred/lib/process_utils.py)).
 - **InsightFace** (Gesichtserkennung) folgt dem VLM: `gpu_id: "auto"` in
-  den `face_recognition`-Settings des Vision-Plugins wird über
+  den `face_recognition`-Einstellungen von Vigilantia wird über
   `resolve_gpu_id()` → `pick_vlm_gpu()` aufgelöst.
 
 Der Preis der Sammelkarte: sehr große TTS-Engines passen nicht

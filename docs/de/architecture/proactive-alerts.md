@@ -2,14 +2,14 @@
 
 > **English version:** [proactive-alerts.md](../../en/architecture/proactive-alerts.md)
 
-Stand (2026-09-25): **umgesetzt** (Pakete 1–5). Vision ist der erste
+Stand (2026-09-25): **umgesetzt** (Pakete 1–5). Vigilantia ist der erste
 Producer; Telegram (Text + Foto) und FreeEcho.2 (Chime + Sprache) sind
 umgesetzte Sinks, und jedes weitere Channel-Plugin lässt sich als Sink wählen.
 Die Regeln pflegst du in den Vigilantia-Einstellungen (Regel-UI).
 
 AIfred soll von sich aus Bescheid geben, wenn etwas Wichtiges passiert —
-nicht nur auf Nachfrage. Statt eines vision-spezifischen „Notifiers" bauen
-wir eine **generische, plugbare Pipeline**: Vision ist nur der erste
+nicht nur auf Nachfrage. Statt eines kameraspezifischen „Notifiers" bauen
+wir eine **generische, plugbare Pipeline**: Vigilantia ist nur der erste
 *Producer*, Telegram nur der erste *Sink*. Wenn der Kern agnostisch ist,
 kostet jeder weitere Producer/Kanal fast nichts.
 
@@ -21,7 +21,7 @@ deduplizieren, Ruhezeiten), an welche **Sinks** (Channel-Plugins) es geht; die S
 proaktiv zu. Der Kern kennt nichts Konkretes — Producer und Sinks docken an.
 
 ```
-Producer (vision, system, scheduler, …)
+Producer (vigilantia, system, scheduler, …)
         │  emit(AlertEvent)
         ▼
    Dispatcher  ──►  Regel-Engine  ──►  Drossel (Dedup pro Vorkommnis + Ruhezeiten)
@@ -35,7 +35,7 @@ Producer (vision, system, scheduler, …)
 Bleibt für immer klein und producer-/kanal-agnostisch.
 
 - **`AlertEvent`** — neutrale Dataclass, die Erzeuger-Schnittstelle (seit 5c-2c, 01.12.2026):
-  - `producer` (Name des Erzeugers, z.B. `"vision"`; auch der Kanal der Sessions seiner Meldungen), `category`
+  - `producer` (Name des Erzeugers, z.B. `"vigilantia"`; auch der Kanal der Sessions seiner Meldungen), `category`
     (was geschah, in den Worten des Erzeugers; Regeln filtern darauf), `source_id` (wo), `severity`
     (`"info" | "warning" | "critical"`),
   - `title`, `body` (Anzeigetext),
@@ -63,12 +63,12 @@ Bleibt für immer klein und producer-/kanal-agnostisch.
   selbst nichts zu — das macht die SSoT-Zustellung (s.u.).
 
 Gating wie `armed` (scharf) ist **producer-spezifisch** und bleibt im
-Producer (Vision emittiert nur, wenn scharf) — der Kern bleibt agnostisch.
+Producer (Vigilantia emittiert nur, wenn scharf) — der Kern bleibt agnostisch.
 
 ## Plugbare Rollen
 
 1. **Producer** — ruft `get_default_dispatcher().emit(...)`. Eine formale
-   Producer-Registrierung (Manifest) gibt es noch nicht; der Vision-Producer
+   Producer-Registrierung (Manifest) gibt es noch nicht; der Vigilantia-Producer
    (`aifred/lib/vision_alerts.py`) emittiert direkt.
 2. **Sink** — kein neuer Sende-Weg: die Zustellung läuft über die **bestehende
    `send_reply`-Methode** der Channel-Plugins (SSoT), gekapselt in
@@ -147,14 +147,14 @@ sie:
    - `"vlm"` — der Bus fragt den Beschreiber des Erzeugers (`AlertEvent.describe`, nach der Drossel, also einmal je
      Vorkommnis); die Beschreibung kommt in den Body. Vigilantia (`vision_alerts._describe_happening`) lässt das
      aktive VLM das Vorkommnis beschreiben (die Bildserie des Clusters, sonst den Einzelmoment Zoom + Weitwinkel) und
-     schreibt die Beschreibung in die Vision-Events zurück; eine Burst-Zusammenfassung bringt ihre Beschreibung
+     schreibt die Beschreibung in die Ereignisse von Vigilantia zurück; eine Burst-Zusammenfassung bringt ihre Beschreibung
      fertig mit (ein Beschreiber, der sie nur zurückgibt). Der Modus heißt nach dem Bildmodell, mit dem der erste
      Erzeuger beschreibt; gespeichert in `data/alert_rules.json`.
    - `"vlm+llm"` — VLM-Beschreibung, dann formuliert AIfred damit als Kontext
      den finalen Text.
 
    Scheitert LLM oder der Beschreiber, bleibt der Template-Text (ein Fehler des Beschreibers kostet nur die
-   Beschreibung, laut im Log). Vigilantias Beschreibung landet in den Vision-Events (`apply_cluster_description`), der
+   Beschreibung, laut im Log). Vigilantias Beschreibung landet in den Ereignissen von Vigilantia (`apply_cluster_description`), der
    nächtliche bulk-describe überspringt sie.
 2. **Browser-Session** (Kontroll-Trail): `record_autonomous_turn` schreibt den
    Turn über dieselben Primitive wie `process_inbound` (`routing_table` +
@@ -192,7 +192,7 @@ Watcher**.
 - Der bulk-describe-Lauf clustert nur Events ohne `cluster_id` und
   beschreibt jedes Vorkommnis einmal als Keyframe-Sequenz.
 
-Nebeneffekte: die „Frische-Lücke" in `vision_query_events` (frische Events
+Nebeneffekte: die „Frische-Lücke" in `vigilantia_query_events` (frische Events
 ohne `cluster_id`) verschwindet, und der Describe wird schlanker.
 
 Restrisiko: Watcher-Neustart setzt offene Cluster zurück → ein Vorkommnis
@@ -205,7 +205,7 @@ Restrisiko: Watcher-Neustart setzt offene Cluster zurück → ein Vorkommnis
   (`ALERT_DEDUP_RETENTION_SEC`, 1800 s); ein neuer Key alarmiert sofort.
   Events ohne Key werden nie gedrosselt. Einen Zeit-Cooldown pro Regel gibt es
   nicht (mehr).
-- Vision: `dedup_key` = `cluster_id` (ein Alert pro Vorkommnis; zwei
+- Vigilantia: `dedup_key` = `cluster_id` (ein Alert pro Vorkommnis; zwei
   verschiedene Personen kurz nacheinander = zwei Cluster = zwei Alerts),
   Fallback `source_id:category`. Die Burst-Meldungen (`BurstReport`, bei Quellen
   mit Face-Hunt-Burst) hängen einen Laufindex an (`…:burst-report-<n>`): Dort
@@ -239,7 +239,7 @@ Restrisiko: Watcher-Neustart setzt offene Cluster zurück → ein Vorkommnis
   Netzwerk-Kanäle und den compose-Modus `llm` Sekunden dauern kann.
 - Andere Producer würden eigene Keys liefern (Scheduler → Task-ID,
   System → Metrik-Name).
-- Pro Regel optionale `quiet_hours`. Zusätzlich filtert der Vision-Producer
+- Pro Regel optionale `quiet_hours`. Zusätzlich filtert der Vigilantia-Producer
   pro Kamera (Quellen-Settings): `alerts_enabled`, `alert_types`,
   `quiet_enabled` + `quiet_start`/`quiet_end` (beide `"HH:MM"`, über Mitternacht
   korrekt; `vision_autostart.in_clock_window`).
@@ -254,8 +254,8 @@ werden ignoriert (Schema darf wachsen). Beispiel:
 ```json
 [
   {
-    "rule_id": "vision-face_unknown",
-    "producer": "vision",
+    "rule_id": "vigilantia-face_unknown",
+    "producer": "vigilantia",
     "category": "face_unknown",
     "source_id": null,
     "min_severity": "info",
@@ -272,12 +272,12 @@ dem `plugin_registry`, optional mit Ziel (`"freeecho2:@unten"`).
 `get_default_dispatcher()`; `reload_rules()` baut den Dispatcher live neu auf
 (der Throttle-State wird dabei zurückgesetzt).
 
-**Regel-UI:** Die Vigilantia-Einstellungen (`GET`/`PATCH /api/vision/alert-rules`, `api/vigilantia.py`) zeigen eine
-Zeile pro Vision-Kategorie (`person`, `vehicle`, `animal`, `face_known`, `face_unsure`, `face_unknown`;
+**Regel-UI:** Die Vigilantia-Einstellungen (`GET`/`PATCH /api/vigilantia/alert-rules`, `api/vigilantia.py`) zeigen eine
+Zeile pro Kategorie von Vigilantia (`person`, `vehicle`, `animal`, `face_known`, `face_unsure`, `face_unknown`;
 `vision_alerts.VISION_RULE_CATEGORIES`), je einen Schalter pro eingeschaltetem Kanal und einen „Bild-Text"-Schalter
 (`compose: "vlm"`). Die Sicht je Kategorie gehört dem Erzeuger (`vision_alerts.vision_rules`,
 `change_vision_rule`); der Bus bietet nur die Regeldatei an (`alert_bus.rule_entries`, `save_rule_entries`, das
-`reload_rules()` ruft). Änderungen schreiben `data/alert_rules.json` (`rule_id` = `vision-<category>`) — wirksam ohne
+`reload_rules()` ruft). Änderungen schreiben `data/alert_rules.json` (`rule_id` = `vigilantia-<category>`) — wirksam ohne
 Service-Neustart.
 
 ## Künftige Producer (kein Vorbau, nur Andocken)
@@ -293,7 +293,7 @@ Watchdogs, Kalender/EPIM. Jeder = „ein `AlertEvent` `emit`en".
 2. **Live-Clustering** — inkrementeller Clusterer (SSoT), Watcher schreibt
    `cluster_id` bei Erkennung, Batch wird Backfill, Describe entschlackt. — erledigt
 3. **Telegram-Proaktiv-Send** — Sink-Fähigkeit „send an Ziel", Text + Foto. — erledigt
-4. **Vision-Producer** — `emit` aus dem Watcher (scharf), `dedup_key = cluster_id`. — erledigt
+4. **Vigilantia-Producer** — `emit` aus dem Watcher (scharf), `dedup_key = cluster_id`. — erledigt
 5. **Zentrale Regel-Config** + Verdrahtung. — erledigt
 6. **Tests + Checks** (`tests/test_alert_bus.py`, `tests/test_vision_alerts.py`,
    FreeEcho.2-Tests s.o.); Regel-UI — erledigt; weitere Producer/Sinks — offen.
@@ -301,8 +301,8 @@ Watchdogs, Kalender/EPIM. Jeder = „ein `AlertEvent` `emit`en".
 ## Status & offene Punkte
 
 Umgesetzt: Kern (Paket 1), Live-Clustering (2), Telegram-Proaktiv-Send (3),
-Vision-Producer + Regel-Config + Verdrahtung (4/5), Regel-UI, FreeEcho.2-Sink,
-compose-Modi `template`/`llm`/`vlm`/`vlm+llm`. Der Vision-Producer meldet
+Vigilantia-Producer + Regel-Config + Verdrahtung (4/5), Regel-UI, FreeEcho.2-Sink,
+compose-Modi `template`/`llm`/`vlm`/`vlm+llm`. Der Vigilantia-Producer meldet
 Gesichter (`face_known`, `face_unsure`, `face_unknown`), Personen (`person`)
 und Edge-AI-Objekte (`vehicle`, `animal`) scharfer Kameras; bei Quellen mit
 Face-Hunt-Burst gehen Gesichts- und Personen-Erkennungen als Burst-Meldungen (Text, Zusammenfassung mit Film)
@@ -310,6 +310,6 @@ raus, sonst als Sofort-Alert.
 
 Offen / später:
 - Producer-Registrierung formalisieren (Manifest) — die Regel-UI kennt derzeit
-  nur die festen Vision-Kategorien; der Vision-Producer emittiert direkt.
+  nur die festen Kategorien von Vigilantia; der Vigilantia-Producer emittiert direkt.
 - Weitere Producer (System-Health, Scheduler als Alert-Producer).
 - Actions (Webhook, Skript, Kamera scharf/unscharf).

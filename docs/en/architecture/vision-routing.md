@@ -46,7 +46,7 @@ its describer choice from these profiles (`vlm_calibration_choices`).
 The reserve is provided by calibration: as soon as the image model's space is held
 (`image_model.space_held` in [`aifred/lib/image_model.py`](../../../aifred/lib/image_model.py): the core setting
 "Hold space on the graphics cards" or a plugin that is on and reports `needs_image_model`, e.g. Vigilantia; until
-5c-2b it hung on the vision plugin's switch),
+5c-2b it hung on the camera plugin's switch),
 `resolve_variant_suffix`
 ([`aifred/lib/calibration/llamaswap_io.py`](../../../aifred/lib/calibration/llamaswap_io.py))
 selects the `<base>-vlm-<key>` profile for the chat LLM, which leaves the reserve slot
@@ -62,7 +62,7 @@ chat LLM, `eviction_notice` announces it (reloading can take several minutes).
 **The describer list** ([`aifred/lib/describer_list.py`](../../../aifred/lib/describer_list.py), a core setting in `data/settings.json` under `describers`; "Load default settings" resets it too, like the TTS list),
 edited in the settings ("Image describers (order)") like the TTS list (arrows, switches): entries are a model of another
 machine (`<machine>/<model>`), this machine (the Vision-LLM of the main settings via its `-visiond` profile, listed with the machine's name, `lib/machine.py`;
-there is no second image model in the Vigilantia settings, they only show its name; since 5c-2b the entry stays with the vision plugin off too, because describing the chat's images is core) and the main model, when it sees itself. The first entry switched on that can right now describes. The list
+there is no second image model in the Vigilantia settings, they only show its name; since 5c-2b the entry stays with the Vigilantia plugin off too, because describing the chat's images is core) and the main model, when it sees itself. The first entry switched on that can right now describes. The list
 shown and saved is always matched with what is there: new sources come switched off at the end, a model an
 answering machine no longer has drops out, the entries of a machine that does not answer stay. Without a
 stored list: this machine, then the main model. Two rules are fixed and no entries (reasons below).
@@ -88,7 +88,7 @@ it only text. No describer is chosen there. In a debate or the Symposion no agen
 same description, and the choice is rule A.
 
 **Rule B — `camera_describer(vlm_model, explicit=…)`** (Vigilantia watcher,
-event analysis, bulk, every camera picture in the plugin's tool `vision_analyze`, with or without `source_id`):
+event analysis, bulk, every camera picture in the plugin's tool `vigilantia_analyze`, with or without `source_id`):
 
 1. The first entry of the list switched on that can right now: a model of another machine (answers, not
    held, fits there), this machine (the camera VLM, e.g. the 4B, fits next to what is loaded or already
@@ -164,7 +164,7 @@ off at the end.
   (`load_in_progress`) while somebody holds its cards. A describer that is already loaded is not used then
   either (`fitting_visiond` and `check_fits` ask for the hold first), and every description request passes
   `vision_analyzer.analyze_sequence`, which has a required argument `while_held`: `"wait"` inside a turn
-  (`describe_image`, `vision_analyze`, sandbox screenshots), `"refuse"` for Vigilantia (watcher, alerts, burst, Casus, describing
+  (`describe_image`, `vigilantia_analyze`, sandbox screenshots), `"refuse"` for Vigilantia (watcher, alerts, burst, Casus, describing
   afterwards; `NoVisionModelError`, like "no describer free"). `lib/gpu_hold.py` asks the GPU-Orc of the
   machine the describer runs on.
 - **Failure mid-request:** `describe_with_second_attempt` (every image path). If the machine answers

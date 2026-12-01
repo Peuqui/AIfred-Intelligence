@@ -292,25 +292,25 @@ Prints files from the documents area through CUPS and reports printer state, war
 
 ---
 
-### Vision (Camera + VLM)
+### Vigilantia (Camera + VLM)
 
-**File:** `plugins/tools/vision/`
+**File:** `plugins/tools/vigilantia/`
 
-Tools for the vision subsystem — image snapshots, VLM analysis, face recognition, and watcher control. Built on top of the FrameHub frame-source pipeline and the Personarium identity database.
+Tools of the camera plugin Vigilantia — image snapshots, VLM analysis, face recognition, and watcher control. Built on top of the FrameHub frame-source pipeline and the Personarium identity database.
 
 | Tool | Description | Tier |
 |------|------------|------|
-| `vision_list_sources` | List available camera sources with status | READONLY |
-| `vision_rescan_sources` | Re-run source discovery (e.g. after hardware change) | READONLY |
-| `vision_capture` | Take a photo or record a film of a source | READONLY |
-| `vision_analyze` | Run a VLM analysis on a camera picture or film (pictures of the chat: core tool `describe_image`) | READONLY |
-| `vision_enroll_face` | Add a face to the Personarium database (identity enrollment) | WRITE_DATA |
-| `vision_start_watch` | Start a background watcher (motion + face + optional VLM) on a source | WRITE_DATA |
-| `vision_stop_watch` | Stop a running watcher on a source | WRITE_DATA |
-| `vision_list_active_watches` | List currently active watchers | READONLY |
-| `vision_query_events` | Search past vision events (filter by type, source, face id, time) | READONLY |
+| `vigilantia_list_sources` | List available camera sources with status | READONLY |
+| `vigilantia_rescan_sources` | Re-run source discovery (e.g. after hardware change) | READONLY |
+| `vigilantia_capture` | Take a photo or record a film of a source | READONLY |
+| `vigilantia_analyze` | Run a VLM analysis on a camera picture or film (pictures of the chat: core tool `describe_image`) | READONLY |
+| `vigilantia_enroll_face` | Add a face to the Personarium database (identity enrollment) | WRITE_DATA |
+| `vigilantia_start_watch` | Start a background watcher (motion + face + optional VLM) on a source | WRITE_DATA |
+| `vigilantia_stop_watch` | Stop a running watcher on a source | WRITE_DATA |
+| `vigilantia_list_active_watches` | List currently active watchers | READONLY |
+| `vigilantia_query_events` | Search past camera events (filter by type, source, face id, time) | READONLY |
 
-> **Details:** [Vision Plugin](plugins/vision.md)
+> **Details:** [Vigilantia plugin](plugins/vigilantia.md)
 
 ---
 
@@ -443,9 +443,9 @@ only the literal "Off" does — fail-safe towards on.
 
 ### Vigilantia (Camera Surveillance)
 
-**Code:** `aifred/lib/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`) — **not a plugin**, a built-in subsystem
+**Code:** still in `aifred/lib/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`) — belongs to the Vigilantia plugin and moves into its folder in a later step
 
-Continuous camera surveillance — Master Eye, background watchers, Casus event browser, Personarium identity database. Built on the FrameHub pipeline (frame sources: RTSP + V4L2 in `aifred/lib/frame_sources/`); the LLM-side tools live in the [Vision tool plugin](#vision-camera--vlm).
+Continuous camera surveillance — Master Eye, background watchers, Casus event browser, Personarium identity database. Built on the FrameHub pipeline (frame sources: RTSP + V4L2 in `aifred/lib/frame_sources/`); the LLM-side tools are under [Vigilantia (Camera + VLM)](#vigilantia-camera--vlm).
 
 **Features:**
 - **Master Eye + per-source watchers** in the Message Hub worker process (survives browser disconnects)
@@ -457,7 +457,7 @@ Continuous camera surveillance — Master Eye, background watchers, Casus event 
 - **Describer list** for bulk VLM analysis too — every occurrence asks the list; when none can describe, the run stops
 - **Vigilantia feed live card** on the main page shows the last N events across all sources
 
-The LLM-side vision tools (snapshot, analyze, enroll_face, start_watch etc.) live under [Vision](#vision-camera--vlm) — Vigilantia is the persistent surveillance layer on top.
+The LLM-side tools (capture, analyze, enroll_face, start_watch etc.) are under [Vigilantia (Camera + VLM)](#vigilantia-camera--vlm); the surveillance is the persistent layer on top.
 
 ---
 
@@ -475,7 +475,7 @@ aifred/plugins/
 │   ├── translator/         # DeepL translation
 │   ├── narrator/           # document → MP3 (narrate_file)
 │   ├── printer/            # printing + printer status (CUPS)
-│   ├── vision/             # Camera snapshots, VLM, face recognition
+│   ├── vigilantia/         # Camera snapshots, VLM, face recognition
 │   ├── bible/              # Bible lookup + thematic search
 │   ├── judaica/            # Jewish source corpus
 │   ├── epim/               # EPIM database

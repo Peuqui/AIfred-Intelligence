@@ -80,7 +80,7 @@ calibration).
   card. TTS containers get its UUID via `get_tts_gpu_uuid()`
   ([`process_utils.py`](../../../aifred/lib/process_utils.py)).
 - **InsightFace** (face recognition) follows the VLM: `gpu_id: "auto"` in
-  the vision plugin's `face_recognition` settings resolves via
+  Vigilantia's `face_recognition` settings resolves via
   `resolve_gpu_id()` → `pick_vlm_gpu()`.
 
 The price of the shared card: very large TTS engines no longer

@@ -2,14 +2,14 @@
 
 > **Deutsche Version:** [proactive-alerts.md](../../de/architecture/proactive-alerts.md)
 
-Status (2026-09-25): **implemented** (packages 1–5). Vision is the first
+Status (2026-09-25): **implemented** (packages 1–5). Vigilantia is the first
 producer; Telegram (text + photo) and FreeEcho.2 (chime + voice) are
 implemented sinks, and any other channel plugin can be picked as a sink.
 Rules are maintained in the Vigilantia settings (rule UI).
 
 AIfred should speak up on its own when something important happens —
-not only when asked. Instead of a vision-specific "notifier", we
-build a **generic, pluggable pipeline**: vision is just the first
+not only when asked. Instead of a camera-specific "notifier", we
+build a **generic, pluggable pipeline**: Vigilantia is just the first
 *producer*, Telegram just the first *sink*. If the core is agnostic,
 each additional producer/channel costs almost nothing.
 
@@ -21,7 +21,7 @@ dedup, quiet hours) which **sinks** (channel plugins) it goes to; the sinks deli
 proactively. The core knows nothing concrete — producers and sinks plug in.
 
 ```
-Producer (vision, system, scheduler, …)
+Producer (vigilantia, system, scheduler, …)
         │  emit(AlertEvent)
         ▼
    Dispatcher  ──►  Rule engine  ──►  Throttle (dedup per happening + quiet hours)
@@ -35,7 +35,7 @@ Producer (vision, system, scheduler, …)
 Stays small forever and producer/channel-agnostic.
 
 - **`AlertEvent`** — neutral dataclass, the producer interface (since 5c-2c, 01.12.2026):
-  - `producer` (the producer's name, e.g. `"vision"`; also the channel of its alerts' sessions), `category` (what
+  - `producer` (the producer's name, e.g. `"vigilantia"`; also the channel of its alerts' sessions), `category` (what
     happened, in the producer's words; rules filter on it), `source_id` (where), `severity`
     (`"info" | "warning" | "critical"`),
   - `title`, `body` (display text),
@@ -63,12 +63,12 @@ Stays small forever and producer/channel-agnostic.
   is done by the SSoT delivery (see below).
 
 Gating such as `armed` is **producer-specific** and stays in the
-producer (vision only emits when armed) — the core stays agnostic.
+producer (Vigilantia only emits when armed) — the core stays agnostic.
 
 ## Pluggable roles
 
 1. **Producer** — calls `get_default_dispatcher().emit(...)`. There is no
-   formal producer registration (manifest) yet; the vision producer
+   formal producer registration (manifest) yet; the Vigilantia producer
    (`aifred/lib/vision_alerts.py`) emits directly.
 2. **Sink** — no new sending path: delivery goes through the **existing
    `send_reply` method** of the channel plugins (SSoT), wrapped in
@@ -147,14 +147,14 @@ it:
    - `"vlm"` — the bus asks the producer's describer (`AlertEvent.describe`, after the throttle, so once per
      happening); the description goes into the body. Vigilantia (`vision_alerts._describe_happening`) has the active
      VLM describe the happening (the cluster's image series, otherwise the single moment zoom + wide) and writes the
-     description back to the vision events; a burst summary brings its description ready-made (a describer that only
+     description back to Vigilantia's events; a burst summary brings its description ready-made (a describer that only
      returns it). The mode is named after the image model the first producer describes with; stored in
      `data/alert_rules.json`.
    - `"vlm+llm"` — VLM description, then AIfred phrases the final text with
      it as context.
 
    If the LLM or the describer fails, the template text stays (a failing describer costs only the description,
-   loudly in the log). Vigilantia's description lands in the vision events (`apply_cluster_description`), so the
+   loudly in the log). Vigilantia's description lands in Vigilantia's events (`apply_cluster_description`), so the
    nightly bulk describe skips them.
 2. **Browser session** (control trail): `record_autonomous_turn` writes the
    turn via the same primitives as `process_inbound` (`routing_table` +
@@ -192,7 +192,7 @@ watcher**.
 - The bulk describe run only clusters events without `cluster_id` and
   describes each happening once as a keyframe sequence.
 
-Side effects: the "freshness gap" in `vision_query_events` (fresh events
+Side effects: the "freshness gap" in `vigilantia_query_events` (fresh events
 without `cluster_id`) disappears, and describe becomes leaner.
 
 Residual risk: a watcher restart resets open clusters → an occurrence
@@ -205,7 +205,7 @@ spanning the restart is split (rare, acceptable).
   (`ALERT_DEDUP_RETENTION_SEC`, 1800 s); a new key alerts immediately.
   Events without a key are never throttled. There is no time cooldown per
   rule (anymore).
-- Vision: `dedup_key` = `cluster_id` (one alert per occurrence; two
+- Vigilantia: `dedup_key` = `cluster_id` (one alert per occurrence; two
   different people shortly after each other = two clusters = two alerts),
   fallback `source_id:category`. The burst messages (`BurstReport`, on sources
   with a face-hunt burst) append a
@@ -237,7 +237,7 @@ spanning the restart is split (rare, acceptable).
   can take seconds over network channels and the compose mode `llm`.
 - Other producers would supply their own keys (scheduler → task ID,
   system → metric name).
-- Per rule optional `quiet_hours`. In addition, the vision producer
+- Per rule optional `quiet_hours`. In addition, the Vigilantia producer
   filters per camera (source settings): `alerts_enabled`, `alert_types`,
   `quiet_enabled` + `quiet_start`/`quiet_end` (both `"HH:MM"`, wraps past midnight;
   `vision_autostart.in_clock_window`).
@@ -252,8 +252,8 @@ are ignored (the schema may grow). Example:
 ```json
 [
   {
-    "rule_id": "vision-face_unknown",
-    "producer": "vision",
+    "rule_id": "vigilantia-face_unknown",
+    "producer": "vigilantia",
     "category": "face_unknown",
     "source_id": null,
     "min_severity": "info",
@@ -270,12 +270,12 @@ the `plugin_registry`, optionally with a target (`"freeecho2:@downstairs"`).
 `get_default_dispatcher()`; `reload_rules()` rebuilds the dispatcher live
 (the throttle state is reset in the process).
 
-**Rule UI:** the Vigilantia settings (`GET`/`PATCH /api/vision/alert-rules`, `api/vigilantia.py`) show one row per
-vision category (`person`, `vehicle`, `animal`, `face_known`, `face_unsure`, `face_unknown`;
+**Rule UI:** the Vigilantia settings (`GET`/`PATCH /api/vigilantia/alert-rules`, `api/vigilantia.py`) show one row per
+Vigilantia category (`person`, `vehicle`, `animal`, `face_known`, `face_unsure`, `face_unknown`;
 `vision_alerts.VISION_RULE_CATEGORIES`), one switch per channel that is on and an "image text" switch
 (`compose: "vlm"`). The view per category is the producer's (`vision_alerts.vision_rules`, `change_vision_rule`); the
 bus offers only the rule file (`alert_bus.rule_entries`, `save_rule_entries`, which calls `reload_rules()`). Changes
-write `data/alert_rules.json` (`rule_id` = `vision-<category>`) — effective without a service restart.
+write `data/alert_rules.json` (`rule_id` = `vigilantia-<category>`) — effective without a service restart.
 
 ## Future producers (no pre-building, just plugging in)
 
@@ -290,7 +290,7 @@ watchdogs, calendar/EPIM. Each = "`emit` an `AlertEvent`".
 2. **Live clustering** — incremental clusterer (SSoT), watcher writes
    `cluster_id` on detection, batch becomes backfill, describe slimmed down. — done
 3. **Telegram proactive send** — sink capability "send to target", text + photo. — done
-4. **Vision producer** — `emit` from the watcher (armed), `dedup_key = cluster_id`. — done
+4. **Vigilantia producer** — `emit` from the watcher (armed), `dedup_key = cluster_id`. — done
 5. **Central rule config** + wiring. — done
 6. **Tests + checks** (`tests/test_alert_bus.py`, `tests/test_vision_alerts.py`,
    FreeEcho.2 tests see above); rule UI — done; more producers/sinks — open.
@@ -298,8 +298,8 @@ watchdogs, calendar/EPIM. Each = "`emit` an `AlertEvent`".
 ## Status & open items
 
 Done: core (package 1), live clustering (2), Telegram proactive send (3),
-vision producer + rule config + wiring (4/5), rule UI, FreeEcho.2 sink,
-compose modes `template`/`llm`/`vlm`/`vlm+llm`. The vision producer reports
+Vigilantia producer + rule config + wiring (4/5), rule UI, FreeEcho.2 sink,
+compose modes `template`/`llm`/`vlm`/`vlm+llm`. The Vigilantia producer reports
 faces (`face_known`, `face_unsure`, `face_unknown`), persons (`person`) and
 edge-AI objects (`vehicle`, `animal`) of armed cameras; on sources with a
 face-hunt burst, face and person detections go out as burst messages (text, summary with film),
@@ -307,6 +307,6 @@ elsewhere as immediate alerts.
 
 Open / later:
 - Formalize producer registration (manifest) — the rule UI currently
-  knows only the fixed vision categories; the vision producer emits directly.
+  knows only the fixed categories of Vigilantia; the Vigilantia producer emits directly.
 - More producers (system health, scheduler as an alert producer).
 - Actions (webhook, script, arming/disarming a camera).

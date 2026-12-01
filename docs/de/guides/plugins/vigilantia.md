@@ -1,10 +1,10 @@
-# Vision-Plugin (Vigilantia)
+# Vigilantia (Kamera-Plugin)
 
-> **English version:** [vision.md](../../../en/guides/plugins/vision.md)
+> **English version:** [vigilantia.md](../../../en/guides/plugins/vigilantia.md)
 
-**Datei:** `aifred/plugins/tools/vision/`
+**Datei:** `aifred/plugins/tools/vigilantia/`
 
-Das Vision-Plugin sind AIfreds Augen. Es lässt den Assistenten auf
+Das Plugin Vigilantia sind AIfreds Augen. Es lässt den Assistenten auf
 angeschlossene Webcams und andere Bildquellen zugreifen, Fotos machen, ein VLM
 das Gesehene beschreiben lassen, eingelernte Gesichter erkennen und eine
 kontinuierliche Hintergrund-Überwachung laufen lassen, die Bewegungs- und
@@ -50,36 +50,36 @@ sieht der Assistent es gar nicht.
 
 | Tool | Beschreibung | Tier |
 |------|-------------|------|
-| `vision_list_sources` | Alle registrierten Bildquellen (Webcams, IP-Kameras) mit Verfügbarkeit, Auflösung und konfiguriertem Kontext auflisten. | READONLY |
-| `vision_rescan_sources` | System nach neu angeschlossenen/entfernten Bildquellen neu durchsuchen (z.B. eine gerade eingesteckte Webcam). | READONLY |
-| `vision_capture` | Foto oder Film einer Quelle aufnehmen, in die aktuelle Session gespeichert, durch die Ausgabekette (Schwärzungs-Maske der Zone, Zeitstempel). Ohne `duration_s`: ein Foto (`image_url`). Mit `duration_s`: alle `interval_s` Sekunden ein Bild, in Echtzeit zu einem MP4 zusammengesetzt (`film_url`, `data/vigilantia/recordings/<Quelle>/<Datum>/`, gleiche Aufbewahrungsfrist wie die Burst-Filme), der Film spielt im Chat. Grenzen in `config.py`: `VISION_RECORD_MAX_DURATION_S` (120 s), `VISION_RECORD_MIN_INTERVAL_S` (0,2 s). | READONLY |
-| `vision_analyze` | Bereits aufgenommene Kamerabilder oder einen Film vom VLM beschreiben lassen (nimmt nichts auf; Beschreiber nach Regel B). Nur Dateien aus den Ordnern des Plugins; ein Bild der Unterhaltung (Upload, Datei) beschreibt das Kern-Werkzeug `describe_image`, auch bei abgeschaltetem Plugin. Mehrere Bilder gehen als zeitliche Sequenz. Loggt ein `vlm_analysis`-Event. | READONLY |
-| `vision_enroll_face` | Snapshot der Quelle, prominentestes Gesicht erkennen und sein Embedding unter `name` speichern. Erneuter Aufruf mit bestehendem Namen hängt ein weiteres Embedding an (Multi-Winkel-Enrollment). | WRITE_DATA |
-| `vision_start_watch` | Kontinuierliche Hintergrund-Überwachung auf einer Quelle starten: nimmt Frames mit `fps` auf, erkennt Bewegung und (wenn aktiviert) führt Gesichtserkennung durch. Events landen in der Vision-DB. | WRITE_DATA |
-| `vision_stop_watch` | Laufende Überwachung auf einer Quelle stoppen. No-op, wenn nichts lief. | WRITE_DATA |
-| `vision_list_active_watches` | Aktuell laufende Watch-Tasks mit Zählern pro Watch (gesehene Frames, Motion-Events, Face-Events) auflisten. | READONLY |
-| `vision_query_events` | Vergangene Events (`motion` / `face_known` / `face_unsure` / `face_unknown` / `vlm_analysis`) abfragen, filterbar nach Quelle, Event-Typ und Zeitfenster. Mit `describe=true` werden fehlende Szenenbeschreibungen für das abgefragte Fenster vorab per VLM erzeugt (Cluster-Analyse, siehe unten). | READONLY |
+| `vigilantia_list_sources` | Alle registrierten Bildquellen (Webcams, IP-Kameras) mit Verfügbarkeit, Auflösung und konfiguriertem Kontext auflisten. | READONLY |
+| `vigilantia_rescan_sources` | System nach neu angeschlossenen/entfernten Bildquellen neu durchsuchen (z.B. eine gerade eingesteckte Webcam). | READONLY |
+| `vigilantia_capture` | Foto oder Film einer Quelle aufnehmen, in die aktuelle Session gespeichert, durch die Ausgabekette (Schwärzungs-Maske der Zone, Zeitstempel). Ohne `duration_s`: ein Foto (`image_url`). Mit `duration_s`: alle `interval_s` Sekunden ein Bild, in Echtzeit zu einem MP4 zusammengesetzt (`film_url`, `data/vigilantia/recordings/<Quelle>/<Datum>/`, gleiche Aufbewahrungsfrist wie die Burst-Filme), der Film spielt im Chat. Grenzen in `config.py`: `VISION_RECORD_MAX_DURATION_S` (120 s), `VISION_RECORD_MIN_INTERVAL_S` (0,2 s). | READONLY |
+| `vigilantia_analyze` | Bereits aufgenommene Kamerabilder oder einen Film vom VLM beschreiben lassen (nimmt nichts auf; Beschreiber nach Regel B). Nur Dateien aus den Ordnern des Plugins; ein Bild der Unterhaltung (Upload, Datei) beschreibt das Kern-Werkzeug `describe_image`, auch bei abgeschaltetem Plugin. Mehrere Bilder gehen als zeitliche Sequenz. Loggt ein `vlm_analysis`-Event. | READONLY |
+| `vigilantia_enroll_face` | Snapshot der Quelle, prominentestes Gesicht erkennen und sein Embedding unter `name` speichern. Erneuter Aufruf mit bestehendem Namen hängt ein weiteres Embedding an (Multi-Winkel-Enrollment). | WRITE_DATA |
+| `vigilantia_start_watch` | Kontinuierliche Hintergrund-Überwachung auf einer Quelle starten: nimmt Frames mit `fps` auf, erkennt Bewegung und (wenn aktiviert) führt Gesichtserkennung durch. Events landen in der Datenbank von Vigilantia. | WRITE_DATA |
+| `vigilantia_stop_watch` | Laufende Überwachung auf einer Quelle stoppen. No-op, wenn nichts lief. | WRITE_DATA |
+| `vigilantia_list_active_watches` | Aktuell laufende Watch-Tasks mit Zählern pro Watch (gesehene Frames, Motion-Events, Face-Events) auflisten. | READONLY |
+| `vigilantia_query_events` | Vergangene Events (`motion` / `face_known` / `face_unsure` / `face_unknown` / `vlm_analysis`) abfragen, filterbar nach Quelle, Event-Typ und Zeitfenster. Mit `describe=true` werden fehlende Szenenbeschreibungen für das abgefragte Fenster vorab per VLM erzeugt (Cluster-Analyse, siehe unten). | READONLY |
 
 ### Tool-Parameter
 
-- **`vision_capture`** — `source_id` (Pflicht), `duration_s` (Standard `0`: ein Foto; sonst ein Film dieser Länge),
-  `interval_s` (nur beim Film, Standard `0.5`). `film_url` und `image_url` gehen an `vision_analyze`; für einen Film
+- **`vigilantia_capture`** — `source_id` (Pflicht), `duration_s` (Standard `0`: ein Foto; sonst ein Film dieser Länge),
+  `interval_s` (nur beim Film, Standard `0.5`). `film_url` und `image_url` gehen an `vigilantia_analyze`; für einen Film
   bekommt das Modell gleichmäßig verteilte Einzelbilder (`VISION_DESCRIBE_MAX_FRAMES`, 10), ein Film geht allein in den
-  Aufruf. Die Burst-Filme eines Vorkommnisses nennt `vision_query_events` als `film_urls` (je Linse `wide`, `zoom` eine Liste, ein Film je Burst); sie verschwinden
+  Aufruf. Die Burst-Filme eines Vorkommnisses nennt `vigilantia_query_events` als `film_urls` (je Linse `wide`, `zoom` eine Liste, ein Film je Burst); sie verschwinden
   mit dem letzten gelöschten Ereignis ihres Vorkommnisses. Ein Ereignis nach einem Burst hat kein Einzelbild mehr
   (`image_url` und `zoom_image_url` leer); sein Bild lebt in den Filmen, und seine Beschreibung hängt die Bubble an
   den gezeigten Film.
-- **`vision_analyze`** — `image_urls` (Pflicht: URL(s) von `vision_capture` oder `vision_query_events`, oder ein Film allein; eine andere URL lehnt es mit dem Hinweis auf `describe_image` ab), `prompt` (optional; ohne ihn gilt die allgemeine Standardfrage
+- **`vigilantia_analyze`** — `image_urls` (Pflicht: URL(s) von `vigilantia_capture` oder `vigilantia_query_events`, oder ein Film allein; eine andere URL lehnt es mit dem Hinweis auf `describe_image` ab), `prompt` (optional; ohne ihn gilt die allgemeine Standardfrage
   `prompts/<sprache>/vision/default_question.txt`, dieselbe wie bei Bildern im Chat), `source_id` (optional; wendet das Kamera-Briefing an).
   Die Beschreibung hat keine Längengrenze, ihre Grenze ist der Kontext des Modells. Wiederholt ein Modell denselben Satz
   `REPETITION_GUARD_REPEATS`-mal (3), schließt der Aufruf den Strom und behält den Text bis zur Wiederholung
   (`lib/repetition_guard.py`, `vision_analyzer._stream_completion`); das Log meldet es.
-- **`vision_enroll_face`** — `name` (Pflicht), `source_id` (Pflicht), `notes`
+- **`vigilantia_enroll_face`** — `name` (Pflicht), `source_id` (Pflicht), `notes`
   (optional).
-- **`vision_start_watch`** — `source_id` (Pflicht), `fps` (optional; Standard aus
+- **`vigilantia_start_watch`** — `source_id` (Pflicht), `fps` (optional; Standard aus
   den Settings), `run_face_detect` (optional; Standard aus den Settings).
-- **`vision_stop_watch`** — `source_id` (Pflicht).
-- **`vision_query_events`** — `source_id`, `event_type`, `since_hours`, `limit`
+- **`vigilantia_stop_watch`** — `source_id` (Pflicht).
+- **`vigilantia_query_events`** — `source_id`, `event_type`, `since_hours`, `limit`
   (Standard `50`, gedeckelt bei `500`), `describe` (bool, Standard `false`) — alle
   optional.
 
@@ -207,7 +207,7 @@ Zelle vierwertig — die drei Typen lassen sich beliebig in einem Bild mischen:
 2 %) bezieht sich auf die **unmaskierte** Fläche, nicht auf das Gesamtbild —
 Wegmaskieren großer Bereiche senkt also nicht die Empfindlichkeit im Rest.
 
-**Editor:** In den Vision-Settings öffnet pro Quelle der Button „Zonen-Maske
+**Editor:** In den Einstellungen von Vigilantia öffnet pro Quelle der Button „Zonen-Maske
 bearbeiten" (🗺️ an der Kamerakarte) einen Dialog (`ZoneEditor.vue`). Er zeigt das **Live-MJPEG-Bild** als
 Hintergrund; darüber malt man mit dem Pinsel (linke Maustaste malt den
 gewählten Typ, rechte radiert; Pinselgröße und Rasterfeinheit per Slider).
@@ -244,17 +244,17 @@ spätere „folge der Bounding-Box"-Logik vorbereitet.
 
 ## Watch-Modus (Vigilantia scharf)
 
-`vision_start_watch` startet eine Hintergrundaufgabe, die Frames mit den
+`vigilantia_start_watch` startet eine Hintergrundaufgabe, die Frames mit den
 konfigurierten `fps` aufnimmt, Bewegungserkennung durchführt und — wenn
 `run_face_detect_on_motion` gesetzt ist — bei Motion-Events Gesichtserkennung
-und -abgleich ausführt. Die Events fließen in die Vision-Datenbank:
+und -abgleich ausführt. Die Events fließen in die Datenbank von Vigilantia:
 
 - **`motion`** — Bewegung über dem Flächen-Schwellwert (trägt `area_ratio` +
   Bbox).
 - **`face_known` / `face_unsure` / `face_unknown`** — Gesicht erkannt und (nicht)
   einer eingelernten Person zugeordnet.
 - **`vlm_analysis`** — wenn kontinuierliche/Bewegungs-VLM aktiviert ist, aus
-  einem manuellen `vision_analyze`-Call oder aus der Cluster-Analyse
+  einem manuellen `vigilantia_analyze`-Call oder aus der Cluster-Analyse
   (Bulk-Beschreibung, siehe unten). Der beschreibende Text steht im Feld
   `classification.description`.
 
@@ -348,7 +348,7 @@ an den Fenstergrenzen.
 einzige Leser, ein Stundenwert wie `22` wird von der API abgelehnt. Wer von
 einem Stand vor dem 18.11.2026 kommt, wandelt die gespeicherten Altwerte
 einmal um, bei gestopptem Dienst: `venv/bin/python scripts/migrate_vision_clock_times.py`
-(legt vorher eine Kopie `vision.db.bak-<Datum>-<Zeit>` an).
+(legt vorher eine Kopie `vigilantia.db.bak-<Datum>-<Zeit>` an).
 
 ## Gesichtserkennung (InsightFace)
 
@@ -395,15 +395,15 @@ als „unbekannt" behandeln kann statt als False-Positive.
 
 ## Personarium (Identitäten-Verwaltung)
 
-Eingelernte Personen liegen in der `faces`-Tabelle des Vision-Stores. Das
+Eingelernte Personen liegen in der `faces`-Tabelle der Datenbank (`VisionStore`). Das
 **Personarium**-UI-Modal listet jede Identität mit Avatar (letzter Crop),
 Embedding-Anzahl und Zeitpunkt der letzten Sichtung und erlaubt, eine Person
 umzubenennen, zu löschen oder einzelne Embeddings zu entfernen; offene Gesichter
 werden zugeordnet (und gelernt), verworfen oder neu erkannt. Die Regeln stehen in
 `lib/personarium.py`; der Reiter Personen der Vue-Seite und die
-REST-Endpoints unter `/api/vision/face/*` nutzen sie gemeinsam.
+REST-Endpoints unter `/api/vigilantia/face/*` nutzen sie gemeinsam.
 
-`vision_enroll_face` ist der LLM-zugewandte Single-Shot-Pfad. Erneuter Aufruf mit
+`vigilantia_enroll_face` ist der LLM-zugewandte Single-Shot-Pfad. Erneuter Aufruf mit
 bestehendem Namen hängt ein weiteres Embedding an dieselbe Person an —
 iteratives Enrollment ist der vorgesehene Workflow.
 
@@ -421,11 +421,11 @@ Pose-Label wird nicht in der DB gespeichert.
 ## Casus (Ereignis-Chronik)
 
 **Casus** ist das Ereignis-Verwaltungs-UI-Modal: eine chronologische Liste aller
-Vision-Events (`motion` / `face_known` / `face_unsure` / `face_unknown` /
+Ereignisse von Vigilantia (`motion` / `face_known` / `face_unsure` / `face_unknown` /
 `vlm_analysis`) mit Filtern (Quelle, Typ, Identität) und Aktionen pro Zeile —
 Event löschen oder ein unbekanntes Gesicht nachträglich einer Person zuordnen.
 Es liest und schreibt direkt im `VisionStore`. Dieselben Daten werden dem LLM
-über `vision_query_events` zugänglich gemacht, sodass der Assistent Fragen wie
+über `vigilantia_query_events` zugänglich gemacht, sodass der Assistent Fragen wie
 „Was war heute an der Tür?" oder „Wer war zuletzt da?" beantworten kann. Ein
 **Bulk-Analyse-Button** stößt die Cluster-Beschreibung aller noch unbeschriebenen
 Events an (mit Fortschritt + Abbrechen) — derselbe Lauf, den auch der Nacht-Job
@@ -451,7 +451,7 @@ Bewegungs- und Gesichts-Events tragen zunächst nur Metadaten (Zeitstempel,
 `area_ratio`, erkannte Person) — die eigentliche Szenenbeschreibung steht im Feld
 `classification.description` und entsteht erst durch einen VLM-Call. Die
 Hintergrund-Überwachung lässt das VLM bewusst **aus** (GPU-schonend), sodass
-diese Beschreibungen separat nachgezogen werden. `vision_query_events` liefert
+diese Beschreibungen separat nachgezogen werden. `vigilantia_query_events` liefert
 für unbeschriebene Events also nur „Bewegung um 14:03" und erkannte Gesichter,
 keine Erzählung — bis die Beschreibung erzeugt wurde.
 
@@ -497,7 +497,7 @@ und überschneidungsfrei. Die berechneten IDs schreibt `write_clusters` in die
 Beschrieben wird dann pro Cluster **nur der Repräsentant** (das erste, älteste
 Mitglied) per VLM; `apply_cluster_description` verteilt den Text auf alle
 Mitglieder mit derselben `cluster_id`. Solo-Events (leerer `cluster_id`) werden
-einzeln beschrieben. `vision_query_events` gruppiert beim Abruf erneut nach
+einzeln beschrieben. `vigilantia_query_events` gruppiert beim Abruf erneut nach
 `cluster_id` und liefert pro Cluster eine Zeile (`frames_in_cluster` = Zahl der
 Mitglieder).
 
@@ -510,16 +510,16 @@ Drei Wege lösen denselben Lauf aus:
    prunt sie. So hat jeder Frame eine Beschreibung, bevor er nach Ablauf der TTL
    gelöscht wird, und die Tageschronik ist morgens vollständig — auch ohne
    geöffnetes Vorschau-Popup. Zwei Teile, je ein Schalter im Einstellungsformular des Plugins
-   (Einstellungen → Plugins → Zahnrad bei „Vision“, auch bei abgeschaltetem Plugin erreichbar; dort auch die
-   Aufbewahrung in Tagen; der einzige Weg, diese drei Werte zu ändern: nicht mehr auf der Vision-Seite;
+   (Einstellungen → Plugins → Zahnrad bei „Vigilantia“, auch bei abgeschaltetem Plugin erreichbar; dort auch die
+   Aufbewahrung in Tagen; der einzige Weg, diese drei Werte zu ändern: nicht mehr auf der Seite Vigilantia;
    gespeichert als `face_recognition.gc_describe` „Nachts nachbeschreiben“, `face_recognition.gc_prune`
    „Alte Ereignisse nach Frist löschen“, beide Standard an, auch bei abgeschaltetem
-   Plugin gelesen): das Nachbeschreiben gehört dem Plugin (läuft nur bei Vision an
+   Plugin gelesen): das Nachbeschreiben gehört dem Plugin (läuft nur bei Vigilantia an
    und Schalter an), das Löschen nach `retention_days` läuft auch bei
-   Vision aus, damit Kamerabilder nicht über die Frist liegen bleiben: Das Plugin meldet den Lauf als
-   Datenschutz-Teil (`background_parts()` → `vision_gc`, `BackgroundPart(…, privacy=True)`). Code:
+   Vigilantia aus, damit Kamerabilder nicht über die Frist liegen bleiben: Das Plugin meldet den Lauf als
+   Datenschutz-Teil (`background_parts()` → `vigilantia_gc`, `BackgroundPart(…, privacy=True)`). Code:
    `vision_gc_task` / `run_vision_gc` in `aifred/lib/vision_cleanup.py`.
-3. **On-demand** — `vision_query_events` mit `describe=true` zieht fehlende
+3. **On-demand** — `vigilantia_query_events` mit `describe=true` zieht fehlende
    Beschreibungen nur für das gerade abgefragte Zeitfenster vorab. Das deckt
    frische Daten des laufenden Tages ab, die der Nutzer abfragt, bevor der
    Nacht-Lauf greift. Der Aufwand bleibt durch Zeitfenster + Clustering
@@ -568,14 +568,14 @@ einmalig aus der `settings.json` des Plugins in den Kern.
 
 ## Konfiguration
 
-Alle Einstellungen liegen in `aifred/plugins/tools/vision/settings.json` und
+Alle Einstellungen liegen in `aifred/plugins/tools/vigilantia/settings.json` und
 werden bei jedem Call frisch geladen, sodass man sie aus dem Plugin-Manager ohne
 Neustart anpassen kann. Wichtige Gruppen:
 
 - **`face_recognition`** — `providers`, `gpu_id` (int / `"auto"` / `null` für
   Nur-CPU), `det_size`, `model_name` (`buffalo_l`), `threshold_known`,
   `threshold_unsure`, `retention_days`, `gc_describe` und `gc_prune` (die zwei
-  Schalter des Aufräumlaufs, Standard an; alle drei werden im Plugin-Formular geändert, nicht auf der Vision-Seite).
+  Schalter des Aufräumlaufs, Standard an; alle drei werden im Plugin-Formular geändert, nicht auf der Seite Vigilantia).
 - **`watch`** — `default_fps`, die Motion-Schwellwerte (`motion_min_area_ratio`,
   `motion_history_frames`, `motion_var_threshold`, `motion_warmup_frames`),
   `min_event_interval_sec`, `save_event_frames`, `run_face_detect_on_motion`,
@@ -589,16 +589,39 @@ Neustart anpassen kann. Wichtige Gruppen:
 - **`zone_masks`** — pro Quelle die gemalte Zonen-Maske (`cols`, `rows`,
   `cells` als Ziffern 0–3, `enabled`); wird über den Zonen-Editor geschrieben.
 
+## Daten
+
+Alles, was Vigilantia speichert, liegt unter `data/vigilantia/` (`config.VIGILANTIA_DIR`):
+
+| Ort | Inhalt |
+|---|---|
+| `vigilantia.db` | Kameras, Ereignisse, Personen mit ihren Gesichts-Embeddings (`config.VIGILANTIA_DB_PATH`) |
+| `faces/` | Gesichtsausschnitte: `enroll/face_<id>/` dauerhaft, `<Kamera>/<Datum>/` nach Frist gelöscht; unter `/_upload/face_crops/` |
+| `preview.json` | Einstellungen der Live-Ansicht (`config.VIGILANTIA_PREVIEW_FILE`) |
+| `toolcall/`, `motion/`, `photos/`, `films/`, `recordings/` | Bilder und Filme der Kameras, jeder Ordner einzeln unter `/_upload/vigilantia/<Ordner>/` |
+| `models/` | Gewichte des Personen-Detektors (`VISION_MODELS_DIR`) |
+
+Ausgeliefert werden nur die Bild- und Film-Ordner (`upload_folders` des Plugins); die Datenbank, `preview.json` und
+`models/` sind nie unter `/_upload/` erreichbar und nie Anhang eines Kanals.
+
+Bis Paket 5c-3 (01.12.2026) hieß das Plugin `vision`; seine Datenbank lag in `data/vision/vision.db`, die Gesichter in
+`data/vision/faces/`, die Einstellungen der Live-Ansicht in `data/vision_preview.json`. Der Umzug geht einmalig mit
+gestopptem Dienst, nach dem Aktualisieren des Codes und vor dem ersten Start:
+`venv/bin/python scripts/migrate_vision_to_vigilantia.py --dry-run`, dann ohne `--dry-run`. Das Skript legt vorher
+eine vollständige Kopie unter `data/vision.bak-<Datum>-<Zeit>/` an, vergleicht sie (SHA-256 je Datei, Zeilen je
+Tabelle) und vergleicht nach dem Verschieben noch einmal; es zieht auch die Dateien des Plugin-Ordners
+(`settings.json`, `.disabled`) und die Regeln in `data/alert_rules.json` (Erzeuger `vigilantia`) mit.
+
 Ollama muss erreichbar sein (Standard `http://localhost:11434`) und das
 konfigurierte VLM muss gepullt sein. InsightFace braucht installiertes
 `insightface` + `onnxruntime` (GPU oder CPU).
 
 ## Anwendungsbeispiele
 
-- „Mach ein Foto von der Haustür." → `vision_capture`
-- „Was siehst du gerade auf der Webcam?" → `vision_analyze`
-- „Merk dir diese Person als Alex." → `vision_enroll_face` (für mehr Winkel
+- „Mach ein Foto von der Haustür." → `vigilantia_capture`
+- „Was siehst du gerade auf der Webcam?" → `vigilantia_analyze`
+- „Merk dir diese Person als Alex." → `vigilantia_enroll_face` (für mehr Winkel
   wiederholen)
 - „Überwache den Eingang und sag mir Bescheid, wenn jemand auftaucht." →
-  `vision_start_watch`
-- „Wer war heute an der Tür?" → `vision_query_events`
+  `vigilantia_start_watch`
+- „Wer war heute an der Tür?" → `vigilantia_query_events`
