@@ -268,10 +268,10 @@ async def _emit(
     (logged); the dispatcher guards each rule's delivery itself. The shared
     dispatcher's rules decide where it goes.
 
-    ``media`` (VLM description + single-image channels) is the ZOOM still when
-    available — it shows the subject, while the wide-angle latest frame often
-    misses it. ``media_gallery`` carries the wide + zoom views plus one crop
-    per person seen, as URLs for the browser session.
+    The attachments are the burst's films (``media_album``), else the ZOOM still when available, then the wide view
+    of the same moment: the zoom shows the subject, while the wide-angle latest frame often misses it; a channel that
+    carries one picture takes the first, and the VLM describes both (``_describe_happening``). ``media_gallery``
+    carries the wide + zoom views plus one crop per person seen, as URLs for the browser session.
     """
     try:
         from .alert_bus import AlertEvent, Describe, get_default_dispatcher
@@ -357,7 +357,8 @@ async def emit_face_alert(
     Text (Burst-Meldungen). ``describe=False``: kein VLM. ``media_album``: fertiges
     Medienpaket (Burst-Filme) für Album-Kanäle. ``timestamp`` ist der Beginn
     des Vorkommnisses, ``timestamp_end`` sein Ende (Zeitspanne in der Kopfzeile);
-    ``description``: fertige Beschreibung (Zusammenfassung am Burst-Ende), der Alarmbus beschreibt dann nicht neu."""
+    ``description``: fertige Beschreibung (Zusammenfassung am Burst-Ende); der Alarmbus beschreibt nie selbst, er
+    fragt nur den Beschreiber der Meldung, und der gibt dann diese fertige Beschreibung zurück."""
     if event_type not in _ALERT_EVENT_TYPES:
         return
     if not _vigilantia_armed():

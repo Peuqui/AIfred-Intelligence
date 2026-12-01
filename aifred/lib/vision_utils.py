@@ -559,34 +559,25 @@ def save_session_upload(image_bytes: bytes, session_id: str, stem: str, ext: str
 
 
 def get_image_url(image_path: Path) -> str:
-    """
-    Convert absolute file path to relative URL for UI display.
+    """The URL a file under ``/_upload/`` is served at, relative so the browser uses the host and port it came from.
 
-    Maps the on-disk path to its serving prefix: paths under a folder a plugin
-    brings (``upload_files.plugin_upload_folders``) → its URL path, paths under
-    data/upload/images/ → /_upload/images/....
+    Built from the same marker table as the way back (``url_to_file_path``): a folder a plugin brings
+    (``upload_files.plugin_upload_folders``), then the core's folders of a conversation (``_conversation_markers``:
+    uploads, sandbox output). One table for both directions, so a URL this gives resolves to the same file.
 
-    Uses relative URL so the browser automatically uses the current host/port.
-    This ensures images work correctly regardless of which port the user
-    accessed the app from (e.g., :443 via nginx or :8443 directly).
-
-    Args:
-        image_path: Absolute path to image file
-
-    Returns:
-        Relative URL like "/_upload/images/{...}" or one under a plugin folder's URL path
+    Raises:
+        ValueError: the file lies under none of these folders; a URL guessed from its name would point elsewhere.
     """
     resolved = image_path.resolve()
-    bases = [(folder.directory, folder.path) for folder in plugin_upload_folders()]
-    for base, prefix in (*bases, (UPLOAD_IMAGES_DIR, "/_upload/images")):
+    for marker, base, _session_scoped in (
+        *(_plugin_marker(folder) for folder in plugin_upload_folders()), *_conversation_markers(),
+    ):
         try:
             relative_path = resolved.relative_to(base.resolve())
-            return f"{prefix}/{relative_path}"
         except ValueError:
             continue
-
-    # Path under no known base - use bare filename as fallback
-    return f"/_upload/images/{image_path.name}"
+        return f"/{marker}{relative_path}"
+    raise ValueError(f"{image_path} lies in no folder served under /_upload/")
 
 
 def load_image_as_base64(image_path: Path) -> str:
@@ -676,9 +667,11 @@ def _resolve_upload_marker(
 ) -> Path | None:
     """Resolve a ``/_upload/<marker>/...`` URL to a filesystem path.
 
-    SSOT for URL→path resolution, shared by url_to_file_path (images) and
-    resolve_outbound_attachment (any attachment) — only the marker table
-    differs. Matches the marker at string start OR after a slash: tolerates a
+    SSOT for URL→path resolution, shared by url_to_file_path (every folder),
+    conversation_file_path (the core's folders of a session),
+    folder_file_path (a plugin's own folders) and resolve_outbound_attachment
+    (any attachment) — only the marker table differs; get_image_url is the way
+    back from the same table. Matches the marker at string start OR after a slash: tolerates a
     missing leading slash (a common LLM tic, "_upload/images/…") and full URLs
     ("http://host/_upload/…") alike. Path traversal stays blocked by
     _contain_under, so the tolerant prefix match cannot escape the base.
@@ -695,7 +688,9 @@ def _resolve_upload_marker(
             # under ``base``, "<own>/../<other>/x.jpg" reached another
             # session's file (07.11.2026).
             first_seg, _, rest = relative.partition("/")
-            if first_seg != session_id:
+            # No session (""): "…/images//<other>/x.jpg" would match an empty first segment and reach another
+            # session's folder.
+            if not session_id or first_seg != session_id:
                 logger.warning(
                     f"⚠️ Rejected cross-session upload access: URL names "
                     f"session {first_seg!r}, caller is {session_id!r}"
@@ -722,7 +717,7 @@ def local_media_path(media: "str | None") -> "str | None":
 def is_image_file(path: Path) -> bool:
     """True if ``path`` looks like an image (by extension). Channels use this
     to choose photo-send vs generic document/file-send."""
-    return path.suffix.lower() in (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp")
+    return path.suffix.lower() in IMAGE_UPLOAD_EXTENSIONS
 
 
 def is_video_file(path: Path) -> bool:

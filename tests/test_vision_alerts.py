@@ -47,6 +47,9 @@ def _run(monkeypatch, *, armed: bool, event_type: str = "face_unknown") -> _Fake
     # patch it there too.
     import aifred.lib.alert_bus as ab
     monkeypatch.setattr(ab, "get_default_dispatcher", lambda: disp)
+    # a made-up frame path lies in no served folder: its URL is faked (get_image_url refuses to guess one)
+    import aifred.lib.vision_utils as vu
+    monkeypatch.setattr(vu, "get_image_url", lambda p: f"/_upload/{p.name}")
     asyncio.run(va.emit_face_alert(
         source_id="cam/office", event_type=event_type, frame_path="/x/f.jpg",
         cluster_id="cluster-1", names=[], count=1, timestamp=_TS, store=None,
@@ -339,3 +342,72 @@ def test_the_first_burst_report_of_a_person_without_face_names_the_count(monkeyp
     (first,) = disp.events
     assert first.category == "person" and "2 Personen" in first.title
     assert first.describe is None and first.attachments == [] and first.media_gallery == []
+
+
+# ── Der Beschreiber einer Meldung (_describe_happening, seit 5c-2c beim Erzeuger statt im Alarmbus) ──
+
+
+class _DescribeWorld:
+    """The shared Vigilantia describer and the event store, faked: what was asked, what was written back."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from aifred.lib import vision_event_analysis, vision_store
+
+        self.calls: list[tuple] = []
+        self.store_fails = False
+        world = self
+
+        async def by_cluster(cluster_id: str, headcount: int = 0) -> str:
+            world.calls.append(("cluster", cluster_id, headcount))
+            return "Zwei Personen am Tor."
+
+        async def by_frames(frames: list, **kw):
+            world.calls.append(("frames", [f.image_bytes for f in frames], kw["identity_names"], kw["headcount"],
+                                kw["explicit"]))
+            return "Anna an der Tür.", None
+
+        class _Store:
+            def apply_cluster_description(self, cluster_id: str, text: str, by: str) -> int:
+                if world.store_fails:
+                    raise sqlite3.OperationalError("database is locked")
+                world.calls.append(("persist", cluster_id, text, by))
+                return 2
+
+        monkeypatch.setattr(vision_event_analysis, "describe_cluster_by_id", by_cluster)
+        monkeypatch.setattr(vision_event_analysis, "analyze_frames_with_vlm", by_frames)
+        monkeypatch.setattr(vision_store, "VisionStore", _Store)
+
+
+def test_a_happening_with_a_cluster_is_described_as_its_series_and_written_back(monkeypatch):
+    world = _DescribeWorld(monkeypatch)
+    text = asyncio.run(va._describe_happening("cam", "/x/zoom.jpg", "/x/wide.jpg", _TS,
+                                              {"cluster_id": "c1", "person_count": 2}))
+    assert text == "Zwei Personen am Tor."
+    assert world.calls == [("cluster", "c1", 2), ("persist", "c1", "Zwei Personen am Tor.", "alert-vlm")]
+
+
+def test_a_moment_without_a_cluster_is_described_from_its_two_views_with_the_names(monkeypatch, tmp_path):
+    world = _DescribeWorld(monkeypatch)
+    zoom, wide = tmp_path / "zoom.jpg", tmp_path / "wide.jpg"
+    zoom.write_bytes(b"zoom")
+    wide.write_bytes(b"wide")
+    text = asyncio.run(va._describe_happening("cam", str(zoom), str(wide), _TS,
+                                              {"identity_names": ["Anna", " "], "person_count": 1}))
+    assert text == "Anna an der Tür."
+    # the subject first, then the context; only real names; automatic: never evicts (explicit=False); no write-back
+    assert world.calls == [("frames", [b"zoom", b"wide"], ["Anna"], 1, False)]
+
+
+def test_without_a_picture_there_is_nothing_to_describe(monkeypatch, tmp_path):
+    world = _DescribeWorld(monkeypatch)
+    assert asyncio.run(va._describe_happening("cam", "", None, _TS, {})) is None
+    assert asyncio.run(va._describe_happening("cam", str(tmp_path / "weg.jpg"), None, _TS, {})) is None
+    assert world.calls == []
+
+
+def test_a_busy_event_store_keeps_the_description_for_the_alert(monkeypatch, caplog):
+    world = _DescribeWorld(monkeypatch)
+    world.store_fails = True
+    text = asyncio.run(va._describe_happening("cam", "", None, _TS, {"cluster_id": "c2"}))
+    assert text == "Zwei Personen am Tor."
+    assert any("persist VLM description failed" in record.getMessage() for record in caplog.records)

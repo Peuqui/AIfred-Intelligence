@@ -187,6 +187,16 @@ class TestLoadRules:
         assert ab.load_rules() == []
 
 
+def _served(tmp_path, monkeypatch) -> str:
+    """A folder a plugin serves under /_upload/ (where a producer's files lie), in tmp; its path."""
+    from aifred.lib import vision_utils
+    from aifred.lib.upload_files import UploadFolder
+
+    monkeypatch.setattr(vision_utils, "plugin_upload_folders",
+                        lambda: [UploadFolder("/_upload/klingel", tmp_path, "klingel", True)])
+    return str(tmp_path)
+
+
 class TestSinkMedia:
     """What goes to the channels: the producer's attachments as they are, in order and with their labels; the sink
     metadata carries only the core's own field (``audio_type``), nothing of the producer."""
@@ -250,15 +260,18 @@ class TestSinkMedia:
         sender = self._announced(monkeypatch, "llm", [("aifred", "t1"), ("hal", "t2")])["sender"]
         assert (sender.agent, sender.voice) == ("hal", "hal")
 
-    def test_the_attachments_go_to_the_channel_as_the_producer_gave_them(self, monkeypatch):
+    def test_the_attachments_go_to_the_channel_as_the_producer_gave_them(self, monkeypatch, tmp_path):
         """Any producer: its files in its order with its labels; the core reads nothing out of them."""
-        files = [Attachment("/x/klingel.jpg", "Klingel"), Attachment("/x/hof.mp4", "Hof")]
+        folder = _served(tmp_path, monkeypatch)
+        files = [Attachment(f"{folder}/klingel.jpg", "Klingel"), Attachment(f"{folder}/hof.mp4", "Hof")]
         sent = self._deliver_once(monkeypatch, _ev(producer="doorbell", category="ring", attachments=files))
         assert sent["attachments"] == files
 
-    def test_the_sink_metadata_carries_nothing_of_the_producer(self, monkeypatch):
+    def test_the_sink_metadata_carries_nothing_of_the_producer(self, monkeypatch, tmp_path):
         """Before 5c-2c the bus put the camera's views (media_context, media_album), severity and category into it."""
-        sent = self._deliver_once(monkeypatch, _ev(attachments=[Attachment("/x/a.jpg", "a"), Attachment("/x/b.mp4", "b")]))
+        folder = _served(tmp_path, monkeypatch)
+        sent = self._deliver_once(monkeypatch, _ev(attachments=[Attachment(f"{folder}/a.jpg", "a"),
+                                                                Attachment(f"{folder}/b.mp4", "b")]))
         assert sent["metadata"] == {"audio_type": "alarm"}
 
     def test_an_alert_is_spoken_in_the_announcement_voice(self, monkeypatch):
@@ -342,15 +355,16 @@ class TestProducersDescription:
 
 
 class TestFilmPlayers:
-    def test_films_become_inline_players_for_the_browser_session_with_their_own_labels(self):
+    def test_films_become_inline_players_for_the_browser_session_with_their_own_labels(self, monkeypatch, tmp_path):
         """The label comes with the attachment (before 5c-2c the bus read a camera lens out of the file name)."""
         from aifred.lib.alert_bus import _film_players
 
+        folder = _served(tmp_path, monkeypatch)
         html = _film_players([
-            Attachment("/x/c-1_170000_wide.mp4", "Einfahrt"), Attachment("/x/hof.mp4", "Hof"),
-            Attachment("/x/crop.jpg", "Ausschnitt"),
+            Attachment(f"{folder}/c-1_170000_wide.mp4", "Einfahrt"), Attachment(f"{folder}/hof.mp4", "Hof"),
+            Attachment(f"{folder}/crop.jpg", "Ausschnitt"),
         ])
-        assert html.count("<video controls") == 2
+        assert html.count("<video controls") == 2 and "/_upload/klingel/hof.mp4" in html
         assert "Einfahrt" in html and "Hof" in html and "Weitwinkel" not in html
         assert "crop.jpg" not in html  # a picture is no film
 

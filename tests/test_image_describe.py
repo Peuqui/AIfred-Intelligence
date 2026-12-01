@@ -30,14 +30,19 @@ RECORD: dict[str, dict[str, Any]] = json.loads(
 
 @pytest.fixture
 def folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
-    """The core's upload folder of the conversation and a plugin's camera folder, both in tmp."""
-    uploads, camera = tmp_path / "upload" / "images", tmp_path / "vigilantia"
+    """The core's folders of a conversation (uploads, sandbox output), a plugin's camera folder and a folder outside
+    every one, all in tmp."""
+    from aifred.lib import config
+
+    uploads, sandbox, camera = tmp_path / "upload" / "images", tmp_path / "sandbox_output", tmp_path / "vigilantia"
+    outside = tmp_path / "secret"
     monkeypatch.setattr(vision_utils, "UPLOAD_IMAGES_DIR", uploads)
+    monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", sandbox)
     monkeypatch.setattr(vision_utils, "plugin_upload_folders",
                         lambda: [UploadFolder("/_upload/vigilantia", camera, "vigilantia_images", True)])
-    for folder in (uploads / SESSION, uploads / OTHER, camera / "toolcall" / SESSION):
+    for folder in (uploads / SESSION, uploads / OTHER, sandbox / SESSION, camera / "toolcall" / SESSION, outside):
         folder.mkdir(parents=True)
-    return {"uploads": uploads, "camera": camera}
+    return {"uploads": uploads, "sandbox": sandbox, "camera": camera, "outside": outside}
 
 
 @pytest.fixture
@@ -108,10 +113,48 @@ def test_another_sessions_upload_is_refused(folders: dict[str, Path], describer:
     assert result["success"] is False and describer == []
 
 
-def test_a_film_is_refused(folders: dict[str, Path], describer: list[str]) -> None:
-    _picture(folders["uploads"] / SESSION, "clip.mp4")
-    result = _describe(image_urls=[f"/_upload/images/{SESSION}/clip.mp4"])
-    assert result["success"] is False and "film" in result["error"] and describer == []
+@pytest.mark.parametrize("name", ["clip.mp4", "bericht.pdf", "notiz.txt"])
+def test_anything_but_a_picture_is_refused(folders: dict[str, Path], describer: list[str], name: str) -> None:
+    """Only pictures go to the image model (``vision_utils.is_image_file``); before, a document went to it as if it
+    were one."""
+    _picture(folders["sandbox"] / SESSION, name)
+    result = _describe(image_urls=[f"/_upload/sandbox_output/{SESSION}/{name}"])
+    assert result["success"] is False and "no picture" in result["error"] and describer == []
+
+
+def test_a_sandbox_screenshot_keeps_its_own_url(folders: dict[str, Path], describer: list[str]) -> None:
+    """The URL of the described picture is built from the same folders as the way back: a sandbox screenshot keeps its
+    /_upload/sandbox_output/ URL (before: "/_upload/images/<name>", a broken picture in the bubble and a URL in the
+    history that a later call refused)."""
+    _picture(folders["sandbox"] / SESSION, "shot.png")
+    url = f"/_upload/sandbox_output/{SESSION}/shot.png"
+    result = _describe(image_urls=[url])
+    assert result["success"] is True and result["image_url"] == url
+    assert vision_utils.conversation_file_path(result["image_url"], SESSION) == folders["sandbox"] / SESSION / "shot.png"
+
+
+def test_a_file_outside_every_served_folder_has_no_url(folders: dict[str, Path]) -> None:
+    """No URL guessed from a bare file name: it would name another file."""
+    with pytest.raises(ValueError, match="no folder served"):
+        vision_utils.get_image_url(_picture(folders["outside"], "s.jpg"))
+
+
+def test_without_a_session_no_sessions_folder_is_reached(folders: dict[str, Path]) -> None:
+    """An empty session id matched the empty first segment of "images//<other>/…" and reached another session."""
+    _picture(folders["uploads"] / OTHER, "other.jpg")
+    assert vision_utils.conversation_file_path(f"/_upload/images//{OTHER}/other.jpg", "") is None
+    assert vision_utils.url_to_file_path(f"/_upload/images//{OTHER}/other.jpg", "") is None
+
+
+@pytest.mark.parametrize("path", [f"{SESSION}/../{OTHER}/other.jpg", f"{SESSION}/../../../secret/s.jpg",
+                                  f"{SESSION}/link.jpg", f"{SESSION}/dirlink/other.jpg"])
+def test_no_way_out_of_the_own_folder(folders: dict[str, Path], describer: list[str], path: str) -> None:
+    """``../`` and a symlink pointing out of the session's folder (to another session, outside) reach nothing."""
+    _picture(folders["uploads"] / OTHER, "other.jpg")
+    (folders["uploads"] / SESSION / "link.jpg").symlink_to(_picture(folders["outside"], "s.jpg"))
+    (folders["uploads"] / SESSION / "dirlink").symlink_to(folders["uploads"] / OTHER)
+    result = _describe(image_urls=[f"/_upload/images/{path}"])
+    assert result["success"] is False and describer == []
 
 
 def test_it_is_offered_where_every_sender_is_verified_as_before() -> None:
@@ -170,7 +213,6 @@ def _camera_plugin_in(folders: dict[str, Path], monkeypatch: pytest.MonkeyPatch)
     from aifred.plugins.tools import vision
 
     monkeypatch.setattr(vision, "VIGILANTIA_DIR", folders["camera"])
-    monkeypatch.setattr(vision, "analyze_sequence", vision_analyzer.analyze_sequence)   # the fake of ``describer``
     monkeypatch.setattr(vision, "_store", lambda: _NoStore())
     monkeypatch.setattr("aifred.lib.vision_prewarm.get_active_vlm_model", lambda: "vlm")
 
@@ -187,6 +229,24 @@ def test_the_camera_tool_refuses_a_picture_of_the_conversation(folders: dict[str
     result = _analyze(image_urls=[f"/_upload/images/{SESSION}/foto.jpg"])
     assert result["success"] is False and "describe_image" in result["error"]
     assert describer == []
+
+
+def test_the_camera_tool_describes_through_the_cores_describing(folders: dict[str, Path], describer: list[str],
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    """One describing for both tools (image_describe.describe_pictures): the camera tool adds only its own."""
+    _camera_plugin_in(folders, monkeypatch)
+    _picture(folders["camera"] / "toolcall" / SESSION, "tuer.jpg")
+    used: list[str] = []
+
+    async def describe_pictures(frames: list[Any], prompt: str, pick: Any, *, what: str, tool: str) -> dict[str, Any]:
+        used.append(f"{tool}:{len(frames)}")
+        return {"n_frames": 1, "model": "m", "prompt": prompt, "duration_ms": 1.0, "description": "Eine Tür.",
+                "vlm_raw": "Eine Tür.", "vlm_stats": {}}
+
+    monkeypatch.setattr(image_describe, "describe_pictures", describe_pictures)
+    result = _analyze(image_urls=[f"/_upload/vigilantia/toolcall/{SESSION}/tuer.jpg"])
+    assert result["success"] is True and result["description"] == "Eine Tür." and used == ["vision_analyze:1"]
+    assert result["image_url"] == f"/_upload/vigilantia/toolcall/{SESSION}/tuer.jpg"
 
 
 def test_the_camera_tool_describes_by_rule_b_even_without_a_source(folders: dict[str, Path], describer: list[str],

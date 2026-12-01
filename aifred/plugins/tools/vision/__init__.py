@@ -36,7 +36,6 @@ from ....lib.api.app import vision_api, vision_privacy_api
 from ....lib.plugin_base import BackgroundPart, CredentialField, NumberRange, PluginApi, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, senders_verified
 from ....lib.upload_files import UploadFolder
-from ....lib.vision_analyzer import analyze_sequence
 from ....lib.vision_cleanup import (
     DEFAULT_RETENTION_DAYS,
     GC_FORM_KEYS,
@@ -453,147 +452,91 @@ class VisionPlugin:
                 source_id = resolve_source_id(source_id)
             # Separated capture/analyze: this tool does NOT take a photo. It runs the VLM on ALREADY-captured camera
             # pictures or films, the files in the plugin's own folders (upload_folders); a picture of the conversation
-            # (an upload, a file) is the core's describe_image's (Peuqui 01.12.2026). A single url or a list is
-            # accepted; a list is sent as a temporal sequence ("film").
-            from ....lib.vision_utils import folder_file_path
+            # (an upload, a file) is the core's describe_image's (Peuqui 01.12.2026). The describing itself is the
+            # core's (image_describe); here only what is the camera's: its folders, a film, the briefing, rule B, the log.
+            from ....lib.config import VISION_DESCRIBE_MAX_FRAMES
             from ....lib.frame import Frame
+            from ....lib.image_describe import NotDescribed, describe_pictures, question, read_picture, requested_urls
+            from ....lib.vision_prewarm import get_active_vlm_model
+            from ....lib.vision_routing import camera_describer
+            from ....lib.vision_utils import folder_file_path
 
-            if isinstance(image_urls, str):
-                urls = [image_urls]
-            elif isinstance(image_urls, list):
-                urls = [str(u) for u in image_urls if u]
-            else:
-                urls = []
+            urls = requested_urls(image_urls)
             if not urls:
                 return _err(
                     "image_urls required — pass the image_url(s) returned by "
                     "vision_capture (capture first, then analyze)."
                 )
 
-            from ....lib.config import VISION_DESCRIBE_MAX_FRAMES
             frames: list[Frame] = []
             resolved_paths: list[Path] = []
             film_path: Path | None = None
-            for u in urls[:VISION_DESCRIBE_MAX_FRAMES]:
-                p = folder_file_path(u, self.upload_folders)
-                if p is not None and p.exists() and is_video_file(p):
-                    # A film (burst film, recording): the model reads pictures, so it gets them evenly spread
-                    # over the film's length, as many as a description takes (VISION_DESCRIBE_MAX_FRAMES).
-                    if len(urls) != 1:
-                        return _err("pass a film (.mp4) alone, not together with other image_urls")
-                    from ....lib.vision_film import FilmEncodeError, film_frames
-                    try:
-                        jpegs = await film_frames(p, VISION_DESCRIBE_MAX_FRAMES)
-                    except (FilmEncodeError, ValueError, OSError) as e:  # ffprobe/ffmpeg failed, or unreadable
-                        return _err(f"cannot read film {u}: {e}")
-                    frames = [
-                        Frame(source_id=source_id or "", timestamp=datetime.now(), image_bytes=jpeg) for jpeg in jpegs
-                    ]
-                    film_path = p
-                    break
-                if p is None:
-                    return _err(
-                        f"not a camera picture: {u} — vision_analyze takes the image_url or film_url of a camera "
-                        f"tool (vision_capture, vision_query_events); a picture of the conversation (an upload, "
-                        f"a file) goes to describe_image."
-                    )
-                if not p.exists():
-                    # A missing leading slash ("_upload/…") is normalised in
-                    # folder_file_path, so reaching here means the file really
-                    # is absent — not a prefix typo.
-                    return _err(
-                        f"image not found: {u} — the file does not exist. "
-                        f"Pass an image_url under /_upload/ as returned by "
-                        f"vision_capture, check the path and retry."
-                    )
-                try:
-                    # Off the event loop — images live on disk/NAS and can be
-                    # several MB each; a sync read would stall the worker.
-                    import asyncio
-                    data = await asyncio.to_thread(p.read_bytes)
-                except OSError as e:
-                    return _err(f"cannot read image {u}: {e}")
-                frames.append(Frame(
-                    source_id=source_id or "",
-                    timestamp=datetime.now(),
-                    image_bytes=data,
-                ))
-                resolved_paths.append(p)
-
-            from ....lib.prompt_loader import load_prompt
-            actual_prompt = prompt or load_prompt("vision/default_question")
-            # Per-camera briefing (prompt_context) — only when the caller passes
-            # the source_id from the snapshot result. Optional static context
-            # ("Eingang, Tür mit Briefkasten"), prepended to the prompt. Without
-            # it the analysis still runs, just without the location hint.
-            if source_id:
-                try:
-                    from ....lib.vision_store import VisionStore
-                    _info = VisionStore().get_source(source_id)
-                    briefing = (_info or {}).get("prompt_context") or ""
-                    if isinstance(briefing, str) and briefing.strip():
-                        actual_prompt = f"{briefing.strip()}\n\n{actual_prompt}"
-                except sqlite3.Error as e:  # busy database: the prompt without the briefing
-                    logger.warning("analyze briefing load failed: %s", e)
-            # Wer beschreibt (SSOT vision_routing): Kamerabilder nach Regel B — der Agent ruft im Auftrag des Users,
-            # darf also verdrängen.
-            from ....lib.vision_prewarm import get_active_vlm_model
-            from ....lib.vision_routing import NoVisionModelError, camera_describer, describe_via
-
             try:
-                result = await describe_via(
-                    lambda: camera_describer(get_active_vlm_model() or "", explicit=True),
-                    lambda describer: analyze_sequence(
-                        frames,
-                        actual_prompt,
-                        while_held="wait",  # the agent's own tool call inside a turn
-                        model=describer.model,
-                        # Bewusster Tool-Call → volle Auflösung (kein Downscale).
-                        # Der Watcher/Alert-Pfad bleibt beim 0,8-MP-Default; hier
-                        # will der User echte Detailanalyse (kleiner Text, OCR).
-                        max_pixels=0,
-                    ),
-                )
-            except NoVisionModelError as e:
-                return _err(f"no vision model available: {e}")
-            except RuntimeError as e:
-                return _err(f"VLM call failed: {e}")
+                for u in urls[:VISION_DESCRIBE_MAX_FRAMES]:
+                    p = folder_file_path(u, self.upload_folders)
+                    if p is None:
+                        return _err(
+                            f"not a camera picture: {u} — vision_analyze takes the image_url or film_url of a camera "
+                            f"tool (vision_capture, vision_query_events); a picture of the conversation (an upload, "
+                            f"a file) goes to describe_image."
+                        )
+                    if not p.exists():
+                        # A missing leading slash ("_upload/…") is normalised in folder_file_path, so reaching here
+                        # means the file really is absent — not a prefix typo.
+                        return _err(
+                            f"image not found: {u} — the file does not exist. "
+                            f"Pass an image_url under /_upload/ as returned by "
+                            f"vision_capture, check the path and retry."
+                        )
+                    if is_video_file(p):
+                        # A film (burst film, recording): the model reads pictures, so it gets them evenly spread
+                        # over the film's length, as many as a description takes (VISION_DESCRIBE_MAX_FRAMES).
+                        if len(urls) != 1:
+                            return _err("pass a film (.mp4) alone, not together with other image_urls")
+                        from ....lib.vision_film import FilmEncodeError, film_frames
+                        try:
+                            jpegs = await film_frames(p, VISION_DESCRIBE_MAX_FRAMES)
+                        except (FilmEncodeError, ValueError, OSError) as e:  # ffprobe/ffmpeg failed, or unreadable
+                            return _err(f"cannot read film {u}: {e}")
+                        frames = [
+                            Frame(source_id=source_id or "", timestamp=datetime.now(), image_bytes=jpeg)
+                            for jpeg in jpegs
+                        ]
+                        film_path = p
+                        break
+                    frames.append(await read_picture(p, u, source_id or ""))
+                    resolved_paths.append(p)
 
-            # Empty description even after analyze_sequence's internal retry
-            # = the VLM produced no text (transient glitch under VRAM
-            # contention, observed live with the 397B + TTS + VLM sharing
-            # GPUs). Don't hand the main LLM a silent empty field — return an
-            # honest error so it can retry the call or tell the user that
-            # this camera couldn't be analysed.
-            if not (result.text or "").strip():
-                cam = resolve_source_label(source_id) if source_id else "image"
-                return _err(
-                    f"VLM returned no description for {cam} — likely a "
-                    f"transient overload. Try vision_analyze again for this "
-                    f"image; if it keeps failing, report it to the user."
+                actual_prompt = question(prompt)
+                # Per-camera briefing (prompt_context) — only when the caller passes
+                # the source_id from the snapshot result. Optional static context
+                # ("Eingang, Tür mit Briefkasten"), prepended to the prompt. Without
+                # it the analysis still runs, just without the location hint.
+                if source_id:
+                    try:
+                        from ....lib.vision_store import VisionStore
+                        _info = VisionStore().get_source(source_id)
+                        briefing = (_info or {}).get("prompt_context") or ""
+                        if isinstance(briefing, str) and briefing.strip():
+                            actual_prompt = f"{briefing.strip()}\n\n{actual_prompt}"
+                    except sqlite3.Error as e:  # busy database: the prompt without the briefing
+                        logger.warning("analyze briefing load failed: %s", e)
+                # Wer beschreibt (SSOT vision_routing): Kamerabilder nach Regel B — der Agent ruft im Auftrag des
+                # Users, darf also verdrängen.
+                fields = await describe_pictures(
+                    frames, actual_prompt, lambda: camera_describer(get_active_vlm_model() or "", explicit=True),
+                    what=resolve_source_label(source_id) if source_id else "image", tool="vision_analyze",
                 )
+            except NotDescribed as refusal:
+                return _err(str(refusal))
 
-            # Always set by vision_analyzer (vlm_stats): the footer's one source.
-            stats = result.metadata["stats"]
             payload: dict[str, Any] = {
                 "source_id": source_id or "",
                 "source_name": resolve_source_label(source_id) if source_id else "",
-                "n_frames": result.n_frames,
-                "model": result.model,
-                "prompt": result.prompt,
-                "duration_ms": round(result.duration_ms, 1),
-                "description": result.text,
-                # vlm_raw → bubble.py renders it as a <vlm_output>
-                # collapsible; vlm_stats feeds the metrics footer.
-                "vlm_raw": result.text,
-                "vlm_stats": stats,
-                # The analysed image IS the already-saved image we were given —
-                # return the CANONICAL url (derived from the resolved path), not
-                # the raw model input. The model often drops the leading slash
-                # ("_upload/…"), which still resolves on disk but would render as
-                # a relative URL → broken image in the bubble. Deriving
-                # the url from the resolved path guarantees a loadable /_upload/…
-                # link (true SSOT: one url source = the resolved file).
+                **fields,
+                # The analysed image IS the already-saved image we were given — return the CANONICAL url (derived
+                # from the resolved path), not the raw model input: the model often drops the leading slash
+                # ("_upload/…"), which would render as a relative URL → broken image in the bubble.
                 "image_url": get_image_url(resolved_paths[-1]) if film_path is None else "",
             }
             if film_path is not None:
@@ -605,8 +548,8 @@ class VisionPlugin:
                     source_id=source_id or "",
                     event_type="vlm_analysis",
                     timestamp=datetime.now(),
-                    classification={"description": result.text, "model": result.model},
-                    metadata={"prompt": actual_prompt, "n_frames": result.n_frames},
+                    classification={"description": fields["description"], "model": fields["model"]},
+                    metadata={"prompt": actual_prompt, "n_frames": fields["n_frames"]},
                 )
             except sqlite3.Error as e:  # busy database: the analysis is returned, only not logged
                 logger.warning("vlm event log failed: %s", e)

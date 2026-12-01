@@ -53,6 +53,8 @@ SCENARIOS: dict[str, tuple[list[tuple[str, str]], str]] = {
         ("vision_capture", json.dumps({"success": True, "source_id": "cam_door", "image_urls": [CAM], "image_url": CAM})),
         ("vision_analyze", _analysis(source_id="cam_door", vlm_raw="Eine Tür.", image_url=CAM)),
     ], f"Fertig. ![Tür]({CAM})"),
+    # Since 5c-2c vision_analyze refuses an upload (the core's describe_image describes it): this scenario stays only as
+    # the record of how the bubble of an analysed upload looked, the base test_image_describe compares against.
     "analyze upload": ([("vision_analyze", _analysis(source_id="", source_name="", vlm_raw="Ein Hund im Gras.",
                                                       image_url=UPLOAD))], "Ein Hund."),
     "analyze film": ([("vision_analyze", _analysis(source_id="cam_garden", vlm_raw="Ein Mann geht vorbei.",
