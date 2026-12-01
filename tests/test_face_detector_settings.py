@@ -4,6 +4,7 @@ built the detector with config's CPU default, and it stayed there until the next
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -61,3 +62,17 @@ def test_the_first_user_gets_a_detector_with_the_settings(world: dict[str, Any],
     first = face_detect.get_default_detector()       # a watcher, before any tool of the plugin ran
     assert face_detect.get_default_detector() is first
     assert len(built) == 1 and built[0]["providers"] == [CUDA, CPU] and built[0]["gpu_id"] == 2
+
+
+def test_the_cuda_libraries_are_looked_for_in_the_running_interpreters_site_packages(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    """The nvidia-* pip packages lie in the site-packages of the interpreter that runs the worker, not under a fixed
+    venv/lib/python3.12/ of the project (a venv of another Python version or elsewhere found nothing and silently left
+    CUDA off)."""
+    import sysconfig
+
+    site = tmp_path / "lib" / "python3.13" / "site-packages"
+    monkeypatch.setattr(sysconfig, "get_paths", lambda: {"purelib": str(site)})
+    assert face_detect._nvidia_pip_dir() == site / "nvidia"
+    assert face_detect._preload_cuda_runtime() is False                  # nothing there: no preload, no error

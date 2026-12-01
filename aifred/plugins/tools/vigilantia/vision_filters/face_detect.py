@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING, Any
 
@@ -32,6 +33,14 @@ if TYPE_CHECKING:
     from .....lib.frame import Frame
 
 logger = logging.getLogger(__name__)
+
+
+def _nvidia_pip_dir() -> Path:
+    """Where pip put the nvidia-* packages (cuDNN, CUDA runtime): ``nvidia/`` in the site-packages of the interpreter
+    that runs, whatever its Python version and wherever its venv lies."""
+    import sysconfig
+
+    return Path(sysconfig.get_paths()["purelib"]) / "nvidia"
 
 
 def _preload_cuda_runtime() -> bool:
@@ -49,9 +58,7 @@ def _preload_cuda_runtime() -> bool:
     """
     import ctypes
 
-    from .....lib.config import PROJECT_ROOT
-
-    nvidia_base = PROJECT_ROOT / "venv/lib/python3.12/site-packages/nvidia"
+    nvidia_base = _nvidia_pip_dir()
     if not nvidia_base.exists():
         logger.debug(
             "nvidia pip packages not found under %s — skipping preload",

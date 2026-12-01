@@ -48,6 +48,7 @@ from ....lib.vision_utils import (
     is_video_file,
     save_image_to_file,
 )
+from . import frame_sources
 from .api import PLUGIN_API
 from .bubble import tool_bubble
 from .camera_utils import (
@@ -63,15 +64,6 @@ from .camera_utils import (
     slugify_for_filename,
 )
 from .config import ALERTS_CHAT_EMOJI, VIGILANTIA_PLUGIN
-from .frame_sources import (
-    get as get_source,
-)
-from .frame_sources import (
-    list_all as list_all_sources,
-)
-from .frame_sources import (
-    rescan as rescan_sources,
-)
 from .vision_cleanup import (
     DEFAULT_RETENTION_DAYS,
     GC_FORM_KEYS,
@@ -341,7 +333,7 @@ class VigilantiaPlugin:
         async def _exec() -> str:
             from .camera_utils import resolve_source_label
             sources = []
-            for src in list_all_sources():
+            for src in frame_sources.list_all():
                 info = src.info()
                 # User-facing Anzeigename über die SSoT (Alias > display_name >
                 # source_id) — der Agent sieht "Büro" statt
@@ -372,8 +364,8 @@ class VigilantiaPlugin:
 
     def _tool_rescan_sources(self, ctx: PluginContext) -> Tool:
         async def _exec() -> str:
-            rescan_sources()
-            sources = list_all_sources()
+            frame_sources.rescan()
+            sources = frame_sources.list_all()
             return _ok(
                 count=len(sources),
                 ids=[s.source_id for s in sources],
@@ -399,7 +391,7 @@ class VigilantiaPlugin:
             from .vision_recording import record_film
             # LLMs übergeben gern den Anzeigenamen ("Büro") — auflösen wie in vigilantia_analyze.
             source_id = resolve_source_id(source_id)
-            source = get_source(source_id)
+            source = frame_sources.get(source_id)
             if source is None:
                 return _err(f"unknown source: {source_id}")
             if not source.is_available():
@@ -609,7 +601,7 @@ class VigilantiaPlugin:
                 return _err("name must not be empty")
             from .camera_utils import resolve_source_id
             source_id = resolve_source_id(source_id)
-            source = get_source(source_id)
+            source = frame_sources.get(source_id)
             if source is None:
                 return _err(f"unknown source: {source_id}")
             if not source.is_available():
