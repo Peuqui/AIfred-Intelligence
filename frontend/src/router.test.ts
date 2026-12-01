@@ -6,7 +6,7 @@ vi.mock("./api/client", () => ({ ApiError: class extends Error {}, api: vi.fn(),
 // The views read the device preferences at import; jsdom has no matchMedia.
 window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
 
-const { router } = await import("./router");
+const { pluginRoutes, router } = await import("./router");
 
 test("every tab of the vision page and the menu's link to it name the vision plugin", () => {
   for (const path of ["/vision", "/vision/live", "/vision/events", "/vision/settings"]) {
@@ -22,4 +22,13 @@ test("the jobs page names its plugin, other pages none", () => {
 test("the vision address opens the live tab", async () => {
   await router.push("/vision");
   expect(router.currentRoute.value.path).toBe("/vision/live");
+});
+
+const page = (plugin: string, path: string) => ({ plugin, part: { path, component: { template: "<i />" }, menu: { icon: { template: "<i />" }, label: "x" } } });
+
+test("a plugin page on a path a core route or another plugin's page holds is an error", () => {
+  const core = router.options.routes;
+  expect(() => pluginRoutes([...core], [page("a", "/audio")])).toThrow("page /audio of plugin a: the path is taken");
+  expect(() => pluginRoutes([...core], [page("a", "/x"), page("b", "/x")])).toThrow("page /x of plugin b: the path is taken");
+  expect(pluginRoutes([...core], [page("a", "/x")])[0]).toMatchObject({ path: "/x", meta: { plugin: "a" } });
 });

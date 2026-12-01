@@ -8,7 +8,7 @@ import type { PluginOverview } from "../api/types";
 vi.mock("../api/client", () => ({ ApiError: class extends Error {}, api: vi.fn() }));
 vi.mock("../lib/pluginFrontends", () => ({
   slotParts: (place: string) =>
-    place === "rows"
+    place === "audio-voice-rows"
       ? [
           { plugin: "a", part: { props: ["engine"], template: "<p class='a'>a {{ engine }}</p>" } },
           { plugin: "b", part: { props: ["engine"], template: "<p class='b'>b {{ engine }}</p>" } },
@@ -27,7 +27,7 @@ beforeEach(() => setActivePinia(createPinia()));
 test("only the parts of plugins that are on, with the place's attributes, following the switch", async () => {
   const plugins = usePlugins();
   plugins.overview = overview(true, false);
-  const wrapper = mount(PluginSlot, { props: { name: "rows" }, attrs: { engine: "edge" } });
+  const wrapper = mount(PluginSlot, { props: { name: "audio-voice-rows" }, attrs: { engine: "edge" } });
   expect(wrapper.find(".a").text()).toBe("a edge");
   expect(wrapper.find(".b").exists()).toBe(false);
 
@@ -38,7 +38,7 @@ test("only the parts of plugins that are on, with the place's attributes, follow
 });
 
 test("a place no plugin fills, or before the switches are known, shows nothing", () => {
-  expect(mount(PluginSlot, { props: { name: "rows" } }).find("p").exists()).toBe(false);
+  expect(mount(PluginSlot, { props: { name: "audio-voice-rows" } }).find("p").exists()).toBe(false);
   usePlugins().overview = overview(true, true);
-  expect(mount(PluginSlot, { props: { name: "elsewhere" } }).text()).toBe("");
+  expect(mount(PluginSlot, { props: { name: "audio-voice-hints" } }).text()).toBe("");
 });

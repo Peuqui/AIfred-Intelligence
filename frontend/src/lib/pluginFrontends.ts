@@ -19,9 +19,14 @@ export interface PluginPage {
   menu: PluginMenuEntry;
 }
 
+// The places core pages offer (PluginSlot's `name`), one list: a place's name mistyped in a page or a manifest is a
+// type error. audio-voice-rows: rows of the voice table on the audio page (AudioView.vue says what they get);
+// audio-voice-hints: hints below that table.
+export type SlotName = "audio-voice-rows" | "audio-voice-hints";
+
 export interface PluginFrontend {
   pages?: PluginPage[];
-  slots?: Record<string, Component>;   // place name (PluginSlot's `name`) → the plugin's part there
+  slots?: Partial<Record<SlotName, Component>>;   // place → the plugin's part there
 }
 
 export interface PluginPart<T> {
@@ -31,7 +36,7 @@ export interface PluginPart<T> {
 
 export interface GatheredFrontends {
   pages: PluginPart<PluginPage>[];
-  slots: Map<string, PluginPart<Component>[]>;
+  slots: Map<SlotName, PluginPart<Component>[]>;
 }
 
 const PLUGIN_OF_FILE = /\/plugins\/tools\/([^/]+)\/frontend\/plugin\.ts$/;
@@ -43,12 +48,14 @@ function pluginOf(file: string): string {
   return match[1];
 }
 
-export function gather(manifests: Record<string, PluginFrontend>): GatheredFrontends {
+// A manifest without its default export is an error that names the file, not a plugin that brings nothing.
+export function gather(manifests: Record<string, PluginFrontend | undefined>): GatheredFrontends {
   const gathered: GatheredFrontends = { pages: [], slots: new Map() };
   for (const [file, manifest] of Object.entries(manifests).sort(([a], [b]) => a.localeCompare(b))) {
     const plugin = pluginOf(file);
+    if (!manifest) throw new Error(`${file}: no default export (a PluginFrontend)`);
     for (const page of manifest.pages ?? []) gathered.pages.push({ plugin, part: page });
-    for (const [place, part] of Object.entries(manifest.slots ?? {})) {
+    for (const [place, part] of Object.entries(manifest.slots ?? {}) as [SlotName, Component][]) {
       gathered.slots.set(place, [...(gathered.slots.get(place) ?? []), { plugin, part }]);
     }
   }
@@ -56,11 +63,11 @@ export function gather(manifests: Record<string, PluginFrontend>): GatheredFront
 }
 
 const gathered = gather(
-  import.meta.glob<PluginFrontend>("../../../aifred/plugins/tools/*/frontend/plugin.ts", { eager: true, import: "default" }),
+  import.meta.glob<PluginFrontend | undefined>("../../../aifred/plugins/tools/*/frontend/plugin.ts", { eager: true, import: "default" }),
 );
 
 export const pluginPages = gathered.pages;
 
-export function slotParts(place: string): PluginPart<Component>[] {
+export function slotParts(place: SlotName): PluginPart<Component>[] {
   return gathered.slots.get(place) ?? [];
 }

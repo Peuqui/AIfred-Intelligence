@@ -30,14 +30,23 @@ const coreEntries: MenuEntry[] = [
   { to: "/auctor", icon: Feather, label: "nav_auctor", color: "var(--aifred-accent-purple)" },
 ];
 
-// The core's entries with each plugin page's entry after the one it names (or last).
-export function withPluginEntries(entries: MenuEntry[], pages: PluginPart<PluginPage>[]): MenuEntry[] {
-  const all = [...entries];
+// The core's entries with each plugin page's entry after the core entry it names (or last), in the plugins' order.
+// `after` names only a core entry: one plugin's entry after another's would tie the two plugins together.
+export function withPluginEntries(core: MenuEntry[], pages: PluginPart<PluginPage>[]): MenuEntry[] {
+  const all = [...core];
+  const added = new Set<MenuEntry>();
   for (const { part: page } of pages) {
-    const { after, ...entry } = page.menu;
-    const at = after === undefined ? all.length - 1 : all.findIndex((other) => other.to === after);
-    if (at < 0) throw new Error(`menu entry of ${page.path}: no entry ${after} to follow`);
-    all.splice(at + 1, 0, { to: page.path, ...entry });
+    const { after, ...fields } = page.menu;
+    const entry: MenuEntry = { to: page.path, ...fields };
+    let at = all.length;
+    if (after !== undefined) {
+      const before = core.find((other) => other.to === after);
+      if (!before) throw new Error(`menu entry of ${page.path}: no core entry ${after} to follow`);
+      at = all.indexOf(before) + 1;
+      while (at < all.length && added.has(all[at]!)) at += 1;   // after the plugins' entries placed there before
+    }
+    all.splice(at, 0, entry);
+    added.add(entry);
   }
   return all;
 }
