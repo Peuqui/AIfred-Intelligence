@@ -84,7 +84,7 @@ class Deleted(BaseModel):
     deleted: int
 
 
-@vision_api.get("/vision/casus/events", response_model=CasusPage, tags=["Vision"])
+@vision_privacy_api.get("/vision/casus/events", response_model=CasusPage, tags=["Vision"])
 async def casus_events(
     source: str = "", type: str = "all", face: str = "all", grouped: bool = False,
     offset: int = Query(0, ge=0), limit: int = Query(VISION_CASUS_PAGE_SIZE, ge=1, le=VISION_CASUS_PAGE_SIZE),
@@ -135,7 +135,7 @@ async def casus_recent() -> CasusRecent:
     )
 
 
-@vision_api.get("/vision/casus/choices", response_model=CasusChoices, tags=["Vision"])
+@vision_privacy_api.get("/vision/casus/choices", response_model=CasusChoices, tags=["Vision"])
 async def casus_choices() -> CasusChoices:
     from ..casus import TAGGABLE_TYPES, choices
     from ..prompt_loader import get_language
@@ -164,7 +164,7 @@ class CasusFilm(BaseModel):
     pictures: list[FilmPicture] = Field(description="Without films: the occurrence's pictures, oldest first")
 
 
-@vision_api.get("/vision/casus/events/{event_id}/film", response_model=CasusFilm, tags=["Vision"])
+@vision_privacy_api.get("/vision/casus/events/{event_id}/film", response_model=CasusFilm, tags=["Vision"])
 async def casus_film(event_id: int) -> CasusFilm:
     """What the event's film button plays: the burst films of its occurrence, or without them its pictures, oldest
     first (the event alone without a cluster); 404 for no event."""

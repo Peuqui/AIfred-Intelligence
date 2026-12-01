@@ -165,17 +165,24 @@ def client() -> TestClient:
 
 def test_the_endpoints_of_vision_refuse_while_it_is_off(client: TestClient, plugin_on: dict[str, bool]) -> None:
     plugin_on["vision"] = False
-    for method, path in (("get", "/vision/live"), ("get", "/vision/settings"), ("get", "/vision/face/list"),
-                         ("get", "/vision/casus/events"), ("post", "/vision/enroll"), ("get", "/vision/alert-rules"),
-                         ("get", "/vision/snapshot/cam")):
+    for method, path in (("get", "/vision/live"), ("get", "/vision/settings"), ("get", "/vision/face/rematch"),
+                         ("get", "/vision/casus/runs"), ("get", "/vision/casus/recent"), ("post", "/vision/enroll"),
+                         ("get", "/vision/alert-rules"), ("get", "/vision/snapshot/cam")):
         response = getattr(client, method)(path)
         assert response.status_code == 409, path
         assert "ausgeschaltet" in response.json()["detail"] or "switched off" in response.json()["detail"]
 
 
 # What the user may always see and delete of what vision stored about people (data protection).
-PRIVACY_ENDPOINTS = {("GET", "/vision/stored"), ("DELETE", "/vision/face/{face_id}"), ("POST", "/vision/face/delete"),
-                     ("DELETE", "/vision/casus/events/{event_id}"), ("POST", "/vision/casus/events/delete")}
+PRIVACY_ENDPOINTS = {
+    ("GET", "/vision/stored"), ("DELETE", "/vision/face/{face_id}"), ("POST", "/vision/face/delete"),
+    ("DELETE", "/vision/casus/events/{event_id}"), ("POST", "/vision/casus/events/delete"),
+    # added after the review of 5c-2b (Peuqui: data protection first, seeing stored data about people is part of it)
+    ("GET", "/vision/face/{face_id}/embeddings"), ("DELETE", "/vision/face/embedding/{embedding_id}"),
+    ("GET", "/vision/casus/events"), ("GET", "/vision/face/list"), ("GET", "/vision/face/{face_id}/details"),
+    ("GET", "/vision/face/open"), ("GET", "/vision/frame"), ("GET", "/vision/casus/choices"),
+    ("GET", "/vision/casus/events/{event_id}/film"),
+}
 
 
 def test_vision_reports_exactly_its_five_privacy_endpoints() -> None:
@@ -229,7 +236,15 @@ def test_the_privacy_endpoints_of_vision_answer_while_it_is_off(
     assert client.delete("/vision/casus/events/5").status_code == 204
     assert client.post("/vision/casus/events/delete", json={}).json() == {"deleted": 4}
     assert deleted == ["face 7", "faces", "event 5", "events"]
-    assert client.get("/vision/face/7/embeddings").status_code == 409          # its neighbour stays the plugin's
+    monkeypatch.setattr("aifred.lib.personarium.embeddings", lambda face_id: [
+        {"id": 3, "quality": 0.9, "created_at": "2026-12-01", "crop_url": "/_upload/face_crops/a.jpg"}])
+    monkeypatch.setattr("aifred.lib.personarium.delete_embedding", lambda embedding_id: deleted.append(f"embedding {embedding_id}"))
+    monkeypatch.setattr("aifred.lib.casus.page", lambda *_args, **_kwargs: ([], 0))
+    assert [row["id"] for row in client.get("/vision/face/7/embeddings").json()] == [3]
+    assert client.delete("/vision/face/embedding/3").status_code == 200
+    assert client.get("/vision/casus/events").json()["total"] == 0
+    assert deleted[-1] == "embedding 3"
+    assert client.post("/vision/face/7/rename", json={"name": "Max"}).status_code == 409   # changing stays the plugin's
     client.cookies.clear()
     assert client.get("/vision/stored").status_code == 403                     # the login cookie still counts
 

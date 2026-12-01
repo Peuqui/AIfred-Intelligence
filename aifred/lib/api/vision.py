@@ -314,7 +314,7 @@ class FaceRenameRequest(BaseModel):
     name: str = Field(..., min_length=1)
 
 
-@vision_api.get("/vision/face/list", response_model=FaceSummaryList, tags=["Vision"])
+@vision_privacy_api.get("/vision/face/list", response_model=FaceSummaryList, tags=["Vision"])
 async def vision_face_list() -> FaceSummaryList:
     """Every person with its picture (the newest crop), how many embeddings it has and when it was seen last."""
     from ..personarium import persons
@@ -322,7 +322,7 @@ async def vision_face_list() -> FaceSummaryList:
     return FaceSummaryList(faces=[FaceSummary(**row) for row in await asyncio.to_thread(persons)])
 
 
-@vision_api.get(
+@vision_privacy_api.get(
     "/vision/face/{face_id}/details",
     response_model=FaceDetailResponse,
     tags=["Vision"],
@@ -412,7 +412,7 @@ class FaceEmbedding(BaseModel):
     crop_url: str
 
 
-@vision_api.get("/vision/face/{face_id}/embeddings", response_model=list[FaceEmbedding], tags=["Vision"])
+@vision_privacy_api.get("/vision/face/{face_id}/embeddings", response_model=list[FaceEmbedding], tags=["Vision"])
 async def vision_face_embeddings(face_id: int) -> list[FaceEmbedding]:
     """A person's embeddings, newest first (without the vector); 404 for no such person."""
     from ..personarium import embeddings
@@ -420,7 +420,7 @@ async def vision_face_embeddings(face_id: int) -> list[FaceEmbedding]:
     return [FaceEmbedding(**row) for row in await asyncio.to_thread(embeddings, face_id)]
 
 
-@vision_api.delete(
+@vision_privacy_api.delete(
     "/vision/face/embedding/{embedding_id}",
     response_model=SystemActionResponse,
     tags=["Vision"],
@@ -459,7 +459,7 @@ class ActionDone(BaseModel):
     message: str = Field(description="What happened, in the page's language")
 
 
-@vision_api.get("/vision/face/open", response_model=list[OpenFace], tags=["Vision"])
+@vision_privacy_api.get("/vision/face/open", response_model=list[OpenFace], tags=["Vision"])
 async def vision_open_faces() -> list[OpenFace]:
     """Every face no person is confirmed for and nobody dismissed, newest first, one card per crop file."""
     from dataclasses import asdict
@@ -523,7 +523,7 @@ async def vision_face_rematch() -> RematchState:
     return _rematch_state()
 
 
-@vision_api.get("/vision/frame", tags=["Vision"])
+@vision_privacy_api.get("/vision/frame", tags=["Vision"])
 async def vision_frame(id: int, w: int = 0, zoom: int = 0, thumb: int = 0) -> Response:
     """Gespeichertes Event-Bild als JPEG ausliefern.
 
