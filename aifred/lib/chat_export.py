@@ -1,6 +1,6 @@
 """A session as one standalone HTML file: the chat with its Markdown and the bubbles' own HTML parts (thinking,
-sources, mode markers), the images of the messages, the spoken audio, the pages of the chat's output with their JS libraries and
-KaTeX, all embedded. Opened in a tab it serves the browser's "Save as PDF" (a print stylesheet opens every
+sources, mode markers), the images of the messages, the spoken audio, the embedded pages (the chat's output, the documents folder) with their JS
+libraries and KaTeX, all embedded. Opened in a tab it serves the browser's "Save as PDF" (a print stylesheet opens every
 collapsible); downloaded, it is a file to pass on. The page itself is ``chat_export.html``.
 
 Ported from the Reflex export (state/_export_mixin.py, 7cbf8178). Changed on the way: an agent's bubble is headed with
@@ -23,10 +23,11 @@ from string import Template
 from typing import Any
 
 from .standalone_page import standalone_page
-from .upload_files import CHAT_OUTPUT_URL
+from .upload_files import CHAT_OUTPUT_URL, DOCUMENTS_URL
 
 TEMPLATE_FILE = Path(__file__).with_name("chat_export.html")
 CHAT_OUTPUT_PATH = f"{CHAT_OUTPUT_URL}/"
+DOCUMENTS_PATH = f"{DOCUMENTS_URL}/"
 # Tags whose HTML the Markdown renderer must leave alone: the bubbles carry them ready-made.
 _KEPT_TAGS = ("details", "div", "span", "table", "a", "img")
 _VOID_TAGS = ("img", "br", "hr", "input")
@@ -215,18 +216,29 @@ def _output_file(url_path: str, session_id: str) -> Path | None:
     return path if path.is_relative_to(root) and path.is_file() else None
 
 
+def _page_file(url_path: str, session_id: str) -> Path | None:
+    """The file behind an embedded page's URL: an output page of this session, or a page of the documents folder (a
+    page write_file wrote is embedded as well, document_tools); None when it is gone or the URL leads out."""
+    from .chat_output import documents_html_path
+
+    if url_path.startswith(DOCUMENTS_PATH):
+        return documents_html_path(url_path)
+    return _output_file(url_path, session_id)
+
+
 def _embed_output_pages(body: str, session_id: str) -> str:
-    """An output page's iframe gets the page itself (``srcdoc``) instead of its URL and keeps its isolation: its
-    script runs, but not in the export's origin."""
+    """An embedded page's iframe (the chat's output or the documents folder) gets the page itself (``srcdoc``) instead
+    of its URL and keeps its isolation: its script runs, but not in the export's origin."""
 
     def embed(match: re.Match[str]) -> str:
-        path = _output_file(match.group(1), session_id)
+        path = _page_file(match.group(1), session_id)
         if path is None:
             return match.group(0)
         page = standalone_page(path.read_text(encoding="utf-8"))
         return f'<iframe srcdoc="{html_module.escape(page)}"{match.group(2)}>'
 
-    return re.sub(rf'<iframe\s+src="({re.escape(CHAT_OUTPUT_PATH)}[^"]+)"([^>]*)>', embed, body)
+    folders = "|".join(re.escape(folder) for folder in (CHAT_OUTPUT_PATH, DOCUMENTS_PATH))
+    return re.sub(rf'<iframe\s+src="((?:{folders})[^"]+)"([^>]*)>', embed, body)
 
 
 def _embed_output_images(body: str, session_id: str) -> str:

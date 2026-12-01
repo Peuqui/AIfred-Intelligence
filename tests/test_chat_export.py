@@ -27,6 +27,7 @@ WAV = b"RIFFwave"
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.setattr(session_storage, "SESSION_DIR", tmp_path / "sessions")
     monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", tmp_path / "chat_output")
+    monkeypatch.setattr(config, "DOCUMENTS_DIR", tmp_path / "documents")
     monkeypatch.setattr(config, "VENDOR_DIR", tmp_path / "vendor")
     monkeypatch.setattr(formatting, "_HTML_PREVIEW_DIR", tmp_path / "html_preview")
     monkeypatch.setattr(vision_utils, "UPLOAD_IMAGES_DIR", tmp_path / "images")
@@ -43,6 +44,8 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     foreign = tmp_path / "chat_output" / OTHER
     foreign.mkdir()
     (foreign / "page-2.html").write_text("<p>fremd</p>")
+    (tmp_path / "documents" / "Projekt").mkdir(parents=True)
+    (tmp_path / "documents" / "Projekt" / "Mein Plan.html").write_text("<p>aus den Dokumenten</p>")
     (tmp_path / "images" / SESSION).mkdir(parents=True)
     from PIL import Image
     Image.new("RGB", (4, 4), "red").save(tmp_path / "images" / SESSION / "foto.jpg")
@@ -57,6 +60,10 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
         f'<details data-output><summary>📊</summary><iframe src="/_upload/chat_output/{SESSION}/page-1.html" '
         'sandbox="allow-scripts" loading="lazy"></iframe></details>\n\n'
         f'<iframe src="/_upload/chat_output/{OTHER}/page-2.html" sandbox="allow-scripts"></iframe>\n\n'
+        '<details data-output><summary>📊</summary><iframe src="/_upload/documents/Projekt/Mein%20Plan.html" '
+        'sandbox="allow-scripts" loading="lazy"></iframe></details>\n\n'
+        f'<details data-output><summary>📊</summary><iframe src="/_upload/documents/../chat_output/{OTHER}/page-2.html" '
+        'sandbox="allow-scripts" loading="lazy"></iframe></details>\n\n'
         f'<img src="/_upload/chat_output/{SESSION}/plot-1.png" alt="Plot" />'
     )
     session_storage.update_chat_data(SESSION, [
@@ -101,6 +108,16 @@ def test_an_output_page_comes_with_its_library_and_stays_isolated(world: Path) -
     assert 'sandbox="allow-scripts"' in frame
     assert "REVISION" in frame and "/vendor/three.min.js" not in frame
     assert "&lt;\\/script&gt;" in frame                            # the library's own "</script>" ends nothing
+
+
+def test_a_page_of_the_documents_folder_is_embedded_as_well(world: Path) -> None:
+    """A page write_file wrote is embedded in the bubble (document_tools); in the export it comes as its content, as an
+    output page does: a frame on /_upload/documents/ leads nowhere in a file on its own."""
+    page = _page(world)
+    frames = [page[start:page.index(">", page.index('sandbox="', start))] for start in
+              (index for index in range(len(page)) if page.startswith("<iframe srcdoc=", index))]
+    assert any("aus den Dokumenten" in frame and 'sandbox="allow-scripts"' in frame for frame in frames)
+    assert '<iframe src="/_upload/documents/Projekt/' not in page
 
 
 def test_an_output_page_of_another_session_is_not_embedded(world: Path) -> None:

@@ -94,19 +94,21 @@ markdown.core.ruler.push("films", (state) => {
   }
 });
 
-// The server's visualisations of a tool's page (formatting.build_output_iframe): an iframe stays when it shows a file
-// of AIfred's chat output (resolved, so "../" leads nowhere else) and always runs isolated, scripts only, without
-// access to this page (the attribute is set after sanitizing, whatever the HTML said). Every other iframe goes.
-const CHAT_OUTPUT_PATH = "/_upload/chat_output/";
+// The server's visualisations of a page (formatting.build_output_iframe): an iframe stays when it shows a file of one
+// of AIfred's folders whose pages an answer embeds, resolved, so "../" leads nowhere else; it always runs isolated,
+// scripts only, without access to this page (the attribute is set after sanitizing, whatever the HTML said). Every other
+// iframe goes. The folders: the chat's output (upload_files.CHAT_OUTPUT_URL) and the documents folder, whose pages
+// write_file reports for embedding (upload_files.DOCUMENTS_URL, document_tools).
+const EMBEDDED_PAGE_FOLDERS = ["/_upload/chat_output/", "/_upload/documents/"];
 
-function isChatOutput(src: string | null): boolean {
+function isEmbeddedPage(src: string | null): boolean {
   if (!src) return false;
   const url = new URL(src, window.location.origin);
-  return url.origin === window.location.origin && url.pathname.startsWith(CHAT_OUTPUT_PATH);
+  return url.origin === window.location.origin && EMBEDDED_PAGE_FOLDERS.some((folder) => url.pathname.startsWith(folder));
 }
 
 DOMPurify.addHook("uponSanitizeElement", (node, data) => {
-  if (data.tagName === "iframe" && !isChatOutput((node as Element).getAttribute("src"))) {
+  if (data.tagName === "iframe" && !isEmbeddedPage((node as Element).getAttribute("src"))) {
     node.parentNode?.removeChild(node);
   }
 });

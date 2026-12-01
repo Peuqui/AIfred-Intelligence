@@ -37,11 +37,25 @@ describe("renderMarkdown", () => {
     expect(html).not.toContain("allow-same-origin");
   });
 
+  it("embeds a page of the documents folder as write_file reports it, isolated to scripts as well", () => {
+    // Until 01.12.2026 only the chat's output was let through: a page written into the documents folder showed its
+    // title line and source, the frame was gone (since 08.11.2026).
+    for (const src of ["/_upload/documents/seite.html", "/_upload/documents/Projekt/Mein%20Plan.html"]) {
+      const html = renderMarkdown(`<details data-output><summary>📊</summary><iframe src="${src}" scrolling="no"></iframe></details>`);
+      expect(html).toContain(`<iframe src="${src}"`);
+      expect(html).toContain('sandbox="allow-scripts"');
+    }
+  });
+
   it("removes every other iframe", () => {
     for (const src of [
       "https://example.org/_upload/chat_output/a/b.html",
-      "/_upload/chat_output/../documents/x.html",
-      "/_upload/chat_output/%2e%2e/documents/x.html",
+      "https://example.org/_upload/documents/x.html",
+      "/_upload/chat_output/../images/x.html",
+      "/_upload/chat_output/%2e%2e/images/x.html",
+      "/_upload/documents/../images/x.html",
+      "/_upload/documents/%2e%2e/html_preview/x.html",
+      "/_upload/documentsx/x.html",
       "/api/app/",
       "javascript:alert(1)",
     ]) {
