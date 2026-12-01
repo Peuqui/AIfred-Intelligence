@@ -30,6 +30,8 @@ AIfred-Intelligence/
 │   │   ├── security.py · credential_broker.py · auth.py · oauth/   # Tiers, secrets, login, OAuth broker
 │   │   ├── calibration/           # Context calibration (llama.cpp flow, vLLM flow)
 │   │   ├── vision_*.py · frame_sources/ · frame_hub.py   # Vision + Vigilantia
+│   │   ├── frame.py               # Frame (one image with source and time), neutral, no camera scan on import
+│   │   ├── camera_utils.py · camera_prompts.py   # Camera helpers and prompts (move into the camera plugin later)
 │   │   ├── tts_client.py · tts_service.py · tts_voices.py   # Client of the TTS-Suite service: HTTP/WebSocket, catalog ↔ AIfred's list, voices
 │   │   ├── tts_llm_coordination.py · tts_stress_burnin.py   # LLM profile plan, release before a load, TTS burn-in measurement
 │   │   ├── gpu_orc_client.py      # Connection to GPU-Orc: clear the cards before a load, who holds which card (empty `GPU_ORC_URL` = off)

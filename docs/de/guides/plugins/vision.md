@@ -34,6 +34,8 @@ Der Watcher selbst ist nur Lebenszyklus und Verdrahtung. Seine Bausteine
 | `vision_burst` | Face-Hunt-Burst nach einem Personen-Trigger |
 | `vision_continuous_vlm` | Dauer-VLM des Live-Teleprompters |
 | `vision_settings` | Zugriff auf die `settings.json` des Plugins |
+| `camera_utils` | Ordner der Bilder und Filme, Einstellungen je Kamera (Auflösung, Briefing, Alias, Name), Overlay-Stempel, JPEG-Helfer |
+| `camera_prompts` | Prompt-Bausteine der Kamera-Beschreibungen (Stempel, IR, Personen, Anzahl, Live, Ereignisse) |
 
 Ein zentraler Designpunkt: **Wer beschreibt, entscheidet die Beschreiber-Liste**
 ([vision-routing.md](../../architecture/vision-routing.md)): Modelle anderer Rechner, dieser Rechner

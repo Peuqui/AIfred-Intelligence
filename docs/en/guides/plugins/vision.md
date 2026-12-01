@@ -32,6 +32,8 @@ each, all in `aifred/lib/`):
 | `vision_burst` | face-hunt burst after a person trigger |
 | `vision_continuous_vlm` | continuous VLM of the live teleprompter |
 | `vision_settings` | access to the plugin's `settings.json` |
+| `camera_utils` | folders of the pictures and films, settings per camera (resolution, briefing, alias, name), overlay stamp, JPEG helpers |
+| `camera_prompts` | prompt blocks of the camera descriptions (stamp, IR, persons, head count, live, events) |
 
 A key design point: **the describer list decides who describes**
 ([vision-routing.md](../../architecture/vision-routing.md)): models of other machines, this machine
