@@ -32,14 +32,13 @@ def test_an_unconfirmed_person_carries_the_finding(emitted: list[dict[str, Any]]
     person_alert(yolo_unconfirmed=True)
     (call,) = emitted
     assert va.yolo_unconfirmed_note() in call["body"]
-    assert call["metadata"]["yolo_unconfirmed"] is True
+    assert "yolo_unconfirmed" not in (call["metadata"] or {})   # the note is the finding, no flag nobody reads
 
 
 def test_a_confirmed_person_has_no_note(emitted: list[dict[str, Any]]) -> None:
     person_alert()
     (call,) = emitted
     assert va.yolo_unconfirmed_note() not in call["body"]
-    assert "yolo_unconfirmed" not in call["metadata"]
 
 
 def test_an_unconfirmed_object_carries_the_finding(emitted: list[dict[str, Any]]) -> None:
@@ -47,7 +46,8 @@ def test_an_unconfirmed_object_carries_the_finding(emitted: list[dict[str, Any]]
         source_id="cam/x", object_type="vehicle", frame_path="/f.jpg", cluster_id="c1", yolo_unconfirmed=True,
     ))
     (call,) = emitted
-    assert va.yolo_unconfirmed_note() in call["body"] and call["metadata"]["yolo_unconfirmed"] is True
+    assert va.yolo_unconfirmed_note() in call["body"]
+    assert "yolo_unconfirmed" not in (call["metadata"] or {})
 
 
 def test_the_burst_report_names_the_finding_only_while_yolo_never_saw_a_person(

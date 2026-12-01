@@ -295,7 +295,7 @@ AIfred's own detector supplies the **finding** that goes along with the report t
 the evaluation (the image describer and Alfred check the picture). Unconfirmed
 triggers appear with `detector: edge_ai_unconfirmed` in the chronicle, in the alert
 text ("Reported by the camera, not confirmed by the image detector (YOLO)." — in
-German in the alert; in the metadata the alert's describer gets, `yolo_unconfirmed`) and as a warning in the journal.
+German in the alert) and as a warning in the journal.
 
 **Confirmation policy** (`EDGE_AI_CONFIRM` in `config.py`, per class) says whether
 our YOLO checks the class:

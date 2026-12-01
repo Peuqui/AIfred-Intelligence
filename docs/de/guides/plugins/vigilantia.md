@@ -306,7 +306,7 @@ Kamera-Trigger ist dann immer ein Ereignis mit Alarm. AIfreds eigener Detektor l
 der Meldung zur Auswertung geht (Bildbeschreiber und Alfred prüfen das Bild).
 Nicht bestätigte Trigger stehen mit `detector: edge_ai_unconfirmed` in der
 Chronik, im Alarmtext („Von der Kamera gemeldet, vom Bilderkenner (YOLO) nicht
-bestätigt."; in den Metadaten, die der Beschreiber der Meldung bekommt, `yolo_unconfirmed`) und als Warnung im Journal.
+bestätigt.") und als Warnung im Journal.
 
 **Confirmation-Policy** (`EDGE_AI_CONFIRM` in `config.py`, pro Klasse) sagt, ob
 unser YOLO die Klasse prüft:

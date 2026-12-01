@@ -454,7 +454,6 @@ async def emit_person_alert(
         meta["person_count"] = count
     body = _source_line(alias, ts, timestamp_end)
     if yolo_unconfirmed:
-        meta["yolo_unconfirmed"] = True
         body = f"{body}\n{yolo_unconfirmed_note()}"
     await _emit(
         source_id=source_id,
@@ -519,7 +518,6 @@ async def emit_object_alert(
     meta: dict[str, Any] = {"cluster_id": cluster_id} if cluster_id else {}
     body = _source_line(alias, ts)
     if yolo_unconfirmed:
-        meta["yolo_unconfirmed"] = True
         body = f"{body}\n{yolo_unconfirmed_note()}"
     await _emit(
         source_id=source_id,
