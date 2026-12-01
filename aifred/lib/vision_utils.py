@@ -12,15 +12,14 @@ import shlex
 from datetime import datetime
 from pathlib import Path
 
-# The camera's folders are still in the path tables below (get_image_url, url_to_file_path,
-# resolve_outbound_attachment, cleanup_session_images) until the camera plugin reports them itself.
-from .camera_utils import TOOLCALL_IMAGES_DIR, VIGILANTIA_DIR
 from .config import DATA_DIR, LLAMASWAP_BACKENDS
 from .session_storage import SESSION_ID_RE
+from .upload_files import UploadFolder, plugin_upload_folders
 from .user_error import Invalid
 
 # Session images of the chat live under data/upload/images/<session>/ (mobile camera + file picker), served via
-# /_upload/images/...; the camera's pictures under camera_utils.VIGILANTIA_DIR.
+# /_upload/images/...; the folders a plugin brings (upload_files.plugin_upload_folders) go into the path tables below
+# too (get_image_url, url_to_file_path, resolve_outbound_attachment, cleanup_session_images).
 UPLOAD_IMAGES_DIR: Path = DATA_DIR / "upload" / "images"
 
 logger = logging.getLogger(__name__)
@@ -502,7 +501,7 @@ def crop_and_resize_image(
 # ============================================================
 
 # Session-scoped images: {base_dir}/{session_id}/{filename}
-# where base_dir is camera_utils.TOOLCALL_IMAGES_DIR or UPLOAD_IMAGES_DIR (top of this file).
+# where base_dir is UPLOAD_IMAGES_DIR (top of this file) or a plugin folder's session_parent.
 # The caller passes an already-unique filename; no uuid prefix is added.
 
 
@@ -511,7 +510,7 @@ def save_image_to_file(
 ) -> Path:
     """
     Save image bytes as a JPEG file in a session-specific directory under
-    ``base_dir`` (e.g. TOOLCALL_IMAGES_DIR or UPLOAD_IMAGES_DIR).
+    ``base_dir`` (e.g. UPLOAD_IMAGES_DIR or a plugin folder's ``session_parent``).
 
     The caller is responsible for passing an already-unique ``filename``
     (a microsecond timestamp, or original-name + timestamp) — no uuid prefix
@@ -563,9 +562,9 @@ def get_image_url(image_path: Path) -> str:
     """
     Convert absolute file path to relative URL for UI display.
 
-    Maps the on-disk path to its serving prefix: paths under data/vigilantia/
-    → /_upload/vigilantia/..., paths under data/upload/images/ →
-    /_upload/images/....
+    Maps the on-disk path to its serving prefix: paths under a folder a plugin
+    brings (``upload_files.plugin_upload_folders``) → its URL path, paths under
+    data/upload/images/ → /_upload/images/....
 
     Uses relative URL so the browser automatically uses the current host/port.
     This ensures images work correctly regardless of which port the user
@@ -575,16 +574,11 @@ def get_image_url(image_path: Path) -> str:
         image_path: Absolute path to image file
 
     Returns:
-        Relative URL like "/_upload/vigilantia/{...}" or "/_upload/images/{...}"
+        Relative URL like "/_upload/images/{...}" or one under a plugin folder's URL path
     """
-    # Map the on-disk path to its serving URL prefix. Vigilantia (camera
-    # captures, both toolcall/ and motion/) → /_upload/vigilantia, user
-    # uploads → /_upload/images.
     resolved = image_path.resolve()
-    for base, prefix in (
-        (VIGILANTIA_DIR, "/_upload/vigilantia"),
-        (UPLOAD_IMAGES_DIR, "/_upload/images"),
-    ):
+    bases = [(folder.directory, folder.path) for folder in plugin_upload_folders()]
+    for base, prefix in (*bases, (UPLOAD_IMAGES_DIR, "/_upload/images")):
         try:
             relative_path = resolved.relative_to(base.resolve())
             return f"{prefix}/{relative_path}"
@@ -625,8 +619,7 @@ def url_to_file_path(image_url: str, session_id: str) -> Path | None:
     Convert an image URL back to filesystem path.
 
     Handles URLs like:
-    - /_upload/vigilantia/{...}  → data/vigilantia/{...}
-    - /_upload/face_crops/{...}  → data/vision/faces/{...}
+    - <a plugin folder's URL path>/{...}  → its directory/{...} (upload_files.plugin_upload_folders)
     - /_upload/images/{session_id}/{filename}  → data/upload/images/{...}
     - /_upload/sandbox_output/{session_id}/{filename}  → data/sandbox_output/{...}
       (render_html screenshots / sandbox plots — lets agents feed their own
@@ -638,8 +631,8 @@ def url_to_file_path(image_url: str, session_id: str) -> Path | None:
         session_id: the caller's own session id. User uploads live under
             ``upload/images/{session_id}/`` — VI7: a URL pointing at ANOTHER
             session's folder is rejected, so a session can only resolve its
-            own uploads. Vigilantia frames are system-wide camera captures
-            (not session-bound), so the check does not apply to them.
+            own uploads. A plugin's folders are system-wide (not
+            session-bound), so the check does not apply to them.
 
     Returns:
         Path object if valid, None if URL format not recognized or the
@@ -650,15 +643,17 @@ def url_to_file_path(image_url: str, session_id: str) -> Path | None:
     # base_dir, session_scoped) — session_scoped means the first path segment
     # after the marker IS the owning session id (VI7).
     from .config import SANDBOX_OUTPUT_DIR
-    from .face_crop_store import get_default_store as _face_crops
     return _resolve_upload_marker(image_url, session_id, (
-        ("_upload/vigilantia/", VIGILANTIA_DIR, False),
-        # face crops of camera alerts — system-wide like the frames
-        ("_upload/face_crops/", _face_crops().base_dir, False),
+        *(_plugin_marker(folder) for folder in plugin_upload_folders()),
         ("_upload/images/", UPLOAD_IMAGES_DIR, True),
         # render_html screenshots / sandbox plots — session-scoped (VI7)
         ("_upload/sandbox_output/", SANDBOX_OUTPUT_DIR, True),
     ))
+
+
+def _plugin_marker(folder: UploadFolder) -> tuple[str, Path, bool]:
+    """The marker table entry of a plugin's folder: system-wide, not session-scoped."""
+    return (f"{folder.path.lstrip('/')}/", folder.directory, False)
 
 
 def _resolve_upload_marker(
@@ -735,7 +730,8 @@ def resolve_outbound_attachment(
     Allowed sources (marker table):
     - uploaded images + sandbox output are session-scoped (VI7): a caller can
       only attach files from its OWN conversation.
-    - vigilantia frames are system-wide (already tier-gated for external).
+    - a plugin's folder that it marks ``sendable`` is system-wide (its plugin
+      gates its tools for external senders).
     - the shared documents/ folder has no per-session ownership, so it depends
       on who asks, not on the channel (security.in_owner_context): the owner
       may, a foreign sender may not.
@@ -751,7 +747,7 @@ def resolve_outbound_attachment(
         return None, "No attachment reference provided."
 
     markers: list[tuple[str, Path, bool]] = [
-        ("_upload/vigilantia/", VIGILANTIA_DIR, False),
+        *(_plugin_marker(folder) for folder in plugin_upload_folders() if folder.sendable),
         ("_upload/images/", UPLOAD_IMAGES_DIR, True),
         ("_upload/sandbox_output/", SANDBOX_OUTPUT_DIR, True),
     ]
@@ -823,24 +819,24 @@ def cleanup_session_images(session_id: str) -> int:
     """
     Delete all session-scoped images for a session.
 
-    Called when chat is cleared or session is deleted. Removes both
-    session-bound trees:
-      * data/vigilantia/toolcall/{session_id}/  (on-demand camera captures)
+    Called when chat is cleared or session is deleted. Removes every
+    session-bound tree:
+      * <session_parent>/{session_id}/  of each plugin folder that has one
       * data/upload/images/{session_id}/        (user uploads)
 
-    Session-free motion frames (data/vigilantia/motion/) are NOT touched here —
-    they are age-pruned by the daily vision-cleanup task.
+    The rest of a plugin's folder (session-free) is NOT touched here.
 
     Args:
         session_id: Device identifier (32-char hex string)
 
     Returns:
-        Number of files deleted across both trees
+        Number of files deleted across all trees
     """
     import shutil
 
+    session_parents = [folder.session_parent for folder in plugin_upload_folders() if folder.session_parent is not None]
     total = 0
-    for base_dir in (TOOLCALL_IMAGES_DIR, UPLOAD_IMAGES_DIR):
+    for base_dir in (*session_parents, UPLOAD_IMAGES_DIR):
         images_dir = _safe_session_dir(base_dir, session_id)
         if images_dir is None or not images_dir.exists():
             continue

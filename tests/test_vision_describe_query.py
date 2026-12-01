@@ -117,9 +117,10 @@ class TestQueryEventsDedup:
     ):
         """After a burst the pictures are gone (frame_path empty, zoom_frame_path removed): the row names the films
         and gives no image_url that leads nowhere."""
-        from aifred.lib import camera_utils, vision_utils
+        import aifred.plugins.tools.vision as vision_plugin
+        from aifred.lib import camera_utils
 
-        monkeypatch.setattr(vision_utils, "VIGILANTIA_DIR", tmp_path / "vigilantia")       # the path tables
+        monkeypatch.setattr(vision_plugin, "VIGILANTIA_DIR", tmp_path / "vigilantia")      # the path tables (its upload folder)
         monkeypatch.setattr(camera_utils, "FILMS_DIR", tmp_path / "vigilantia" / "films")
         day = tmp_path / "vigilantia" / "films" / "cam_test" / "2026-06-03"
         day.mkdir(parents=True)

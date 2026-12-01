@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .camera_utils import VIGILANTIA_DIR
+from .camera_utils import VIGILANTIA_DIR, VIGILANTIA_URL
 from .user_error import UpstreamFailed
 from .vision_capture import grab_frame, output_chain
 
@@ -33,4 +33,4 @@ async def take_photo(source_id: str) -> str:
     if not finalized.path:
         raise PhotoError("photo_not_saved", camera=source_id)
     relative = Path(finalized.path).relative_to(VIGILANTIA_DIR)
-    return f"/_upload/vigilantia/{relative.as_posix()}"
+    return f"{VIGILANTIA_URL}/{relative.as_posix()}"

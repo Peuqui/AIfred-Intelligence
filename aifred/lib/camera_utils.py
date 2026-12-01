@@ -18,6 +18,7 @@ from .config import DATA_DIR, VISION_THUMB_JPEG_QUALITY
 #   toolcall/<session>/ — on-demand camera captures (vision_capture / vision_analyze), served via /_upload/vigilantia/...
 #   motion/<cam>/<date>/ — background motion frames, session-free (written by the watcher, age-pruned).
 VIGILANTIA_DIR: Path = DATA_DIR / "vigilantia"
+VIGILANTIA_URL = "/_upload/vigilantia"    # where the folder is served (the plugin reports it, upload_folders)
 TOOLCALL_IMAGES_DIR: Path = VIGILANTIA_DIR / "toolcall"
 # Burst films (one per lens, made at the end of a burst) and films a tool recorded on request.
 # Both: <dir>/<source with "/" as "_">/<date>/<name>.mp4 (age-pruned like the motion frames).

@@ -368,6 +368,12 @@ class ToolPlugin(Protocol):
     **Optional** ``file_areas: dict[str, FileArea]``: areas of the file requester the plugin brings (name → area,
     ``lib/file_areas.file_area``), 409 while the plugin is off. A name may be neither the core's nor another plugin's.
 
+    **Optional** ``upload_folders: list[UploadFolder]``: folders the plugin serves under ``/_upload/`` (URL path,
+    directory, route name, login needed; ``session_parent``: a folder per session that goes with the session's chat;
+    ``sendable``: a channel's send tool may attach its files; ``thumbnails``: shown side by side in a message's gallery).
+    Mounted, on or off, when the server app is built (``upload_files.mount_upload_folders``) and fed into the path
+    tables of ``vision_utils``. A URL path or route name of the core's or another plugin's is an error.
+
     **Optional** ``gpu_release_items: dict[str, GpuReleaseItem]``: what of the plugin can hold a card (name → item with
     ``holders()`` and ``release()``), listed and freed by GPU-Orc through ``/api/gpu/holders`` and ``/api/gpu/release``
     (``lib/gpu_release.gpu_release_items``), on or off. A name two plugins report is an error.

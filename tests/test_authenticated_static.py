@@ -59,15 +59,22 @@ def test_a_page_opens_sandboxed_however_it_is_reached(client: TestClient, tmp_pa
 
 def test_every_upload_folder_needs_the_login_except_shared_previews(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from aifred.lib import upload_files
+    from aifred.lib.config import DATA_DIR
 
-    monkeypatch.setattr(upload_files, "DATA_DIR", tmp_path)
+    # The core's folders and the plugins' re-rooted under tmp_path, so nothing lands in the tests' data folder.
+    def rooted(entries: list[upload_files.UploadFolder]) -> list[upload_files.UploadFolder]:
+        return [entry._replace(directory=tmp_path / entry.directory.relative_to(DATA_DIR)) for entry in entries]
+
+    core, brought = rooted(list(upload_files.UPLOAD_FOLDERS)), rooted(upload_files.plugin_upload_folders())
+    monkeypatch.setattr(upload_files, "UPLOAD_FOLDERS", tuple(core))
+    monkeypatch.setattr(upload_files, "plugin_upload_folders", lambda: brought)
     app = Starlette()
     upload_files.mount_upload_folders(app)
     client = TestClient(app)
-    for entry in upload_files.UPLOAD_FOLDERS:
-        (tmp_path / entry.folder / "file.txt").write_text(entry.name)
+    for entry in (*core, *brought):
+        (entry.directory / "file.txt").write_text(entry.name)
         expected = 403 if entry.needs_login else 200
         assert client.get(f"{entry.path}/file.txt").status_code == expected, entry.path
-    assert [entry.path for entry in upload_files.UPLOAD_FOLDERS if not entry.needs_login] == ["/_upload/html_preview"]
+    assert [entry.path for entry in (*core, *brought) if not entry.needs_login] == ["/_upload/html_preview"]
     client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
     assert client.get("/_upload/audio/file.txt").text == "session_audio"

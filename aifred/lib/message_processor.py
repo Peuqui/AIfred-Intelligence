@@ -780,18 +780,20 @@ def record_autonomous_turn(
     if media_gallery:
         # All views already as URLs (wide + zoom + crops) — embed each so the
         # browser session shows the full picture, not just one frame. Frames
-        # get one paragraph each (full width); the crops share ONE paragraph
-        # so they flow side by side and wrap — a column of head shots pushed
-        # every following message off the screen.
-        from .face_crop_store import FaceCropStore
+        # get one paragraph each (full width); the thumbnails (a folder a
+        # plugin marks so, e.g. head shots) share ONE paragraph so they flow
+        # side by side and wrap — a column of head shots pushed every
+        # following message off the screen.
+        from .upload_files import plugin_upload_folders
 
+        thumbnail_urls = tuple(folder.path for folder in plugin_upload_folders() if folder.thumbnails)
         frames = [
             u for u in media_gallery
-            if u and not u.startswith(FaceCropStore.URL_PREFIX)
+            if u and not u.startswith(thumbnail_urls)
         ]
         crops = [
             u for u in media_gallery
-            if u and u.startswith(FaceCropStore.URL_PREFIX)
+            if u and u.startswith(thumbnail_urls)
         ]
         parts = [f"\n\n![{title}]({u})" for u in frames]
         if crops:

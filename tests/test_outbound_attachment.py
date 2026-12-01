@@ -17,6 +17,7 @@ import pytest
 
 import aifred.lib.config as cfg
 import aifred.lib.vision_utils as vu
+import aifred.plugins.tools.vision as vision_plugin
 from aifred.lib import security
 
 
@@ -29,7 +30,7 @@ def dirs(tmp_path, monkeypatch):
     for d in (up, sb, vg, doc):
         d.mkdir(parents=True)
     monkeypatch.setattr(vu, "UPLOAD_IMAGES_DIR", up)
-    monkeypatch.setattr(vu, "VIGILANTIA_DIR", vg)
+    monkeypatch.setattr(vision_plugin, "VIGILANTIA_DIR", vg)       # its upload folder, sendable
     monkeypatch.setattr(cfg, "SANDBOX_OUTPUT_DIR", sb)
     monkeypatch.setattr(cfg, "DOCUMENTS_DIR", doc)
     return {"up": up, "sb": sb, "vg": vg, "doc": doc}

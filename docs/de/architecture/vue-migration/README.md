@@ -174,7 +174,8 @@ vertonen), Bilder (hochladen, einfügen, ziehen, entfernen, drehen, zuschneiden;
 beschrieben), Diktat und Audio-Dateien, Inkognito je Sitzung. Offen:
 
 - **Dateien unter `/_upload/`** (Ton, Bilder, Dokumente): die Tabelle der Ordner und wer sie ohne
-  Anmeldung sehen darf, steht in `lib/upload_files.py` (`mount_upload_folders`); erledigt:
+  Anmeldung sehen darf, steht in `lib/upload_files.py` (`mount_upload_folders`; die Ordner eines Plugins meldet es
+  selbst als `upload_folders`); erledigt:
   `aifred/server.py` ruft sie beim Bau der App (Schritt 6, Paket 1).
 - **Agenten-Schnellwahl (erledigt 07.11.2026):** 🎛️ in der Kopfleiste des Chats öffnet
   `AgentChoicesModal.vue`: jeder Agent mit Modell („(wie AIfred-LLM)“ außer bei AIfred), 🎩 (sein

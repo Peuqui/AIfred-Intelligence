@@ -134,3 +134,32 @@ def test_the_bubble_keeps_whose_voice_reads_it(recorded):
     camera, hal = (written[-1] for written in recorded)
     assert (camera["agent"], camera["voice"]) == ("vision", ANNOUNCE_VOICE)
     assert (hal["agent"], hal["voice"]) == ("freeecho2", "hal")
+
+
+def test_the_crops_share_one_paragraph_the_frames_get_one_each(recorded):
+    """The face crops (a folder its plugin marks as thumbnails, ``UploadFolder.thumbnails``) flow side by side; the
+    content is the one before 5c-2a, when the core knew the crops' URL by name."""
+    mp.record_autonomous_turn(
+        "vision", "cam/door", "Person", "Text", sender=CAMERA,
+        media_gallery=["/_upload/wide.jpg", "/_upload/face_crops/a.jpg", "/_upload/zoom.jpg", "/_upload/face_crops/b.jpg"],
+    )
+    assert _content(recorded) == (
+        "Text\n\n![Person](/_upload/wide.jpg)\n\n![Person](/_upload/zoom.jpg)"
+        "\n\n![Person](/_upload/face_crops/a.jpg) ![Person](/_upload/face_crops/b.jpg)"
+    )
+
+
+def test_the_thumbnails_of_any_plugin_share_one_paragraph(recorded, monkeypatch, tmp_path):
+    from aifred.lib import plugin_registry
+    from aifred.lib.upload_files import UploadFolder
+
+    class _Bringing:
+        name = "thing"
+        upload_folders = [UploadFolder("/_upload/thing", tmp_path, "thing_files", True, thumbnails=True)]
+
+    monkeypatch.setattr(plugin_registry, "tool_plugins_on_or_off", lambda: [_Bringing()])
+    mp.record_autonomous_turn(
+        "x", "y", "Bild", "Text", sender=CAMERA,
+        media_gallery=["/_upload/thing/a.jpg", "/_upload/wide.jpg", "/_upload/thing/b.jpg"],
+    )
+    assert _content(recorded) == "Text\n\n![Bild](/_upload/wide.jpg)\n\n![Bild](/_upload/thing/a.jpg) ![Bild](/_upload/thing/b.jpg)"

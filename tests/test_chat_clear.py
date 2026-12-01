@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
+import aifred.plugins.tools.vision as vision_plugin
 from aifred.lib import audio_processing, config, pipeline_registry, reply_speech, sandbox, session_events, session_storage, vision_utils
 from aifred.lib.api.app import api_app
 from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
@@ -22,7 +23,8 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
     monkeypatch.setattr(session_storage, "SESSION_DIR", tmp_path / "sessions")
     monkeypatch.setattr(config, "SANDBOX_OUTPUT_DIR", tmp_path / "sandbox_output")
     monkeypatch.setattr(vision_utils, "UPLOAD_IMAGES_DIR", tmp_path / "images")
-    monkeypatch.setattr(vision_utils, "VIGILANTIA_DIR", tmp_path / "vigilantia")
+    monkeypatch.setattr(vision_plugin, "VIGILANTIA_DIR", tmp_path / "vigilantia")
+    monkeypatch.setattr(vision_plugin, "TOOLCALL_IMAGES_DIR", tmp_path / "vigilantia" / "toolcall")
     monkeypatch.setattr(audio_processing, "SESSION_AUDIO_DIR", tmp_path / "audio")
     (tmp_path / "sessions").mkdir()
     session_storage._session_meta_cache.clear()

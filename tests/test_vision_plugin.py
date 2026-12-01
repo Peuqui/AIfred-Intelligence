@@ -226,14 +226,10 @@ class TestCapture:
 
     def test_photo_is_saved_and_returns_url(self, patched_plugin, ctx, monkeypatch, tmp_path: Path):
         # Redirect the vigilantia tree to a tmp path so the save doesn't
-        # pollute data/. Patch the vision_utils globals (used by get_image_url
-        # for the path→URL mapping) AND the plugin's imported
-        # TOOLCALL_IMAGES_DIR binding (the save target).
-        import aifred.lib.vision_utils as vu
-
+        # pollute data/: the plugin's folder (its upload_folders feed
+        # get_image_url's path→URL mapping) and its save target.
         vig = tmp_path / "vigilantia"
-        monkeypatch.setattr(vu, "VIGILANTIA_DIR", vig)
-        monkeypatch.setattr(vu, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
+        monkeypatch.setattr(vp, "VIGILANTIA_DIR", vig)
         monkeypatch.setattr(vp, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
 
         register(FakeSource("cam/test-snap"))
@@ -252,12 +248,10 @@ class TestCapture:
     def test_the_zone_blackout_reaches_the_photo(self, patched_plugin, ctx, monkeypatch, tmp_path: Path):
         """A photo an agent asks for goes through the output chain: a blacked-out zone is black in it (DSGVO)."""
         import aifred.lib.vision_capture as vc
-        import aifred.lib.vision_utils as vu
         from aifred.lib.vision_filters.zone_mask import ZoneMask
 
         vig = tmp_path / "vigilantia"
-        monkeypatch.setattr(vu, "VIGILANTIA_DIR", vig)
-        monkeypatch.setattr(vu, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
+        monkeypatch.setattr(vp, "VIGILANTIA_DIR", vig)
         monkeypatch.setattr(vp, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
         everything_black = ZoneMask("cam/test-mask", 2, 2, np.full((2, 2), 2, dtype=np.uint8))   # 2 = blackout
         monkeypatch.setattr(vc, "load_zone_mask", lambda source_id: everything_black)
@@ -284,10 +278,8 @@ class TestAnalyze:
     def _patch_dirs(self, monkeypatch, tmp_path):
         # Redirect the vigilantia tree to tmp so snapshot saves there and
         # analyze can resolve the image_url back to a real file.
-        import aifred.lib.vision_utils as vu
         vig = tmp_path / "vigilantia"
-        monkeypatch.setattr(vu, "VIGILANTIA_DIR", vig)
-        monkeypatch.setattr(vu, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
+        monkeypatch.setattr(vp, "VIGILANTIA_DIR", vig)
         monkeypatch.setattr(vp, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
 
     def test_analyze_calls_ollama_and_logs_event(
@@ -711,10 +703,8 @@ class TestVisionMode:
 
     @staticmethod
     def _patch_dirs(monkeypatch, tmp_path):
-        import aifred.lib.vision_utils as vu
         vig = tmp_path / "vigilantia"
-        monkeypatch.setattr(vu, "VIGILANTIA_DIR", vig)
-        monkeypatch.setattr(vu, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
+        monkeypatch.setattr(vp, "VIGILANTIA_DIR", vig)
         monkeypatch.setattr(vp, "TOOLCALL_IMAGES_DIR", vig / "toolcall")
 
     def test_mode_live_overrides_keep_alive_to_minus_one(

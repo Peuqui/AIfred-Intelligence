@@ -34,6 +34,7 @@ from ....lib.function_calling import Tool
 from ....lib.api.app import vision_api
 from ....lib.plugin_base import BackgroundPart, CredentialField, NumberRange, PluginApi, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA
+from ....lib.upload_files import UploadFolder
 from ....lib.vision_analyzer import (
     DEFAULT_KEEP_ALIVE,
     DEFAULT_NUM_CTX,
@@ -59,6 +60,8 @@ from ....lib.vision_settings import VISION_SETTINGS_PATH, load_vision_settings
 from ....lib.vision_store import VisionStore
 from ....lib.camera_utils import (
     TOOLCALL_IMAGES_DIR,
+    VIGILANTIA_DIR,
+    VIGILANTIA_URL,
     annotate_frame,
     jpeg_size,
     resolve_source_alias,
@@ -163,6 +166,18 @@ class _FaceWorkerOnCards:
 @dataclass
 class VisionPlugin:
     name: str = "vision"
+
+    @property
+    def upload_folders(self) -> list[UploadFolder]:
+        """The camera's pictures and films (toolcall/<session>/ goes with the session's chat; a channel may send
+        them) and the face crops of the recognized persons (shown side by side in a message's gallery)."""
+        from ....lib.face_crop_store import FaceCropStore, get_default_store
+
+        return [
+            UploadFolder(VIGILANTIA_URL, VIGILANTIA_DIR, "vigilantia_images", True,
+                         session_parent=TOOLCALL_IMAGES_DIR, sendable=True),
+            UploadFolder(FaceCropStore.URL_PREFIX, get_default_store().base_dir, "face_crops", True, thumbnails=True),
+        ]
 
     @property
     def gpu_release_items(self) -> dict[str, GpuReleaseItem]:
