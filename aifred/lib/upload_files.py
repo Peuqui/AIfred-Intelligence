@@ -36,20 +36,22 @@ class UploadFolder(NamedTuple):
     thumbnails: bool = False            # small pictures: a message's gallery shows them side by side in one paragraph
 
 
+# Where every folder is served: the reverse proxy has its rule for this path.
+UPLOAD_URL = "/_upload"
 # The URL of the local documents (data/documents/): a file's URL is this + its path in the folder.
-DOCUMENTS_URL = "/_upload/documents"
+DOCUMENTS_URL = f"{UPLOAD_URL}/documents"
 
 UPLOAD_FOLDERS = (
     # Uploads of the user (mobile camera, file picker).
-    UploadFolder("/_upload/images", DATA_DIR / "upload/images", "uploaded_images", True),
+    UploadFolder(f"{UPLOAD_URL}/images", DATA_DIR / "upload/images", "uploaded_images", True),
     # Shared chats (share_chat): opened by recipients without a login.
-    UploadFolder("/_upload/html_preview", DATA_DIR / "html_preview", "html_preview", False),
+    UploadFolder(f"{UPLOAD_URL}/html_preview", DATA_DIR / "html_preview", "html_preview", False),
     # Results of interactive code execution.
-    UploadFolder("/_upload/sandbox_output", DATA_DIR / "sandbox_output", "sandbox_output", True),
+    UploadFolder(f"{UPLOAD_URL}/sandbox_output", DATA_DIR / "sandbox_output", "sandbox_output", True),
     # Segments of a reading (24 h cleanup). A speaking channel reads them from disk, not through this path.
-    UploadFolder("/_upload/tts_audio", DATA_DIR / "tts_audio", "tts_audio", True),
+    UploadFolder(f"{UPLOAD_URL}/tts_audio", DATA_DIR / "tts_audio", "tts_audio", True),
     # The audio a bubble keeps (replay); deleted with its session.
-    UploadFolder("/_upload/audio", DATA_DIR / "audio", "session_audio", True),
+    UploadFolder(f"{UPLOAD_URL}/audio", DATA_DIR / "audio", "session_audio", True),
     # Documents of the document search (the most sensitive content).
     UploadFolder(DOCUMENTS_URL, DATA_DIR / "documents", "uploaded_documents", True),
 )
@@ -59,8 +61,9 @@ def plugin_upload_folders() -> list[UploadFolder]:
     """Every folder the tool plugins bring (``upload_folders``), on or off, in the plugins' order.
 
     Raises:
-        RuntimeError: a URL path or route name two plugins bring, or one of the core's: which folder a URL opens must
-        not be chance.
+        RuntimeError: a URL path that is no folder of its own under ``UPLOAD_URL``, one that lies inside another's or
+        holds another (the core's or a plugin's), a URL path or route name two plugins bring or one of the core's:
+        which folder a URL opens must not be chance.
     """
     from .plugin_registry import reported_by_tool_plugins
 
@@ -69,7 +72,17 @@ def plugin_upload_folders() -> list[UploadFolder]:
 
     reported = reported_by_tool_plugins("upload_folders", "upload folder", lambda folder: (folder.path, folder.name),
                                         taken_by_core=of_the_core)
-    return [folder for _owner, folder in reported]
+    folders = [folder for _owner, folder in reported]
+    served = [core.path for core in UPLOAD_FOLDERS]
+    for folder in folders:
+        name = folder.path.removeprefix(f"{UPLOAD_URL}/")
+        if name == folder.path or not name or name.endswith("/"):
+            raise RuntimeError(f"upload folder '{folder.path}' is no folder of its own under {UPLOAD_URL}/")
+        for other in served:
+            if folder.path.startswith(f"{other}/") or other.startswith(f"{folder.path}/"):
+                raise RuntimeError(f"upload folder '{folder.path}' overlaps '{other}'")
+        served.append(folder.path)
+    return folders
 
 
 def mount_upload_folders(app: Starlette) -> None:
