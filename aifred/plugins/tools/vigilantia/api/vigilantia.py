@@ -4,7 +4,6 @@ detection, the image model loaded or not (``eye.py``); the alert rules per categ
 cameras' own settings are ``PATCH /vigilantia/cameras/{id}`` (``api/cameras.py``)."""
 
 import asyncio
-from dataclasses import asdict
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,7 +15,6 @@ from .routers import router
 
 
 class VigilantiaRow(BaseModel):
-    plugin_enabled: bool = Field(description="The eye can only be armed with the Vigilantia plugin on")
     armed: bool
     model: str = Field(description="The image model of this machine: the Vision-LLM of the main settings ('' = none set)")
     face_enabled: bool
@@ -53,10 +51,10 @@ def _row() -> VigilantiaRow:
 
     lang = get_language()
     current = vigilantia()
-    fields = asdict(current)
-    fields["model"] = get_active_vlm_model() or ""
+    # Whether the plugin is on the page need not ask: it shows only while it is on, and this router answers 409 when off.
     return VigilantiaRow(
-        **fields,
+        armed=current.armed, face_enabled=current.face_enabled, face_continuous=current.face_continuous,
+        person_detect=current.person_detect, model=get_active_vlm_model() or "",
         alert_types=[ChoiceOption(id=kind, label=plugin_text(PLUGIN_DIR, f"vision_settings_alert_type_{kind}", lang)) for kind in VISION_ALERT_TYPES],
         event_intervals=[ChoiceOption(id=f"{seconds:g}", label=f"{format_number(seconds, 0)} s") for seconds in VISION_EVENT_INTERVAL_CHOICES],
     )

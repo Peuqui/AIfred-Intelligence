@@ -1119,10 +1119,6 @@
     "de": "Vigilantia deaktivieren (stoppt alle Hintergrund-Cams)",
     "en": "Disarm Vigilantia (stop all background cams)"
   },
-  "vigilantia_plugin_disabled_tooltip": {
-    "de": "Plugin Vigilantia ist deaktiviert — im Hamburger-Menü unter Plugins aktivieren",
-    "en": "Vigilantia plugin is disabled — enable it under Plugins in the menu"
-  },
   "vigilantia_help_tooltip": {
     "de": "Was bedeutet was? — Vigilantia-Übersicht",
     "en": "What does what? — Vigilantia overview"

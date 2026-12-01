@@ -103,8 +103,8 @@ const checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
       <div class="line">
         <VigilantiaEye
           :armed="settings.armed"
-          :disabled="busy || (!settings.plugin_enabled && !settings.armed)"
-          :title="settings.plugin_enabled ? t(settings.armed ? 'vigilantia.vigilantia_disarm_tooltip' : 'vigilantia.vigilantia_arm_tooltip') : t('vigilantia.vigilantia_plugin_disabled_tooltip')"
+          :disabled="busy"
+          :title="t(settings.armed ? 'vigilantia.vigilantia_disarm_tooltip' : 'vigilantia.vigilantia_arm_tooltip')"
           @toggle="arm(!settings.armed)"
         />
       </div>
