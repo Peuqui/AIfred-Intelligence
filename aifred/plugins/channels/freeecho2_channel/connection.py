@@ -28,11 +28,16 @@ from ._shared import (
     _pipeline_tasks,
     _reject_log_last,
     _required_auth_token,
+    firmware_of,
     signal_pong,
 )
 from .commands import CommandsMixin
 from .config import FREEECHO2_QUIET_PING_S, FREEECHO2_SILENT_DISCONNECT_S
 from .pipeline import AudioPipelineMixin
+
+# WebSocket close codes of a refused register frame (application range 4000–4999, after the HTTP status they mirror).
+_CLOSE_UNAUTHORIZED = 4401        # token missing or wrong
+_CLOSE_FIRMWARE_TOO_OLD = 4426    # no firmware version: the puck needs an update (HTTP 426 Upgrade Required)
 
 if TYPE_CHECKING:
     from aiohttp import WSMessage
@@ -150,6 +155,25 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
         finally:
             await runner.cleanup()
 
+    def _log_rejected_register(self, request: Request, reason: str) -> None:
+        """Log a refused register frame, at most once per remote and ``_REJECT_LOG_INTERVAL_SEC``: a refused puck
+        reconnects in a loop, and a log line per attempt would flood the debug log (itself a DoS vector)."""
+        remote = str(request.remote)
+        now = asyncio.get_running_loop().time()
+        if now - _reject_log_last.get(remote, 0.0) < _REJECT_LOG_INTERVAL_SEC:
+            return
+        _reject_log_last[remote] = now
+        # Unbegrenztes Wachstum verhindern (ein Eintrag pro Remote-IP, nie gepruned): bei >64 Einträgen die ältesten
+        # kippen.
+        if len(_reject_log_last) > 64:
+            for stale in sorted(_reject_log_last, key=_reject_log_last.get)[:32]:  # type: ignore[arg-type]
+                del _reject_log_last[stale]
+        self.channel_log(
+            f"FreeEcho.2 register from {remote} rejected: {reason} "
+            f"(further rejects from this host suppressed for {int(_REJECT_LOG_INTERVAL_SEC)}s)",
+            "warning",
+        )
+
     async def _handle_ws(self, request: Request) -> WebSocketResponse:
         """Handle a single FreeEcho.2 WebSocket connection."""
         from aiohttp import WSMsgType, web
@@ -191,32 +215,20 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
                         if expected_token:
                             supplied = str(data.get("token") or "")
                             if not hmac.compare_digest(supplied, expected_token):
-                                # Rate-limit the warning per remote — a
-                                # reject-reconnect loop must not flood the log.
-                                remote = str(request.remote)
-                                now = asyncio.get_running_loop().time()
-                                last = _reject_log_last.get(remote, 0.0)
-                                if now - last >= _REJECT_LOG_INTERVAL_SEC:
-                                    _reject_log_last[remote] = now
-                                    # Unbegrenztes Wachstum verhindern (ein
-                                    # Eintrag pro Remote-IP, nie gepruned):
-                                    # bei >64 Einträgen die ältesten kippen.
-                                    if len(_reject_log_last) > 64:
-                                        for stale in sorted(
-                                            _reject_log_last,
-                                            key=_reject_log_last.get,  # type: ignore[arg-type]
-                                        )[:32]:
-                                            del _reject_log_last[stale]
-                                    self.channel_log(
-                                        f"FreeEcho.2 register from {remote} "
-                                        f"rejected: invalid or missing auth token "
-                                        f"(further rejects from this host "
-                                        f"suppressed for "
-                                        f"{int(_REJECT_LOG_INTERVAL_SEC)}s)",
-                                        "warning",
-                                    )
-                                await ws.close(code=4401, message=b"invalid token")
+                                self._log_rejected_register(request, "invalid or missing auth token")
+                                await ws.close(code=_CLOSE_UNAUTHORIZED, message=b"invalid token")
                                 return ws
+                        # The firmware version is required (Peuqui 01.12.2026, no legacy): a puck without it runs
+                        # firmware from before the version stamp and has to be updated first.
+                        try:
+                            firmware = firmware_of(data)
+                        except (ValueError, TypeError) as reason:
+                            self._log_rejected_register(
+                                request,
+                                f"room {data.get('room')!r}: firmware too old, please update the puck ({reason})",
+                            )
+                            await ws.close(code=_CLOSE_FIRMWARE_TOO_OLD, message=b"firmware too old")
+                            return ws
                         room = str(data.get("room") or "unknown")
                         existing = _devices.get(room)
                         if existing is not None and existing is not ws:
@@ -239,8 +251,13 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
                                 )
                         _devices[room] = ws
                         _known_rooms.add(room)
-                        _device_connections[room] = DeviceConnection(str(request.remote), datetime.now().astimezone())
-                        self.channel_log(f"FreeEcho.2 registered: room={room}")
+                        _device_connections[room] = DeviceConnection(
+                            str(request.remote), datetime.now().astimezone(), firmware,
+                        )
+                        self.channel_log(
+                            f"FreeEcho.2 registered: room={room}, firmware {firmware.commit} "
+                            f"{firmware.date.isoformat()}{' (modified)' if firmware.modified else ''}"
+                        )
                     if room is None:
                         self.channel_log(
                             f"FreeEcho.2 text frame before register from {request.remote} — dropped",

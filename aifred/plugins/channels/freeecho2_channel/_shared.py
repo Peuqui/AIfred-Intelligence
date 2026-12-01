@@ -33,12 +33,62 @@ def _fmt_mib(num_bytes: int) -> str:
 _devices: dict[str, WebSocketResponse] = {}
 
 
+# The firmware version in the register frame: {"firmware": {"commit": …, "date": …, "modified": …}}. The puck's
+# build stamps it from Git (FreeEchoDot2 firmware/src/firmware_version.h holds the same names on the puck's side).
+FIRMWARE_KEY = "firmware"
+FIRMWARE_COMMIT_KEY = "commit"
+FIRMWARE_DATE_KEY = "date"
+FIRMWARE_MODIFIED_KEY = "modified"
+
+
+@dataclass(frozen=True)
+class FirmwareVersion:
+    """The firmware a puck runs, as its register frame says."""
+
+    commit: str       # short Git hash of the build
+    date: datetime    # commit date, with its time zone
+    modified: bool    # built from a tree with uncommitted changes under firmware/
+
+
+def firmware_of(frame: dict) -> FirmwareVersion:
+    """The firmware version of a register frame. A required field: a puck without it runs firmware from before the
+    version stamp, so the connection refuses it.
+
+    Raises:
+        ValueError: the field is missing, or the commit is empty, or the date is no ISO 8601 time stamp.
+        TypeError: the field or one of its values has the wrong JSON type.
+        The message of either is the reason.
+    """
+    firmware = frame.get(FIRMWARE_KEY)
+    if firmware is None:
+        raise ValueError(f"no {FIRMWARE_KEY!r} in the register frame")
+    if not isinstance(firmware, dict):
+        raise TypeError(f"{FIRMWARE_KEY!r} is not an object: {firmware!r}")
+    commit = firmware.get(FIRMWARE_COMMIT_KEY)
+    date = firmware.get(FIRMWARE_DATE_KEY)
+    modified = firmware.get(FIRMWARE_MODIFIED_KEY)
+    if not isinstance(commit, str):
+        raise TypeError(f"{FIRMWARE_KEY}.{FIRMWARE_COMMIT_KEY} is not a string: {commit!r}")
+    if not commit:
+        raise ValueError(f"{FIRMWARE_KEY}.{FIRMWARE_COMMIT_KEY} is empty")
+    if not isinstance(date, str):
+        raise TypeError(f"{FIRMWARE_KEY}.{FIRMWARE_DATE_KEY} is not a string: {date!r}")
+    if not isinstance(modified, bool):
+        raise TypeError(f"{FIRMWARE_KEY}.{FIRMWARE_MODIFIED_KEY} is not true or false: {modified!r}")
+    try:
+        parsed_date = datetime.fromisoformat(date)
+    except ValueError:
+        raise ValueError(f"{FIRMWARE_KEY}.{FIRMWARE_DATE_KEY} is not an ISO 8601 time stamp: {date!r}") from None
+    return FirmwareVersion(commit, parsed_date, modified)
+
+
 @dataclass(frozen=True)
 class DeviceConnection:
     """What the register frame's connection says about a puck, for the overview in the settings form."""
 
-    remote: str             # the peer address of its WebSocket
-    connected_at: datetime  # with the local time zone
+    remote: str                 # the peer address of its WebSocket
+    connected_at: datetime      # with the local time zone
+    firmware: FirmwareVersion   # what the puck runs
 
 
 # Jeder Raum, der sich seit dem Start von AIfred registriert hat. Wird beim Trennen und beim Herunterfahren des
@@ -134,13 +184,16 @@ def announce_rooms(target: str) -> list[str]:
 
 def connected_device_rows() -> list[StatusRow]:
     """The pucks connected now for the settings form (``StatusTable``): room, address, since when (ISO time stamp),
-    and whether a round of the room is running (the pipeline task of the room is not done)."""
+    whether a round of the room is running (the pipeline task of the room is not done), and its firmware (commit,
+    commit date as ISO time stamp, built with uncommitted changes)."""
     rows: list[StatusRow] = []
     for room, connection in _device_connections.items():
         task = _pipeline_tasks.get(room)
         rows.append({
             "room": room, "address": connection.remote, "since": connection.connected_at.isoformat(),
             "busy": task is not None and not task.done(),
+            "firmware": connection.firmware.commit, "firmware_date": connection.firmware.date.isoformat(),
+            "firmware_modified": connection.firmware.modified,
         })
     return rows
 

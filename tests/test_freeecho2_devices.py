@@ -20,9 +20,17 @@ from starlette.testclient import TestClient
 from aifred.lib import plugin_admin
 from aifred.lib.user_error import Invalid
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel, _devices, _shared, connection
-from aifred.plugins.channels.freeecho2_channel._shared import DeviceConnection, connected_device_rows
+from aifred.plugins.channels.freeecho2_channel._shared import (
+    DeviceConnection,
+    FirmwareVersion,
+    connected_device_rows,
+)
 
 SINCE = datetime.fromisoformat("2026-11-30T20:15:00+01:00")
+FIRMWARE_DATE = "2026-12-01T17:09:36+01:00"
+FIRMWARE = FirmwareVersion("e069ae6", datetime.fromisoformat(FIRMWARE_DATE), False)
+# The register frame of a puck of today: with its firmware version (required since 01.12.2026).
+_FIRMWARE_JSON = f'"firmware":{{"commit":"e069ae6","date":"{FIRMWARE_DATE}","modified":false}}'
 
 
 @pytest.fixture
@@ -33,17 +41,21 @@ def pucks(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     finished = MagicMock()
     finished.done.return_value = True
     monkeypatch.setattr(_shared, "_device_connections", {
-        "kueche": DeviceConnection("192.168.0.43", SINCE),
-        "wohnzimmer": DeviceConnection("192.168.0.42", SINCE),
+        "kueche": DeviceConnection("192.168.0.43", SINCE, FirmwareVersion("c9c6e2b", SINCE, True)),
+        "wohnzimmer": DeviceConnection("192.168.0.42", SINCE, FIRMWARE),
     })
     monkeypatch.setattr(_shared, "_pipeline_tasks", {"kueche": running, "wohnzimmer": finished})
     return {}
 
 
-def test_a_row_per_puck_with_its_address_since_when_and_whether_its_round_runs(pucks: dict[str, Any]) -> None:
+def test_a_row_per_puck_with_its_address_since_when_whether_its_round_runs_and_its_firmware(
+    pucks: dict[str, Any],
+) -> None:
     assert connected_device_rows() == [
-        {"room": "kueche", "address": "192.168.0.43", "since": SINCE.isoformat(), "busy": True},
-        {"room": "wohnzimmer", "address": "192.168.0.42", "since": SINCE.isoformat(), "busy": False},
+        {"room": "kueche", "address": "192.168.0.43", "since": SINCE.isoformat(), "busy": True,
+         "firmware": "c9c6e2b", "firmware_date": SINCE.isoformat(), "firmware_modified": True},
+        {"room": "wohnzimmer", "address": "192.168.0.42", "since": SINCE.isoformat(), "busy": False,
+         "firmware": "e069ae6", "firmware_date": FIRMWARE_DATE, "firmware_modified": False},
     ]
 
 
@@ -71,7 +83,7 @@ class _FakeWS:
 def test_register_keeps_address_and_time_of_the_connection_and_the_disconnect_drops_them() -> None:
     register = MagicMock()
     register.type = WSMsgType.TEXT
-    register.data = '{"type":"register","room":"buero"}'
+    register.data = '{"type":"register","room":"buero",' + _FIRMWARE_JSON + "}"
     request = MagicMock()
     request.remote = "192.168.0.44"
     seen: list[dict[str, DeviceConnection]] = []
@@ -93,6 +105,69 @@ def test_register_keeps_address_and_time_of_the_connection_and_the_disconnect_dr
     assert list(during) == ["buero"] and during["buero"].remote == "192.168.0.44"
     assert before <= during["buero"].connected_at <= datetime.now().astimezone()
     assert "buero" not in _shared._device_connections
+
+
+def _register_once(frame: str) -> tuple[_FakeWS, list[str]]:
+    """One connection that sends ``frame`` and then closes: its socket and the channel's log lines."""
+    register = MagicMock()
+    register.type = WSMsgType.TEXT
+    register.data = frame
+    request = MagicMock()
+    request.remote = "192.168.0.45"
+    ws = _FakeWS([register])
+    channel = FreeEchoChannel()
+    seen: list[dict[str, DeviceConnection]] = []
+
+    async def look(_ws: Any, _data: dict, _room: str) -> None:
+        seen.append(dict(_shared._device_connections))
+
+    with (
+        patch("aiohttp.web.WebSocketResponse", return_value=ws),
+        patch.object(connection, "_required_auth_token", return_value=""),
+        patch.dict(_devices, clear=True),
+        patch.dict(_shared._reject_log_last, clear=True),   # a rejection earlier in the run would mute the log line
+        patch.object(channel, "_handle_text", look),
+        patch.object(channel, "channel_log") as log,
+    ):
+        asyncio.run(channel._handle_ws(request))
+    ws.seen = seen  # type: ignore[attr-defined]
+    return ws, [call.args[0] for call in log.call_args_list]
+
+
+def test_the_register_keeps_the_firmware_version_of_the_puck_and_logs_it() -> None:
+    ws, logged = _register_once(
+        '{"type":"register","room":"buero","firmware":{"commit":"c9c6e2b","date":"2026-12-01T00:23:17+01:00",'
+        '"modified":true}}'
+    )
+    (during,) = ws.seen  # type: ignore[attr-defined]
+    assert during["buero"].firmware == FirmwareVersion(
+        "c9c6e2b", datetime.fromisoformat("2026-12-01T00:23:17+01:00"), True,
+    )
+    assert any("registered: room=buero, firmware c9c6e2b 2026-12-01T00:23:17+01:00 (modified)" in line
+               for line in logged)
+    ws.close.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("frame", "reason"), [
+    ('{"type":"register","room":"buero"}', "no 'firmware'"),                     # the firmware of before 01.12.2026
+    ('{"type":"register","room":"buero","firmware":"e069ae6"}', "not an object"),
+    ('{"type":"register","room":"buero","firmware":{"commit":"","date":"2026-12-01T17:09:36+01:00","modified":false}}',
+     "firmware.commit"),
+    ('{"type":"register","room":"buero","firmware":{"commit":"e069ae6","date":"gestern","modified":false}}',
+     "firmware.date"),
+    (('{"type":"register","room":"buero","firmware":{"commit":"e069ae6","date":"2026-12-01T17:09:36+01:00",'
+      '"modified":"nein"}}'), "firmware.modified"),
+])
+def test_a_register_without_a_valid_firmware_version_is_refused_with_a_logged_reason(frame: str, reason: str) -> None:
+    # 01.12.2026: the version is a required field (no legacy). Before, such a puck was registered.
+    ws, logged = _register_once(frame)
+    ws.close.assert_awaited_once()
+    assert ws.close.call_args.kwargs == {"code": 4426, "message": b"firmware too old"}
+    assert ws.seen == []  # type: ignore[attr-defined]   # never connected, so no frame after it was handled
+    (refusal,) = [line for line in logged if "rejected" in line]
+    assert "192.168.0.45" in refusal and "room 'buero': firmware too old, please update the puck" in refusal
+    assert reason in refusal
+    assert not any(line.startswith("FreeEcho.2 registered") for line in logged)
 
 
 # ── Reachability: probe, ping/pong and the silent disconnect ─────────────────────────────────────────────────────────
@@ -210,7 +285,7 @@ def _run_connection(ws: _SilentWS, messages_seen: list[Any] | None = None) -> No
         messages_seen.extend(call.args[0] for call in log.call_args_list)
 
 
-_REGISTER = '{"type":"register","room":"buero"}'
+_REGISTER = '{"type":"register","room":"buero",' + _FIRMWARE_JSON + "}"
 
 
 def test_a_ping_of_the_puck_is_answered_with_a_pong() -> None:
@@ -345,8 +420,12 @@ def test_the_status_endpoint_lists_the_connected_pucks_for_a_logged_in_user_only
         client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
         (devices,) = client.get("/plugins/freeecho2/status").json()
         shown_in_form = client.get("/plugins/freeecho2/form").json()["status"]
-    assert devices["key"] == "devices" and [column["key"] for column in devices["columns"]] == ["room", "address", "since", "busy"]
-    assert [column["is_time"] for column in devices["columns"]] == [False, False, True, False]
+    assert devices["key"] == "devices" and [column["key"] for column in devices["columns"]] == [
+        "room", "address", "since", "busy", "firmware", "firmware_date", "firmware_modified",
+    ]
+    assert [column["is_time"] for column in devices["columns"]] == [False, False, True, False, False, True, False]
+    # translated headings from the plugin's i18n.json (an untranslated key would come back as the key itself)
+    assert not any(column["label"].startswith("freeecho2_") for column in devices["columns"])
     assert devices["label"] and devices["hint"] and devices["empty"]
     assert [(row["room"], row["address"], row["busy"]) for row in devices["rows"]] == [("kueche", "192.168.0.43", True), ("wohnzimmer", "192.168.0.42", False)]
     assert shown_in_form == [devices]

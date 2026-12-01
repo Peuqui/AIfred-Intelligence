@@ -6,7 +6,9 @@ the audio (STT → LLM → TTS) and streams the response back.
 
 Protocol:
   Client → Server:
-    Text:   {"type":"register","room":"wohnzimmer","capabilities":["audio_in","audio_out"]}
+    Text:   {"type":"register","room":"wohnzimmer","token":"…","capabilities":["audio_in","audio_out"],
+             "firmware":{"commit":"e069ae6","date":"2026-12-01T17:09:36+01:00","modified":false}}
+            (firmware required: without it the connection is closed with 4426, see _shared.firmware_of)
     Text:   {"type":"wake","room":"wohnzimmer"}
     Binary: Raw PCM audio (16kHz mono int16) after recording
   Server → Client:
@@ -257,6 +259,9 @@ class FreeEchoChannel(ConnectionMixin):
                     StatusColumn("address", "freeecho2_device_address"),
                     StatusColumn("since", "freeecho2_device_since", is_time=True),
                     StatusColumn("busy", "freeecho2_device_busy"),
+                    StatusColumn("firmware", "freeecho2_device_firmware"),
+                    StatusColumn("firmware_date", "freeecho2_device_firmware_date", is_time=True),
+                    StatusColumn("firmware_modified", "freeecho2_device_firmware_modified"),
                 ],
                 rows=connected_device_rows,
             ),
