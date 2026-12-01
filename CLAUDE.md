@@ -61,7 +61,9 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   `/app/theme.css`; `aifred/theme.py` bleibt die einzige Quelle der Kern-Farben. Plugin-Dateien holen Kern-Module als
   `@core/…`; ihre Tests (`*.test.ts`) findet vitest dort. Keine Namenslisten im Kern, die Seiten ein- oder ausblenden.
   Wächter: `tests/test_core_names_no_plugin.py` (Oberfläche, Kern-Texte und der Text von `aifred/lib/**/*.py`; die
-  Ausnahmelisten `STILL_NAMED` und `STILL_NAMED_IN_CODE` schrumpfen nur). Pilot: der Vorleser.
+  Ausnahmelisten `STILL_NAMED` und `STILL_NAMED_IN_CODE` schrumpfen nur; seit 6b steht dort nur noch `horarium`; ein
+  Fremdwort, das wie ein Plugin heißt, nimmt `FOREIGN_PHRASES` in seiner engsten Wendung aus, z. B. `sandbox="allow-scripts"`,
+  nie das bloße Wort). Pilot: der Vorleser.
 - **Abschalten = Markierung, nie Verschieben** (seit 06.11.2026): Der Plugin-Manager
   legt `.disabled` in den Ordner des Plugins (gitignoriert, gilt nur auf diesem
   Rechner); die Registry lädt es dann nicht. Der Code bleibt unter `plugins/tools/`

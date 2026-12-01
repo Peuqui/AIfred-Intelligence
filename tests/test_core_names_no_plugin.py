@@ -97,18 +97,28 @@ TOOL_PLUGINS = Path(__file__).resolve().parent.parent / "aifred" / "plugins" / "
 GENERATED = {"api/schema.d.ts"}
 
 # Names the core's interface still carries, each with its reason. The list only shrinks: a name that no longer occurs
-# must leave it (test below), so a plugin that has moved out cannot come back unnoticed.
+# must leave it (test below), so a plugin that has moved out cannot come back unnoticed. Paket 6b (01.12.2026) took
+# sandbox, research, subagent, nextcloud and calculator off: the chats' output folder is chat_output, the texts of a task
+# run are task_run_*, the rest were ordinary words or test data, now said neutrally.
 STILL_NAMED = {
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: the jobs page and its texts",
-    # Found when the check was built (5a), not yet judged: the plugin's name is also an ordinary word or another
-    # thing's name (a sandbox in the chat, research, a sub-agent's transcript, Nextcloud as a document source, a
-    # calculator in a tier's description).
-    "sandbox": "open: ordinary word in chat and file view texts",
-    "research": "open: ordinary word, vllm-research in tests",
-    "subagent": "open: the core's subagent_transcript_* texts",
-    "nextcloud": "open: the document source key nextcloud_files in FileBrowser and its test",
-    "calculator": "open: the tier description tier_0_desc",
+}
+
+# A plugin's name is taken from its folder (``_tool_plugin_names``), so a core name is no plugin name: the document
+# tools were the plugin "workspace" until 01.12.2026 and are core now (lib/document_tools.py); with its folder gone the
+# word (the workspace of the agents, CUDA's workspace) is not checked and needs no exception. Should a plugin of that
+# name come back, every place would show up. Horarium is listed above because its folder is still a plugin folder.
+
+# Foreign words: a phrase that spells a plugin's name but is another thing, each with the reason. It is taken out of a
+# file's text before the search, in its narrowest form (the word with what makes it the foreign thing), never the bare
+# word: the plugin's name in any other form is still found.
+FOREIGN_PHRASES = {
+    "sandbox": (
+        re.compile(r'\bsandbox(?:="|", "| )allow-scripts'),
+        ("the HTML attribute and the CSP directive sandbox with its value allow-scripts, how a page runs isolated "
+         "(config.PAGE_CSP, formatting.build_output_iframe, markdown.ts and its test), not the code plugin"),
+    ),
 }
 
 
@@ -128,10 +138,27 @@ def _interface_files() -> list[Path]:
     return [*code, *sorted((LIB / "i18n").glob("*.json"))]
 
 
+def _without_foreign_phrases(text: str) -> str:
+    for pattern, _reason in FOREIGN_PHRASES.values():
+        text = pattern.sub("", text)
+    return text
+
+
 def _naming(names: set[str], files: list[Path] | None = None) -> list[str]:
     lowered = {name.lower() for name in names}
     return [str(path) for path in (_interface_files() if files is None else files)
-            if any(name in path.read_text(encoding="utf-8").lower() for name in lowered)]
+            if any(name in _without_foreign_phrases(path.read_text(encoding="utf-8").lower()) for name in lowered)]
+
+
+def test_a_foreign_phrase_hides_only_itself() -> None:
+    """The exception takes out the attribute and the directive with their value, not the plugin's name in another form
+    (the folder, URLs, keys and comments that named it before 6b)."""
+    foreign = ['<iframe sandbox="allow-scripts">', 'PAGE_CSP = "sandbox allow-scripts"',
+               'node.setAttribute("sandbox", "allow-scripts")']
+    assert ["sandbox" in _without_foreign_phrases(text.lower()) for text in foreign] == [False] * len(foreign)
+    named = ["data/sandbox_output", "/_upload/sandbox_output/", "`sandbox-${id}`", '"sandbox"', "leads_outside_sandbox",
+             "a page opens sandboxed", 'ADD_ATTR: ["target", "sandbox"]', "sandbox allow-forms", "SANDBOX_HTML_URL: "]
+    assert ["sandbox" in _without_foreign_phrases(text.lower()) for text in named] == [True] * len(named)
 
 
 def test_the_core_interface_names_no_plugin() -> None:
@@ -150,23 +177,15 @@ def test_the_list_of_names_still_carried_only_shrinks() -> None:
 
 
 # ── The core's code: its text, comments and docstrings included ──────────────────────────────────────────────────
-# Names the core's Python code (aifred/lib/**/*.py) still carries, each with its reason and, as of Paket 6a
-# (01.12.2026), the number of files. Like STILL_NAMED, the list only shrinks. Paket 6a took research, bible, judaica,
-# epim, nextcloud, google_suite and calculator off (moved into their plugins, a hook, neutral comments).
+# Names the core's Python code (aifred/lib/**/*.py) still carries, each with its reason and the number of files. Like
+# STILL_NAMED, the list only shrinks. Paket 6a (01.12.2026) took research, bible, judaica, epim, nextcloud, google_suite
+# and calculator off (moved into their plugins, a hook, neutral comments), Paket 6b sandbox (the session's output folder
+# is lib/chat_output.py, data/chat_output; the file browser's keys area_not_folder and leads_outside_area; the CSP
+# directive and the iframe attribute are foreign phrases above) and subagent (task_run_transcript_*,
+# shared/task_run_frame and task_run_task).
 STILL_NAMED_IN_CODE = {
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, task plans, 9 files",
-    # The session's output folder stays core (Peuqui 01.12.2026, part B; its neutral name comes in 6b with the
-    # interface): data/sandbox_output, its URLs and markers, the bubble kinds, the area sandbox-<id> (16 files: bubble,
-    # chat_export, config, file_areas, formatting, llm_pipeline, sandbox, session_storage, standalone_page,
-    # storage_manager, task_run, upload_files, vision_utils, api/app_shell, api/housekeeping, api/sessions). Besides, a
-    # foreign word: the CSP directive and iframe attribute "sandbox" (api/file_download, authenticated_static,
-    # vendor_files; config and formatting as well), and the file browser's refusal keys leads_outside_sandbox and
-    # sandbox_not_folder, whose texts are core texts in lib/i18n (api/files, file_browser; renamed in 6b). 21 files.
-    "sandbox": "6b: the session's output folder (part B), the CSP/iframe word, the file browser's keys, 21 files",
-    # The core texts of a task run, renamed in 6b with the interface: the labels subagent_transcript_* in lib/i18n
-    # and the prompts shared/subagent_frame|subagent_task that task_run reads (prompt_loader names one).
-    "subagent": "6b: the core texts subagent_transcript_* and prompts shared/subagent_* (task_run, prompt_loader), 2 files",
 }
 
 
