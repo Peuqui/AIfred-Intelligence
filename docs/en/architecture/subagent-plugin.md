@@ -210,7 +210,10 @@ shared by the part's run and its reminder). Both hold for the chat call as for a
 
 Everything a turn's tools deliver for the bubble is a bubble artifact
 (`aifred/lib/bubble.py`): sub-agent transcripts, sources, sandbox pages and
-images, camera images (whole bursts too) and the VLM description.
+images, camera images (whole bursts too) and the VLM description. What a plugin
+reads from the results of its own tools (pictures, films, VLM description) it
+reports through `tool_bubble` (`ToolBubble`); of a result the core reads only its
+own protocol (`function_calling.SILENT_REPLY`, the error form `{"error": …}`).
 `llm_pipeline` collects them in `PipelineResult.artifacts`, each with an anchor
 at the point of the turn where its tool ran. `render_bubble` is the one place
 that turns text and artifacts into the bubble in turn order; the browser path
