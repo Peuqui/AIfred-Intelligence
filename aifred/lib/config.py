@@ -931,7 +931,7 @@ WEB_FETCH_WATCH_PART_CHARS = 64
 # eines pauschalen VRAM-Zuschlags (früher LLAMACPP_VISION_VRAM_RESERVE)
 # schickt die Verify-Probe ein synthetisches Testbild in dieser Auflösung
 # — der Vision-Bedarf ist damit real gemessen (Probe-first, 2026-07-07).
-# 4K = Worst Case der Kamera-Frames (Reolink).
+# 4K = Worst Case der Kamera-Frames.
 LLAMACPP_VISION_PROBE_RESOLUTION = (3840, 2160)
 
 # Extra headroom added on top of the stress-prewarm-measured VLM peak

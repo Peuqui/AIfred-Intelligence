@@ -100,8 +100,8 @@ GENERATED = {"api/schema.d.ts"}
 # must leave it (test below), so a plugin that has moved out cannot come back unnoticed.
 STILL_NAMED = {
     # Moves out with its code in a later package (Peuqui 30.11.2026: real plugins).
-    "vigilantia": "5c-5: Vigilantia's pages and parts in frontend/src (Vision*.vue, VisionBadge, the help, router.ts, "
-                  "menuEntries) and the core texts they still read; its Python code and texts left in 5c-4",
+    "vigilantia": "5c-5: its pages and parts in frontend/src and the core texts they read, file by file in "
+                  "VIGILANTIA_STILL_IN; its Python code and its code's texts left in 5c-4",
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: the jobs page and its texts",
     # Found when the check was built (5a), not yet judged: the plugin's name is also an ordinary word or another
@@ -113,6 +113,45 @@ STILL_NAMED = {
     "subagent": "open: the core's subagent_transcript_* texts",
     "nextcloud": "open: the document source key nextcloud_files in FileBrowser and its test",
     "calculator": "open: the tier description tier_0_desc",
+}
+
+
+# The files of the core's interface that still name Vigilantia (folder or display name), each by its path: 5c-5 moves
+# its pages and parts into the plugin's frontend/ and the texts they read into its i18n.json. Exactly these: a file
+# that no longer names it leaves the list, and none may join it.
+VIGILANTIA_STILL_IN = {
+    "frontend/src/App.test.ts",
+    "frontend/src/api/types.ts",
+    "frontend/src/components/AlertRulesOff.test.ts",
+    "frontend/src/components/EnrollPoses.vue",
+    "frontend/src/components/ImageModelSettings.test.ts",
+    "frontend/src/components/MessageBubble.test.ts",
+    "frontend/src/components/RtspForm.vue",
+    "frontend/src/components/VigilantiaEye.vue",
+    "frontend/src/components/VisionBadge.test.ts",
+    "frontend/src/components/VisionBadge.vue",
+    "frontend/src/components/VisionEvents.test.ts",
+    "frontend/src/components/VisionEvents.vue",
+    "frontend/src/components/VisionLive.vue",
+    "frontend/src/components/VisionPersons.vue",
+    "frontend/src/components/VisionSettings.vue",
+    "frontend/src/components/VisionStored.test.ts",
+    "frontend/src/components/VisionStored.vue",
+    "frontend/src/components/ZoneEditor.vue",
+    "frontend/src/components/help/HelpDialog.vue",
+    "frontend/src/components/help/VigilantiaHelp.vue",
+    "frontend/src/components/help/topics.ts",
+    "frontend/src/lib/liveFeed.ts",
+    "frontend/src/lib/markdown.test.ts",
+    "frontend/src/lib/markdown.ts",
+    "frontend/src/lib/menuEntries.ts",
+    "frontend/src/lib/zoneMask.ts",
+    "frontend/src/router.test.ts",
+    "frontend/src/router.ts",
+    "frontend/src/views/ChatView.vue",
+    "frontend/src/views/VisionView.vue",
+    "aifred/lib/i18n/de.json",
+    "aifred/lib/i18n/en.json",
 }
 
 
@@ -143,6 +182,12 @@ def test_the_core_interface_names_no_plugin() -> None:
     assert {"narrator", "audio_player", "vigilantia"} <= plugins.keys()
     naming = {plugin: _naming(names) for plugin, names in plugins.items() if plugin not in STILL_NAMED}
     assert {plugin: files for plugin, files in naming.items() if files} == {}
+
+
+def test_the_files_still_naming_vigilantia_are_exactly_the_listed_ones() -> None:
+    root = Path(__file__).resolve().parent.parent
+    naming = {Path(path).relative_to(root).as_posix() for path in _naming(_tool_plugin_names()["vigilantia"])}
+    assert naming == VIGILANTIA_STILL_IN
 
 
 def test_the_list_of_names_still_carried_only_shrinks() -> None:

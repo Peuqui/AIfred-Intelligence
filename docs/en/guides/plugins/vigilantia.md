@@ -14,9 +14,13 @@ All of the camera code lives in the plugin's folder (since Paket 5c-4, 01.12.202
 InsightFace faces, YOLO persons, zones), `vision_watcher` (supervisor of the background watch task), `vision_store`
 (the SQLite database), `api/` (the endpoints `/api/vigilantia/…`), `config.py` (its constants: name, data paths under
 `data/vigilantia/`, defaults; "`config.py`" in this text means this file), `prompts/<lang>/camera/` (the prompts of
-the camera descriptions) and `i18n.json` (its texts). From the core it takes only what the chat uses as well: the VLM
-call (`vision_analyzer`), the describer list (`vision_routing`), the image model, `frame.py` and the helpers for image
-files and upload paths (`vision_utils`).
+the camera descriptions) and `i18n.json` (its texts). From the core it takes its interfaces (plugin → core is allowed), the core does not
+know it: the image description the chat uses as well (the VLM call `vision_analyzer`, who describes `vision_routing`
+by the describer list `describer_list`, the image model `image_model`/`vision_prewarm`, `image_describe`, `frame.py`,
+the helpers for image files and upload paths `vision_utils`), the alert bus (`alert_bus`, `envelope`), the GPU release
+(`gpu_release`, `nvidia_smi`, `vision_gpu_select`), the plugin interface (`plugin_base`, `plugin_registry`,
+`function_calling`, `bubble`, `upload_files`, `security`), credentials (`credential_broker`), refusals (`user_error`)
+and general helpers (`config`, `logging_utils`, `prompt_loader`, `formatting`, `atomic_write` …).
 
 The watcher itself is only lifecycle and wiring. Its building blocks (one module
 each, in the plugin's folder):

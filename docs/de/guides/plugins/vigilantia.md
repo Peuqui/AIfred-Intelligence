@@ -16,8 +16,13 @@ Der ganze Kamera-Code liegt im Ordner des Plugins (seit Paket 5c-4, 01.12.2026; 
 Watch-Hintergrundaufgabe), `vision_store` (die SQLite-Datenbank), `api/` (die Endpunkte `/api/vigilantia/…`),
 `config.py` (seine Konstanten: Name, Datenpfade unter `data/vigilantia/`, Standardwerte; „`config.py`“ meint in
 diesem Text diese Datei), `prompts/<lang>/camera/` (die Prompts der Kamera-Beschreibungen) und `i18n.json` (seine
-Texte). Aus dem Kern nimmt es nur, was auch der Chat nutzt: den VLM-Call (`vision_analyzer`), die Beschreiber-Liste
-(`vision_routing`), das Bildmodell, `frame.py` und die Hilfen für Bilddateien und Upload-Pfade (`vision_utils`).
+Texte). Aus dem Kern nimmt es dessen Schnittstellen (Plugin → Kern ist erlaubt), der Kern kennt es nicht: die
+Bildbeschreibung, die auch der Chat nutzt (den VLM-Call `vision_analyzer`, wer beschreibt `vision_routing` nach der
+Beschreiber-Liste `describer_list`, das Bildmodell `image_model`/`vision_prewarm`, `image_describe`, `frame.py`, die
+Hilfen für Bilddateien und Upload-Pfade `vision_utils`), den Alarmbus (`alert_bus`, `envelope`), die GPU-Freigabe
+(`gpu_release`, `nvidia_smi`, `vision_gpu_select`), die Plugin-Schnittstelle (`plugin_base`, `plugin_registry`,
+`function_calling`, `bubble`, `upload_files`, `security`), Zugangsdaten (`credential_broker`), Ablehnungen
+(`user_error`) und allgemeine Helfer (`config`, `logging_utils`, `prompt_loader`, `formatting`, `atomic_write` …).
 
 Der Watcher selbst ist nur Lebenszyklus und Verdrahtung. Seine Bausteine
 (jeweils ein Modul im Ordner des Plugins):

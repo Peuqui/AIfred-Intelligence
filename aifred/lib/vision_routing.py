@@ -344,7 +344,7 @@ def camera_describer(vlm_model: str, *, explicit: bool) -> Describer:
     Seitenkanal) oder das geladene Modell, wenn es selbst sieht. Ohne gespeicherte
     Liste: dieser Rechner, dann das Hauptmodell.
 
-    Kann keiner, dann nur auf ausdrückliche Bitte (Casus-Button, Agent-Tool) das
+    Kann keiner, dann nur auf ausdrückliche Bitte (ein Knopf der Oberfläche, ein Werkzeug) das
     Vision-LLM der Haupteinstellungen, notfalls mit Verdrängung (fest, kein
     Listeneintrag). Automatische Pfade verdrängen nie → ``NoVisionModelError``,
     das Bild geht ohne Beschreibung raus und lässt sich nachträglich beschreiben.
