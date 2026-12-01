@@ -14,19 +14,17 @@ from typing import Any
 from .atomic_write import write_text_atomic
 from .config import DATA_DIR
 from .logging_utils import log_exception, log_message
-from .user_error import UserError
+from .user_error import SystemFault
 
 # Settings directory is the centralized data directory
 SETTINGS_DIR = DATA_DIR
 SETTINGS_FILE = SETTINGS_DIR / "settings.json"
 
 
-class SettingsFileError(UserError):
+class SettingsFileError(SystemFault):
     """settings.json exists but cannot be used (the user reads where and why); nothing is read from it, nothing is
     written over it. No ``OSError`` or ``RuntimeError`` among its bases: handlers of those must not take it for a failure
     of their own (a device that stays silent, a failed VLM call)."""
-
-    status = 500
 
 
 # One lock for every writer: read-modify-write of the file must not interleave between threads.
@@ -43,11 +41,10 @@ def load_settings() -> dict[str, Any]:
     Raises:
         SettingsFileError: the file exists but is unreadable or no JSON object
     """
-    if not SETTINGS_FILE.exists():
-        return {}
-
     try:
         data = json.loads(SETTINGS_FILE.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return {}
     except (OSError, ValueError) as e:   # ValueError: no JSON, or not UTF-8
         raise SettingsFileError("settings_unreadable", path=SETTINGS_FILE, reason=str(e)) from e
     if not isinstance(data, dict):
@@ -67,9 +64,12 @@ def persisted_settings() -> dict[str, Any]:
     the returned dict. Raises SettingsFileError when the file is unusable.
     """
     global _persisted_cache
-    if not SETTINGS_FILE.exists():
+    try:
+        mtime = SETTINGS_FILE.stat().st_mtime_ns
+    except FileNotFoundError:
         return get_default_settings()
-    mtime = SETTINGS_FILE.stat().st_mtime_ns
+    except OSError as e:
+        raise SettingsFileError("settings_unreadable", path=SETTINGS_FILE, reason=str(e)) from e
     if _persisted_cache is None or _persisted_cache[0] != mtime:
         _persisted_cache = (mtime, {**get_default_settings(), **load_settings()})
     return _persisted_cache[1]

@@ -221,3 +221,94 @@ def test_an_unreadable_file_is_no_runtime_or_os_error_a_handler_of_those_could_s
     """speech_synthesis (RuntimeError: the device stays silent) and the vision tool (RuntimeError: "VLM call failed")
     must not take it for a failure of their own."""
     assert not issubclass(settings.SettingsFileError, (RuntimeError, OSError))
+
+
+def test_a_worker_stopped_by_an_unreadable_settings_file_does_not_run_toward_its_permanent_death(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    from aifred.lib import message_hub
+
+    calls: list[int] = []
+    crashes = message_hub._MAX_RESTART_ATTEMPTS + 2   # more than the hub allows a worker
+
+    async def factory() -> None:
+        calls.append(1)
+        if len(calls) > crashes:
+            settings.SETTINGS_FILE.write_text("{}", encoding="utf-8")   # repaired meanwhile
+        settings.load_settings()
+
+    async def no_sleep(_seconds: float) -> None:
+        return None
+
+    settings.SETTINGS_FILE.write_text("{ kaputt", encoding="utf-8")
+    monkeypatch.setattr(message_hub.asyncio, "sleep", no_sleep)
+    worker = message_hub._Worker("t", factory)
+    asyncio.run(message_hub.MessageHub()._run_worker(worker))
+    assert worker.restart_count == 0 and len(calls) == crashes + 1
+
+
+def test_the_settings_check_starts_before_the_process_tasks_and_the_hub() -> None:
+    lifespans = list(server_startup.SERVER_LIFESPANS)
+    assert lifespans.index(server_startup.settings_check_lifespan) < lifespans.index(server_startup.process_tasks_lifespan)
+    assert lifespans.index(server_startup.settings_check_lifespan) < lifespans.index(server_startup.message_hub_lifespan)
+
+
+def test_another_refusal_and_an_unreadable_request_are_readable_json_too() -> None:
+    from starlette.testclient import TestClient
+
+    from aifred.lib.api.app import api_app
+    from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
+
+    client = TestClient(api_app)
+    client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
+    settings.SETTINGS_FILE.write_text("{ kaputt", encoding="utf-8")
+    refusal = client.get("/agents/choices")            # a route that reads the settings first
+    invalid = client.post("/auth/login", json={})   # a request that cannot be read (its route asks nothing of the settings)
+    for answer in (refusal, invalid):
+        assert answer.headers["content-type"].startswith("application/json")
+        assert isinstance(answer.json()["detail"], str)
+    assert refusal.status_code == 500 and str(settings.SETTINGS_FILE) in refusal.json()["detail"]
+    assert invalid.status_code == 500 and str(settings.SETTINGS_FILE) in invalid.json()["detail"]
+
+
+def test_an_unreachable_data_folder_is_the_same_readable_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    folder = tmp_path / "locked"
+    folder.mkdir()
+    (folder / "settings.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(settings, "SETTINGS_FILE", folder / "settings.json")
+    folder.chmod(0)
+    try:
+        if os.access(folder, os.X_OK):
+            pytest.skip("the folder stays reachable (running as root)")
+        for read in (settings.load_settings, settings.persisted_settings):
+            with pytest.raises(settings.SettingsFileError, match="settings.json cannot be read"):
+                read()
+    finally:
+        folder.chmod(0o700)
+
+
+def test_a_file_that_cannot_be_opened_is_the_same_readable_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    file = tmp_path / "settings.json"
+    file.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(settings, "SETTINGS_FILE", file)
+    file.chmod(0)
+    try:
+        if os.access(file, os.R_OK):
+            pytest.skip("the file stays readable (running as root)")
+        with pytest.raises(settings.SettingsFileError, match="settings.json cannot be read"):
+            settings.load_settings()
+    finally:
+        file.chmod(0o600)
+
+
+def test_the_ui_language_is_a_known_one_or_the_default() -> None:
+    from aifred.lib.config import DEFAULT_LANGUAGE
+    from aifred.lib.i18n import TranslationManager
+
+    assert [TranslationManager.known_or_default(lang) for lang in ("en", "de", "xx", None, "")] == [
+        "en", "de", DEFAULT_LANGUAGE, DEFAULT_LANGUAGE, DEFAULT_LANGUAGE]
+    assert TranslationManager.texts_of("xx") is None and TranslationManager.texts_of("en") is not None

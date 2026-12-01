@@ -53,11 +53,9 @@ def _language_of_caller(request: Request) -> str:
     """The language of the caller's header when it is one of the UI languages (those of ``/app/i18n/{lang}``). A caller
     without a UI (Agent-Orc, scripts) sends none, and an unknown one is no language: both get the default language of
     config.py."""
-    from ..config import DEFAULT_LANGUAGE
     from ..i18n import TranslationManager
 
-    sent = request.headers.get(UI_LANGUAGE_HEADER)
-    return sent if sent in TranslationManager._translations else DEFAULT_LANGUAGE
+    return TranslationManager.known_or_default(request.headers.get(UI_LANGUAGE_HEADER))
 
 
 def _answer(request: Request, error: UserError) -> JSONResponse:
@@ -75,13 +73,17 @@ async def _user_error(request: Request, error: UserError) -> JSONResponse:
 
 
 @api_app.exception_handler(RequestValidationError)
-async def _unreadable_request(_request: Request, error: RequestValidationError) -> JSONResponse:
+async def _unreadable_request(request: Request, error: RequestValidationError) -> JSONResponse:
     from ..i18n import t
+    from ..settings import SettingsFileError
 
     fields = sorted({".".join(str(part) for part in problem["loc"] if part not in ("body", "query", "path")) or "?"
                      for problem in error.errors()})
-    return JSONResponse({"detail": t("error_unreadable_request", lang=_ui_language(), fields=", ".join(fields))},
-                        status_code=422)
+    try:
+        lang = _ui_language()
+    except SettingsFileError as unreadable:   # the settings are the more important thing to say
+        return _answer(request, unreadable)
+    return JSONResponse({"detail": t("error_unreadable_request", lang=lang, fields=", ".join(fields))}, status_code=422)
 
 
 # ============================================================
