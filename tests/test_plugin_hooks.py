@@ -73,7 +73,8 @@ def mounted(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, list[str], dic
     channels: dict[str, Any] = {
         "broken": _ChannelWhoseReportFails(),
         "echo": _ChannelWithEndpoints(PluginApi(_router("/echo-only", reached))),
-        "guarded": _ChannelWithEndpoints(PluginApi(_router("/guarded-only", reached), service_token="guarded")),
+        "guarded": _ChannelWithEndpoints(PluginApi(_router("/guarded-only", reached), service_token="guarded",
+                                                   privacy=_router("/guarded-stored", reached))),
         "quiet": _ChannelWithEndpoints(None),
     }
     monkeypatch.setattr(plugin_registry, "all_channels", lambda: channels)
@@ -81,7 +82,9 @@ def mounted(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, list[str], dic
     monkeypatch.setattr(plugin_registry, "plugin_label", lambda channel: "Echo")
     monkeypatch.setattr(plugin_registry, "channel_switch", lambda name, switch: on.get(name, False))
     monkeypatch.setattr(plugin_registry, "tool_plugins_on_or_off",
-                        lambda: [_ToolWithEndpoints(PluginApi(_router("/tool-only", reached))), _ToolWithout()])
+                        lambda: [_ToolWithEndpoints(PluginApi(_router("/tool-only", reached),
+                                                              privacy=_router("/tool-stored", reached))),
+                                 _ToolWithout()])
     monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: on.get(name, False))
     app = FastAPI()
 
@@ -117,6 +120,28 @@ def test_a_tool_plugin_that_is_off_answers_409_before_its_endpoint_runs(mounted)
     on["calculator"] = False
     assert client.get("/tool-only").status_code == 409
     assert reached == []
+
+
+def test_the_privacy_endpoints_of_a_plugin_serve_while_it_is_off(mounted) -> None:
+    """Seeing and deleting a plugin's stored data stays possible with the plugin off (data protection, 5c-2b); every
+    other endpoint of it answers 409."""
+    client, reached, on = mounted
+    on["calculator"] = on["guarded"] = False
+    assert client.get("/tool-only").status_code == 409
+    assert client.get("/tool-stored").json() == {"ok": True}
+    assert reached == ["/tool-stored"]
+
+
+def test_the_privacy_endpoints_take_the_login_cookie_not_the_plugins_token(mounted) -> None:
+    """A plugin's service token is for its callers outside the browser; its privacy endpoints are the user's, behind
+    the login cookie like every page: the cookie gate does not let them through."""
+    from aifred.lib.api import app as api_module
+
+    client, _reached, on = mounted
+    on["guarded"] = False
+    assert client.get("/guarded-stored").status_code == 200            # no token asked (the fresh app has no cookie gate)
+    assert any(pattern.match("/guarded-only") for pattern in api_module._plugin_token_paths)
+    assert not any(pattern.match("/guarded-stored") for pattern in api_module._plugin_token_paths)
 
 
 def test_a_token_guarded_plugin_checks_the_caller_before_its_switch(mounted) -> None:
@@ -228,8 +253,10 @@ def test_the_routers_of_tool_plugins_are_reported_by_their_plugins() -> None:
     from aifred.plugins.tools.audio_player.api import router as player_router
     from aifred.plugins.tools.narrator.api import router as narrator_router
 
+    from aifred.lib.api.app import vision_privacy_api
+
     reported = {plugin.name: getattr(plugin, "api", None) for plugin in plugin_registry.tool_plugins_on_or_off()}
-    assert reported["vision"] == PluginApi(vision_api)
+    assert reported["vision"] == PluginApi(vision_api, privacy=vision_privacy_api)
     assert reported["audio_player"] == PluginApi(player_router)
     assert reported["narrator"] == PluginApi(narrator_router)
 

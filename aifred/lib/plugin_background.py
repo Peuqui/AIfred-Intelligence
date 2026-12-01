@@ -6,6 +6,9 @@ always answer, its listener switch too. ``sync_background_parts`` compares that 
 difference. It is called once at the server's start and after every switch (``plugin_admin``), so a switch takes effect
 at once and the start after a restart sees the same state: one place, no registrations scattered over the start-up.
 
+One exception, for data protection only: a part marked ``BackgroundPart.privacy`` (deleting the plugin's stored data
+past its retention) runs while its plugin is off too, so nothing outlives its time because a plugin was switched off.
+
 The parts run in two homes: the Message Hub's thread (``BackgroundPart.in_hub``) or the server's loop. The call comes
 from the server's loop.
 """
@@ -28,12 +31,14 @@ _server_tasks: dict[str, asyncio.Task[None]] = {}
 
 
 def wanted_parts() -> dict[str, BackgroundPart]:
-    """Every part that should run now: those of the tool plugins that are on, the listeners of the channels that are."""
+    """Every part that should run now: those of the tool plugins that are on, the ``privacy`` parts (deleting stored
+    data past its retention) of those that are off too, the listeners of the channels that are on."""
     parts: dict[str, BackgroundPart] = {}
-    for plugin in discover_tools():
+    on = {plugin.name for plugin in discover_tools()}
+    for plugin in tool_plugins_on_or_off():
         provider = getattr(plugin, "background_parts", None)
         if callable(provider):
-            parts.update(provider())
+            parts.update({name: part for name, part in provider().items() if plugin.name in on or part.privacy})
     for name, channel in all_channels().items():
         listens = channel_switch(name, "monitor") and (channel.always_reply or channel_switch(name, "listener"))
         if channel.is_configured() and listens:

@@ -17,7 +17,7 @@ from ..casus import EventFilter
 from ..config import VISION_CASUS_PAGE_SIZE
 from ..logging_utils import log_message
 from ..server_shutdown import until_shutdown
-from .app import api_app, vision_api
+from .app import vision_api, vision_privacy_api
 from .schemas import ChoiceOption
 
 
@@ -203,8 +203,8 @@ async def casus_assign_face(event_id: int, assignment: FaceAssignment) -> None:
     log_message(f"🗂️ Casus: event {event_id} → person {assignment.face_id}")
 
 
-# Deleting stays possible with the vision plugin off (data protection): api_app, not the plugin's router.
-@api_app.delete("/vision/casus/events/{event_id}", status_code=204, tags=["Vision"])
+# Deleting stays possible with the vision plugin off (data protection): the plugin's privacy endpoints.
+@vision_privacy_api.delete("/vision/casus/events/{event_id}", status_code=204, tags=["Vision"])
 async def casus_delete_event(event_id: int) -> None:
     """Delete the event with its pictures; 404 for no event."""
     from ..casus import delete_event
@@ -213,7 +213,7 @@ async def casus_delete_event(event_id: int) -> None:
     log_message(f"🗂️ Casus: event {event_id} deleted")
 
 
-@api_app.post("/vision/casus/events/delete", response_model=Deleted, tags=["Vision"])
+@vision_privacy_api.post("/vision/casus/events/delete", response_model=Deleted, tags=["Vision"])
 async def casus_delete_matching(chosen: CasusFilter) -> Deleted:
     """Delete every event the filter lists (every event without a filter) with its pictures; 422 for an unknown
     filter."""

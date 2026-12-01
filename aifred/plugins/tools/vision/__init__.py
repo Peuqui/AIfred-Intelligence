@@ -32,7 +32,7 @@ from ....lib.frame_sources import (
     rescan as rescan_sources,
 )
 from ....lib.function_calling import Tool
-from ....lib.api.app import vision_api
+from ....lib.api.app import vision_api, vision_privacy_api
 from ....lib.plugin_base import BackgroundPart, CredentialField, NumberRange, PluginApi, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, senders_verified
 from ....lib.upload_files import UploadFolder
@@ -189,8 +189,9 @@ class VisionPlugin:
     @property
     def api(self) -> PluginApi:
         # Its endpoints still live in the core (lib/api) until its code moves here; the core mounts them through this
-        # report like any plugin's, behind the login cookie and its switch.
-        return PluginApi(vision_api)
+        # report like any plugin's, behind the login cookie and its switch. Seeing and deleting what it stored about
+        # people (events, persons) stays possible with the plugin off: its privacy endpoints.
+        return PluginApi(vision_api, privacy=vision_privacy_api)
 
     def is_available(self) -> bool:
         # Plugin is always loadable — individual tools fail gracefully
@@ -200,7 +201,7 @@ class VisionPlugin:
     @property
     def credential_fields(self) -> list[CredentialField]:
         """The cleanup's three values (retention, delete after it, describe at night): their only place, also
-        reachable with the plugin off (the daily deleting is core and runs then too)."""
+        reachable with the plugin off (the daily deleting is a privacy part and runs then too)."""
         switch_options = [(value, f"vision_cleanup_switch_{value}") for value in SWITCH_VALUES]
         return [
             CredentialField(env_key=RETENTION_FORM_KEY, label_key="vision_cred_retention_days",
@@ -218,11 +219,16 @@ class VisionPlugin:
         save_cleanup_form_values(settings)
 
     def background_parts(self) -> dict[str, BackgroundPart]:
-        """The supervisor of the cameras' schedules, while the plugin is on. (The daily garbage collection is not
-        listed: its pruning is core and runs with the plugin off too, see lib/vision_cleanup.py.)"""
+        """The supervisor of the cameras' schedules, while the plugin is on; the daily garbage collection, which deletes
+        the pictures and events past their retention, with the plugin off too (a privacy part; its describing step
+        checks the switch itself, lib/vision_cleanup.py)."""
         from ....lib.vision_autostart import schedule_supervisor
+        from ....lib.vision_cleanup import vision_gc_task
 
-        return {"vision_supervisor": BackgroundPart(schedule_supervisor)}
+        return {
+            "vision_supervisor": BackgroundPart(schedule_supervisor),
+            "vision_gc": BackgroundPart(vision_gc_task, privacy=True),
+        }
 
     async def on_switched_off(self) -> None:
         """Switching the vision off disarms the eye first: no watcher may keep watching."""

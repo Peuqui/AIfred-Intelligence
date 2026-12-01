@@ -496,8 +496,9 @@ Three paths trigger the same run:
    "Describe at night", `face_recognition.gc_prune` "Delete old events after the
    retention", both on by default, read with the plugin off too): describing
    belongs to the plugin (only with vision on and the switch on); pruning past
-   `retention_days` is core and runs with vision off as well, so camera pictures
-   never stay past their time. Code: `vision_gc_task` / `run_vision_gc` in
+   `retention_days` runs with vision off as well, so camera pictures
+   never stay past their time: the plugin reports the run as a privacy part (`background_parts()` → `vision_gc`,
+   `BackgroundPart(…, privacy=True)`). Code: `vision_gc_task` / `run_vision_gc` in
    `aifred/lib/vision_cleanup.py`.
 3. **On-demand** — `vision_query_events` with `describe=true` backfills missing
    descriptions only for the window just queried. This covers fresh same-day data

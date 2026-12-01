@@ -17,7 +17,7 @@ from ..logging_utils import log_message
 from ..server_shutdown import until_shutdown
 from ..user_error import BadRequest, Invalid, Missing, UpstreamFailed
 from ..vision_settings import load_vision_settings, update_vision_settings
-from .app import api_app, vision_api
+from .app import vision_api, vision_privacy_api
 from .casus import Deleted
 from .schemas import ChoiceOption, SystemActionResponse
 
@@ -364,10 +364,10 @@ class StoredVisionData(BaseModel):
     persons: list[ChoiceOption] = Field(description="Every person (id as text, name)")
 
 
-@api_app.get("/vision/stored", response_model=StoredVisionData, tags=["Vision"])
+@vision_privacy_api.get("/vision/stored", response_model=StoredVisionData, tags=["Vision"])
 async def vision_stored() -> StoredVisionData:
     """What the vision keeps (events, persons) so it can be deleted with the plugin off (data protection): this and
-    the deletions below are on ``api_app``, not on the plugin's router."""
+    the deletions below are the plugin's ``privacy`` endpoints, served while it is off too."""
     from ..personarium import persons
     from ..vision_store import VisionStore
 
@@ -376,7 +376,7 @@ async def vision_stored() -> StoredVisionData:
                                                    for row in await asyncio.to_thread(persons)])
 
 
-@api_app.delete(
+@vision_privacy_api.delete(
     "/vision/face/{face_id}",
     response_model=SystemActionResponse,
     tags=["Vision"],
@@ -394,10 +394,10 @@ async def vision_face_delete(face_id: int) -> SystemActionResponse:
                                                          count=embeddings_deleted))
 
 
-@api_app.post("/vision/face/delete", response_model=Deleted, tags=["Vision"])
+@vision_privacy_api.post("/vision/face/delete", response_model=Deleted, tags=["Vision"])
 async def vision_faces_delete_all() -> Deleted:
-    """Delete every person with its embeddings, each as ``DELETE /vision/face/{face_id}`` does (data protection: on
-    ``api_app``, so with the plugin off too)."""
+    """Delete every person with its embeddings, each as ``DELETE /vision/face/{face_id}`` does (data protection: a
+    ``privacy`` endpoint, so with the plugin off too)."""
     from ..personarium import delete_all
 
     deleted = await asyncio.to_thread(delete_all)

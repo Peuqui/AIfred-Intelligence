@@ -1,5 +1,5 @@
 """What AIfred starts once per process, with or without a browser: the debug log and the platform line, the background
-tasks (cleanups of lookup caches, vision, the session trash, the audit log and the vLLM compile cache), the
+tasks (cleanups of lookup caches, the session trash, the audit log and the vLLM compile cache), the
 vision pre-warm in live mode, the GPU detection and an empty Ollama; and the lifespans of the server: the event loop's
 watchdog, the session events' loop, the check of agents.json, the Message Hub with the plugins' background parts and their ``on_startup`` (at the end their ``on_shutdown``), the service status, the local hold.
 
@@ -51,13 +51,6 @@ async def start_process_tasks() -> None:
     # Lookup-Cache cleanup task (Speculative-Decoding-Caches einsammeln)
     from .lookup_cache_cleanup import cleanup_lookup_cache_task
     asyncio.create_task(cleanup_lookup_cache_task())
-
-    # Vision garbage collection — räumt alte Face-Crops, Motion-Frames und
-    # Vision-DB-Events nach der Frist auf (Kern, läuft auch bei Vision aus) und
-    # beschreibt vorher Unbeschriebenes nach (nur bei Vision an); je ein Schalter
-    # in plugins/tools/vision/settings.json (face_recognition.gc_*).
-    from .vision_cleanup import vision_gc_task
-    asyncio.create_task(vision_gc_task())
 
     # Chat trash: what lay in the trash longer than SESSION_TRASH_RETENTION_DAYS leaves it for good at the same slot.
     from .session_trash import session_trash_cleanup_task
@@ -141,7 +134,7 @@ async def message_hub_lifespan() -> AsyncIterator[None]:
             "username> to .env (the account that owns Message-Hub sessions)"
         )
     # Every plugin's background work (channel listeners, scheduler, vision supervisor, a plugin's cleanups): those
-    # of the plugins that are on, started from this one place.
+    # of the plugins that are on, and the privacy parts of those that are off, started from this one place.
     await sync_background_parts()
     # What a plugin does once at the start, before the first request (on_startup).
     await start_up_plugins()

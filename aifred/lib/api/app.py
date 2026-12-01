@@ -65,10 +65,12 @@ async def _unreadable_request(_request: Request, error: RequestValidationError) 
 # Off means off: what only a plugin uses answers with its refusal (409, in the UI language) while it is switched off.
 # A plugin reports its endpoints itself (``api``: a ``PluginApi``, a property of every channel, an optional attribute
 # of a tool plugin); ``mount_plugin_routers`` (called by ``build_api`` in api/__init__.py, the step that makes the API
-# servable, never at an import) mounts each behind the caller's check and the check of its plugin's switch. The router below holds the endpoints of a tool
-# plugin whose code still lives in the core; the plugin reports it as its ``api``.
+# servable, never at an import) mounts each behind the caller's check and the check of its plugin's switch, except the
+# plugin's ``privacy`` endpoints (seeing and deleting its stored data), which only the login cookie guards. The routers
+# below hold the endpoints of a tool plugin whose code still lives in the core; the plugin reports them as its ``api``.
 
 vision_api = APIRouter()
+vision_privacy_api = APIRouter()
 
 # The paths of plugin endpoints that take their plugin's service token instead of the login cookie, as the plugins
 # report them (``PluginApi.service_token``): the cookie gate below lets them through, their token check is theirs.
@@ -96,7 +98,8 @@ def _token_check(service: str) -> Callable[[str | None], None]:
 def _mount(app: FastAPI, name: str, plugin: object, switch: Callable[[], None]) -> None:
     """Mount the endpoints ``plugin`` reports, if any (``api``: a channel's property, a tool plugin's optional
     attribute). Its token check (if it has one) runs before the switch, so a caller without the token learns nothing,
-    not even whether the plugin is on. A report that fails is logged and the plugin's endpoints are left out: one
+    not even whether the plugin is on. Its ``privacy`` endpoints come first and without the switch: only the login
+    cookie (the gate below) guards them. A report that fails is logged and the plugin's endpoints are left out: one
     broken plugin must not keep the API from starting (plugin atomicity)."""
     from ..logging_utils import log_exception
 
@@ -107,6 +110,8 @@ def _mount(app: FastAPI, name: str, plugin: object, switch: Callable[[], None]) 
         return
     if api is None:
         return
+    if api.privacy is not None:
+        app.include_router(api.privacy)
     checks = [Depends(switch)]
     if api.service_token is not None:
         checks.insert(0, Depends(_token_check(api.service_token)))
@@ -122,8 +127,8 @@ def plugin_routers_mounted(app: FastAPI) -> bool:
 def mount_plugin_routers(app: FastAPI) -> None:
     """Mount on ``app`` the endpoints every plugin reports (on or off: switched on later, they serve at once), each
     behind the caller's check (``PluginApi``) and then the check that its plugin is on: a channel's main switch
-    (``require_channel_on``), a tool plugin's marker (``require_plugin_enabled``). Once per app (``build_api`` in
-    api/__init__.py does it for the served one).
+    (``require_channel_on``), a tool plugin's marker (``require_plugin_enabled``); a plugin's ``privacy`` endpoints
+    without that check. Once per app (``build_api`` in api/__init__.py does it for the served one).
 
     Raises:
         RuntimeError: the endpoints are mounted on ``app`` already; a second mount would serve each of them twice.

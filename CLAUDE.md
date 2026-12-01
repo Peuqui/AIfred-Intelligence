@@ -53,8 +53,11 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Router, den das Plugin als `api` meldet (`PluginApi`; eingehängt im Bauschritt `api.build_api`, nicht beim Import; `vision_api`
   liegt noch im Kern), und antworten bei aus mit 409, nach der Prüfung des Aufrufers (Cookie oder
   das Token, das der Router als `service_token` meldet). Was mehrere nutzen, ist
-  Kern und bleibt (Bildbeschreiber im Chat, Dokumentablage, Löschen nach Aufbewahrungsfrist). Ein Kanal hat keine
-  `.disabled`-Markierung.
+  Kern und bleibt (Bildbeschreiber im Chat, Dokumentablage). Einzige Ausnahme, **nur für den Datenschutz** (Peuqui
+  01.12.2026: Datenschutz geht vor „aus heißt aus“): Einsicht in gespeicherte Daten über Menschen und ihr Löschen
+  meldet das Plugin als `PluginApi.privacy` (eingehängt ohne Schalter-Prüfung, nur hinter dem Login-Cookie), das Löschen
+  nach Aufbewahrungsfrist als `BackgroundPart(…, privacy=True)` (läuft auch bei aus); nichts anderes gehört dorthin.
+  Ein Kanal hat keine `.disabled`-Markierung.
 - **Plugins pflegen sich selbst** (Peuqui 22.11.2026: „sonst kommt man in ein Rabbit Hole“): Was nur ein Plugin
   wissen kann (welche Felder geheim sind, welche Hintergrundteile es hat, wie es heißt …), meldet das Plugin selbst;
   der Kern fragt nur ab. Keine zentralen Listen über Plugin-Eigenschaften, die bei jedem neuen Plugin nachgezogen

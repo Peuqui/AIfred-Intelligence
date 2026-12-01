@@ -516,8 +516,9 @@ Drei Wege lösen denselben Lauf aus:
    gespeichert als `face_recognition.gc_describe` „Nachts nachbeschreiben“, `face_recognition.gc_prune`
    „Alte Ereignisse nach Frist löschen“, beide Standard an, auch bei abgeschaltetem
    Plugin gelesen): das Nachbeschreiben gehört dem Plugin (läuft nur bei Vision an
-   und Schalter an), das Löschen nach `retention_days` ist Kern und läuft auch bei
-   Vision aus, damit Kamerabilder nicht über die Frist liegen bleiben. Code:
+   und Schalter an), das Löschen nach `retention_days` läuft auch bei
+   Vision aus, damit Kamerabilder nicht über die Frist liegen bleiben: Das Plugin meldet den Lauf als
+   Datenschutz-Teil (`background_parts()` → `vision_gc`, `BackgroundPart(…, privacy=True)`). Code:
    `vision_gc_task` / `run_vision_gc` in `aifred/lib/vision_cleanup.py`.
 3. **On-demand** — `vision_query_events` mit `describe=true` zieht fehlende
    Beschreibungen nur für das gerade abgefragte Zeitfenster vorab. Das deckt

@@ -79,7 +79,9 @@ def test_vision_names_its_supervisor_and_disarms_when_switched_off(monkeypatch: 
     from aifred.plugins.tools.vision import plugin
 
     parts = plugin.background_parts()
-    assert list(parts) == ["vision_supervisor"] and parts["vision_supervisor"].factory is vision_autostart.schedule_supervisor
+    assert list(parts) == ["vision_supervisor", "vision_gc"]
+    assert parts["vision_supervisor"].factory is vision_autostart.schedule_supervisor
+    assert not parts["vision_supervisor"].privacy
     disarmed: list[bool] = []
 
     async def set_armed(armed: bool) -> int:
@@ -92,6 +94,15 @@ def test_vision_names_its_supervisor_and_disarms_when_switched_off(monkeypatch: 
 
 
 # ── Vision: the garbage collection (aufräumlauf) ────────────
+
+
+def test_the_garbage_collection_is_a_privacy_part_of_vision() -> None:
+    """Vision reports its daily garbage collection itself, marked as a privacy part: it runs with the plugin off too,
+    and the core no longer starts it by name (until 5c-2b server_startup did)."""
+    from aifred.plugins.tools.vision import plugin
+
+    part = plugin.background_parts()["vision_gc"]
+    assert part.factory is vision_cleanup.vision_gc_task and part.privacy and not part.in_hub
 
 @pytest.fixture
 def gc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plugin_on: dict[str, bool]) -> dict[str, Any]:
@@ -160,6 +171,67 @@ def test_the_endpoints_of_vision_refuse_while_it_is_off(client: TestClient, plug
         response = getattr(client, method)(path)
         assert response.status_code == 409, path
         assert "ausgeschaltet" in response.json()["detail"] or "switched off" in response.json()["detail"]
+
+
+# What the user may always see and delete of what vision stored about people (data protection).
+PRIVACY_ENDPOINTS = {("GET", "/vision/stored"), ("DELETE", "/vision/face/{face_id}"), ("POST", "/vision/face/delete"),
+                     ("DELETE", "/vision/casus/events/{event_id}"), ("POST", "/vision/casus/events/delete")}
+
+
+def test_vision_reports_exactly_its_five_privacy_endpoints() -> None:
+    """Seeing and deleting the stored data are vision's privacy endpoints (the only ones open while it is off); none of
+    them is still a route of the core's own."""
+    from fastapi.routing import APIRoute
+
+    from aifred.lib.api.app import api_app
+    from aifred.plugins.tools.vision import plugin
+
+    privacy = plugin.api.privacy
+    assert privacy is not None
+    def endpoints(routes: list[Any]) -> set[tuple[str, str]]:
+        return {(method, route.path) for route in routes if isinstance(route, APIRoute) for method in route.methods or ()}
+
+    assert endpoints(privacy.routes) == PRIVACY_ENDPOINTS
+    assert not endpoints(plugin.api.router.routes) & PRIVACY_ENDPOINTS
+    assert not endpoints(api_app.routes) & PRIVACY_ENDPOINTS              # no longer the core's own routes
+    paths = api_app.openapi()["paths"]
+    assert all(method.lower() in paths[path] for method, path in PRIVACY_ENDPOINTS)     # served through the report
+
+
+def test_the_privacy_endpoints_of_vision_answer_while_it_is_off(
+    client: TestClient, plugin_on: dict[str, bool], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the plugin off the five answer (and still need the login cookie); every other vision endpoint is 409."""
+    deleted: list[str] = []
+
+    def delete_face(face_id: int) -> tuple[str, int]:
+        deleted.append(f"face {face_id}")
+        return "Rex", 2
+
+    def delete_faces() -> int:
+        deleted.append("faces")
+        return 1
+
+    def delete_events(_filter: Any) -> int:
+        deleted.append("events")
+        return 4
+
+    monkeypatch.setattr("aifred.lib.vision_store.VisionStore.count_events", lambda _self: 3)
+    monkeypatch.setattr("aifred.lib.personarium.persons", lambda: [{"id": 7, "name": "Rex"}])
+    monkeypatch.setattr("aifred.lib.personarium.delete", delete_face)
+    monkeypatch.setattr("aifred.lib.personarium.delete_all", delete_faces)
+    monkeypatch.setattr("aifred.lib.casus.delete_event", lambda event_id: deleted.append(f"event {event_id}"))
+    monkeypatch.setattr("aifred.lib.casus.delete_matching", delete_events)
+    plugin_on["vision"] = False
+    assert client.get("/vision/stored").json() == {"events": 3, "persons": [{"id": "7", "label": "Rex"}]}
+    assert client.delete("/vision/face/7").status_code == 200
+    assert client.post("/vision/face/delete").json() == {"deleted": 1}
+    assert client.delete("/vision/casus/events/5").status_code == 204
+    assert client.post("/vision/casus/events/delete", json={}).json() == {"deleted": 4}
+    assert deleted == ["face 7", "faces", "event 5", "events"]
+    assert client.get("/vision/face/7/embeddings").status_code == 409          # its neighbour stays the plugin's
+    client.cookies.clear()
+    assert client.get("/vision/stored").status_code == 403                     # the login cookie still counts
 
 
 def test_the_describer_list_is_not_visions(client: TestClient, plugin_on: dict[str, bool], monkeypatch: pytest.MonkeyPatch) -> None:

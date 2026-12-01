@@ -340,10 +340,16 @@ class BackgroundPart:
 
     ``in_hub``: in the Message Hub's own thread, where work that must not hold up the pages runs (a channel's
     listener, the scheduler's jobs); otherwise on the server's loop (cleanups, supervisors that touch objects the
-    pages' requests use too)."""
+    pages' requests use too).
+
+    ``privacy``: the part runs while its plugin is off too. Only for data protection: deleting the plugin's stored
+    data once its retention has passed, so nothing it kept outlives its time because the plugin was switched off.
+    Nothing else may run while a plugin is off (off means off); a part that also does other work checks the plugin's
+    switch for that work itself."""
 
     factory: Callable[[], Coroutine[Any, Any, None]]
     in_hub: bool = False
+    privacy: bool = False
 
 
 @runtime_checkable
@@ -362,7 +368,9 @@ class ToolPlugin(Protocol):
     Hub stopped (``plugin_background.shut_down_plugins``); a failure is logged and the next plugin's hook runs.
 
     **Optional** ``api: PluginApi``: the HTTP endpoints only this plugin serves. Behind the caller's check they answer
-    409 while the plugin is off (``api/app.mount_plugin_routers``, run by ``api.build_api``).
+    409 while the plugin is off (``api/app.mount_plugin_routers``, run by ``api.build_api``), except its ``privacy``
+    endpoints (seeing and deleting stored data), which answer then too. Likewise a background part marked ``privacy``
+    (deleting stored data past its retention) runs while the plugin is off.
 
     **Optional** ``media_library: MediaLibrary``: the library the plugin plays media from, offered by the core to the
     channels while the plugin is on and available (``lib/media_library.media_library``): a channel's sink reports
@@ -528,10 +536,17 @@ class PluginApi:
 
     ``service_token``: the credential service (``<SERVICE>_API_TOKEN``) whose ``Authorization: Bearer`` token every
     endpoint of the router takes instead of the login cookie, for a caller outside the browser (e.g. Agent-Orc); the
-    core then lets its paths past the cookie gate. None: the login cookie, like every page of AIfred."""
+    core then lets its paths past the cookie gate. None: the login cookie, like every page of AIfred.
+
+    ``privacy``: the endpoints that stay open while the plugin is off. Only for data protection: seeing what the
+    plugin has stored about people and deleting it, so a user can always see and remove that data, whatever the
+    switch says. Nothing else belongs here (off means off). The core mounts them without the switch's check, always
+    behind the login cookie (never the ``service_token``), and before ``router``, so on a path both could match these
+    win."""
 
     router: APIRouter
     service_token: str | None = None
+    privacy: APIRouter | None = None
 
 
 @dataclass(frozen=True)

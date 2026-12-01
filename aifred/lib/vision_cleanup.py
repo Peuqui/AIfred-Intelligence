@@ -2,12 +2,14 @@
 
 Aufräumlauf (garbage collection), 1× täglich um ``GARBAGE_COLLECTION_HOUR``
 (03:00 lokal), genauso wie die anderen Cleanup-Tasks. TTL ist konfigurierbar im
-Plugin-Setting ``face_recognition.retention_days`` (Default 14). Zwei Teile mit
-je eigenem Schalter (Einstellungen des Vision-Plugins, beide Standard an, auch
-bei abgeschaltetem Plugin gelesen):
+Plugin-Setting ``face_recognition.retention_days`` (Default 14). Das Plugin meldet
+den Lauf als Datenschutz-Teil (``BackgroundPart.privacy``): er läuft auch bei
+abgeschaltetem Plugin. Zwei Teile mit je eigenem Schalter (Einstellungen des
+Vision-Plugins, beide Standard an, auch bei abgeschaltetem Plugin gelesen):
 
-* Nachbeschreiben (``gc_describe``) gehört dem Plugin: nur bei Vision an.
-* Löschen nach Frist (``gc_prune``) ist Kern: läuft auch bei Vision aus.
+* Nachbeschreiben (``gc_describe``): nur bei Vision an (prüft den Schalter selbst).
+* Löschen nach Frist (``gc_prune``): auch bei Vision aus, damit keine Kamerabilder
+  über ihre Frist liegen bleiben.
 
 Was wird aufgeräumt:
 
@@ -185,8 +187,8 @@ async def _describe_before_pruning() -> None:
 
 
 def _prune_expired() -> None:
-    """Delete what is older than the retention. Core, not the plugin's: camera pictures must not lie around past
-    their time because the plugin is off. Only its own switch stops it."""
+    """Delete what is older than the retention, with the plugin off too (data protection): camera pictures must not
+    lie around past their time because the plugin is off. Only its own switch stops it."""
     if not gc_switch("gc_prune"):
         return
     ttl_days = retention_days()
@@ -207,7 +209,7 @@ def _prune_expired() -> None:
 
 
 async def run_vision_gc() -> None:
-    """One pass of the daily garbage collection: describe what is undescribed (plugin), then prune (core)."""
+    """One pass of the daily garbage collection: describe what is undescribed (plugin on), then prune (on or off)."""
     try:
         await _describe_before_pruning()
     except Exception as exc:  # noqa: BLE001 — a failed describe run must not stop the pruning; logged
@@ -216,8 +218,8 @@ async def run_vision_gc() -> None:
 
 
 async def vision_gc_task() -> None:
-    """Daily worker of the garbage collection at ``GARBAGE_COLLECTION_HOUR``; runs whether the vision plugin is on
-    or off (see ``run_vision_gc`` for what each part needs)."""
+    """Daily worker of the garbage collection at ``GARBAGE_COLLECTION_HOUR``; the vision plugin reports it as a privacy
+    part, so it runs whether the plugin is on or off (see ``run_vision_gc`` for what each step needs)."""
     from .cleanup_utils import seconds_until_next_run
 
     log_message(

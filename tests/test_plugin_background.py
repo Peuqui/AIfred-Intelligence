@@ -76,6 +76,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     state: dict[str, Any] = {"hub": hub, "plugin": plugin, "on": {"alpha"}, "channels": {"mail": _Channel("mail"), "chat": _Channel("chat", True)}}
     monkeypatch.setattr(plugin_background, "message_hub", hub)
     monkeypatch.setattr(plugin_background, "discover_tools", lambda: [plugin] if "alpha" in state["on"] else [])
+    monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", lambda: [plugin])
     monkeypatch.setattr(plugin_background, "all_channels", lambda: dict(state["channels"]))
     monkeypatch.setattr(plugin_background, "_server_tasks", {})
     # The switches of plugin_admin without the real plugin folders.
@@ -114,6 +115,37 @@ def test_the_start_after_a_restart_sees_the_same_state_as_a_switch(world: dict[s
         await plugin_background.sync_background_parts()
         assert world["hub"].workers == set() and plugin_background._server_tasks == {}
         assert world["hub"].started == 1             # the hub itself runs (channels may come)
+
+    asyncio.run(scenario())
+
+
+class _PluginWithAPrivacyPart(_Plugin):
+    """Deletes its stored data past the retention, switched on or off."""
+
+    def background_parts(self) -> dict[str, BackgroundPart]:
+        return {**super().background_parts(), f"{self.name}_prune": BackgroundPart(_forever, privacy=True)}
+
+
+def test_the_privacy_part_of_a_plugin_runs_while_it_is_off(world: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """Off means off, except deleting stored data past its retention (data protection, 5c-2b): its part runs from the
+    start with the plugin off, and switching the plugin neither stops nor restarts it."""
+    plugin = _PluginWithAPrivacyPart("alpha")
+    monkeypatch.setattr(plugin_background, "discover_tools", lambda: [plugin] if "alpha" in world["on"] else [])
+    monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", lambda: [plugin])
+    world["on"].clear()
+
+    async def scenario() -> None:
+        await plugin_background.sync_background_parts()
+        assert world["hub"].workers == set() and set(plugin_background._server_tasks) == {"alpha_prune"}
+        pruning = plugin_background._server_tasks["alpha_prune"]
+        world["on"].add("alpha")
+        await plugin_background.sync_background_parts()
+        assert set(plugin_background._server_tasks) == {"alpha_loop", "alpha_prune"}
+        world["on"].discard("alpha")
+        await plugin_background.sync_background_parts()
+        assert set(plugin_background._server_tasks) == {"alpha_prune"} and world["hub"].workers == set()
+        assert plugin_background._server_tasks["alpha_prune"] is pruning and not pruning.done()
+        plugin_background.stop_server_tasks()
 
     asyncio.run(scenario())
 
