@@ -7,9 +7,10 @@ import type { PluginOverview } from "../../api/types";
 
 vi.mock("../../api/client", () => ({ ApiError: class extends Error {}, api: vi.fn() }));
 vi.mock("../../i18n", () => ({ t: (key: string) => key }));
-const parts: Record<string, { template: string }> = {
+const { default: LifecycleSection } = await import("./LifecycleSection.vue");
+const parts: Record<string, object> = {
   "chat-toolbar-help": { template: "<dt class='demo'>D</dt><dd class='demo'>demo row</dd>" },
-  "model-lifecycle-sections": { template: "<section class='demo'><h3 class='model'>Demo model</h3></section>" },
+  "model-lifecycle-sections": { components: { LifecycleSection }, template: "<LifecycleSection class='demo' numbered title='Demo model' body='b' />" },
 };
 vi.mock("../../lib/pluginFrontends", () => ({ slotParts: (place: string) => [{ plugin: "demo", part: parts[place] }] }));
 
@@ -41,10 +42,10 @@ test("off: no row of the plugin in the chat's help", () => {
 test("the plugin's models come first among the numbered ones, the practice after them is not numbered", () => {
   usePlugins().overview = overview(true);
   const wrapper = mount(LifecycleHelp);
-  const numbered = wrapper.findAll(".models h3.model").map((title) => title.text());
+  const numbered = wrapper.findAll(".models h3.numbered").map((title) => title.text());
   expect(numbered[0]).toBe("Demo model");
   expect(numbered).toContain("model_lifecycle_help_vlm_title");
-  expect(wrapper.findAll("h3:not(.model)").map((title) => title.text())).toEqual([
+  expect(wrapper.findAll("h3:not(.numbered)").map((title) => title.text())).toEqual([
     "model_lifecycle_help_vram_title", "model_lifecycle_help_calibration_title",
   ]);
   usePlugins().overview = overview(false);
@@ -54,5 +55,5 @@ test("off: the plugin's models are gone from the lifecycle help", () => {
   usePlugins().overview = overview(false);
   const wrapper = mount(LifecycleHelp);
   expect(wrapper.find(".demo").exists()).toBe(false);
-  expect(wrapper.findAll(".models h3.model")[0]?.text()).not.toBe("Demo model");
+  expect(wrapper.findAll(".models h3.numbered")[0]?.text()).not.toBe("Demo model");
 });

@@ -466,9 +466,9 @@ export default frontend;
   der Seite Audio, gestaltet wie die Karten der Seite; z. B. die Quellen des Players), `chat-toolbar` (Bedienelemente
   rechts am Ende der Chat-Leiste unter dem Eingabefeld, alle zusammen in einem Behälter `plugin-tools` nebeneinander
   mit Abstand), `chat-toolbar-help` (Zeilen `<dt>` und `<dd>` am Ende der Chat-Hilfe, die erklären, was das Plugin in die
-  Chat-Leiste stellt) und `model-lifecycle-sections` (je Modell, das das Plugin lädt, eine `<section>` mit
-  `<h3 class="model">` und Absätzen `<p>`, `<p class="size">`, `<p class="triggers">` vor den Modellen des Kerns in
-  der Hilfe zum Modell-Lebenszyklus; die Hilfe nummeriert die Titel selbst). Beispiel für alle drei: Vigilantia
+  Chat-Leiste stellt) und `model-lifecycle-sections` (je Modell, das das Plugin lädt, ein Abschnitt
+  `LifecycleSection` aus `@core/components/help/LifecycleSection.vue` mit `numbered`, vor den Modellen des Kerns in der
+  Hilfe zum Modell-Lebenszyklus; die Hilfe nummeriert die Titel selbst). Beispiel für alle drei: Vigilantia
   (`plugins/tools/vigilantia/frontend/`).
 - **Seiten:** Die Route trägt das Plugin in `meta.plugin`; Menü und `PluginGate` zeigen sie nur, solange es an ist.
   `after` nennt nur einen Eintrag des Kerns (nie den eines anderen Plugins). Ein Pfad, den schon eine Route des

@@ -465,9 +465,9 @@ export default frontend;
   table), `audio-sections` (a `<section>` of its own at the end of the Audio page, styled like the page's cards; e.g.
   the player's sources), `chat-toolbar` (controls at the right end of the chat's toolbar below the input, all together in one box
   `plugin-tools`, side by side with a gap), `chat-toolbar-help` (rows `<dt>` and `<dd>` at the end of the chat's
-  help, explaining what the plugin puts into the toolbar) and `model-lifecycle-sections` (one `<section>` per model
-  the plugin loads, with `<h3 class="model">` and paragraphs `<p>`, `<p class="size">`, `<p class="triggers">`, before
-  the core's models in the help on the models' lifecycle; the help numbers the titles itself). Example for all three:
+  help, explaining what the plugin puts into the toolbar) and `model-lifecycle-sections` (per model the plugin loads, a section
+  `LifecycleSection` from `@core/components/help/LifecycleSection.vue` with `numbered`, before the core's models in the
+  help on the models' lifecycle; the help numbers the titles itself). Example for all three:
   Vigilantia (`plugins/tools/vigilantia/frontend/`).
 - **Pages:** the route carries the plugin in `meta.plugin`; the menu and `PluginGate` show it only while it is on.
   `after` names only a core entry (never another plugin's). A path a core route or another plugin already holds is an
