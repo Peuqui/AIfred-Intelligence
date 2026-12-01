@@ -10,7 +10,11 @@ Fallbacks und keine Backward-Compatibility, Keep It Simple bei Race Conditions u
 Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
 
 - **Plugin → Plugin: VERBOTEN** — kein Import und keine Code-Abhängigkeit
-  zwischen Plugins. Wird ein Plugin abgeschaltet, darf keine Kette brechen.
+  zwischen Plugins (Python wie Oberfläche). Wird ein Plugin abgeschaltet, darf keine Kette brechen. Braucht ein
+  Plugin etwas von einem anderen, geht das über eine Schnittstelle des Kerns, die kein Plugin kennt: Das eine meldet
+  sich (Attribut, Hook), das andere fragt den Kern. Muster: `lib/media_library.py` (der Player meldet
+  `media_library`, der FreeEcho.2-Kanal meldet darüber Positionen und setzt fort; Player aus → der Kern liefert
+  `None`). Wächter: `test_no_plugin_imports_another_plugin` in `tests/test_core_names_no_plugin.py`.
 - **Kern → Plugin: VERBOTEN** (Peuqui 30.11.2026) — der Kern (`aifred/lib`, die Seiten des Frontends,
   die Kern-Texte in `aifred/lib/i18n`) importiert kein Plugin und nennt keins beim Namen: kein Import,
   kein Querverweis, kein Link, auch kein Hinweistext („…in den Einstellungen des FreeEcho.2-Plugins“).
@@ -19,7 +23,9 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   `table_settings`). Plugin → Kern-Verweise sind erlaubt („…die Stimme ‚Ansagen‘ auf der Seite Audio“).
   Entschieden 30.11.2026: **Horarium ist Kern** (der Kanal `scheduler` trägt auch Alarme und Meldungen;
   abschaltbar darf es bleiben). **Vigilantia (vision) und der Audio-Player sind echte Plugins** und ziehen
-  samt ihrem Code unter `aifred/lib` aus dem Kern aus.
+  samt ihrem Code unter `aifred/lib` aus dem Kern aus; der Audio-Player ist ausgezogen (Paket 5b, 01.12.2026). Im
+  Kern bleibt allgemeine Audio-Technik: die Senken-Schnittstelle `lib/audio_channels` (`AudioOutputChannel`,
+  `ResolvedSource`, `channel_sinks()`), `loudness`, `mpv_ipc`, `audio_processing` (Sprachausgabe, Diktat).
 - **Die Oberfläche eines Plugins liegt in seinem Ordner** (Peuqui 30.11.2026, seit Paket 5a): `frontend/plugin.ts`
   meldet Seiten (Route und Menüeintrag, `after` = der Kern-Eintrag davor) und Teile für benannte Steckplätze der
   Kern-Seiten (`<PluginSlot name="…">`, der Kern nennt nur den Platz); `frontend/src/lib/pluginFrontends.ts` sammelt
@@ -43,8 +49,8 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Umschalten in `plugin_admin`). Ein Kanal ist an, wenn sein Hauptschalter `monitor` in `channel_toggles` an ist
   (`plugin_registry.channel_is_on` / `on_channels` / `require_channel_on`): aus heißt kein Listener, keine
   Werkzeuge, kein Senden, nicht als Ziel angeboten. Endpunkte, die nur einem Plugin gehören, hängen an dessen
-  Router, den das Plugin als `api` meldet (`PluginApi`; eingehängt im Bauschritt `api.build_api`, nicht beim Import; `vision_api` und `audio_player_api`
-  liegen noch im Kern), und antworten bei aus mit 409, nach der Prüfung des Aufrufers (Cookie oder
+  Router, den das Plugin als `api` meldet (`PluginApi`; eingehängt im Bauschritt `api.build_api`, nicht beim Import; `vision_api`
+  liegt noch im Kern), und antworten bei aus mit 409, nach der Prüfung des Aufrufers (Cookie oder
   das Token, das der Router als `service_token` meldet). Was mehrere nutzen, ist
   Kern und bleibt (Bildbeschreiber im Chat, Dokumentablage, Löschen nach Aufbewahrungsfrist). Ein Kanal hat keine
   `.disabled`-Markierung.
@@ -222,7 +228,8 @@ des Servers, `src/api/schema.d.ts`, und prüft mit `vue-tsc`), `npx vitest run` 
 **Breite `except`-Fänge (seit 06.11.2026):**
 - Gefangen wird, was dort auftreten kann: Datenbank `sqlite3.Error`, Datei `OSError`,
   JSON-Datei `(OSError, ValueError)`, HTTP `httpx.HTTPError`, OpenCV `cv2.error`, Ollama
-  `OLLAMA_ERRORS` (`lib/ollama_models.py`), mpv `PLAYER_ERRORS` / `STREAM_ERRORS`.
+  `OLLAMA_ERRORS` (`lib/ollama_models.py`), mpv `PLAYER_ERRORS` (`audio_player/audio_manager.py`) /
+  `STREAM_ERRORS` (`freeecho2_channel/audio_stream.py`).
 - Kein Fang, wo der Aufgerufene selbst fängt oder der Aufrufer die Grenze ist (Tool-Fehler
   meldet `function_calling.py` dem Modell, mit Traceback im Log).
 - `except Exception` nur an einer echten Grenze (Schleife, Rückruf, je Regel/Kamera/Ziel,

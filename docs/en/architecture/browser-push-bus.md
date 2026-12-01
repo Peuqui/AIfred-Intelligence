@@ -67,7 +67,7 @@ that reconnects needs the latest, not the history. These are `LATEST_WINS_KINDS`
 | `tts` | `url` | audio file of the reading |
 | `tts_speak` | `utterance {text, language, voice, rate, pitch}` | a part the browser's own voice speaks |
 | `tts_pause` | `ms` | silence between two parts |
-| `media` | `url, state_key, start_pos_sec, is_stream, audio_type, queue, pre_roll_sec, position_save_sec` | one track, its position saved; `queue` = the folder's further tracks `{audio_url, state_key}`, `pre_roll_sec` = jump back after speech output, `position_save_sec` = interval of the position saving (both `config.py`) |
+| `media` | `url, state_key, start_pos_sec, is_stream, audio_type, queue, pre_roll_sec, position_save_sec, position_path, control_path` | one track, its position saved (sent by a plugin's browser sink, today the player's); `queue` = the folder's further tracks `{audio_url, state_key}`, `pre_roll_sec` = jump back after speech output, `position_save_sec` = interval of the position saving (both the player's `config.py`), `position_path` / `control_path` = where the page reports the position and its buttons (paths under `/api`, the sender's endpoints; the page knows none itself) |
 | `stop` / `pause` / `resume` | – | steer the audio |
 | `seek` | `position_sec, relative` | jump in the track |
 | `speed` | `factor` | `playbackRate` (0.25 to 4.0) |

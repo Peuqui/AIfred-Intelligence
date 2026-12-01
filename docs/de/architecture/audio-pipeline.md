@@ -10,12 +10,13 @@ weiter ausgebaut.
 | Komponente | Status | Wo |
 |---|---|---|
 | `audio_player`-Plugin mit 14 Tools | ✅ | [aifred/plugins/tools/audio_player/](../../../aifred/plugins/tools/audio_player/) |
-| `audio_manager.py` (mpv via JSON-IPC) | ✅ | [aifred/lib/audio_manager.py](../../../aifred/lib/audio_manager.py) |
-| `audio_state.py` (JSON-Position-SSOT) | ✅ | [aifred/lib/audio_state.py](../../../aifred/lib/audio_state.py) |
-| `audio_sources.py` (Folder + HTTP-Stream) | ✅ | [aifred/lib/audio_sources.py](../../../aifred/lib/audio_sources.py) |
-| `audio_index.py` (SQLite/FTS5 für 100k+ Files) | ✅ | [aifred/lib/audio_index.py](../../../aifred/lib/audio_index.py) |
-| Output: lokal (mpv default → ALSA/Pulse) | ✅ | siehe `_route_play()` |
-| Output: Browser (HTML5 `<audio>` + REST) | ✅ | [audio_player/__init__.py](../../../aifred/plugins/tools/audio_player/__init__.py), [audio.py](../../../aifred/lib/api/audio.py) |
+| `audio_manager.py` (mpv via JSON-IPC) | ✅ | [audio_player/audio_manager.py](../../../aifred/plugins/tools/audio_player/audio_manager.py) |
+| `audio_state.py` (JSON-Position-SSOT) | ✅ | [audio_player/audio_state.py](../../../aifred/plugins/tools/audio_player/audio_state.py) |
+| `audio_sources.py` (Folder + HTTP-Stream) | ✅ | [audio_player/audio_sources.py](../../../aifred/plugins/tools/audio_player/audio_sources.py) |
+| `audio_index.py` (SQLite/FTS5 für 100k+ Files) | ✅ | [audio_player/audio_index.py](../../../aifred/plugins/tools/audio_player/audio_index.py) |
+| Output: lokal (mpv default → ALSA/Pulse) | ✅ | [audio_player/local_sink.py](../../../aifred/plugins/tools/audio_player/local_sink.py), siehe `playback.route_play()` |
+| Output: Browser (HTML5 `<audio>` + REST) | ✅ | [audio_player/browser_sink.py](../../../aifred/plugins/tools/audio_player/browser_sink.py), [audio_player/api.py](../../../aifred/plugins/tools/audio_player/api.py) |
+| Kanal ↔ Player über den Kern (`media_library`) | ✅ 5b | [lib/media_library.py](../../../aifred/lib/media_library.py): Positionen und Fortsetzen ohne Import; Player aus → nichts |
 | Output: FreeEcho.2-Bridge | ✅ Phase 3.0b | mpv→FIFO→WS-Pipeline pro Raum, eine FreeEcho2Stream-Instanz pro Target |
 | `AudioOutputChannel`-Protokoll (Refactor) | ✅ Phase 3.0a | Registry mit Local/Browser/FreeEcho.2, alle Tools kanalbasiert |
 | Wake-Tokens `_pause`/`_resume`/`_standby`/`_activate` | ✅ Phase 3.0c | Server: [freeecho2_channel/commands.py](../../../aifred/plugins/channels/freeecho2_channel/commands.py); FreeEcho.2-Firmware sendet `_pause`/`_resume` als WA_PAUSE/WA_RESUME |
@@ -185,22 +186,29 @@ FreeEcho.2-Senke im Plugin, die nur das Plugin selbst aufruft.
 `play_queue()` (sequenzielles Ordner-Playback) implementieren Browser- und
 FreeEcho.2-Channel; der `LocalChannel` meldet „not implemented".
 
-**Registry** (`aifred/lib/audio_channels/__init__.py`):
+**Register.** Im Kern stehen nur die Schnittstelle (`aifred/lib/audio_channels/base.py`: `AudioOutputChannel`,
+`ResolvedSource`, `ALLOWED_EXTENSIONS`) und die Abfrage der Kanal-Senken (`aifred/lib/audio_channels/__init__.py`);
+der Kern spielt nichts. Das Register des Players liegt im Plugin (`audio_player/sinks.py`):
 
 ```python
-# Die Kern-Channels stehen fest im Register
-_REGISTRY: list[AudioOutputChannel] = [LocalChannel(), BrowserChannel()]
+# Die eigenen Senken des Players
+_OWN: list[AudioOutputChannel] = [LocalChannel(), BrowserChannel()]
 
-def _channels() -> list[AudioOutputChannel]:
-    # dazu die Senken, die Kanal-Plugins melden, nur solange der Kanal an ist
-    reported = [sink for channel in plugin_registry.on_channels().values() if (sink := channel.audio_output) is not None]
-    return [*_REGISTRY, *reported]
+def all_channels() -> list[AudioOutputChannel]:
+    # dazu die Senken, die Kanal-Plugins melden, nur solange der Kanal an ist (Kern: channel_sinks())
+    return [*_OWN, *channel_sinks()]
 
 def resolve(target_id: str) -> AudioOutputChannel | None: ...   # erster Channel, dessen can_handle() passt
 def all_targets(ctx: PluginContext) -> list[TargetInfo]: ...
-def all_channels() -> list[AudioOutputChannel]: ...
 async def stop_everything() -> None: ...   # der Player wird abgeschaltet: überall seine Wiedergabe beenden
 ```
+
+**Kanal → Player über den Kern** (`aifred/lib/media_library.py`, seit 5b): Der Player meldet seine Bibliothek als
+`media_library` (`audio_player/library.py`). Die FreeEcho.2-Senke meldet darüber, wo ein Track steht
+(`track_progress`, `track_completed`), der Wake-Frame die gehörte Position (`set_last_position`), `_resume` setzt den
+letzten unfertigen Track im Raum fort (`resume_last`, dieselbe Logik wie das Werkzeug `audio_resume`:
+`audio_player/playback.resume_saved`). Kein Plugin importiert das andere; ist der Player aus, liefert
+`media_library()` `None`: `_resume` spielt nichts, die Meldungen gehen nirgends hin.
 
 Der Kern kennt den FreeEcho.2 nicht: Das Plugin meldet seine Senke selbst über den Hook
 `BaseChannel.audio_output` (`FreeEchoChannel.audio_output` → `audio_channel.AUDIO_CHANNEL`). Gefragt wird bei
@@ -235,10 +243,10 @@ sich per WebSocket verbinden — keine User-Konfiguration nötig.
 **Lokale Ordner-Sources werden automatisch gefunden**: jeder direkte Unterordner
 oder Symlink unter `data/media/audio/` (`MEDIA_AUDIO_DIR`) wird eine
 `local_folder`-Source, deren Label der Ordnername ist. Symlinks machen NAS-Mounts
-transparent. Gepflegt wird das in der UI (Plugin-Settings → Audio Player: Source per
-Datei-Picker hinzufügen = Symlink anlegen, entfernen, Index neu bauen/leeren).
-Source-Map-SSOT: `build_configured_source_map()` in
-[aifred/lib/audio_player_settings.py](../../../aifred/lib/audio_player_settings.py).
+transparent. Gepflegt wird das auf der Seite Audio (Box „Audio-Quellen“ des Plugins,
+`frontend/AudioSources.vue`: Source per Datei-Picker hinzufügen = Symlink anlegen,
+entfernen, Index neu bauen/leeren). Source-Map-SSOT: `build_configured_source_map()` in
+[audio_player/player_settings.py](../../../aifred/plugins/tools/audio_player/player_settings.py).
 
 Die [`settings.json`](../../../aifred/plugins/tools/audio_player/settings.json) des
 Plugins hält nur noch den Rest (ausgelieferter Stand):
@@ -346,13 +354,13 @@ Schreibregeln:
 - Bei FreeEcho.2-Wakes überschreibt `consumed_ms` vom Puck die mpv-Position
   (siehe „consumed_ms-Position-Sync").
 - Bei mpv `eof-reached` → `completed: true`, sofort.
-- `completed: true`-Einträge älter als `AUDIO_STATE_CLEANUP_AGE_DAYS` (config.py, 7)
+- `completed: true`-Einträge älter als `AUDIO_STATE_CLEANUP_AGE_DAYS` (`config.py` des Plugins, 7)
   werden täglich um `GARBAGE_COLLECTION_HOUR` gelöscht (`cleanup_audio_state_task()`,
   ein Hintergrundteil des Plugins `audio_player`: läuft nur, solange es an ist).
 
 ## Audio-Index (SQLite/FTS5)
 
-[aifred/lib/audio_index.py](../../../aifred/lib/audio_index.py) führt einen lokalen Index über alle
+[audio_player/audio_index.py](../../../aifred/plugins/tools/audio_player/audio_index.py) führt einen lokalen Index über alle
 Items in `local_folder`-Sources, persistiert in `data/audio_index.db` (Laufzeit-Datei):
 
 - **Schema:** `(source, rel_path)` als zusammengesetzter PK, plus
@@ -370,13 +378,13 @@ ist (mit Hinweis im Tool-Output).
 
 ## Auto-Target aus PluginContext
 
-`_resolve_target(ctx, requested)` in
-[audio_player/__init__.py](../../../aifred/plugins/tools/audio_player/__init__.py)
+`resolve_target(ctx, requested)` in
+[audio_player/playback.py](../../../aifred/plugins/tools/audio_player/playback.py)
 (vereinfacht):
 
 ```python
-def _resolve_target(ctx: PluginContext, requested: str | None) -> str:
-    default = load_audio_player_settings().get("targets", {}).get("default", "auto")
+def resolve_target(ctx: PluginContext, requested: str | None) -> str:
+    default = load_player_settings().get("targets", {}).get("default", "auto")
     if requested:
         return requested
     if default != "auto":
@@ -417,7 +425,7 @@ Zwei Klassen:
 |---|---|---|
 | `_stop` | Pipeline canceln + `channel.stop(target)` für sendendes Target | `Bitte Stopp`, `Ruhe bitte` |
 | `_pause` | gleiche Server-Reaktion wie `_stop`: Pipeline canceln + Stream stoppen; die Position wird vor dem mpv-Terminate gespeichert, `_resume` setzt dort fort | `Bitte Pause`, `Halt` |
-| `_resume` | Pipeline canceln + Smart-Resume: letztes unfertiges Item aus `audio_state.json` auf diesem FreeEcho.2 laden (Pre-Roll 3 s) | `Weiter`, `Fortsetzen` |
+| `_resume` | Pipeline canceln + Smart-Resume über die Medien-Bibliothek des Kerns: letztes unfertiges Item auf diesem FreeEcho.2 laden (Pre-Roll 3 s); Player aus → nichts | `Weiter`, `Fortsetzen` |
 
 **2. FreeEcho.2-Lifecycle-Tokens** — Mikrofon/Hardware des FreeEcho.2 selbst, **kein**
 Audio-Output. Bleiben in `freeecho2_channel` intern, sind nicht im
@@ -487,7 +495,7 @@ Statt mpv→FIFO→SSE wurde direkter REST-Download umgesetzt:
   (`lib/media.ts`; `queue` = die weiteren Titel des Ordners).
 - HTML5 `<audio>`-Element (in `lib/media.ts`) konsumiert `/api/audio/file?key=...`
   per HTTP-Range. Die Position speichert `lib/media.ts` über
-  `POST /api/audio/position` bei Pause, Stopp, Ende und im Takt
+  `POST /api/audio/position` (der Pfad kommt mit dem Ereignis: `position_path`) bei Pause, Stopp, Ende und im Takt
   `position_save_sec`; die Sprachausgabe hält den Titel an
   (`pre_roll_sec` Rücksprung danach).
 - Vorteil: kein separater Streaming-Pfad, mpv läuft nicht für Browser.
@@ -497,7 +505,7 @@ Statt mpv→FIFO→SSE wurde direkter REST-Download umgesetzt:
 
 ### ✅ Phase 1.2 — Auto-Target-Routing (done)
 
-`_resolve_target(ctx, requested)` in [audio_player/__init__.py](../../../aifred/plugins/tools/audio_player/__init__.py).
+`resolve_target(ctx, requested)` in [audio_player/playback.py](../../../aifred/plugins/tools/audio_player/playback.py).
 Anfangs nur `local` + Browser-Session; seit Phase 3.0b listet `audio_targets()` auch
 die verbundenen FreeEcho.2-Speaker, und FreeEcho.2-Anfragen werden auf
 `freeecho2:<room>` geroutet.
@@ -606,12 +614,13 @@ Fünfstufig — eng zusammenhängend, ~6 h total. Status: **a, b, c done; d offe
 - Tastenkürzel im Browser (`Space`, `Esc`, Pfeiltasten) gab es in der
   Reflex-Komponente; die Vue-Oberfläche hat sie nicht. `MediaPlayer.vue`
   bietet Schaltflächen für zurück, Pause/Weiter, vor, Stopp, Lautstärke und
-  Zeitleiste; sie gehen über `POST /api/sessions/{id}/media`, damit jeder Tab
-  und die Agenten-Werkzeuge denselben Stand sehen.
+  Zeitleiste; sie gehen über `POST /api/sessions/{id}/media` (Endpunkt des
+  Plugins; die Seite nimmt den Pfad aus dem Ereignis `media`, `control_path`),
+  damit jeder Tab und die Agenten-Werkzeuge denselben Stand sehen.
 
 **⚠️ 3.0e — Room-Following** (~1 h, teilweise):
-- Schon da: `_resume` an FreeEcho.2 Y lädt das letzte unfertige Item aus
-  `audio_state.json` auf Y mit 3 s Pre-Roll (`_smart_resume_on_freeecho2()`). Wurde
+- Schon da: `_resume` an FreeEcho.2 Y lädt das letzte unfertige Item über
+  `media_library().resume_last()` auf Y mit 3 s Pre-Roll (`_smart_resume_on_freeecho2()`). Wurde
   das Item am bisherigen Target gestoppt/pausiert, ist das faktisch Room-Following.
 - Fehlt: Ein am bisherigen Target noch laufender Stream wird nicht gestoppt.
 

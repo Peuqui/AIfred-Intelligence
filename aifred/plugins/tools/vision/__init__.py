@@ -143,9 +143,6 @@ def _film_urls(source_id: str, cluster_id: str) -> dict[str, list[str]]:
 @dataclass
 class VisionPlugin:
     name: str = "vision"
-    # Triggers the /vision-settings page (analog to audio_player). The
-    # Plugin-Tab gear icon dispatches this state event.
-    settings_event_name: str = "open_vision_settings"
 
     @property
     def api(self) -> PluginApi:

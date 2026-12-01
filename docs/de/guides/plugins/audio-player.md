@@ -10,8 +10,17 @@ Das LLM sieht niemals rohe Pfade oder URLs — nur Labels aus der `settings.json
 das ist ein bewusster SSRF-/Path-Traversal-Schutz (siehe
 `docs/de/architecture/audio-pipeline.md`).
 
-Phase 1.0 liefert lokale Wiedergabe; Browser- und FreeEcho.2-Ausgabe-Adapter
-laufen über eine `AudioOutputChannel`-Registry.
+Der ganze Player liegt im Plugin-Ordner: Werkzeuge, Endpunkte, Einstellungen,
+Texte (`i18n.json`) und sein Teil der Seite Audio (`frontend/`). Der Kern nennt
+ihn nirgends. Ist das Plugin aus, ist alles aus, was ihm gehört: Werkzeuge,
+Endpunkte (409), sein Dateibereich, seine Box auf der Seite Audio, seine
+Hintergrundteile, und kein Kanal erreicht seine Bibliothek.
+
+Gespielt wird auf Senken (`AudioOutputChannel`, Schnittstelle im Kern
+`lib/audio_channels/base.py`): den eigenen des Plugins (lokales mpv am Server,
+die Browser-Tabs einer Sitzung) und denen, die Kanäle mit eigenen Lautsprechern
+dem Kern melden (`BaseChannel.audio_output`, z. B. die FreeEcho.2-Räume), solange
+der Kanal an ist.
 
 ## Tools
 
@@ -74,19 +83,68 @@ automatisch zwischen drei Verhalten: einfaches Unpause, konkretes `item`
 fortsetzen oder den zuletzt unfertigen Eintrag aufnehmen — mit kurzem Pre-Roll
 für Hörbücher.
 
+Ein Kanal kommt an die Positionen und an das Fortsetzen nur über den Kern:
+Das Plugin meldet seine Bibliothek als `media_library` (`library.py`), der Kanal
+fragt `lib/media_library.media_library()`. Die Puck-Senke meldet darüber, wo ein
+Track steht und wann er zu Ende ist; der Befehl „Bitte weiter“ am Puck setzt den
+letzten unfertigen Track in diesem Raum fort, 3 s vor der gespeicherten Stelle.
+Ist der Player aus, liefert der Kern `None`: Der Puck spielt dann nichts, und
+seine Positionsmeldungen gehen nirgends hin.
+
 ## Konfiguration
 
-`settings.json` (im Plugin-Verzeichnis):
+`settings.json` (im Plugin-Verzeichnis, gelesen und geschrieben nur über
+`player_settings.py`):
 
-- `sources` — benannte Audioquellen. Lokale Ordner werden unter
-  `MEDIA_AUDIO_DIR` entdeckt; Einträge mit `type: "http_stream"` definieren
-  Radio-Streams.
+- `sources` — Radio-Streams (`type: "http_stream"`, `url`, optional
+  `audio_type`). Lokale Ordner stehen nicht hier: Jeder Ordner oder Symlink unter
+  `data/media/audio/` (`config.MEDIA_AUDIO_DIR`) ist eine Quelle.
+- `picker.root` — die Sandbox, aus der neue Quellen kommen (Standard
+  `config.AUDIO_PICKER_ROOT_DEFAULT`, `/mnt`).
 - `targets.default` — `"auto"` oder eine feste Target-id.
 - `resume` — `pre_roll_sec`, `pre_roll_for_streams`,
   `min_audio_duration_for_pre_roll_sec`, `position_save_interval_sec`.
-- `list` / `tts_list` — Listen-Limits.
-- `limits` — `max_duration_min`, `max_buffer_mb`, `connect_timeout_sec`,
-  `read_timeout_sec`.
 
-Das Zahnrad-Icon im Plugin-Tab öffnet ein eigenes Settings-Modal
-(`settings_event_name = "open_audio_settings"`).
+Weitere Werte stehen in `config.py` des Plugins (Aufräumen fertiger Positionen
+nach 7 Tagen, Abgleich des Index alle 24 h, Pre-Roll und Speicher-Takt im
+Browser).
+
+Quellen und Sandbox stellt die Box „Audio-Quellen“ auf der Seite Audio ein
+(`frontend/AudioSources.vue`, Steckplatz `audio-sections`); neue Ordner und Links
+legt der Dateiauswähler im Bereich `audio` an, den das Plugin als `file_areas`
+meldet.
+
+## Was das Plugin dem Kern meldet
+
+| Hook | Datei | Wofür |
+|------|-------|-------|
+| `api` → `PluginApi(router)` | `api.py` | `GET /api/audio/file`, `POST /api/audio/position`, `GET`/`POST /api/audio/sources`, `DELETE /api/audio/sources/{label}`, `POST`/`DELETE /api/audio/sources/{label}/index`, `PUT /api/audio/settings`, `POST /api/sessions/{id}/media` (Login-Cookie; bei aus 409) |
+| `media_library` | `library.py` | Positionen und Fortsetzen für die Kanäle (`lib/media_library.py`) |
+| `file_areas` | `__init__.py` | Der Bereich `audio` des Dateiauswählers: die Sandbox der Quellen (bei aus 409) |
+| `background_parts()` | `audio_state.py`, `audio_index.py` | Nächtliches Aufräumen fertiger Positionen, Abgleich des Index |
+| `on_switched_off()` | `sinks.py` | Abschalten beendet, was der Player spielt (nie die Sprachausgabe) |
+| `frontend/plugin.ts` | `frontend/AudioSources.vue` | Die Box „Audio-Quellen“ auf der Seite Audio (Steckplatz `audio-sections`) |
+
+Im Browser spielt die Seite (`frontend/src/lib/media.ts` des Kerns), was die
+Browser-Senke (`browser_sink.py`) als Ereignis `media` schickt; das Ereignis nennt
+auch, wohin die Seite meldet (`position_path`, `control_path`), damit der Kern
+keinen Pfad des Plugins kennt.
+
+## Aufbau
+
+```
+aifred/plugins/tools/audio_player/
+    __init__.py          # Plugin, Werkzeuge, Meldungen an den Kern
+    api.py               # Endpunkte (Router)
+    playback.py          # Ziel wählen, abspielen, fortsetzen (eine Stelle für Werkzeuge und Kanäle)
+    library.py           # media_library für die Kanäle
+    sinks.py             # eigene Senken + die der Kanäle; stop_everything
+    local_sink.py        # mpv am Server (audio_manager.py)
+    browser_sink.py      # Browser-Tabs einer Sitzung
+    audio_sources.py     # Quellen auflösen (Label → Datei/Stream)
+    audio_index.py       # SQLite/FTS5-Index
+    audio_library.py     # Quellen hinzufügen, entfernen, einlesen; Sandbox
+    audio_state.py       # Positionen (data/audio_state.json)
+    player_settings.py   # settings.json
+    config.py, texts.py, i18n.json, prompts/, frontend/
+```

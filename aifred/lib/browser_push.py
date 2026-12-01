@@ -35,7 +35,8 @@ def browser_push(session_id: str, kind: str, **fields: Any) -> None:
       - ``"tts_end"``     : the reading has handed over its last part (it ended, broke off or was aborted). {}
       - ``"media"``       : one track, its position saved. {url, state_key, start_pos_sec, is_stream, audio_type,
                             queue (the folder's tracks {audio_url, state_key} after this one), pre_roll_sec,
-                            position_save_sec}
+                            position_save_sec, position_path, control_path (where the page reports the position and
+                            its buttons: the sender's endpoints, paths under /api)}
       - ``"stop"``        : halt, clear the source, save the final position. {}
       - ``"pause"`` / ``"resume"`` : halt keeping source and position / play on. {}
       - ``"seek"``        : jump to ``position_sec`` (``relative``: by it). {position_sec, relative}

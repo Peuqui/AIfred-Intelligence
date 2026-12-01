@@ -68,7 +68,7 @@ sich neu verbindet, braucht den letzten Stand, nicht die Geschichte. Das sind `L
 | `tts` | `url` | Audiodatei der Vorlesung |
 | `tts_speak` | `utterance {text, language, voice, rate, pitch}` | Stück, das die eigene Stimme des Browsers spricht |
 | `tts_pause` | `ms` | Stille zwischen zwei Stücken |
-| `media` | `url, state_key, start_pos_sec, is_stream, audio_type, queue, pre_roll_sec, position_save_sec` | ein Titel mit gespeicherter Position; `queue` = die weiteren Titel des Ordners `{audio_url, state_key}`, `pre_roll_sec` = Rücksprung nach der Sprachausgabe, `position_save_sec` = Takt der Positionsspeicherung (beide `config.py`) |
+| `media` | `url, state_key, start_pos_sec, is_stream, audio_type, queue, pre_roll_sec, position_save_sec, position_path, control_path` | ein Titel mit gespeicherter Position (geschickt von der Browser-Senke eines Plugins, heute des Players); `queue` = die weiteren Titel des Ordners `{audio_url, state_key}`, `pre_roll_sec` = Rücksprung nach der Sprachausgabe, `position_save_sec` = Takt der Positionsspeicherung (beide `config.py` des Players), `position_path` / `control_path` = wohin die Seite die Position und ihre Knöpfe meldet (Pfade unter `/api`, Endpunkte des Absenders; die Seite kennt selbst keinen) |
 | `stop` / `pause` / `resume` | – | Audio steuern |
 | `seek` | `position_sec, relative` | Sprung im Titel |
 | `speed` | `factor` | `playbackRate` (0,25 bis 4,0) |
