@@ -1,4 +1,4 @@
-"""The cameras of the vision, for every interface: ONE list with what each camera is and how it is set (the
+"""The cameras of Vigilantia, for every interface: ONE list with what each camera is and how it is set (the
 live view and the settings read the same; the database through ``VisionStore``, the name always
 ``VisionStore.source_label``), the resolutions a camera offers (a probe, on request) and the live view's own
 settings (``data/vigilantia/preview.json``: frame rate, layout, rhythm of the analysis, visible cameras).

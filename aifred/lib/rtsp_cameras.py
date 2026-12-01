@@ -1,4 +1,4 @@
-"""The RTSP cameras of the vision, for every interface: listed without their secrets, added, changed and taken out.
+"""The RTSP cameras of Vigilantia, for every interface: listed without their secrets, added, changed and taken out.
 A camera lives in the plugin's ``settings.json`` (``rtsp_cameras``); its user and password in AIfred's .env
 (``RTSP_<CRED>_USER``/``_PASSWORD``, through the credential broker). Its name is the base of its source id
 (``cam/rtsp_<slug>``) and stays when the connection changes; the name shown is the camera's alias.

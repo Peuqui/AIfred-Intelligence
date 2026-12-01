@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .camera_utils import PHOTOS_DIR, VIGILANTIA_DIR, VIGILANTIA_URL
+from .camera_utils import PHOTOS_DIR
 from .user_error import UpstreamFailed
 from .vision_capture import grab_frame, output_chain
+from .vision_utils import get_image_url
 
 
 class PhotoError(UpstreamFailed):
@@ -30,5 +31,4 @@ async def take_photo(source_id: str) -> str:
     finalized = await output_chain(source_id, PHOTOS_DIR).finalize(frame, save=True)
     if not finalized.path:
         raise PhotoError("photo_not_saved", camera=source_id)
-    relative = Path(finalized.path).relative_to(VIGILANTIA_DIR)
-    return f"{VIGILANTIA_URL}/{relative.as_posix()}"
+    return get_image_url(Path(finalized.path))

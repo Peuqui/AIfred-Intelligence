@@ -3,7 +3,7 @@
 * The image model's space is held (``image_model.space_held``) when the core setting ``image_model.reserve`` asks for
   it or a tool plugin that is on reports ``needs_image_model`` (Vigilantia does) — never by the plugin's name.
 * ``get_active_vlm_model()`` is the Vision-LLM of the main settings, held space or not: the chat's describer needs no
-  plugin (until 5c-2b it was None with the vision plugin off, and the local describer dropped out of the chat's list).
+  plugin (until 5c-2b it was None with the camera plugin off, and the local describer dropped out of the chat's list).
 * prewarm_vlm() only PRELOADS the VLM in ``live`` mode and while the space is held. ``on-demand`` keeps the reserved
   slot empty (loads lazily on first request), so it's a no-op; no held space → no-op too.
 """
@@ -77,7 +77,7 @@ class TestSpaceHeld:
         assert [plugin.name for plugin in image_model.plugins_needing_it()] == ["eye"]
 
     def test_the_core_setting_holds_the_space_without_any_plugin(self, patched_settings):
-        """Until 5c-2b only the vision plugin's switch held it."""
+        """Until 5c-2b only the camera plugin's switch held it."""
         patched_settings["plugin_needs"] = False
         patched_settings["image_model"] = {"reserve": True}
         assert image_model.space_held() is True

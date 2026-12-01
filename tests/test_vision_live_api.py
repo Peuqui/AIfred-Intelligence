@@ -1,4 +1,4 @@
-"""The live view of the vision page (lib/api/cameras.py over lib/vision_cameras.py): one camera list with the stored
+"""The live view of the Vigilantia page (lib/api/cameras.py over lib/vision_cameras.py): one camera list with the stored
 name, briefing and resolution, the view's settings checked and kept, the resolutions a camera offers, the head of a
 camera (moved only where it can move) and the photo. Cameras, vigilantia.db and the settings file are stand-ins."""
 
@@ -11,7 +11,7 @@ import pytest
 from starlette.testclient import TestClient
 
 # vision_photo is imported here, not in the test: its first import binds frame_sources.get (vision_capture) for good, and
-# inside a test that is the fixture's stand-in, which the tests of the vision plugin would then find in their way.
+# inside a test that is the fixture's stand-in, which the tests of the Vigilantia plugin would then find in their way.
 from aifred.lib import frame_sources, ptz_control, vision_cameras, vision_photo, vision_store
 from aifred.lib.frame_sources.base import SourceInfo
 from aifred.lib.user_error import Invalid

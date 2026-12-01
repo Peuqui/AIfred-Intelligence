@@ -169,7 +169,7 @@ def test_a_plugin_whose_report_fails_does_not_keep_the_others_parts_away(
 
 
 def test_vision_off_keeps_only_its_garbage_collection(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The real vision plugin switched off: its privacy part (vigilantia_gc) is wanted, its supervisor is not."""
+    """The real Vigilantia plugin switched off: its privacy part (vigilantia_gc) is wanted, its supervisor is not."""
     from aifred.plugins.tools.vigilantia import plugin as vision
 
     monkeypatch.setattr(plugin_background, "discover_tools", list)               # every tool plugin off

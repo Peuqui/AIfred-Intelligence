@@ -1,5 +1,5 @@
-"""The face detector reads the vision settings itself when it is made (face_detect._detector_kwargs). Until
-08.11.2026 only the vision plugin's tools applied them: a watcher that saw a face after a start before anyone chatted
+"""The face detector reads the Vigilantia settings itself when it is made (face_detect._detector_kwargs). Until
+08.11.2026 only the Vigilantia plugin's tools applied them: a watcher that saw a face after a start before anyone chatted
 built the detector with config's CPU default, and it stayed there until the next start."""
 from __future__ import annotations
 

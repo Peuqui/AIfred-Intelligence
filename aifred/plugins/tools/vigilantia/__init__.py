@@ -422,7 +422,8 @@ class VigilantiaPlugin:
             # The picture goes out through the output chain (zone blackout, then the documentation overlay with name,
             # location and capture time): the same picture is what the user sees AND what vigilantia_analyze later sends
             # to the VLM (one artifact everywhere — SSOT).
-            finalized = await output_chain(source_id).finalize(frame, save=False)
+            # Not saved by the chain: the picture goes into the session's folder below.
+            finalized = await output_chain(source_id, TOOLCALL_IMAGES_DIR).finalize(frame, save=False)
             image = finalized.output
             width, height = await asyncio.to_thread(jpeg_size, image.image_bytes)
             result: dict[str, Any] = {

@@ -238,7 +238,7 @@ def test_a_gpu_orc_that_says_nothing_is_no_green_light(monkeypatch) -> None:
 
 
 def test_the_local_describer_stays_in_the_chats_list_with_the_vision_plugin_off(world, monkeypatch):
-    """5c-2b: describing the chat's images is core. With the vision plugin off (no plugin needs the image model) this
+    """5c-2b: describing the chat's images is core. With the Vigilantia plugin off (no plugin needs the image model) this
     machine's entry still names the Vision-LLM and describes first; until then it dropped out and the seeing main model
     described instead."""
     from aifred.lib import plugin_registry

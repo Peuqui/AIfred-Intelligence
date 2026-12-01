@@ -1,4 +1,4 @@
-"""The vision page's settings (lib/api/vigilantia.py, PATCH /vigilantia/cameras): the eye armed and disarmed with every
+"""The Vigilantia page's settings (lib/api/vigilantia.py, PATCH /vigilantia/cameras): the eye armed and disarmed with every
 background watcher, arming refused without the plugin, the model shown (the Vision-LLM of the main settings; its mode is the core's setting image_model, not set here), the general settings checked; a camera's alerts, quiet hours, window and event
 interval checked and kept, its background switch and window applied at once; the alert rules, the RTSP cameras and
 the describer list with its burn-in. Cameras, vigilantia.db, the plugin's settings.json, the watcher, the model backend
@@ -218,7 +218,7 @@ def test_an_alert_rule_switches_a_channel_and_the_description_and_the_dispatcher
 
 @pytest.fixture
 def rtsp(world: tuple[TestClient, dict[str, Any], Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, Path, Path]:
-    """The vision settings with the PTZ camera as it stands in the production (fields the old form did not know),
+    """The Vigilantia settings with the PTZ camera as it stands in the production (fields the old form did not know),
     a .env of the test, the environment restored after it."""
     from aifred.lib import config
 

@@ -366,7 +366,7 @@ class StoredVisionData(BaseModel):
 
 @vision_privacy_api.get("/vigilantia/stored", response_model=StoredVisionData, tags=["Vigilantia"])
 async def vision_stored() -> StoredVisionData:
-    """What the vision keeps (events, persons) so it can be deleted with the plugin off (data protection): this and
+    """What Vigilantia keeps (events, persons) so it can be deleted with the plugin off (data protection): this and
     the deletions below are the plugin's ``privacy`` endpoints, served while it is off too."""
     from ..personarium import persons
     from ..vision_store import VisionStore

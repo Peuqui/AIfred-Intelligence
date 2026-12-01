@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .camera_utils import VIGILANTIA_DIR, resolve_source_resolution
+from .camera_utils import resolve_source_resolution
 from .frame import Frame
 from .frame_hub import get_default_hub
 from .frame_sources import get as get_source
@@ -43,8 +43,9 @@ async def grab_frame(source_id: str, *, prefer_face: bool = False, snap_required
     return await get_default_hub().snapshot(source, width=width, height=height)
 
 
-def output_chain(source_id: str, frames_dir: Path = VIGILANTIA_DIR) -> OutputChain:
-    """Die Ausgabekette mit der Schwärzungs-Maske der Kamera; ``frames_dir`` nur, wenn sie speichert."""
+def output_chain(source_id: str, frames_dir: Path) -> OutputChain:
+    """Die Ausgabekette mit der Schwärzungs-Maske der Kamera; ``frames_dir`` ist der Ordner dieser Art Bilder (ihr
+    ``finalize(save=True)`` legt dort ab)."""
     chain = OutputChain(frames_dir)
     chain.set_zone_mask(source_id, load_zone_mask(source_id))
     return chain

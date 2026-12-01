@@ -1,4 +1,4 @@
-"""Vision → proactive alerts (the first producer for the alert pipeline).
+"""Vigilantia → proactive alerts (the first producer for the alert pipeline).
 
 When the watcher recognises a face while Vigilantia is armed, this emits a
 neutral AlertEvent to the shared dispatcher (see alert_bus). The dispatcher's

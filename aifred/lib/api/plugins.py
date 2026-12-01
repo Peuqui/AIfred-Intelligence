@@ -176,7 +176,8 @@ async def plugins_overview() -> PluginOverview:
 
 @api_app.put("/plugins/tools/{name}", response_model=PluginOverview, tags=["Plugins"])
 async def plugins_tool_switch(name: str, switch: ToolSwitch) -> PluginOverview:
-    """Switch a tool plugin on or off (switching the vision off disarms the eye); 404 for no such plugin."""
+    """Switch a tool plugin on or off, with what the plugin itself does then (``on_switched_off``/``on_switched_on``,
+    its background parts); 404 for no such plugin."""
     from ..plugin_admin import set_tool
 
     await set_tool(name, switch.enabled)

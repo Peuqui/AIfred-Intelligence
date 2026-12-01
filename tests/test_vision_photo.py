@@ -7,10 +7,12 @@ from datetime import datetime
 
 import pytest
 
+import aifred.plugins.tools.vigilantia as vigilantia_plugin
 from aifred.lib import vision_capture, vision_photo
 from aifred.lib.frame import Frame
 from aifred.lib.user_error import Missing
 from aifred.lib.vision_output import OutputChain
+from camera_folders import serve_camera_folders_from
 
 SOURCE = "cam/rtsp_test"
 JPEG = b"\xff\xd8\xff" + b"x" * 200
@@ -23,7 +25,7 @@ def _frame(source_id: str = SOURCE, data: bytes = JPEG) -> Frame:
 @pytest.fixture(autouse=True)
 def _env(tmp_path, monkeypatch):
     vigilantia = tmp_path / "vigilantia"
-    monkeypatch.setattr(vision_photo, "VIGILANTIA_DIR", vigilantia)
+    serve_camera_folders_from(monkeypatch, vigilantia_plugin, vigilantia)     # the URL comes from the served folders
     monkeypatch.setattr(vision_photo, "PHOTOS_DIR", vigilantia / "photos")
     monkeypatch.setattr(vision_capture, "load_zone_mask", lambda source_id, **options: None)
     monkeypatch.setattr(vision_capture, "resolve_source_resolution", lambda source_id: (0, 0))

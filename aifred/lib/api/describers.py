@@ -1,6 +1,6 @@
 """The describer list: who describes images, in which order, and the burn-in of another machine's describer.
 
-Core, not part of a plugin: the chat's images are described with the plugin switched off too
+Core, not part of a plugin: the chat's images are described with every plugin switched off too
 (lib/describer_list.py).
 """
 

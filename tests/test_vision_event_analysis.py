@@ -61,7 +61,7 @@ def test_max_frames_zero_is_empty():
 
 def test_the_describing_target_follows_the_vision_llm_of_the_main_settings(monkeypatch):
     """The cluster/bulk description asks for the image model of this machine: the Vision-LLM of settings.json
-    (no second choice in the vision settings)."""
+    (no second choice in the Vigilantia settings)."""
     asked: list[str] = []
 
     def describer(model: str, *, explicit: bool):

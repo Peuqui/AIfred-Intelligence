@@ -66,7 +66,7 @@ async def record_film(source_id: str, duration_s: float, interval_s: float) -> R
     zusammen. Wirft :class:`Invalid` bei Werten außerhalb der Grenzen, :class:`Missing` für eine unbekannte Kamera,
     ``RuntimeError``/``TimeoutError``, wenn die Kamera kein Bild liefert, und ``FilmEncodeError``, wenn ffmpeg scheitert."""
     check_request(duration_s, interval_s)
-    chain = output_chain(source_id)
+    chain = output_chain(source_id, RECORDINGS_DIR)        # its pictures are stored below by hand (save=False)
     started = time.monotonic()
     stored: list[asyncio.Task[Path]] = []
     stamps: list[datetime] = []

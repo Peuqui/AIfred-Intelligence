@@ -63,7 +63,7 @@ def _row() -> VigilantiaRow:
 
 @vision_api.get("/vigilantia/settings", response_model=VigilantiaRow, tags=["Vigilantia"])
 async def vision_settings() -> VigilantiaRow:
-    """The eye and the general settings of the vision, with their choices."""
+    """The eye and the general settings of Vigilantia, with their choices."""
     return await asyncio.to_thread(_row)
 
 

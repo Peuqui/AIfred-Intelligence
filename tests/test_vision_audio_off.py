@@ -250,7 +250,7 @@ def test_the_privacy_endpoints_of_vision_answer_while_it_is_off(
 
 
 def test_the_describer_list_is_not_visions(client: TestClient, plugin_on: dict[str, bool], monkeypatch: pytest.MonkeyPatch) -> None:
-    """The image describer of the chat stands alone: its list answers with the vision plugin off."""
+    """The image describer of the chat stands alone: its list answers with the Vigilantia plugin off."""
     plugin_on["vigilantia"] = False
     monkeypatch.setattr("aifred.lib.api.describers._describers", lambda: {"rows": [], "measuring": ""})
     assert client.get("/describers").status_code == 200

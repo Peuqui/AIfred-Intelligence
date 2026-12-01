@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What the vision keeps (events, persons), deletable while the plugin is off (data protection; PluginGate's slot `off`):
+// What Vigilantia keeps (events, persons), deletable while the plugin is off (data protection; PluginGate's slot `off`):
 // every event at once, every person at once or one by one — each asked first. The endpoints are the plugin's own deletions, which the
 // plugin's switch does not lock (api/vision.py: /vigilantia/stored and the deletions).
 import { Trash2, TriangleAlert } from "lucide-vue-next";
