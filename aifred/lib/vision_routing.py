@@ -3,8 +3,8 @@
 * :func:`image_describer` — Regel A (Bild als Text: blindes Hauptmodell, Debatte, Symposion, Sandbox-Screenshots,
   die Bilder einer Unterhaltung in ``describe_image``): die Liste vor dem sehenden Hauptmodell. Direkt zum Modell geht ein
   Bild nur im Zug eines einzelnen sehenden Agenten (:func:`sees_images_itself`).
-* :func:`camera_describer` — Regel B (Vigilantia: Watcher, Alarme,
-  Casus, Bulk, Kamerabilder im Werkzeug der Kamera).
+* :func:`camera_describer` — Regel B (Kamerabilder eines Plugins: Watcher,
+  Alarme, Ereignisliste, Nachbeschreiben, das Werkzeug der Kamera).
 * :func:`eviction_notice` — die Ansage, bevor ein Bildpfad das Chat-LLM
   verdrängt.
 
@@ -98,7 +98,7 @@ def visiond_profile_for(name: str) -> str | None:
         return profile
     # Ollama-Schreibweise (qwen3-vl:4b-instruct-q8_0) namens-normalisiert
     # auf die llama-swap-Basis matchen — so migrieren Caller mit
-    # Ollama-Modellnamen (Vigilantia-Plugin-Settings) auf den
+    # Ollama-Modellnamen (Einstellungen eines Plugins) auf den
     # Describer-Pfad, ohne dass ihre Konfiguration angefasst werden muss.
     target = _normalize(name)
     suffix = "-visiond"
@@ -221,7 +221,7 @@ def settings_model(role: str) -> str:
 
 def loaded_seeing_profile() -> str | None:
     """AIfreds eingestelltes Modell (in jeder Variante), wenn es geladen ist und selbst sieht — nie das
-    Profil einer anderen Sitzung (14.11.2026: nachts beschrieb Vigilantia Kamerabilder mit dem
+    Profil einer anderen Sitzung (14.11.2026: nachts wurden Kamerabilder mit dem
     GLM-Testmodell von vllm-research, rund 30 Anfragen in deren Messung). ``None`` sonst."""
     from .config import get_effective_model_from_settings
     from .vision_utils import has_native_vision
@@ -335,7 +335,7 @@ def image_describer(main_model: str) -> Describer:
 
 
 def camera_describer(vlm_model: str, *, explicit: bool) -> Describer:
-    """Regel B (Vigilantia: Watcher, Alarme, Türsteher, Kamerabilder).
+    """Regel B (Kamerabilder eines Plugins: Watcher, Alarme, Türsteher).
 
     Der erste eingeschaltete Eintrag der Beschreiber-Liste (lib/describer_list),
     der jetzt beschreiben kann: ein Modell eines anderen Rechners (antwortet,

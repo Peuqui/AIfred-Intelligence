@@ -142,7 +142,7 @@ async def calibrate_llamacpp_model(
                 adjusted.append(g)
         gpus = adjusted
 
-    # Same idea for the VLM side-channel (Vigilantia + on-demand Tool-Use):
+    # Same idea for the VLM side-channel (camera images + on-demand Tool-Use):
     # the configured VLM model occupies a known peak (measured table or
     # stress-prewarm cache) on its assigned GPU. Subtract that from the
     # free budget so the LLM is permanently planned around it — the VLM

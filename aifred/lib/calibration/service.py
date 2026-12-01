@@ -828,7 +828,7 @@ class CalibrationRun:
             if await kill_orphan_on_port(LLAMACPP_CALIBRATION_PORT):
                 self._report(f"   Killed orphaned server on port {LLAMACPP_CALIBRATION_PORT}")
             # Unload any models currently held in Ollama VRAM (embedding
-            # models, VLMs that were warm from a previous Vigilantia
+            # models, VLMs that were warm from a previous camera
             # session, etc.) so the calibration's nvidia-smi probe sees
             # free GPU memory. Ollama itself stays up — the VLM
             # burn-in below needs the daemon to be running so it can

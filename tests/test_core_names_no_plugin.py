@@ -100,7 +100,8 @@ GENERATED = {"api/schema.d.ts"}
 # must leave it (test below), so a plugin that has moved out cannot come back unnoticed.
 STILL_NAMED = {
     # Moves out with its code in a later package (Peuqui 30.11.2026: real plugins).
-    "vigilantia": "5c: Vigilantia's page, its components and texts",
+    "vigilantia": "5c-5: Vigilantia's pages and parts in frontend/src (Vision*.vue, VisionBadge, the help, router.ts, "
+                  "menuEntries) and the core texts they still read; its Python code and texts left in 5c-4",
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: the jobs page and its texts",
     # Found when the check was built (5a), not yet judged: the plugin's name is also an ordinary word or another
@@ -156,9 +157,6 @@ def test_the_list_of_names_still_carried_only_shrinks() -> None:
 # Names the core's Python code (aifred/lib/**/*.py) still carries, each with its reason and, as of the check's making
 # (Paket 5a, 01.12.2026), the number of files. Like STILL_NAMED, the list only shrinks.
 STILL_NAMED_IN_CODE = {
-    # Moves out with its code in a later package (Peuqui 30.11.2026: real plugins).
-    "vigilantia": "5c: Vigilantia's code still in the core (lib/vigilantia.py, camera_utils, its data in config.py, …), "
-                  "53 files at the rename (5c-3; before it the plugin's name was the ordinary word vision)",
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, 8 files",
     # Found when the check was built (5a), not yet judged. An ordinary word or a core package of the same name:
@@ -300,28 +298,6 @@ def test_the_list_of_plugins_still_naming_others_only_shrinks() -> None:
     assert gone == [], f"no longer naming other plugins, take them off STILL_NAMING_PLUGINS: {gone}"
 
 
-# ── Core → Vigilantia at the places 5c-2a moved to hooks ───────────────────────────────────────────────────────────
-# Vigilantia's code still lies in aifred/lib until it moves into its plugin; these core places reach it only through
-# hooks now (on_startup, on_shutdown, gpu_release_items, upload_folders, tool_bubble). The modules they imported
-# before:
-VIGILANTIA_MODULES_LEFT = ("camera_utils", "face_crop_store", "vision_filters", "vision_watcher", "vision_snap",
-                           "vision_autostart")
-HOOKED_PLACES = ("server_startup.py", "api/gpu.py", "upload_files.py", "vision_utils.py", "message_processor.py",
-                 "llm_pipeline.py", "bubble.py")
-
-
-def test_the_places_moved_to_hooks_import_no_vigilantia_module() -> None:
-    trees = dict(_lib_modules())
-    importing = {
-        place: found for place in HOOKED_PLACES
-        if (found := sorted(name for name in _imported_modules(place, trees[place])
-                            if any(name == f"aifred.lib.{module}" or name.startswith(f"aifred.lib.{module}.")
-                                   for module in VIGILANTIA_MODULES_LEFT)))
-    }
-    assert importing == {}
-
-
-
 # ── Core → a plugin's tool by name (5c-2c) ─────────────────────────────────────────────────────────────────────────
 # A string in the core's code that is the name of a plugin's tool is a special case for that plugin, as tight as its
 # name (5c-2c: the Recensio censor kept the camera plugin's analyze tool to look at screenshots; the core's own
@@ -365,48 +341,21 @@ def test_the_list_of_plugin_tools_the_core_still_names_only_shrinks() -> None:
     assert gone == [], f"no longer named by the core's code, take them off STILL_NAMING_PLUGIN_TOOLS: {gone}"
 
 
-# ── The alert bus and the channels know no camera (5c-2c) ──────────────────────────────────────────────────────────
-# A producer (Vigilantia's code, still in aifred/lib) hands the bus a neutral alert: text, attachments with their own
-# labels, a gallery, its own describer. Neither the bus nor a channel reaches into the camera's modules or speaks its
-# words (before: the bus described a cluster and wrote into the camera's store, the channels labelled films by lens).
-# The modules of Vigilantia: everything named so, except ``vision_utils``, the core's helpers of image files and upload
-# paths (URL ↔ file, what a channel may attach), which the chat uses as much.
-CORE_IMAGE_HELPERS = {"vision_utils"}
+# ── The alert bus knows no camera (5c-2c) ────────────────────────────────────────────────────────────────────────
+# A producer (Vigilantia, a plugin since 5c-4) hands the bus a neutral alert: text, attachments with their own labels, a
+# gallery, its own describer. The bus speaks none of the camera's words (before: it described a cluster and wrote into
+# the camera's store). That neither the bus nor a channel imports the plugin, the checks above see.
 ALERT_CORE = ("alert_bus.py", "envelope.py")
 
 
-def _vigilantia_module(name: str) -> bool:
-    module = name.removeprefix("aifred.lib.").split(".")[0]
-    return (name.startswith("aifred.lib.") and module not in CORE_IMAGE_HELPERS
-            and module.startswith(("vision_", "camera_", "face_", "frame_", "reolink", "vigilantia")))
-
-
-def test_the_alert_bus_imports_no_vigilantia_module() -> None:
-    trees = dict(_lib_modules())
-    importing = {place: found for place in ALERT_CORE
-                 if (found := sorted(name for name in _imported_modules(place, trees[place]) if _vigilantia_module(name)))}
-    assert importing == {}
-
-
-def test_no_channel_imports_a_vigilantia_module() -> None:
-    importing: list[str] = []
-    for folder in sorted((PLUGINS / "channels").iterdir()):
-        if not (folder / "__init__.py").exists():
-            continue
-        for path in sorted(folder.rglob("*.py")):
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            names = _imported_modules(str(path.relative_to(PLUGINS)), tree, ("aifred", "plugins"))
-            importing += [f"{path.relative_to(PLUGINS)}: {name}" for name in names if _vigilantia_module(name)]
-    assert importing == []
-
-
 def test_the_alert_bus_has_no_word_of_the_camera() -> None:
-    """No string of the bus is the camera's producer name or one of its alert categories (a special case for it)."""
+    """No string of the bus or its envelope is the camera's producer name or one of its alert categories (a special
+    case for it)."""
     from aifred.plugins.tools.vigilantia.config import VIGILANTIA_PLUGIN
     from aifred.plugins.tools.vigilantia.vision_alerts import VISION_RULE_CATEGORIES
 
     words = {VIGILANTIA_PLUGIN, *VISION_RULE_CATEGORIES}
-    tree = dict(_lib_modules())["alert_bus.py"]
-    naming = sorted({node.value for node in ast.walk(tree)
+    trees = dict(_lib_modules())
+    naming = sorted({f"{place}: {node.value}" for place in ALERT_CORE for node in ast.walk(trees[place])
                      if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in words})
     assert naming == []

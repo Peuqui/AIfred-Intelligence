@@ -1,6 +1,6 @@
 """Cookie-authenticated static file serving.
 
-The sensitive surveillance directories (Vigilantia frames, face crops, session
+The sensitive directories (a camera plugin's frames and face crops, session
 audio) are mounted just like the public ones, but every request must carry a
 valid login cookie. This moves the access check from the reverse proxy down
 into the app, so the files are also protected on localhost/LAN — not only

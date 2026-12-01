@@ -115,7 +115,7 @@ async def analyze_sequence(
     Reihenfolge ans VLM gegeben.
 
     ``max_pixels`` deckelt jedes Frame auf diese Gesamtpixelzahl (SSOT:
-    ``downscale_for_vlm``). Default ist das Vigilantia-Ziel
+    ``downscale_for_vlm``). Default ist das Ziel für Kamerabilder
     (``VISION_VLM_MAX_PIXELS``, ~2,1 MP) — schnell, für Überwachung
     ausreichend. ``max_pixels <= 0`` schaltet den Downscale ab (volle
     Auflösung); das nutzt ein bewusster Tool-Call (``describe_image``, das

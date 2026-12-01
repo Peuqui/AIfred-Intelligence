@@ -40,8 +40,8 @@ def load_plugin_instructions(plugin: Any, lang: str, granted_tools: set[str]) ->
     Struktur ``<plugin_dir>/prompts/<de|en>/<requirement>.txt`` (durchgängig
     ``.txt`` wie im globalen ``prompts/``-Baum — Markdown im INHALT ist ok):
       * Der Dateiname kodiert die benötigten Tools, mit ``+`` verknüpft (UND):
-          ``vigilantia_capture.txt``                  → nur wenn vigilantia_capture erlaubt
-          ``vigilantia_capture+vigilantia_analyze.txt``   → nur wenn BEIDE erlaubt (Workflow-Layer), nach den einzelnen
+          ``my_tool.txt``              → nur wenn my_tool erlaubt
+          ``my_tool+other_tool.txt``   → nur wenn BEIDE erlaubt (Workflow-Layer), nach den einzelnen
       * ``_intro.txt`` → Plugin-Übergreifendes, wird vorangestellt, sobald
         mindestens ein Tool-Fragment greift.
       * ``granted_tools`` ist immer die ausdrückliche Liste der erlaubten Tools (die Rechte des Agenten bzw. die Tools
