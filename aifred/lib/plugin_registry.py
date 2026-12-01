@@ -145,6 +145,8 @@ def require_channel_on(name: str) -> None:
 # ============================================================
 
 _tools: list[ToolPlugin] | None = None
+# Every tool plugin, switched on or off (``tool_plugins_on_or_off``); forgotten with ``_tools`` at every reload.
+_tools_on_or_off: list[ToolPlugin] | None = None
 
 
 def get_tool_plugin(name: str) -> ToolPlugin | None:
@@ -170,8 +172,15 @@ def get_tool_plugin_on_or_off(name: str) -> ToolPlugin | None:
 
 def tool_plugins_on_or_off() -> list[ToolPlugin]:
     """Every tool plugin, switched on or off: for what has to exist while a plugin is off, e.g. its endpoints, which
-    then answer with its refusal. One that fails to import is logged and left out, as in ``discover_tools``. The
-    folder is listed once (asked for every path an upload folder of a plugin resolves, ``vision_utils``)."""
+    then answer with its refusal. One that fails to import is logged and left out, as in ``discover_tools``.
+
+    Cached like ``discover_tools`` (the path tables of ``vision_utils`` ask for every path they resolve) and forgotten
+    with it at every switch (``_reload_tools``); the list is built aside and made known at once at the end: a call
+    meanwhile (another thread) must not see half of it."""
+    global _tools_on_or_off
+    if _tools_on_or_off is not None:
+        return _tools_on_or_off
+
     from .logging_utils import log_exception
 
     plugins: list[ToolPlugin] = []
@@ -183,6 +192,7 @@ def tool_plugins_on_or_off() -> list[ToolPlugin]:
             continue
         if plugin is not None:
             plugins.append(plugin)
+    _tools_on_or_off = plugins
     return plugins
 
 
@@ -286,10 +296,11 @@ def _reload_tools() -> None:
     the speaking ones, AI-Connect) off the air until the next restart. Channels go on and off through their own
     toggles (``channel_toggles``), which start and stop their workers.
     """
-    global _tools
+    global _tools, _tools_on_or_off
     for name in [k for k in sys.modules if k.startswith("aifred.plugins.tools.")]:
         del sys.modules[name]
     _tools = None
+    _tools_on_or_off = None
     discover_tools()
 
 

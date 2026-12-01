@@ -243,6 +243,7 @@ def test_a_tool_plugin_that_fails_to_import_does_not_keep_the_others_endpoints_a
             raise ImportError("a dependency of a switched-off plugin is missing")
         return working
 
+    monkeypatch.setattr(plugin_registry, "_tools_on_or_off", None)
     monkeypatch.setattr(plugin_registry, "_plugin_dirs", lambda kind: [Path("broken"), Path("translator")])
     monkeypatch.setattr(plugin_registry, "_tool_plugin_in", load)
     assert plugin_registry.tool_plugins_on_or_off() == [working]

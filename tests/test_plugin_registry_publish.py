@@ -61,6 +61,25 @@ def test_the_tool_list_is_known_only_when_complete(tree: Path, monkeypatch: pyte
     assert [plugin.name for plugin in found] == ["alpha", "beta"] and plugin_registry._tools is found
 
 
+def test_the_list_of_every_tool_plugin_is_known_only_when_complete_and_then_kept(
+    tree: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``tool_plugins_on_or_off`` (on or off; the path tables ask for it at every path): built aside, made known when
+    complete, and then kept until the next switch (``_reload_tools``) instead of importing every plugin again."""
+    monkeypatch.setattr(plugin_registry, "_tools_on_or_off", None)
+    seen: list[object] = []
+
+    def load(name: str, package: str | None = None) -> object:
+        seen.append(plugin_registry._tools_on_or_off)          # what a call from elsewhere would find now
+        return SimpleNamespace(plugin=_Tool(name.rsplit(".", 1)[-1]))
+
+    monkeypatch.setattr(plugin_registry.importlib, "import_module", load)
+    found = plugin_registry.tool_plugins_on_or_off()
+    assert seen == [None, None]
+    assert [plugin.name for plugin in found] == ["alpha", "beta"] and plugin_registry._tools_on_or_off is found
+    assert plugin_registry.tool_plugins_on_or_off() is found and len(seen) == 2     # kept: nothing imported again
+
+
 def test_the_channels_are_known_only_when_complete(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     before: dict[str, BaseChannel] = {}
     monkeypatch.setattr(plugin_registry, "_channels", before)

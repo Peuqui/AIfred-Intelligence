@@ -148,3 +148,51 @@ def test_a_channel_folder_with_the_marker_is_still_a_channel(tree: Path, monkeyp
     plugin_registry._discover_channels()
 
     assert imported == [".channels.delta"]
+
+
+class _Loaded:
+    """A tool plugin as one import of its module brings it."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def is_available(self) -> bool:
+        return True
+
+    def get_tools(self, ctx: object) -> list[object]:
+        return []
+
+    def get_prompt_instructions(self, lang: str, granted_tools: set[str]) -> str:
+        return ""
+
+    def get_ui_status(self, tool_name: str, tool_args: dict[str, object], lang: str) -> str:
+        return ""
+
+
+def test_switching_a_tool_reaches_the_list_of_every_plugin_at_once(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The list of every tool plugin, on or off, is kept (5c-2a: the path tables ask for it at every path); a switch
+    forgets it with the reload, so the next call has the plugins of the new import, not those before the switch."""
+    import sys
+    from types import SimpleNamespace
+
+    made: list[_Loaded] = []    # every plugin an import brought, in order
+
+    def load(name: str, package: str | None = None) -> SimpleNamespace:
+        made.append(_Loaded(name.rsplit(".", 1)[-1]))
+        return SimpleNamespace(plugin=made[-1])
+
+    monkeypatch.setattr(plugin_registry, "_tools", None)
+    monkeypatch.setattr(plugin_registry, "_tools_on_or_off", None)
+    monkeypatch.setattr(plugin_registry.importlib, "import_module", load)
+    loaded = {k: v for k, v in sys.modules.items() if k.startswith("aifred.plugins.")}
+    try:
+        first = plugin_registry.tool_plugins_on_or_off()
+        assert [p.name for p in first] == ["alpha", "beta"] and plugin_registry.tool_plugins_on_or_off() is first
+        assert plugin_registry.disable_plugin("alpha")           # the reload imports what is on: nothing
+        assert plugin_registry.discover_tools() == []
+        assert plugin_registry.tool_plugins_on_or_off() == made[-2:] and made[-2:] != first
+        assert plugin_registry.enable_plugin("alpha")            # the reload imports alpha
+        assert [p.name for p in plugin_registry.discover_tools()] == ["alpha"]
+        assert plugin_registry.tool_plugins_on_or_off() == made[-2:] and made[-2].name == "alpha"
+    finally:
+        sys.modules.update(loaded)   # the reload dropped this process's tool modules
