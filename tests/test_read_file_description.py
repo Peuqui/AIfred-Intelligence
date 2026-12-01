@@ -5,14 +5,14 @@ import re
 
 from aifred.lib import config
 from aifred.lib.plugin_base import PluginContext
-from aifred.plugins.tools.workspace import plugin
+from aifred.lib.document_tools import document_tools
 
 
 def _description(monkeypatch=None, threshold_kb: int | None = None) -> str:
     if monkeypatch is not None:
-        monkeypatch.setattr("aifred.plugins.tools.workspace.READ_FILE_CHUNK_THRESHOLD_KB", threshold_kb)
+        monkeypatch.setattr("aifred.lib.document_tools.READ_FILE_CHUNK_THRESHOLD_KB", threshold_kb)
     ctx = PluginContext(agent_id="aifred", lang="en", session_id="0123456789abcdef0123456789abcdef")
-    return next(tool for tool in plugin.get_tools(ctx) if tool.name == "read_file").description
+    return next(tool for tool in document_tools(ctx) if tool.name == "read_file").description
 
 
 def test_the_threshold_comes_from_the_config_constant():

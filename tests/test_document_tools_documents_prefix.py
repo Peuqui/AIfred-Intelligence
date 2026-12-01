@@ -1,4 +1,4 @@
-"""Workspace tools: a path is relative to the documents folder, so one that starts with ``documents/`` is refused
+"""The document tools (lib/document_tools.py): a path is relative to the documents folder, so one that starts with ``documents/`` is refused
 (it would land in documents/documents/ and could not be read back under the name the model gave)."""
 
 import asyncio
@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 
 from aifred.lib import file_manager
+from aifred.lib.document_tools import document_tools
 from aifred.lib.function_calling import Tool
 from aifred.lib.plugin_base import PluginContext
-from aifred.plugins.tools.workspace import plugin
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Tool]:
     (folder / "x.txt").write_text("hello", encoding="utf-8")
     monkeypatch.setattr(file_manager, "DOCUMENTS_DIR", folder)
     ctx = PluginContext(agent_id="aifred", lang="en", session_id="0123456789abcdef0123456789abcdef")
-    return {tool.name: tool for tool in plugin.get_tools(ctx)}
+    return {tool.name: tool for tool in document_tools(ctx)}
 
 
 def _answer(tool: Tool, **arguments: Any) -> dict[str, Any]:
@@ -59,7 +59,7 @@ PREFIXED_CALLS = [
 
 
 @pytest.mark.parametrize(("tool_name", "arguments"), PREFIXED_CALLS, ids=[f"{n}-{i}" for i, (n, _) in enumerate(PREFIXED_CALLS)])
-def test_a_documents_prefix_is_refused_by_every_workspace_tool(
+def test_a_documents_prefix_is_refused_by_every_document_tool(
     tools: dict[str, Tool], tmp_path: Path, tool_name: str, arguments: dict[str, Any],
 ) -> None:
     answer = _answer(tools[tool_name], **arguments)

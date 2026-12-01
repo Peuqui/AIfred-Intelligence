@@ -7,7 +7,7 @@ from PIL import Image
 from aifred.lib import vision_utils
 from aifred.lib import pdf_pages
 from aifred.lib.pdf_pages import page_selection
-from aifred.plugins.tools.workspace import _read_image, _read_pdf
+from aifred.lib.document_tools import _read_image, _read_pdf
 
 SESSION = "0123456789abcdef0123456789abcdef"
 

@@ -1066,6 +1066,8 @@
   "previous_years_text": "{older} or {newer}",
   "tool_describe_image": "Describing picture …",
   "tool_group_images": "Pictures",
+  "tool_group_documents": "Scriptorium",
+  "tool_group_documents_description": "File work in the documents folder: list, read (including PDF pages and Office documents), write, edit precisely, copy, move, rename and delete. Plus the document search, which searches indexed documents by meaning and by exact words at once. Uploaded files are indexed automatically, files written by agents only on instruction.",
   "doc_page_hint": "The page runs embedded here. To save or pass it on, please use \"Download\" in the file's menu: only it writes all libraries, models and fonts into the file, so it works anywhere. The browser's \"Save as\" leaves them out, and the page then only works with AIfred.",
   "doc_source_label": "Source",
   "doc_preview_none": "Click a file to see it here.",

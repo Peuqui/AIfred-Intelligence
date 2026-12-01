@@ -306,8 +306,8 @@ class TestTranscriptSections:
     def test_read_file_says_itself_that_the_file_content_is_no_transcript_text(self):
         # A job's notes (113 KB on 25.11.2026) stood in full in every part's bubble; the call with the file name stays.
         from aifred.lib.plugin_base import PluginContext
-        from aifred.plugins.tools.workspace import WorkspacePlugin
-        tools = WorkspacePlugin().get_tools(PluginContext(agent_id="aifred", lang="de", session_id="s", source="browser"))
+        from aifred.lib.document_tools import document_tools
+        tools = document_tools(PluginContext(agent_id="aifred", lang="de", session_id="s", source="browser"))
         flags = {tool.name: tool.transcript_without_result for tool in tools}
         assert flags["read_file"] is True
         assert flags["list_files"] is False

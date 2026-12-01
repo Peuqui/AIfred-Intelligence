@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from aifred.lib.agent_memory import AgentMemory
+from aifred.lib.document_tools import document_tools
 from aifred.lib.function_calling import Tool, ToolKit
 from aifred.lib.image_describe import describe_image_tools
 from aifred.lib.plugin_base import PluginContext
@@ -12,7 +13,6 @@ from aifred.lib.security import TIER_ADMIN, TIER_READONLY
 from aifred.plugins.tools.calculator import plugin as calculator
 from aifred.plugins.tools.research import plugin as research
 from aifred.plugins.tools.sandbox import plugin as sandbox
-from aifred.plugins.tools.workspace import plugin as workspace
 
 # The censor's tools as config.RECENSIO_CENSOR_TOOLS named them until Paket 6a.
 BEFORE = {"read_file", "search_in_file", "list_files", "execute_code", "render_html",
@@ -21,9 +21,10 @@ CTX = PluginContext(agent_id="aifred", lang="de", session_id="a" * 32, max_tier=
 
 
 def _core_tools() -> list[Tool]:
-    """The core's own tools: the picture describer and the memory tools (built without a ChromaDB connection)."""
+    """The core's own tools: the document tools, the picture describer and the memory tools (built without a ChromaDB
+    connection)."""
     memory = AgentMemory.__new__(AgentMemory)
-    return [*describe_image_tools(CTX), *memory.make_toolkit("aifred", CTX.session_id).tools]
+    return [*document_tools(CTX), *describe_image_tools(CTX), *memory.make_toolkit("aifred", CTX.session_id).tools]
 
 
 def _tools(*plugins: object) -> list[Tool]:
@@ -31,13 +32,13 @@ def _tools(*plugins: object) -> list[Tool]:
 
 
 def test_with_every_plugin_on_the_censor_keeps_the_same_tools_as_before() -> None:
-    kit = ToolKit(tools=[*_tools(workspace, sandbox, research, calculator), *_core_tools()])
+    kit = ToolKit(tools=[*_tools(sandbox, research, calculator), *_core_tools()])
     assert BEFORE <= {tool.name for tool in kit.tools}           # all of them on offer
     assert {tool.name for tool in kit.for_checking().tools} == BEFORE
 
 
 def test_a_plugin_off_takes_its_tools_away_without_an_error() -> None:
-    kit = ToolKit(tools=[*_tools(workspace, sandbox, calculator), *_core_tools()])
+    kit = ToolKit(tools=[*_tools(sandbox, calculator), *_core_tools()])
     assert {tool.name for tool in kit.for_checking().tools} == BEFORE - {"web_search", "web_fetch"}
 
 

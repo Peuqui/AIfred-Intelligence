@@ -1102,7 +1102,8 @@ def _tool_status(session_id: str, text: str) -> None:
     session_events.publish(session_id, "tool_status", {"text": text}, replaces=frozenset({"tool_status"}))
 
 
-# The status lines of the core's own tools (text keys); a plugin's tools have theirs from the plugin (get_ui_status).
+# The status lines of the core's own tools (text keys; the document tools say theirs themselves, with their arguments);
+# a plugin's tools have theirs from the plugin (get_ui_status).
 _CORE_TOOL_STATUS = {
     "store_memory": "tool_memory", "update_memory": "tool_memory_update",
     "delete_memory": "tool_memory_delete", "read_memory": "tool_memory_read",
@@ -1112,11 +1113,15 @@ _CORE_TOOL_STATUS = {
 
 def _tool_call_status(tool_name: str, arguments: dict[str, Any], lang: str) -> str:
     """The status line of a tool call: a core tool's own, else the first plugin's that describes it."""
+    from .document_tools import document_tool_status
     from .plugin_registry import discover_tools
 
     if tool_name in _CORE_TOOL_STATUS:
         from .i18n import t
         return t(_CORE_TOOL_STATUS[tool_name], lang=lang)
+    status = document_tool_status(tool_name, arguments, lang)
+    if status:
+        return status
     for plugin in discover_tools():
         status = plugin.get_ui_status(tool_name, arguments, lang)
         if status:

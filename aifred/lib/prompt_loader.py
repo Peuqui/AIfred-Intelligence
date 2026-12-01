@@ -642,9 +642,11 @@ def _merge_prompt_layers(
     if personality:
         parts.append(personality)
 
-    # Layer 10: Tool instructions — near the end so the model prioritizes tool use. The plugins'
+    # Layer 10: Tool instructions — near the end so the model prioritizes tool use. The plugins' and the core's
     # instructions only for the tools the call really has (``tools``). Every plugin decides itself which
-    # fragments it gives (load_plugin_instructions) and gives "" when none of its tools is there.
+    # fragments it gives (load_plugin_instructions) and gives "" when none of its tools is there; the core's
+    # document tools come after the plugins', where they stood as a plugin (the last one by name).
+    from .document_tools import document_tool_instructions
     from .plugin_registry import discover_tools
     allowed = set(tools)
     if allowed:
@@ -657,6 +659,9 @@ def _merge_prompt_layers(
             instructions = plugin.get_prompt_instructions(lang, allowed)
             if instructions:
                 parts.append(instructions)
+        documents = document_tool_instructions(lang, allowed)
+        if documents:
+            parts.append(documents)
 
     # Layer 11: Disciplines (date grounding, quotes, currency) and asking back on decisions — LAST
     # (recency bias for the date grounding)

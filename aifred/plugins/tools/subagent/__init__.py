@@ -109,8 +109,12 @@ def delegation_legend(
     """What a sub-agent run "after" each candidate could use, grouped by
     plugin, plus one line per plugin saying what it is. Everything comes from
     the plugins' own i18n texts and the agents' whitelists, derived on every
-    toolkit build — a new, changed or disabled plugin shows up by itself."""
+    toolkit build — a new, changed or disabled plugin shows up by itself. The
+    core's document tools are a group of their own, after the plugins', with
+    the core's texts."""
+    from ....lib import document_tools
     from ....lib.agent_config import get_agent_config
+    from ....lib.i18n import t
     from ....lib.plugin_base import plugin_description, plugin_display_name
     from ....lib.plugin_registry import collect_plugin_tools
     from ....lib.security import filter_tools_by_tier
@@ -118,10 +122,18 @@ def delegation_legend(
     # The sub-agent's view: its own depth (so the recursion bound applies to
     # this plugin too), the caller's tier ceiling, the allowed tiers.
     sub_ctx = replace(ctx, metadata={**ctx.metadata, DEPTH_METADATA_KEY: depth + 1})
+
+    def allowed(tools: list[Tool]) -> list[Tool]:
+        return within_tiers(filter_tools_by_tier(tools, ctx.max_tier), settings.allowed_tiers)
+
     offered = [
-        (owner, within_tiers(filter_tools_by_tier(tools, ctx.max_tier), settings.allowed_tiers))
+        (plugin_display_name(owner, ctx.lang), plugin_description(owner, ctx.lang), allowed(tools))
         for owner, tools in collect_plugin_tools(sub_ctx)
     ]
+    offered.append((
+        t(document_tools.GROUP_NAME_KEY, lang=ctx.lang), t(document_tools.GROUP_DESCRIPTION_KEY, lang=ctx.lang),
+        allowed(document_tools.document_tools(sub_ctx)),
+    ))
 
     agent_lines: list[str] = []
     described: dict[str, str] = {}
@@ -130,11 +142,10 @@ def delegation_legend(
         assert cfg is not None  # the candidates are configured agents (delegation_candidates)
         whitelist = set(cfg.tools)
         groups: list[str] = []
-        for owner, tools in offered:
-            if any(t.name in whitelist for t in tools):
-                name = plugin_display_name(owner, ctx.lang)
+        for name, description, tools in offered:
+            if any(tool.name in whitelist for tool in tools):
                 groups.append(name)
-                described.setdefault(name, plugin_description(owner, ctx.lang))
+                described.setdefault(name, description)
         agent_lines.append(f"- {agent_id} ({cfg.display_name}): {', '.join(groups) or '-'}")
 
     plugin_lines = [f"- {name}: {text}" for name, text in described.items()]

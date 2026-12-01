@@ -102,11 +102,10 @@ STILL_NAMED = {
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: the jobs page and its texts",
     # Found when the check was built (5a), not yet judged: the plugin's name is also an ordinary word or another
-    # thing's name (a sandbox in the chat, research, the workspace, a sub-agent's transcript, Nextcloud as a document
-    # source, a calculator in a tier's description).
+    # thing's name (a sandbox in the chat, research, a sub-agent's transcript, Nextcloud as a document source, a
+    # calculator in a tier's description).
     "sandbox": "open: ordinary word in chat and file view texts",
     "research": "open: ordinary word, vllm-research in tests",
-    "workspace": "open: ordinary word in texts",
     "subagent": "open: the core's subagent_transcript_* texts",
     "nextcloud": "open: the document source key nextcloud_files in FileBrowser and its test",
     "calculator": "open: the tier description tier_0_desc",
@@ -165,8 +164,6 @@ STILL_NAMED_IN_CODE = {
     # vendor_files; config and formatting as well), and the file browser's refusal keys leads_outside_sandbox and
     # sandbox_not_folder, whose texts are core texts in lib/i18n (api/files, file_browser; renamed in 6b). 21 files.
     "sandbox": "6b: the session's output folder (part B), the CSP/iframe word, the file browser's keys, 21 files",
-    # A foreign word only: the compute workspace of CUDA/cuBLAS (GPU memory) in the calibration and config.py.
-    "workspace": "foreign word: CUDA/cuBLAS compute workspace (calibration/*, config.py), 5 files",
     # The core texts of a task run, renamed in 6b with the interface: the labels subagent_transcript_* in lib/i18n
     # and the prompts shared/subagent_frame|subagent_task that task_run reads (prompt_loader names one).
     "subagent": "6b: the core texts subagent_transcript_* and prompts shared/subagent_* (task_run, prompt_loader), 2 files",
@@ -302,13 +299,9 @@ def test_the_list_of_plugins_still_naming_others_only_shrinks() -> None:
 # name (5c-2c: the Recensio censor kept the camera plugin's analyze tool to look at screenshots; the core's own
 # ``describe_image`` does that now). A plugin's tools are the descriptions in its ``prompts/tools/``.
 
-# Strings that are a tool's name and an ordinary word of the core, with the reason:
-ORDINARY_TOOL_WORDS = {"rename": "the file operation of the file browser, the agents and the document sources"}
-# (core file, tool) pairs still there, with the reason. The list only shrinks.
-STILL_NAMING_PLUGIN_TOOLS = {
-    ("job_notes.py", "read_file"): "open: a job's notes are read and written with the workspace's tools",
-    ("job_notes.py", "write_file"): "open: a job's notes are read and written with the workspace's tools",
-}
+# (core file, tool) pairs still there, with the reason. The list only shrinks. Its last pairs went on 01.12.2026: a
+# job's notes are read and written with read_file and write_file, which are core tools again (lib/document_tools.py).
+STILL_NAMING_PLUGIN_TOOLS: dict[tuple[str, str], str] = {}
 
 
 def _plugin_tool_names() -> set[str]:
@@ -316,7 +309,7 @@ def _plugin_tool_names() -> set[str]:
 
 
 def _core_naming_plugin_tools() -> set[tuple[str, str]]:
-    tools = _plugin_tool_names() - ORDINARY_TOOL_WORDS.keys()
+    tools = _plugin_tool_names()
     return {(relative, node.value) for relative, tree in _lib_modules() for node in ast.walk(tree)
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in tools}
 

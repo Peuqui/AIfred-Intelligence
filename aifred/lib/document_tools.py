@@ -1,33 +1,52 @@
-"""Workspace plugin — file access + ChromaDB document management.
+"""The core's tools for the documents folder (data/documents/) and its search index (ChromaDB).
 
 Provides tools for:
 - File system access: list, read, write files in data/documents/
 - ChromaDB: index, search, list indexed, delete documents
+
+Core since 01.12.2026, until then the plugin of the same tools (Peuqui: files are a basic function the core needs in
+many places); the descriptions live in prompts/tools/, the instructions in prompts/<lang>/document_tools/.
 """
 
 import asyncio
+import functools
 import json
+from collections.abc import AsyncGenerator, Collection
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
-from collections.abc import AsyncGenerator
+from typing import Any
 
-from ....lib.config import (
+from . import file_manager as fm
+from .bubble import KIND_DOCUMENT_PAGES, BubbleArtifact
+from .config import (
+    DOCUMENT_SEARCH_DISTANCE_STRONG,
     DOCUMENTS_DIR,
-    DOCUMENT_SEARCH_DISTANCE_STRONG, READ_FILE_CHUNK_THRESHOLD_KB, READ_MEMORY_GUARD_BYTES,
+    PROJECT_ROOT,
+    READ_FILE_CHUNK_THRESHOLD_KB,
+    READ_MEMORY_GUARD_BYTES,
     WRITABLE_TEXT_EXTENSIONS,
 )
-from ....lib import file_manager as fm
-from ....lib.bubble import KIND_DOCUMENT_PAGES, BubbleArtifact
-from ....lib.line_window import line_range
-from ....lib.message_builder import image_marker
-from ....lib.pdf_pages import page_selection, render_scanned_pages
-from ....lib.vision_utils import is_image_file
-from ....lib.function_calling import Tool
-from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, TIER_WRITE_SYSTEM, in_owner_context, retrieved_data_notice
-from ....lib.plugin_base import PluginContext, load_tool_description, load_tool_parameters
-from ....lib.i18n import t
-from ....lib.logging_utils import log_message
+from .function_calling import Tool
+from .i18n import t
+from .line_window import line_range
+from .logging_utils import log_message
+from .message_builder import image_marker
+from .pdf_pages import page_selection, render_scanned_pages
+from .plugin_base import PluginContext, load_tool_description, load_tool_parameters
+from .security import (
+    TIER_READONLY,
+    TIER_WRITE_DATA,
+    TIER_WRITE_SYSTEM,
+    in_owner_context,
+    retrieved_data_notice,
+)
+from .vision_utils import is_image_file
+
+# The group of these tools where agents are granted tools (agent editor) and in a sub-agent's legend: core texts.
+GROUP_NAME_KEY = "tool_group_documents"
+GROUP_DESCRIPTION_KEY = "tool_group_documents_description"
+# The instructions per granted tool: prompts/<lang>/<this>/ (prompt_loader.load_tool_instructions).
+INSTRUCTIONS_AREA = "document_tools"
 
 
 def _split_parent_leaf(rel_path: str) -> tuple[str, str]:
@@ -41,7 +60,7 @@ def _split_parent_leaf(rel_path: str) -> tuple[str, str]:
 def _container_text(file_path: Path) -> str | None:
     """Text of an Office/ODF file through the same parser the index uses
     (SSOT, document_store.PARSERS); None for every other format."""
-    from ....lib.document_store import CONTAINER_FORMATS, PARSERS
+    from .document_store import CONTAINER_FORMATS, PARSERS
     suffix = file_path.suffix.lower()
     if suffix not in CONTAINER_FORMATS:
         return None
@@ -80,7 +99,7 @@ def _read_pdf(file_path: Path, pages: str, session_id: str) -> tuple[dict[str, A
 def _read_image(file_path: Path, session_id: str) -> tuple[dict[str, Any], list[str]]:
     """An image file from the documents folder, copied into the session's
     upload folder so the vision tools can look at it."""
-    from ....lib.vision_utils import get_image_url, save_session_upload
+    from .vision_utils import get_image_url, save_session_upload
 
     path = save_session_upload(
         file_path.read_bytes(), session_id, file_path.stem, file_path.suffix.lower().lstrip("."),
@@ -92,17 +111,12 @@ def _read_image(file_path: Path, session_id: str) -> tuple[dict[str, Any], list[
 def _chroma_client():
     """ChromaDB-Client für die Admin-Tools — über die repo-weite
     Factory-SSOT (lib/chroma_client.py)."""
-    from ....lib.chroma_client import chroma_client
+    from .chroma_client import chroma_client
     return chroma_client()
 
 
 @dataclass
-class WorkspacePlugin:
-    name: str = "workspace"
-
-    def is_available(self) -> bool:
-        return True  # File access always available, ChromaDB optional
-
+class DocumentTools:
     def get_tools(self, ctx: PluginContext) -> list[Tool]:
         # The documents folder is the owner's (Peuqui 22.11.2026): a foreign sender, an AI-Connect peer or a
         # webhook gets no tool that reads it.
@@ -156,9 +170,9 @@ class WorkspacePlugin:
             checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
             tier=TIER_READONLY,
             description=(
-                load_tool_description(__file__, "list_files")
+                load_tool_description(PROJECT_ROOT, "list_files")
             ),
-            parameters=load_tool_parameters(__file__, "list_files"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "list_files"),
             executor=_list_files,
         ))
 
@@ -245,9 +259,9 @@ class WorkspacePlugin:
             name="read_file",
             checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
             tier=TIER_READONLY,
-            description=load_tool_description(__file__, "read_file")
+            description=load_tool_description(PROJECT_ROOT, "read_file")
             .replace("{CHUNK_THRESHOLD_KB}", str(READ_FILE_CHUNK_THRESHOLD_KB)),
-            parameters=load_tool_parameters(__file__, "read_file"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "read_file"),
             executor=_read_file,
             # A file's content is bulk in a sub-agent's transcript (a job's notes: 113 KB, in every part's bubble);
             # the call with the file name stays, the file itself can be opened (function_calling.Tool).
@@ -305,9 +319,9 @@ class WorkspacePlugin:
             name="write_file",
             tier=TIER_WRITE_DATA,
             description=(
-                load_tool_description(__file__, "write_file")
+                load_tool_description(PROJECT_ROOT, "write_file")
             ),
-            parameters=load_tool_parameters(__file__, "write_file"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "write_file"),
             executor=_write_file,
         ))
 
@@ -382,8 +396,8 @@ class WorkspacePlugin:
         tools.append(Tool(
             name="patch_file",
             tier=TIER_WRITE_DATA,
-            description=load_tool_description(__file__, "patch_file"),
-            parameters=load_tool_parameters(__file__, "patch_file"),
+            description=load_tool_description(PROJECT_ROOT, "patch_file"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "patch_file"),
             executor=_patch_file,
         ))
 
@@ -445,8 +459,8 @@ class WorkspacePlugin:
             name="search_in_file",
             checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
             tier=TIER_READONLY,
-            description=load_tool_description(__file__, "search_in_file"),
-            parameters=load_tool_parameters(__file__, "search_in_file"),
+            description=load_tool_description(PROJECT_ROOT, "search_in_file"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "search_in_file"),
             executor=_search_in_file,
         ))
 
@@ -463,8 +477,8 @@ class WorkspacePlugin:
         tools.append(Tool(
             name="create_folder",
             tier=TIER_WRITE_DATA,
-            description=load_tool_description(__file__, "create_folder"),
-            parameters=load_tool_parameters(__file__, "create_folder"),
+            description=load_tool_description(PROJECT_ROOT, "create_folder"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "create_folder"),
             executor=_create_folder,
         ))
 
@@ -492,8 +506,8 @@ class WorkspacePlugin:
         tools.append(Tool(
             name="delete_file",
             tier=TIER_WRITE_DATA,
-            description=load_tool_description(__file__, "delete_file"),
-            parameters=load_tool_parameters(__file__, "delete_file"),
+            description=load_tool_description(PROJECT_ROOT, "delete_file"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "delete_file"),
             executor=_delete_file,
         ))
 
@@ -515,9 +529,9 @@ class WorkspacePlugin:
             name="delete_folder",
             tier=TIER_WRITE_DATA,
             description=(
-                load_tool_description(__file__, "delete_folder")
+                load_tool_description(PROJECT_ROOT, "delete_folder")
             ),
-            parameters=load_tool_parameters(__file__, "delete_folder"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "delete_folder"),
             executor=_delete_folder,
         ))
 
@@ -536,9 +550,9 @@ class WorkspacePlugin:
             name="copy_file",
             tier=TIER_WRITE_DATA,
             description=(
-                load_tool_description(__file__, "copy_file")
+                load_tool_description(PROJECT_ROOT, "copy_file")
             ),
-            parameters=load_tool_parameters(__file__, "copy_file"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "copy_file"),
             executor=_copy_file,
         ))
 
@@ -557,9 +571,9 @@ class WorkspacePlugin:
             name="move_file",
             tier=TIER_WRITE_DATA,
             description=(
-                load_tool_description(__file__, "move_file")
+                load_tool_description(PROJECT_ROOT, "move_file")
             ),
-            parameters=load_tool_parameters(__file__, "move_file"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "move_file"),
             executor=_move_file,
         ))
 
@@ -579,9 +593,9 @@ class WorkspacePlugin:
             name="rename",
             tier=TIER_WRITE_DATA,
             description=(
-                load_tool_description(__file__, "rename")
+                load_tool_description(PROJECT_ROOT, "rename")
             ),
-            parameters=load_tool_parameters(__file__, "rename"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "rename"),
             executor=_rename,
         ))
 
@@ -597,7 +611,7 @@ class WorkspacePlugin:
                 return json.dumps({"error": str(error)})
             if not file_path or not file_path.exists():
                 return json.dumps({"error": f"File not found: {filename}"})
-            from ....lib.config import DOCUMENT_ALLOWED_EXTENSIONS
+            from .config import DOCUMENT_ALLOWED_EXTENSIONS
             if file_path.suffix.lower() not in DOCUMENT_ALLOWED_EXTENSIONS:
                 return json.dumps({
                     "error": f"Unsupported file type: {file_path.suffix}. "
@@ -618,9 +632,9 @@ class WorkspacePlugin:
             name="index_document",
             tier=TIER_WRITE_DATA,
             description=(
-                load_tool_description(__file__, "index_document")
+                load_tool_description(PROJECT_ROOT, "index_document")
             ),
-            parameters=load_tool_parameters(__file__, "index_document"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "index_document"),
             executor=_index_document,
         ))
 
@@ -693,13 +707,20 @@ class WorkspacePlugin:
                         "indexed_count": indexed_count,
                         "available_folders": folders_in_index,
                     })
+                # The folders a plugin searches with its own tools alone are left out without a folder; the plugins
+                # report them (document_store.separate_document_folders), the core names none.
+                from .document_store import separate_document_folders
+                corpora = separate_document_folders()
+                corpora_note = (
+                    f", the {' and '.join(corpora)} corpora are only searched with "
+                    f"{' or '.join(f'folder={corpus!r}' for corpus in corpora)}"
+                    if corpora else ""
+                )
                 return json.dumps({
                     "results": [],
                     "message": (
                         f"No matches for this query in the documents. The index "
-                        f"has {indexed_count} documents, the Bible and Judaica "
-                        f"corpora are only searched with folder='bibel' or "
-                        f"folder='judaica' — try different keywords or "
+                        f"has {indexed_count} documents{corpora_note} — try different keywords or "
                         f"list_indexed() to see what's available."
                     ),
                     "indexed_count": indexed_count,
@@ -760,9 +781,9 @@ class WorkspacePlugin:
             name="search_documents",
             tier=TIER_READONLY,
             description=(
-                load_tool_description(__file__, "search_documents")
+                load_tool_description(PROJECT_ROOT, "search_documents")
             ),
-            parameters=load_tool_parameters(__file__, "search_documents"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "search_documents"),
             executor=_search_documents,
         ))
 
@@ -780,9 +801,9 @@ class WorkspacePlugin:
             name="list_indexed",
             tier=TIER_READONLY,
             description=(
-                load_tool_description(__file__, "list_indexed")
+                load_tool_description(PROJECT_ROOT, "list_indexed")
             ),
-            parameters=load_tool_parameters(__file__, "list_indexed"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "list_indexed"),
             executor=_list_indexed,
         ))
 
@@ -809,9 +830,9 @@ class WorkspacePlugin:
             name="list_orphaned",
             tier=TIER_READONLY,
             description=(
-                load_tool_description(__file__, "list_orphaned")
+                load_tool_description(PROJECT_ROOT, "list_orphaned")
             ),
-            parameters=load_tool_parameters(__file__, "list_orphaned"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "list_orphaned"),
             executor=_list_orphaned,
         ))
 
@@ -851,9 +872,9 @@ class WorkspacePlugin:
             name="chromadb_stats",
             tier=TIER_READONLY,
             description=(
-                load_tool_description(__file__, "chromadb_stats")
+                load_tool_description(PROJECT_ROOT, "chromadb_stats")
             ),
-            parameters=load_tool_parameters(__file__, "chromadb_stats"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "chromadb_stats"),
             executor=_chromadb_stats,
         ))
 
@@ -894,18 +915,13 @@ class WorkspacePlugin:
             name="chromadb_clear",
             tier=TIER_WRITE_SYSTEM,
             description=(
-                load_tool_description(__file__, "chromadb_clear")
+                load_tool_description(PROJECT_ROOT, "chromadb_clear")
             ),
-            parameters=load_tool_parameters(__file__, "chromadb_clear"),
+            parameters=load_tool_parameters(PROJECT_ROOT, "chromadb_clear"),
             executor=_chromadb_clear,
         ))
 
         return tools
-
-    def get_prompt_instructions(self, lang: str, granted_tools: set[str]) -> str:
-        # Kein Hardcoding — atomare Fragmente in prompts/<de|en>/ beim Plugin.
-        from ....lib.plugin_base import load_plugin_instructions
-        return load_plugin_instructions(self, lang, granted_tools)
 
     def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
         if tool_name == "list_files":
@@ -947,4 +963,25 @@ class WorkspacePlugin:
         return ""
 
 
-plugin = WorkspacePlugin()
+_TOOLS = DocumentTools()
+
+
+def document_tools(ctx: PluginContext) -> list[Tool]:
+    return _TOOLS.get_tools(ctx)
+
+
+def document_tool_status(tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
+    return _TOOLS.get_ui_status(tool_name, tool_args, lang)
+
+
+@functools.cache
+def tool_names() -> frozenset[str]:
+    """The names of these tools, read off the tools themselves (their one source), as the owner gets them."""
+    return frozenset(tool.name for tool in document_tools(PluginContext(agent_id="", lang="en", session_id="")))
+
+
+def document_tool_instructions(lang: str | None, granted_tools: Collection[str]) -> str:
+    """The instructions for the granted ones of these tools (``_intro`` once one of them is granted); "" for none."""
+    from .prompt_loader import PROMPTS_DIR, load_tool_instructions
+
+    return load_tool_instructions(PROMPTS_DIR, lang, granted_tools, lambda: set(tool_names()), INSTRUCTIONS_AREA)

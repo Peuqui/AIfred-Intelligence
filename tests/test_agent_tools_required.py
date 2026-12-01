@@ -18,6 +18,7 @@ from starlette.testclient import TestClient
 
 from aifred.lib import agent_bundle, agent_config, agent_memory, job_notes, plugin_registry, prompt_loader
 from aifred.lib.agent_config import config_from_raw, create_agent, load_agents
+from aifred.lib.document_tools import document_tool_instructions
 from aifred.lib.function_calling import Tool
 from aifred.lib.plugin_base import PluginContext, load_plugin_instructions
 from aifred.lib.security import TIER_WRITE_DATA
@@ -187,7 +188,8 @@ def test_the_delegation_legend_names_no_group_for_an_agent_with_an_empty_list(
 ) -> None:
     from aifred.plugins.tools import subagent as subagent_plugin
 
-    monkeypatch.setattr(plugin_registry, "collect_plugin_tools", lambda _ctx: [(None, [_tool("read_file")])])
+    # No plugin on offer, only the core's document tools: pater may use none of them either.
+    monkeypatch.setattr(plugin_registry, "collect_plugin_tools", lambda _ctx: [])
     ctx = PluginContext(agent_id="aifred", lang="de", session_id="s", max_tier=TIER_WRITE_DATA, source="browser")
     legend = subagent_plugin.delegation_legend(ctx, subagent_plugin._parse_settings({}), 0, ["pater"])
     assert "- pater (Pater): -" in legend.splitlines()
@@ -197,14 +199,18 @@ def test_the_delegation_legend_names_no_group_for_an_agent_with_an_empty_list(
 
 
 def test_plugin_instructions_need_the_granted_tools_there_is_no_all(monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.plugins.tools.workspace import plugin
+    from aifred.plugins.tools.printer import plugin
 
     with pytest.raises(TypeError):
         load_plugin_instructions(plugin, "de")  # type: ignore[call-arg]
     with pytest.raises(TypeError):
         plugin.get_prompt_instructions("de")  # type: ignore[call-arg]
     assert load_plugin_instructions(plugin, "de", set()) == ""
-    assert "read_file" in load_plugin_instructions(plugin, "de", {"read_file"})
+    assert "print_file" in load_plugin_instructions(plugin, "de", {"print_file"})
+    with pytest.raises(TypeError):
+        document_tool_instructions("de")  # type: ignore[call-arg]
+    assert document_tool_instructions("de", set()) == ""
+    assert "read_file" in document_tool_instructions("de", {"read_file"})
 
 
 def test_the_measured_prompt_follows_the_agents_list(agents_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:

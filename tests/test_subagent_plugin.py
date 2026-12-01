@@ -118,14 +118,14 @@ class TestDelegationLegend:
     def test_groups_follow_whitelist_tiers_and_plugin_texts(self, ctx, monkeypatch):
         import aifred.lib.plugin_registry as registry
         from aifred.lib import agent_config, plugin_base
+        from aifred.lib.i18n import t
 
-        workspace, channel, sandbox = (SimpleNamespace(key=k) for k in ("ws", "tg", "sb"))
+        channel, sandbox = (SimpleNamespace(key=k) for k in ("tg", "sb"))
         seen_depth = []
 
         def fake_collect(sub_ctx):
             seen_depth.append(sub_ctx.metadata[run.DEPTH_METADATA_KEY])
             return [
-                (workspace, [_tool("read_file", TIER_READONLY), _tool("delete_file", TIER_WRITE_SYSTEM)]),
                 (channel, [_tool("telegram_send", TIER_COMMUNICATE)]),
                 (sandbox, [_tool("execute_code", TIER_WRITE_DATA)]),
             ]
@@ -144,10 +144,13 @@ class TestDelegationLegend:
         assert seen_depth == [1]  # built from the sub-agent's own depth
         lines = legend.splitlines()
         # Tier 1 (sending) is outside the default allowed tiers, so the channel
-        # never shows up; codine's whitelist hides the sandbox.
-        assert "- codine (Codine): ws-de" in lines
-        assert "- hal (HAL 9000): ws-de, sb-de" in lines
-        assert "- ws-de: about ws" in lines and "- sb-de: about sb" in lines
+        # never shows up; codine's whitelist hides the sandbox. The core's
+        # document tools (read_file) are a group of their own, after the plugins'.
+        documents = t("tool_group_documents", lang="de")
+        assert "- codine (Codine): " + documents in lines
+        assert "- hal (HAL 9000): sb-de, " + documents in lines
+        assert "- sb-de: about sb" in lines
+        assert f"- {documents}: {t('tool_group_documents_description', lang='de')}" in lines
         assert not any("tg" in line for line in lines)
 
     def test_candidates_are_all_main_agents_but_caller_and_system(self, ctx, monkeypatch):
