@@ -7,6 +7,9 @@ import { createPinia } from "pinia";
 import App from "./App.vue";
 import { router } from "./router";
 import { apiUrl } from "./api/client";
+import { useBrowserLanguage } from "./lib/browserLanguage";
+
+useBrowserLanguage();
 
 // Colours come from the server (aifred/theme.py, COLORS) as CSS variables.
 const theme = document.createElement("link");
