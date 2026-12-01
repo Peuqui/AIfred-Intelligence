@@ -1,4 +1,4 @@
-"""The order in which describers are tried, edited in the main settings like the TTS list (stored in the Vigilantia settings).
+"""The order in which describers are tried, edited in the main settings like the TTS list (stored in settings.json).
 
 An entry is a source with a switch:
 
@@ -24,14 +24,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from .user_error import Conflict, Invalid
+from .user_error import Conflict, Invalid, NotDone
 
 if TYPE_CHECKING:
     from .remote_describers import HostOverview
 
 LOCAL = "local"
 MAIN = "main"
-SETTINGS_KEY = "describers"  # in the Vigilantia settings: [{"source": ..., "enabled": ...}, ...]
+SETTINGS_KEY = "describers"  # in settings.json: [{"source": ..., "enabled": ...}, ...]
 
 
 @dataclass(frozen=True)
@@ -46,33 +46,33 @@ class Entry:
 DEFAULT: tuple[Entry, ...] = (Entry(LOCAL, True), Entry(MAIN, True))
 
 
-def _settings() -> dict[str, Any]:
-    """The Vigilantia settings (one place, so tests put their own in)."""
-    from .vision_settings import load_vision_settings
-    return load_vision_settings()
+def parse(raw: Any) -> list[Entry]:
+    """The entries of a stored list. ValueError for a malformed one or one that names a source twice."""
+    try:
+        entries = [Entry(str(item["source"]), bool(item["enabled"])) for item in raw]
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"settings.json: '{SETTINGS_KEY}' is malformed: {error!r}") from error
+    if len({e.source for e in entries}) != len(entries):
+        raise ValueError(f"settings.json: '{SETTINGS_KEY}' names a source twice")
+    return entries
 
 
 def stored() -> list[Entry]:
     """The saved list, or :data:`DEFAULT` when none is saved. A malformed list is an error."""
-    raw = _settings().get(SETTINGS_KEY)
+    from .settings import persisted_settings
+
+    raw = persisted_settings().get(SETTINGS_KEY)
     if raw is None:
         return list(DEFAULT)
-    try:
-        entries = [Entry(str(item["source"]), bool(item["enabled"])) for item in raw]
-    except (KeyError, TypeError) as error:
-        raise ValueError(f"Vigilantia settings: '{SETTINGS_KEY}' is malformed: {error!r}") from error
-    if len({e.source for e in entries}) != len(entries):
-        raise ValueError(f"Vigilantia settings: '{SETTINGS_KEY}' names a source twice")
-    return entries
+    return parse(raw)
 
 
 def save(entries: list[Entry]) -> None:
-    from .vision_settings import update_vision_settings
+    """Write the list into settings.json. :class:`NotDone` when the file could not be written."""
+    from .settings import update_settings
 
-    def apply(settings: dict[str, Any]) -> None:
-        settings[SETTINGS_KEY] = [entry.as_json() for entry in entries]
-
-    update_vision_settings(apply)
+    if not update_settings({SETTINGS_KEY: [entry.as_json() for entry in entries]}):
+        raise NotDone("settings_not_saved")
 
 
 def matched(entries: list[Entry], machines: list[HostOverview]) -> list[Entry]:

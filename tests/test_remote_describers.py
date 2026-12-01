@@ -14,7 +14,7 @@ import pytest
 from fake_gpu_orc import FakeGpuOrc, card
 from fake_vlm_stream import streaming_client
 
-from aifred.lib import describer_list, remote_describers, vision_prewarm, vision_routing, vision_utils, vlm_vram_cache
+from aifred.lib import describer_list, remote_describers, settings, vision_prewarm, vision_routing, vision_utils, vlm_vram_cache
 from aifred.lib.describer_list import LOCAL, MAIN
 from aifred.lib.config import GPU_ORC_STATUSBAR_HOLD_OWNER
 from aifred.lib.frame_sources import Frame
@@ -220,7 +220,7 @@ def local(monkeypatch):
 
     def order(*sources: str, off: tuple[str, ...] = ()) -> None:
         entries = [{"source": s, "enabled": s not in off} for s in sources]
-        monkeypatch.setattr(describer_list, "_settings", lambda: {describer_list.SETTINGS_KEY: entries})
+        assert settings.update_settings({describer_list.SETTINGS_KEY: entries})
     return order
 
 
@@ -305,9 +305,9 @@ def test_the_entries_of_a_machine_that_is_off_stay(box):
     assert [(e.source, e.enabled) for e in entries] == [(f"Box/{BIG}", True), (LOCAL, True), (MAIN, True)]
 
 
-def test_a_list_naming_a_source_twice_is_an_error(monkeypatch):
+def test_a_list_naming_a_source_twice_is_an_error():
     twice = [{"source": LOCAL, "enabled": True}, {"source": LOCAL, "enabled": False}]
-    monkeypatch.setattr(describer_list, "_settings", lambda: {describer_list.SETTINGS_KEY: twice})
+    assert settings.update_settings({describer_list.SETTINGS_KEY: twice})
     with pytest.raises(ValueError, match="twice"):
         describer_list.stored()
 

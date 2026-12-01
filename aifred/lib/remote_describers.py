@@ -4,8 +4,8 @@ A model there is addressed as ``<machine>/<model>``, the form llama-swap gives t
 callers hand the id on like any other, and :func:`endpoint` turns it back into the machine's llama-swap
 and the model id there. The machine's ``/v1/models`` is the one list of what it has: which models see
 (``capabilities.vision``), their context and whether they are loaded. AIfred keeps no list of models of
-another machine; which of them describe, and in which order, is the describer list of the Vigilantia
-settings (lib/describer_list).
+another machine; which of them describe, and in which order, is the describer list in settings.json
+(lib/describer_list).
 
 Such a machine is off or asleep as a matter of course: before every choice it gets one short look
 (``VISION_REMOTE_HEALTH_TIMEOUT_S``), and a machine that does not answer is passed over without a

@@ -115,13 +115,11 @@ def _no_real_gpu_orc(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_real_remote_describers(monkeypatch):
     """Tests dürfen nie einen anderen Rechner fragen (VISION_REMOTE_HOSTS aus der .env der
-    Produktion) und nie die Beschreiber-Liste dieses Rechners lesen: keine Rechner, die Standard-
-    Liste. Tests, die etwas anderes brauchen, setzen ihr eigenes."""
-    from aifred.lib import describer_list, remote_describers
+    Produktion): keine Rechner. Tests, die etwas anderes brauchen, setzen ihr eigenes. Die
+    Beschreiber-Liste steht in der eigenen settings.json jedes Tests (``_own_settings_file``)."""
+    from aifred.lib import remote_describers
 
     monkeypatch.setattr(remote_describers, "VISION_REMOTE_HOSTS", "[]")
-    # Nor the describer list of this machine: the default list.
-    monkeypatch.setattr(describer_list, "_settings", dict)
 
 
 @pytest.fixture(autouse=True)

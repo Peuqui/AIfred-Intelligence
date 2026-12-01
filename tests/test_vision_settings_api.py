@@ -292,13 +292,12 @@ BIG = "Big-VL-30B-visiond"
 
 @pytest.fixture
 def describers(world: tuple[TestClient, dict[str, Any], Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, Path]:
-    """The describer list read from the test's vision settings, one other machine that answers with one model that
-    sees (never measured), no burn-in before."""
-    from aifred.lib import describer_list, machine, remote_describers, vlm_vram_cache
+    """The describer list in the test's settings.json, one other machine that answers with one model that sees (never
+    measured), no burn-in before."""
+    from aifred.lib import describer_list, machine, remote_describers, settings, vlm_vram_cache
     from aifred.lib.remote_describers import RemoteHost, RemoteModel
 
-    client, _state, settings_file = world
-    monkeypatch.setattr(describer_list, "_settings", vision_settings.load_vision_settings)
+    client, _state, _vision_settings_file = world
     monkeypatch.setattr(describer_list, "_failed", {})
     monkeypatch.setattr(machine, "machine_name", lambda: "Mini")
     monkeypatch.setattr(remote_describers, "VISION_REMOTE_HOSTS", json.dumps([BOX]))
@@ -309,7 +308,7 @@ def describers(world: tuple[TestClient, dict[str, Any], Path], tmp_path: Path, m
 
     monkeypatch.setattr(remote_describers, "seeing_models", seeing)
     monkeypatch.setattr(vlm_vram_cache, "_store", vlm_vram_cache.JsonPeakCache(tmp_path / "vlm.json", "test"))
-    return client, settings_file
+    return client, settings.SETTINGS_FILE
 
 
 def test_the_local_describer_is_labelled_with_the_name_of_the_machine(describers: tuple[TestClient, Path], monkeypatch: pytest.MonkeyPatch) -> None:
