@@ -8,7 +8,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 type Init = { method?: string; body?: string };
 const rights = {
   groups: [
-    { name: "Web", tools: [{ name: "web_search", tier: 0, allowed: false }, { name: "web_fetch", tier: 0, allowed: true }] },
+    { name: "Gruppe", tools: [{ name: "tool_a", tier: 0, allowed: false }, { name: "tool_b", tier: 0, allowed: true }] },
     { name: "Dateien", tools: [{ name: "read_file", tier: 0, allowed: false }] },
   ],
 };
@@ -44,7 +44,7 @@ test("there is no state 'every tool': only the group switches are checkboxes, th
   expect(wrapper.find("label.all").exists()).toBe(false);
   expect(wrapper.text()).not.toContain("agents_all_tools");
   const pressed = wrapper.findAll(".pill").map((pill) => [pill.text(), pill.attributes("aria-pressed")]);
-  expect(pressed).toEqual([["web_search", "false"], ["web_fetch", "true"], ["read_file", "false"]]);
+  expect(pressed).toEqual([["tool_a", "false"], ["tool_b", "true"], ["read_file", "false"]]);
 });
 
 test("the sentence that new tools do not join by themselves stands in the editor as text, not as a tooltip", async () => {
@@ -60,7 +60,7 @@ test("select all and clear set an explicit list, which is what gets saved", asyn
   expect(wrapper.findAll(".pill").every((pill) => pill.attributes("aria-pressed") === "true")).toBe(true);
   await wrapper.get("[data-test=rights-save]").trigger("click");
   await flushPromises();
-  expect(savedList().sort()).toEqual(["read_file", "web_fetch", "web_search"]);
+  expect(savedList().sort()).toEqual(["read_file", "tool_a", "tool_b"]);
 
   api.mockClear();
   await wrapper.get("[data-test=rights-clear]").trigger("click");
@@ -76,5 +76,5 @@ test("a single tool is toggled and saved in the list", async () => {
   await readFile?.trigger("click");
   await wrapper.get("[data-test=rights-save]").trigger("click");
   await flushPromises();
-  expect(savedList().sort()).toEqual(["read_file", "web_fetch"]);
+  expect(savedList().sort()).toEqual(["read_file", "tool_b"]);
 });

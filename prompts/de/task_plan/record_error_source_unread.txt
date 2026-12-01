@@ -1,1 +1,1 @@
-Eintrag abgelehnt: Quelle in diesem Lauf nicht abgerufen: {url} — erst abrufen (web_fetch), dann eintragen.
+Eintrag abgelehnt: Quelle in diesem Lauf nicht abgerufen: {url} — erst die Seite abrufen, dann eintragen.

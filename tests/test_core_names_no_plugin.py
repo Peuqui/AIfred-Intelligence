@@ -344,6 +344,38 @@ def test_the_core_code_names_no_tool_of_a_plugin() -> None:
     assert _core_naming_plugin_tools() == set()
 
 
+# What the core's prompts tell a model names no plugin's tool either (6b, 01.12.2026): the frame of a task run, a job's
+# notes and a plan's part named delegate_task, execute_code and web_fetch; with the plugin off the model was sent to a
+# tool it does not have. They now say what kind of tool (one for delegating, one that runs code, one that fetches web
+# pages). An agent's own files (the folder of its identity, e.g. hal/: HAL's identity names render_html) are its own,
+# like its tools; every other prompt file is the core's (shared/, scheduler/, task_plan/, vision/, utility/, debate/,
+# agent-template/, tools/, document_tools/ …).
+AGENTS_FILE = Path(__file__).resolve().parent.parent / "data" / "agents.json"
+
+
+def _agent_folders() -> set[str]:
+    agents = json.loads(AGENTS_FILE.read_text(encoding="utf-8"))["agents"]
+    return {Path(agent["prompts"]["identity"]).parts[0] for agent in agents.values() if "identity" in agent["prompts"]}
+
+
+def _core_prompts() -> list[Path]:
+    """Every prompt file (``.txt``, ``.json``) under prompts/ but the agents' own folders (``prompts/<lang>/<agent>/``)."""
+    own = _agent_folders()
+    return sorted(path for path in PROMPTS.rglob("*") if path.is_file() and path.suffix in (".txt", ".json")
+                  and not (len(parts := path.relative_to(PROMPTS).parts) > 2 and parts[1] in own))
+
+
+def test_the_core_prompts_name_no_tool_of_a_plugin() -> None:
+    assert {"hal", "aifred", "codine"} <= _agent_folders()
+    files = {str(path.relative_to(PROMPTS)) for path in _core_prompts()}
+    assert {"de/shared/task_run_frame.txt", "en/task_plan/part.txt", "de/scheduler/notes_data.txt"} <= files
+    assert "de/hal/identity.txt" not in files
+    tool = re.compile(r"\b(" + "|".join(sorted(map(re.escape, _plugin_tool_names()))) + r")\b")
+    naming = sorted({f"{path.relative_to(PROMPTS)}: {name}" for path in _core_prompts()
+                     for name in tool.findall(path.read_text(encoding="utf-8"))})
+    assert naming == []
+
+
 # ── The alert bus knows no camera (5c-2c) ────────────────────────────────────────────────────────────────────────
 # A producer (Vigilantia, a plugin since 5c-4) hands the bus a neutral alert: text, attachments with their own labels, a
 # gallery, its own describer. The bus speaks none of the camera's words (before: it described a cluster and wrote into

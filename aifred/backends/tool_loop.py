@@ -340,7 +340,7 @@ class _Turn:
         yield {"type": "tool_call", "name": call.name, "arguments": call.arguments}
         result = ""
         notes: list[str] = []
-        # execute_streaming lets streaming tools (web_search, search_documents, ...) emit tool_progress
+        # execute_streaming lets streaming tools (a web search, search_documents, ...) emit tool_progress
         # while they run; non-streaming tools yield a single tool_result.
         async for item in self.toolkit.execute_streaming(call.name, call.arguments):
             kind = item.get("type")
