@@ -123,11 +123,11 @@ def chat_output_url(session_id: str, filename: str) -> str:
     return f"{CHAT_OUTPUT_URL}/{session_id}/{filename}"
 
 
-# Browser screenshots are a by-product of render_html — proof that a page
+# Browser screenshots are a by-product of rendering a page — proof that it
 # loaded, worthless once the chat is gone. Plots and HTML are the model's
 # actual deliverables and outlive their session. This prefix is the only
 # thing that tells the two apart on disk, so it is the SSOT for both the
-# writer (browser_render) and the deletion path below.
+# tool that writes them and the deletion path below.
 SCREENSHOT_STEM = "shot"
 SCREENSHOT_PREFIX = f"{SCREENSHOT_STEM}-"
 # The source a described image carries in its Frame: this, then its file name.
@@ -138,7 +138,7 @@ SCREENSHOT_SOURCE = "screenshot/"
 # the produced artifacts. SSOT — every tool that writes them and every parser use these.
 OUTPUT_HTML_URL_MARKER = "OUTPUT_HTML_URL: "
 OUTPUT_IMAGE_URL_MARKER = "OUTPUT_IMAGE_URL: "
-# Transport line from render_html to describe_screenshots: carries
+# Transport line from a rendering tool to describe_screenshots: carries
 # the caller's verification question for the screenshot description. Parsed
 # and stripped there — never reaches the main model.
 VISION_FOCUS_MARKER = "VISION_FOCUS: "
@@ -149,8 +149,8 @@ async def describe_screenshots(
 ) -> AsyncIterator[dict[str, str]]:
     """Append a VLM text description for the images a tool made to its result.
 
-    A text-only model cannot see the screenshots/plots that render_html and
-    execute_code produce — the tool result only carries their URLs for the
+    A text-only model cannot see the screenshots/plots that a rendering or
+    code-running tool produces — the tool result only carries their URLs for the
     UI embed. This feeds the model a text description instead. Describer
     choice: rule A (``vision_routing.image_describer``) —
     the describer list first, then the running model when it can see, then
@@ -176,8 +176,8 @@ async def describe_screenshots(
     from .security import UNTRUSTED_DATA_END, wrap_untrusted_data
     from .vision_utils import url_to_file_path
 
-    # Extract the caller's verification question (transport line from
-    # render_html) and strip it — it steers the describer prompt, the main
+    # Extract the caller's verification question (transport line of the
+    # rendering tool) and strip it — it steers the describer prompt, the main
     # model gets the answer, not the marker.
     focus = ""
     if VISION_FOCUS_MARKER in result_text:
@@ -313,7 +313,7 @@ def cleanup_session_screenshots(session_id: str) -> int:
     """Delete a session's browser screenshots, keep its deliverables.
 
     Used when a session is deleted: plots and generated HTML stay (the user
-    curates those in the storage tab), the render_html screenshots go. The
+    curates those in the storage tab), the browser screenshots go. The
     session directory is removed once it holds nothing else.
 
     Returns count of deleted files.

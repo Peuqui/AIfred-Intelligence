@@ -165,7 +165,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
             return json.dumps({"error": result.detail})
 
         # Pfad-Bezug ist IMMER die Dokumenten-Wurzel — genau das, was
-        # read_file/write_file/translate_file als Parameter erwarten
+        # read_file/write_file und die Dateiwerkzeuge der Plugins als Parameter erwarten
         # (Endlosschleifen-Bug "documents/documents" 2026-07-18).
         rel_dir = subfolder.strip("/")
         rel_prefix = f"{rel_dir}/" if rel_dir else ""

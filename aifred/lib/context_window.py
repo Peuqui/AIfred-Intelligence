@@ -70,7 +70,7 @@ def get_model_native_context(model_id: str, backend_type: str) -> int:
 
 
 def get_stateless_num_ctx(model_id: str, backend_type: str) -> tuple[int, str]:
-    """num_ctx for paths without a RuntimeSettings view (Message Hub, hub web search).
+    """num_ctx for paths without a RuntimeSettings view (a task run, a plugin's own model call).
 
     ``model_id`` is the effective, variant-resolved id (base + suffix from
     get_effective_model_from_settings), so the context read matches the
