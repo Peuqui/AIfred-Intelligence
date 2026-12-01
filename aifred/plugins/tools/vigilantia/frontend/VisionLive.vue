@@ -204,8 +204,9 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
           </select>
         </label>
       </template>
-      <button v-if="live.settings.fps === 0" :title="t('vigilantia.vision_preview_refresh_tooltip')" @click="renewed++"><RefreshCw :size="16" /></button>
-      <button :title="t('vigilantia.vision_preview_rescan_tooltip')" @click="call(() => send<LiveView>('vigilantia/cameras/rescan', 'POST')).then(show)"><ScanSearch :size="16" /></button>
+      <!-- Named on the button, not only in a tooltip: on a phone none shows (Peuqui 20.11.2026). -->
+      <button v-if="live.settings.fps === 0" @click="renewed++"><RefreshCw :size="16" /> {{ t("vigilantia.vision_preview_refresh_tooltip") }}</button>
+      <button @click="call(() => send<LiveView>('vigilantia/cameras/rescan', 'POST')).then(show)"><ScanSearch :size="16" /> {{ t("vigilantia.vision_preview_rescan_tooltip") }}</button>
     </div>
     </Teleport>
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>

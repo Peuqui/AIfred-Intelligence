@@ -107,6 +107,8 @@ const checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
           :title="t(settings.armed ? 'vigilantia.vigilantia_disarm_tooltip' : 'vigilantia.vigilantia_arm_tooltip')"
           @toggle="arm(!settings.armed)"
         />
+        <!-- What the eye does, beside it: on a phone no tooltip shows (Peuqui 20.11.2026). -->
+        <span class="hint">{{ t(settings.armed ? "vigilantia.vigilantia_disarm_tooltip" : "vigilantia.vigilantia_arm_tooltip") }}</span>
       </div>
       <div class="line">
         <span class="name">{{ t("vigilantia.vision_settings_model_label") }}</span>
@@ -117,22 +119,26 @@ const checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
     </article>
 
     <article>
-      <label class="line" :title="t('vigilantia.vision_settings_face_recognition_help')">
+      <label class="line">
         <span class="name">{{ t("vigilantia.vision_settings_face_recognition_label") }}</span>
         <input type="checkbox" :checked="settings.face_enabled" @change="change({ face_enabled: checked($event) })" />
       </label>
-      <label class="line" :title="t('vigilantia.vision_settings_face_continuous_help')">
+      <p class="hint">{{ t("vigilantia.vision_settings_face_recognition_help") }}</p>
+      <label class="line">
         <span class="name">{{ t("vigilantia.vision_settings_face_continuous_label") }}</span>
         <input type="checkbox" :checked="settings.face_continuous" :disabled="!settings.face_enabled" @change="change({ face_continuous: checked($event) })" />
       </label>
-      <label class="line" :title="t('vigilantia.vigilantia_help_person_body')">
+      <p class="hint">{{ t("vigilantia.vision_settings_face_continuous_help") }}</p>
+      <label class="line">
         <span class="name">{{ t("vigilantia.vigilantia_help_person_label") }}</span>
         <input type="checkbox" :checked="settings.person_detect" @change="change({ person_detect: checked($event) })" />
       </label>
+      <p class="hint">{{ t("vigilantia.vigilantia_help_person_body") }}</p>
     </article>
 
     <article v-if="rules" class="rules">
-      <strong :title="t('vigilantia.alert_rules_help')"><Bell :size="16" /> {{ t("vigilantia.alert_rules_title") }}</strong>
+      <strong><Bell :size="16" /> {{ t("vigilantia.alert_rules_title") }}</strong>
+      <p class="hint">{{ t("vigilantia.alert_rules_help") }}</p>
       <div class="table-scroll">
       <table>
         <thead>
@@ -174,10 +180,11 @@ const checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
         <button :title="t('vigilantia.vision_settings_zone_mask_button')" @click="zoning = camera"><MapIcon :size="16" /></button>
       </header>
       <RtspForm v-if="rtsp && connecting === camera.id" :camera="rtspOf(camera)" :profiles="rtsp.profiles" @saved="connected" @cancel="connecting = ''" />
-      <label class="line" :title="t('vigilantia.vision_settings_source_background_help')">
+      <label class="line">
         <span class="name">{{ t("vigilantia.vision_preview_auto_start_label") }}</span>
         <input type="checkbox" :checked="camera.auto_start" @change="keep(camera, { auto_start: checked($event) })" />
       </label>
+      <p class="hint">{{ t("vigilantia.vision_settings_source_background_help") }}</p>
       <div class="line">
         <label class="name"><input type="checkbox" :checked="camera.alerts_enabled" @change="keep(camera, { alerts_enabled: checked($event) })" /> {{ t("vigilantia.vision_settings_source_alerts_label") }}</label>
         <label v-for="kind in settings.alert_types" :key="kind.id" class="kind">

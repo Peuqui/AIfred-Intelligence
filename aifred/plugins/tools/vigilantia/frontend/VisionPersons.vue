@@ -181,8 +181,8 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
     </article>
 
     <div class="open-head">
-      <h3 :title="t('vigilantia.personarium_untagged_help')">{{ t("vigilantia.personarium_untagged_title") }} ({{ formatNumber(open.length) }})</h3>
-      <button :disabled="rematch?.running" :title="t('vigilantia.personarium_rematch_hint')" @click="startRematch"><RefreshCw :size="16" /> {{ t("vigilantia.personarium_rematch_button") }}</button>
+      <h3>{{ t("vigilantia.personarium_untagged_title") }} ({{ formatNumber(open.length) }})</h3>
+      <button :disabled="rematch?.running" @click="startRematch"><RefreshCw :size="16" /> {{ t("vigilantia.personarium_rematch_button") }}</button>
       <span v-if="rematch?.message" class="hint">{{ rematch.message }}</span>
       <span class="grow"></span>
       <template v-if="open.length">
@@ -195,10 +195,14 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
         </template>
       </template>
     </div>
+    <!-- What assigning does and what the button finds, below them: on a phone no tooltip shows (Peuqui 20.11.2026). -->
+    <p class="hint">{{ t("vigilantia.personarium_untagged_help") }}</p>
+    <p class="hint">{{ t("vigilantia.personarium_rematch_hint") }}</p>
     <p v-if="!open.length" class="hint">{{ t("vigilantia.personarium_untagged_empty") }}</p>
     <template v-for="block in [{ cards: unsure, title: 'vigilantia.personarium_untagged_unsure_title', help: 'vigilantia.personarium_untagged_unsure_help' }, { cards: unknown, title: 'vigilantia.personarium_untagged_unknown_title', help: 'vigilantia.personarium_untagged_unknown_help' }]" :key="block.title">
       <template v-if="block.cards.length">
-        <h4 :title="t(block.help)">{{ t(block.title) }} ({{ formatNumber(block.cards.length) }})</h4>
+        <h4>{{ t(block.title) }} ({{ formatNumber(block.cards.length) }})</h4>
+        <p class="hint">{{ t(block.help) }}</p>
         <div class="cards">
           <article v-for="card in block.cards" :key="card.id" class="card" :class="{ chosen: selected.includes(card.id) }">
             <label class="pick"><input type="checkbox" :checked="selected.includes(card.id)" @change="toggle(card)" /></label>

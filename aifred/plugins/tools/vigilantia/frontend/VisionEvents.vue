@@ -7,7 +7,7 @@
 // lists can be deleted at once (asked first); every event without a description can be described (by occurrence,
 // with progress, cancelled at will). Both analyses are runs of the server, one at a time; this page follows them. A click on a picture opens the slideshow over every page (grouped: the occurrence's film). New events
 // arrive over a stream; the list loads again then, unless a picture or an assignment is open (it waits for that).
-import { Check, Film, Hourglass, RefreshCw, Sparkles, Trash2, User, X } from "lucide-vue-next";
+import { Check, ChevronDown, ChevronUp, Film, Hourglass, RefreshCw, Sparkles, Trash2, User, X } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ApiError, PROGRESS_POLL_MS, api, apiUrl } from "@core/api/client";
@@ -255,11 +255,11 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
       </template>
     </div>
     <div v-if="runs" class="bulk">
-      <button
-        v-if="!runs.describe_all.running"
-        :title="`${t('vigilantia.casus_bulk_start_tooltip')} — ${t('vigilantia.casus_help_bulk_body')}`"
-        @click="startRun('vigilantia/casus/describe-all')"
-      ><Sparkles :size="16" /> {{ t("vigilantia.casus_bulk_start") }}</button>
+      <template v-if="!runs.describe_all.running">
+        <button :title="t('vigilantia.casus_help_bulk_body')" @click="startRun('vigilantia/casus/describe-all')"><Sparkles :size="16" /> {{ t("vigilantia.casus_bulk_start") }}</button>
+        <!-- What it does, beside it (the whole of it in the help, 💡): on a phone no tooltip shows (Peuqui 20.11.2026). -->
+        <span class="hint">{{ t("vigilantia.casus_bulk_start_tooltip") }}</span>
+      </template>
       <template v-else>
         <progress :max="runs.describe_all.clusters || 1" :value="runs.describe_all.processed"></progress>
         <button :disabled="runs.describe_all.cancelling" @click="startRun('vigilantia/casus/describe-all', 'DELETE')">{{ t("vigilantia.casus_bulk_cancel") }}</button>
@@ -274,6 +274,8 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
       <button :disabled="list.offset + list.page_size >= list.total" @click="turn(1)">›</button>
     </div>
     </Teleport>
+    <!-- What the grouped list shows (its "+N"), above it while it is on; it scrolls with the list, not in the head. -->
+    <p v-if="grouped" class="hint">{{ t("vigilantia.casus_help_grouped_body") }}</p>
     <p v-if="list && !list.events.length" class="hint">{{ t("vigilantia.casus_empty") }}</p>
 
     <div v-for="(event, index) in list?.events ?? []" :key="event.id" class="event">
@@ -298,7 +300,8 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
           :class="{ open: expanded === event.id }"
           :title="t('vigilantia.casus_expand_hint')"
           @click="expanded = expanded === event.id ? 0 : event.id"
-        >{{ event.description }}</span>
+        ><!-- The chevron says it unfolds: on a phone the tooltip does not show (Peuqui 20.11.2026). --><ChevronUp
+          v-if="expanded === event.id" :size="12" /><ChevronDown v-else :size="12" /> {{ event.description }}</span>
       </span>
       <span class="actions">
         <template v-if="tagging.event === event.id">
