@@ -56,7 +56,8 @@ from .vision_utils import resolve_source_resolution
 from .vision_watch_types import WatchConfig, WatchStatus
 
 if TYPE_CHECKING:
-    from .frame_sources import Frame, FrameSource
+    from .frame import Frame
+    from .frame_sources import FrameSource
 
 logger = logging.getLogger(__name__)
 

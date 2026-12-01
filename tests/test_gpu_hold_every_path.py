@@ -40,7 +40,7 @@ from aifred.lib import (
 )
 from aifred.lib.calibration import llamaswap_io, service
 from aifred.lib.calibration.service import CalibrationRequest, CalibrationRun
-from aifred.lib.frame_sources import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.gpu_orc_client import GpuOrcClient
 from aifred.lib.user_error import Conflict, UserError
 from aifred.lib.vision_routing import Describer, NoVisionModelError

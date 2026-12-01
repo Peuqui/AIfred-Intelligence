@@ -16,7 +16,7 @@ from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .frame_sources import Frame
+    from .frame import Frame
 
 
 class LiveFrames:

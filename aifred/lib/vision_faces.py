@@ -16,7 +16,7 @@ from .vision_recorder import EventRecorder, face_event_type
 from .vision_store import VisionStore
 
 if TYPE_CHECKING:
-    from .frame_sources import Frame
+    from .frame import Frame
 
 # Reihenfolge der Meldungen je Band.
 _BANDS = ("face_known", "face_unsure", "face_unknown")

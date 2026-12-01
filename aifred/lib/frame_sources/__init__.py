@@ -3,7 +3,7 @@
 Public API::
 
     from aifred.lib.frame_sources import (
-        Frame, FrameSource, SourceInfo,
+        FrameSource, SourceInfo,
         register, unregister, get,
         list_all, list_available, rescan,
     )
@@ -20,10 +20,9 @@ werden.
 
 from __future__ import annotations
 
-from .base import Frame, FrameSource, SourceInfo
+from .base import FrameSource, SourceInfo
 
 __all__ = [
-    "Frame",
     "FrameSource",
     "SourceInfo",
     "get",

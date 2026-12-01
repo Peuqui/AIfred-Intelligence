@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 
-from aifred.lib.frame_sources import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.vision_filters.person_detect import (
     PersonDetector,
     _letterbox,

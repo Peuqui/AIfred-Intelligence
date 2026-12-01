@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from aifred.lib.frame_sources import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.vision_frames import LiveFrames
 import itertools
 

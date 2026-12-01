@@ -95,7 +95,7 @@ def test_a_face_alert_without_burst_keeps_its_still_image_and_description(monkey
     """Der Einzel-Trigger (FacePipeline ohne collect) meldet wie bisher mit Standbild, Galerie und Beschreibung."""
     import numpy as np
 
-    from aifred.lib.frame_sources import Frame
+    from aifred.lib.frame import Frame
     from aifred.lib.vision_faces import FacePipeline
 
     disp = _dispatcher_with_urls(monkeypatch)

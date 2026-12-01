@@ -17,7 +17,7 @@ from fake_vlm_stream import streaming_client
 from aifred.lib import describer_list, remote_describers, settings, vision_prewarm, vision_routing, vision_utils, vlm_vram_cache
 from aifred.lib.describer_list import LOCAL, MAIN
 from aifred.lib.config import GPU_ORC_STATUSBAR_HOLD_OWNER
-from aifred.lib.frame_sources import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.gpu_orc_client import GpuOrcClient, GpuOrcError
 from aifred.lib.remote_describers import RemoteHost, RemoteModel
 from aifred.lib.user_error import Invalid, UpstreamFailed

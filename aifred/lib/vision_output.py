@@ -19,7 +19,7 @@ from .i18n import t
 from .vision_filters.zone_mask import ZoneMask
 
 if TYPE_CHECKING:
-    from .frame_sources import Frame
+    from .frame import Frame
 
 logger = logging.getLogger(__name__)
 

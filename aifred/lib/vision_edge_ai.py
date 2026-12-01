@@ -35,7 +35,7 @@ from .vision_store import VisionStore
 from .vision_watch_types import WatchConfig
 
 if TYPE_CHECKING:
-    from .frame_sources import Frame
+    from .frame import Frame
 
 logger = logging.getLogger(__name__)
 

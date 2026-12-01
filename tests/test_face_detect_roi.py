@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 import pytest
 
-from aifred.lib.frame_sources import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.vision_filters.face_detect import FaceAnalyzer, box_iou
 
 

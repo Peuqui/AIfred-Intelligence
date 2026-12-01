@@ -384,7 +384,7 @@ class VisionPlugin:
             # upload, or any saved image_url). A single url or a list is
             # accepted; a list is sent as a temporal sequence ("film").
             from ....lib.vision_utils import url_to_file_path
-            from ....lib.frame_sources import Frame
+            from ....lib.frame import Frame
 
             if isinstance(image_urls, str):
                 urls = [image_urls]

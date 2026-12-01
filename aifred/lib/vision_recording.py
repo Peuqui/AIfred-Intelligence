@@ -21,7 +21,7 @@ from pathlib import Path
 
 from .config import VISION_RECORD_MAX_DURATION_S, VISION_RECORD_MIN_INTERVAL_S
 from .formatting import format_number
-from .frame_sources import Frame
+from .frame import Frame
 from .user_error import Invalid
 from .vision_capture import grab_frame, output_chain
 from .vision_film import encode_film

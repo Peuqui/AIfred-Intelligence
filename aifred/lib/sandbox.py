@@ -280,7 +280,7 @@ async def describe_sandbox_screenshots(
         f"🖼️ Describing {len(urls)} sandbox image(s) via {describer}"
     )}
 
-    from .frame_sources import Frame
+    from .frame import Frame
     frames: list[Frame] = []
     for url in urls:
         path = url_to_file_path(url, session_id)

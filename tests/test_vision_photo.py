@@ -8,7 +8,7 @@ from datetime import datetime
 import pytest
 
 from aifred.lib import vision_capture, vision_photo
-from aifred.lib.frame_sources import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.user_error import Missing
 from aifred.lib.vision_output import OutputChain
 

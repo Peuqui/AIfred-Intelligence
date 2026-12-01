@@ -6,7 +6,7 @@ import asyncio
 
 from _vision_fakes import FakeAiClient, noise_jpeg
 
-from aifred.lib.frame_sources.base import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.vision_snap import snap_pair
 
 

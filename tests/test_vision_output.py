@@ -20,7 +20,7 @@ from _vision_fakes import blank_jpeg, noise_jpeg
 
 from aifred.lib import vision_utils
 from aifred.lib.i18n import t
-from aifred.lib.frame_sources import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.vision_filters.zone_mask import ZoneMask
 from aifred.lib.vision_output import OutputChain
 

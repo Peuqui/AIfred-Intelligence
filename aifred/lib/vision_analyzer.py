@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING, Any
 from .perf_metrics import InferenceWork
 
 if TYPE_CHECKING:
-    from .frame_sources import Frame
+    from .frame import Frame
     from .gpu_hold import WhileHeld
 
 logger = logging.getLogger(__name__)

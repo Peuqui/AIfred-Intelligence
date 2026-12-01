@@ -34,7 +34,7 @@ from .vision_settings import load_vision_settings
 from .vision_store import VisionStore
 
 if TYPE_CHECKING:
-    from .frame_sources import Frame
+    from .frame import Frame
 
 
 class DetectionService:

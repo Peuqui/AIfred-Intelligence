@@ -151,7 +151,7 @@ async def analyze_event_with_vlm(
     # hat) ZUERST, dann das Weitwinkel als Szenen-Kontext — beide in EINEM
     # VLM-Aufruf über den geteilten analyze_sequence-Pfad (SSoT: Backend-
     # Dispatch + Downscale leben dort, kein eigener Ollama-Call mehr).
-    from .frame_sources import Frame
+    from .frame import Frame
     from .prompt_loader import get_vision_event_single_prompt
 
     target_prompt = (prompt or get_vision_event_single_prompt()).strip()
@@ -280,7 +280,7 @@ async def analyze_cluster_with_vlm(
     ``headcount``: von der Objekterkennung gezählte Personen (Alert-Pfad).
     """
     from .config import VISION_DESCRIBE_MAX_FRAMES
-    from .frame_sources import Frame
+    from .frame import Frame
     from .prompt_loader import get_vision_event_sequence_prompt
 
     if not event_ids:

@@ -110,7 +110,7 @@ def test_no_path_asks_for_a_hold(standing_by: FakeGpuOrc, monkeypatch: pytest.Mo
 
     from datetime import datetime
 
-    from aifred.lib.frame_sources import Frame
+    from aifred.lib.frame import Frame
     monkeypatch.setattr(vision_analyzer, "_analyze_via_llamacpp", via_llamacpp)
     monkeypatch.setattr(vision_utils, "has_native_vision", lambda _model: True)
     frame = Frame(source_id="c", timestamp=datetime.now(), image_bytes=b"x", format="jpeg", width=1, height=1)

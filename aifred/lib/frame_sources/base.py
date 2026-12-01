@@ -5,12 +5,8 @@ Capture, eingehende Telegram-Anhänge, lokale Bild-/Videodatei, …) erfüllt
 dieses Protocol. Konsumenten (Tools, Filter, VLM-Analyzer) sehen nur das
 Protocol — der konkrete Source-Typ ist austauschbar.
 
-Das Datenmodell ist bewusst **Frame**, nicht „Kamera". Ein Video ist eine
-zeitliche Sequenz von Frames mit gleicher ``metadata['sequence_id']``, ein
-Einzelbild ist ein einzelner Frame. Damit ist die obere Pipeline (Motion-
-Filter, Face-Detect, VLM-Analyzer) eingabe-agnostisch — sie sieht nur
-Frames, egal ob die aus einer Live-Cam, einer Datei oder einer Nachricht
-stammen.
+Das Datenmodell ist bewusst **Frame**, nicht „Kamera“ (``aifred/lib/frame.py``,
+ein neutrales Kern-Modul ohne Nebenwirkung beim Import).
 
 Implementierungen leben in ``aifred/lib/frame_sources/<name>_source.py``
 und registrieren sich beim Import ihres Moduls per ``register()`` aus
@@ -21,35 +17,9 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Any, Protocol, runtime_checkable
 
-
-@dataclass(frozen=True)
-class Frame:
-    """Universelles Frame-Datenmodell.
-
-    ``image_bytes`` ist immer encoded (JPEG/PNG) — Roh-Frames werden vom
-    Adapter encoded, bevor sie auf den Bus gehen. Das hält den Bus klein
-    und kompatibel mit allen Konsumenten (Storage, VLM, Browser-Preview).
-
-    Konventionen für ``metadata``:
-
-    * ``kind``: ``"rgb"`` | ``"ir"`` | ``"depth"``
-    * ``sequence_id``: gleicher Wert über mehrere Frames = zeitliche
-      Sequenz (Video, Burst). Fehlt = Einzelbild.
-    * ``frame_idx``: 0-basierter Index in der Sequenz.
-    * ``prompt_context``: per-source Briefing-Text für VLM-Calls.
-    * channel-spezifische Felder erlaubt (``fov``, ``position``, …).
-    """
-
-    source_id: str           # "cam/webcam0", "screen/desktop", "tg/<msg-id>"
-    timestamp: datetime
-    image_bytes: bytes
-    format: str = "jpeg"     # "jpeg" | "png"
-    width: int = 0
-    height: int = 0
-    metadata: dict[str, Any] = field(default_factory=dict)
+from ..frame import Frame
 
 
 @dataclass(frozen=True)

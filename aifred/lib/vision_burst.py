@@ -32,7 +32,7 @@ from .config import (
     VISION_BURST_MIN_INTERVAL_SEC,
     VISION_BURST_NEWS_SETTLE_SEC,
 )
-from .frame_sources.base import Frame
+from .frame import Frame
 from .logging_utils import log_message
 from .reolink_ai import ReolinkAIError
 from .vision_alerts import BurstReport

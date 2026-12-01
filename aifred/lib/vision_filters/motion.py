@@ -18,7 +18,7 @@ import cv2
 import numpy as np
 
 if TYPE_CHECKING:
-    from ..frame_sources import Frame
+    from ..frame import Frame
     from .zone_mask import ZoneMask
 
 

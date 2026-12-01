@@ -16,7 +16,7 @@ import aifred.lib.vision_capture as vc
 import aifred.lib.vision_recording as vr
 import aifred.lib.vision_utils as vu
 from aifred.lib.config import VISION_RECORD_MAX_DURATION_S, VISION_RECORD_MIN_INTERVAL_S
-from aifred.lib.frame_sources import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.user_error import Invalid
 from aifred.lib.vision_film import encode_film, film_frames
 from aifred.lib.vision_output import OutputChain

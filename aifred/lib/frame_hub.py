@@ -34,7 +34,8 @@ from typing import TYPE_CHECKING
 from .task_utils import cancel_and_wait
 
 if TYPE_CHECKING:
-    from .frame_sources.base import Frame, FrameSource
+    from .frame import Frame
+    from .frame_sources.base import FrameSource
 
 logger = logging.getLogger(__name__)
 

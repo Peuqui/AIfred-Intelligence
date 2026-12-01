@@ -36,7 +36,7 @@ from ..user_error import UserError
 from .face_detect import CPU_PROVIDER, AnalyzerSettings, FaceAnalyzer, FaceDetection
 
 if TYPE_CHECKING:
-    from ..frame_sources import Frame
+    from ..frame import Frame
 
 logger = logging.getLogger(__name__)
 

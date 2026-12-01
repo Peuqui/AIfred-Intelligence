@@ -13,8 +13,8 @@ from datetime import datetime
 
 import pytest
 
+from aifred.lib.frame import Frame
 from aifred.lib.frame_sources import (
-    Frame,
     FrameSource,
     SourceInfo,
     get,

@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 from fake_vlm_stream import streaming_client
 
-from aifred.lib.frame_sources import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.perf_metrics import InferenceWork
 from aifred.lib.vision_analyzer import (
     DEFAULT_NUM_CTX,

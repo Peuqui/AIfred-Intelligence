@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .frame import Frame
 from .frame_hub import get_default_hub
-from .frame_sources import Frame
 from .frame_sources import get as get_source
 from .user_error import Missing
 from .vision_filters.zone_mask import load_zone_mask

@@ -15,8 +15,8 @@ import cv2
 import numpy as np
 import pytest
 
+from aifred.lib.frame import Frame
 from aifred.lib.frame_sources import (
-    Frame,
     SourceInfo,
     register,
     unregister_kind,

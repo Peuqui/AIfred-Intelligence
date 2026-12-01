@@ -70,9 +70,10 @@ os.environ.setdefault("OPENCV_FFMPEG_LOGLEVEL", "-8")
 import cv2
 
 from ..credential_broker import broker
+from ..frame import Frame
 from ..vision_settings import load_vision_settings
 from . import register, unregister_kind
-from .base import Frame, SourceInfo
+from .base import SourceInfo
 
 logger = logging.getLogger(__name__)
 

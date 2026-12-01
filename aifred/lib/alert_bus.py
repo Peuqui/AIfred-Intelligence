@@ -247,7 +247,7 @@ async def _describe_media_via_vlm(ev: AlertEvent) -> str | None:
     try:
         from datetime import datetime as _dt
 
-        from .frame_sources import Frame
+        from .frame import Frame
         from .prompt_loader import get_vision_event_single_prompt
 
         # Subjekt-Ansicht (Zoom) zuerst, dann die Weitwinkel-Kontext-Ansicht

@@ -20,7 +20,8 @@ from datetime import datetime
 import cv2
 import numpy as np
 
-from aifred.lib.frame_sources import Frame, SourceInfo
+from aifred.lib.frame import Frame
+from aifred.lib.frame_sources import SourceInfo
 from aifred.lib.reolink_ai import ReolinkAIError
 from aifred.lib.vision_filters.face_detect import FaceDetection, FaceDetector
 from aifred.lib.vision_filters.person_detect import PersonDetection, PersonDetector

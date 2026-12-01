@@ -23,8 +23,9 @@ from pathlib import Path
 
 import cv2
 
+from ..frame import Frame
 from . import get, register, unregister_kind
-from .base import Frame, SourceInfo
+from .base import SourceInfo
 
 logger = logging.getLogger(__name__)
 

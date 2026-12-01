@@ -21,7 +21,7 @@ import cv2
 import numpy as np
 import pytest
 
-from aifred.lib.frame_sources import Frame
+from aifred.lib.frame import Frame
 from aifred.lib.user_error import UserError
 from aifred.lib.vision_filters import face_worker
 from aifred.lib.vision_filters.face_detect import CPU_PROVIDER, CUDA_PROVIDER, AnalyzerSettings
