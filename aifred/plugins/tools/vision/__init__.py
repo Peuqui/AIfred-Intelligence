@@ -25,6 +25,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from ....lib.bubble import ToolBubble
 from ....lib.frame_sources import (
     get as get_source,
     list_all as list_all_sources,
@@ -77,6 +78,7 @@ from ....lib.vision_utils import (
 )
 from ....lib.vision_watch_types import WatchConfig
 from ....lib.vision_watcher import VisionWatcher, get_default_watcher
+from .bubble import tool_bubble
 
 
 logger = logging.getLogger(__name__)
@@ -249,15 +251,20 @@ class VisionPlugin:
         from ....lib.plugin_base import load_plugin_instructions
         return load_plugin_instructions(self, lang, granted_tools)
 
-    # The tools with a status line (i18n key ``tool_<name>``).
-    _STATUS_TOOLS = frozenset({
+    # Every tool of the plugin: each has a status line (i18n key ``tool_<name>``), and the plugin reads the bubble's
+    # parts from their results (tool_bubble).
+    _TOOLS = frozenset({
         "vision_list_sources", "vision_rescan_sources", "vision_capture", "vision_analyze", "vision_enroll_face",
         "vision_start_watch", "vision_stop_watch", "vision_list_active_watches", "vision_query_events",
     })
 
     def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
         from ....lib.i18n import t
-        return t(f"tool_{tool_name}", lang=lang) if tool_name in self._STATUS_TOOLS else ""
+        return t(f"tool_{tool_name}", lang=lang) if tool_name in self._TOOLS else ""
+
+    def tool_bubble(self, tool_name: str, result: str) -> ToolBubble | None:
+        """The pictures, films and VLM descriptions one of its tools' results adds to the bubble (``bubble.py``)."""
+        return tool_bubble(result) if tool_name in self._TOOLS else None
 
     # Quellen, die Kamera-Bilder sehen dürfen (Capture/Analyze/Event-
     # Chronik): User am Bildschirm + Voice-Puck ("was siehst du auf der
@@ -402,7 +409,7 @@ class VisionPlugin:
                         image.image_bytes, ctx.session_id, f"{alias}_{filename_timestamp(image.timestamp)}.jpg",
                         base_dir=TOOLCALL_IMAGES_DIR,
                     )
-                    # image_urls: shown in the bubble by the pipeline; image_url: what stays in the history. No markdown echo.
+                    # image_urls: shown in the bubble (bubble.py); image_url: what stays in the history. No markdown echo.
                     result["image_urls"] = [get_image_url(path)]
                     result["image_url"] = get_image_url(path)
                 except OSError as e:  # the picture stays out of the reply
@@ -587,7 +594,7 @@ class VisionPlugin:
                 "prompt": result.prompt,
                 "duration_ms": round(result.duration_ms, 1),
                 "description": result.text,
-                # vlm_raw → llm_pipeline.py renders it as a <vlm_output>
+                # vlm_raw → bubble.py renders it as a <vlm_output>
                 # collapsible; vlm_stats feeds the metrics footer.
                 "vlm_raw": result.text,
                 "vlm_stats": stats,
@@ -601,7 +608,7 @@ class VisionPlugin:
                 "image_url": get_image_url(resolved_paths[-1]) if film_path is None else "",
             }
             if film_path is not None:
-                # The film plays in the bubble instead of a picture (llm_pipeline: film_url).
+                # The film plays in the bubble instead of a picture (bubble.py: film_url).
                 payload["film_url"] = get_image_url(film_path)
             # Persist event for query_events
             try:

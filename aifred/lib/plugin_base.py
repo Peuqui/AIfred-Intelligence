@@ -368,6 +368,11 @@ class ToolPlugin(Protocol):
     **Optional** ``file_areas: dict[str, FileArea]``: areas of the file requester the plugin brings (name → area,
     ``lib/file_areas.file_area``), 409 while the plugin is off. A name may be neither the core's nor another plugin's.
 
+    **Optional** ``tool_bubble(tool_name, result) -> ToolBubble | None``: what one result of the plugin's own tool adds
+    to the turn's bubble (``lib/bubble.ToolBubble``: artifacts where the tool ran, descriptions over the pictures the
+    answer shows, debug lines); None for a tool not its own. The LLM pipeline asks every plugin that is on; the core
+    reads no key of a plugin's result.
+
     **Optional** ``upload_folders: list[UploadFolder]``: folders the plugin serves under ``/_upload/`` (URL path,
     directory, route name, login needed; ``session_parent``: a folder per session that goes with the session's chat;
     ``sendable``: a channel's send tool may attach its files; ``thumbnails``: shown side by side in a message's gallery).

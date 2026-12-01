@@ -24,10 +24,9 @@ from .bubble import (
     KIND_SANDBOX_HTML,
     KIND_SANDBOX_IMAGE,
     KIND_SOURCES,
-    KIND_VISION_FILM,
     KIND_VISION_IMAGES,
-    KIND_VLM_OUTPUT,
     BubbleArtifact,
+    ToolBubble,
     image_markdown,
     note_source_call,
     note_source_read,
@@ -138,29 +137,20 @@ def _normalize_image_urls(text: str) -> str:
 
 
 
-def _event_descriptions(query_result: dict[str, Any]) -> dict[str, tuple[str, str]]:
-    """URL → (label, VLM description) for the events of a ``vision_query_events`` result. A single-picture event is
-    keyed by its ``image_url``; a burst event has no picture any more, only films (``film_urls`` by lens), so its
-    description hangs on each film URL."""
-    described: dict[str, tuple[str, str]] = {}
-    for ev in (query_result.get("events") or []):
-        if not isinstance(ev, dict):
-            continue
-        desc = str((ev.get("classification") or {}).get("description") or "").strip()
-        if not desc:
-            continue
-        film_urls = [str(url) for urls in (ev.get("film_urls") or {}).values() for url in urls]
-        name = str(ev.get("source_name") or ev.get("source_id") or "")
-        ts = str(ev.get("timestamp") or "")
-        tlabel = ts[11:16] if len(ts) >= 16 else ts
-        label = " · ".join(p for p in (name, tlabel) if p)
-        for url in (str(ev.get("image_url") or "").strip(), *film_urls):
-            if url:
-                described[url] = (label, desc)
-    return described
+def _plugin_bubbles(tool_name: str, result_text: str) -> list[ToolBubble]:
+    """What the plugins that are on read from a tool's result for the bubble (``tool_bubble``; each answers for its
+    own tools only, None otherwise)."""
+    from .plugin_registry import discover_tools
+
+    bubbles: list[ToolBubble] = []
+    for plugin in discover_tools():
+        hook = getattr(plugin, "tool_bubble", None)
+        if hook is not None and (bubble := hook(tool_name, result_text)) is not None:
+            bubbles.append(bubble)
+    return bubbles
 
 
-def _image_descriptions_block(text: str, event_descriptions: dict[str, tuple[str, str]]) -> str:
+def _image_descriptions_block(text: str, image_descriptions: dict[str, tuple[str, str]]) -> str:
     """The ``<image_descriptions>`` collapsible for the pictures and films ``text`` actually shows (``![alt](url)``
     and ``[text](url)`` alike), each entry headed by its label; "" when none of them has a description."""
     shown_urls = [u for _alt, u in re.findall(r"!?\[([^\]]*)\]\(([^)]+)\)", text)]
@@ -172,9 +162,9 @@ def _image_descriptions_block(text: str, event_descriptions: dict[str, tuple[str
     entries: list[str] = []
     for u in shown_urls:
         # Both films (wide, zoom) of a burst carry the same description: show it once.
-        if u in event_descriptions and event_descriptions[u] not in seen_entries:
-            seen_entries.add(event_descriptions[u])
-            label, desc = event_descriptions[u]
+        if u in image_descriptions and image_descriptions[u] not in seen_entries:
+            seen_entries.add(image_descriptions[u])
+            label, desc = image_descriptions[u]
             head = f'<b style="color:{orange}">{label}</b><br>\n' if label else ""
             entries.append(f"{head}{desc}")
     if not entries:
@@ -286,13 +276,9 @@ async def run_llm_stream(
         entries: list[dict[str, Any]] = own_sources.data["urls"]
         return entries
 
-    def source_alias(source_id: Any) -> str:
-        from .camera_utils import resolve_source_alias
-        return str(resolve_source_alias(str(source_id), fallback="Snapshot"))
-    # URL (Event-Bild oder Burst-Film) → (label, VLM-Beschreibung) aus vision_query_events. Wird im
-    # Post-Processing als <image_descriptions>-Collapsible über die tatsächlich
-    # gezeigten Bilder und Filme gehängt.
-    event_descriptions: dict[str, tuple[str, str]] = {}
+    # URL (picture or film) → (label, description), as plugins read them from their tools' results (ToolBubble).
+    # Post-processing hangs them as one <image_descriptions> collapsible over the pictures and films the text shows.
+    image_descriptions: dict[str, tuple[str, str]] = {}
 
     async for chunk in llm_client.chat_stream(
         model, messages, options, toolkit=toolkit, compression=compression, interjections=interjections,
@@ -363,99 +349,14 @@ async def run_llm_stream(
             if DEBUG_LOG_RAW_OUTPUT:
                 log_message(f"🔧 Tool result: {result_text}")
 
-            # Auto-extract VLM raw output → <vlm_output> tag in full_response.
-            # The vision_analyze tool puts the VLM description under "vlm_raw"
-            # in its JSON response specifically so we can prepend it here as
-            # a collapsible — same mechanism as <think>, controlled by the
-            # system, not by the LLM's text formatting choices.
-            # The tool also returns "vlm_stats" with TTFT/tok-per-s/etc., so
-            # we build a metrics footer to mirror the chat-bubble layout
-            # (description text, then an italic stats line in parentheses).
-            if result_text and "vlm_raw" in result_text:
-                try:
-                    parsed = json.loads(result_text)
-                    if isinstance(parsed, dict):
-                        vlm_text = parsed.get("vlm_raw", "")
-                        vlm_stats = parsed.get("vlm_stats", {}) or {}
-                        vlm_model = parsed.get("model", "")
-                        image_url = parsed.get("image_url", "")
-                        vlm_source_id = parsed.get("source_id", "")
-                        if isinstance(vlm_text, str) and vlm_text.strip():
-                            # Reuse build_inference_metadata so the VLM
-                            # bubble footer + debug console line look
-                            # identical to the chat-LLM ones (locale-aware
-                            # number formatting included).
-                            vlm_work = InferenceWork.from_dict(vlm_stats["work"])
-                            _, vlm_meta_display, vlm_debug_msg = build_inference_metadata(
-                                ttft=vlm_stats.get("ttft_s"),
-                                inference_time=float(vlm_stats["inference_s"]),
-                                work=vlm_work,
-                                source=f"VL ({running_profile_label(vlm_model)})" if vlm_model else "VL",
-                                tokens_prompt=vlm_work.prefill_tokens,
-                                backend_type=str(vlm_stats["backend"]),
-                                agent_label="👁️ VLM",
-                                load_time=float(vlm_stats.get("load_s") or 0.0),
-                            )
-                            body = vlm_text.strip()
-                            if vlm_meta_display:
-                                body += f"\n\n{vlm_meta_display}"
-                            # The analysed image (if not shown yet this turn),
-                            # then the VLM's description of it. Alt text is the
-                            # user-given camera alias (e.g. "Türkamera").
-                            if isinstance(image_url, str) and image_url:
-                                add_artifact(BubbleArtifact(
-                                    KIND_VISION_IMAGES,
-                                    {"urls": [image_url], "alt": source_alias(vlm_source_id)},
-                                ))
-                            add_artifact(BubbleArtifact(KIND_VLM_OUTPUT, {"body": body}))
-                            if vlm_debug_msg:
-                                yield {"type": "debug", "message": vlm_debug_msg}
-                except (ValueError, json.JSONDecodeError):
-                    pass
-
-            # vision_capture (a photo, no VLM) returns image_url without vlm_raw, and
-            # for a burst all frames in image_urls — all of them are shown.
-            if (
-                result_text
-                and '"image_url"' in result_text
-                and '"vlm_raw"' not in result_text
-            ):
-                try:
-                    parsed = json.loads(result_text)
-                    if (
-                        isinstance(parsed, dict)
-                        and parsed.get("image_url")
-                        and parsed.get("source_id")
-                    ):
-                        frames = [str(u) for u in (parsed.get("image_urls") or [parsed["image_url"]])]
-                        add_artifact(BubbleArtifact(
-                            KIND_VISION_IMAGES,
-                            {"urls": frames, "alt": source_alias(parsed.get("source_id"))},
-                        ))
-                except (ValueError, json.JSONDecodeError):
-                    pass
-
-            # vision_capture with duration_s: the recorded film plays in the bubble.
-            if result_text and '"film_url"' in result_text:
-                try:
-                    parsed = json.loads(result_text)
-                    if isinstance(parsed, dict) and parsed.get("film_url"):
-                        add_artifact(BubbleArtifact(
-                            KIND_VISION_FILM,
-                            {"url": str(parsed["film_url"]), "label": source_alias(parsed.get("source_id"))},
-                        ))
-                except (ValueError, json.JSONDecodeError):
-                    pass
-
-            # vision_query_events: VLM-Beschreibung je Event einsammeln, damit
-            # das Post-Processing sie als Collapsible über die gezeigten Bilder
-            # und Filme hängt (URL → (Label, Beschreibung)). Ein Burst-Ereignis hat kein Bild mehr,
-            # nur Filme (film_urls je Linse): seine Beschreibung hängt an jedem davon.
-            if result_text and '"events"' in result_text and '"image_url"' in result_text:
-                try:
-                    event_descriptions.update(_event_descriptions(json.loads(result_text)))
-                except (ValueError, json.JSONDecodeError):
-                    pass
+            # What the plugin owning the tool reads from its result: pictures, films, a VLM's description
+            # (artifacts where the tool ran), descriptions of pictures the answer may show, debug lines.
+            for bubble in _plugin_bubbles(chunk["name"], result_text):
+                for artifact in bubble.artifacts:
+                    add_artifact(artifact)
+                image_descriptions.update(bubble.image_descriptions)
+                for line in bubble.debug_lines:
+                    yield {"type": "debug", "message": line}
 
             # Update last URL success status. Tool errors are always
             # ``json.dumps({"error": ...})`` (web_fetch + function_calling
@@ -548,13 +449,13 @@ async def run_llm_stream(
                 full_response, [a.data["urls"][-1] for a in camera_images],
             )
 
-        # Original-VLM-Beschreibungen der TATSÄCHLICH gezeigten Event-Bilder als
+        # Die Beschreibungen der TATSÄCHLICH gezeigten Bilder und Filme (von den Plugins gemeldet) als
         # Collapsible oben in die Bubble hängen, je mit Bildname davor. Als
         # <image_descriptions>-Tag — wird wie think/vlm_output generisch zum
         # Collapsible gerendert (SSoT get_xml_tag_config), aus dem Klartext gestript
         # und vom TTS nicht vorgelesen.
-        if event_descriptions:
-            full_response = _image_descriptions_block(full_response, event_descriptions) + full_response
+        if image_descriptions:
+            full_response = _image_descriptions_block(full_response, image_descriptions) + full_response
 
         # Artifact anchors → offsets in the final text
         return resolve_artifact_anchors(full_response)

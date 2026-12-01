@@ -1,0 +1,200 @@
+{
+ "analyze camera": {
+  "answer": "![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\nVor der Tür liegt ein Paket.",
+  "artifacts": [
+   {
+    "data": {
+     "alt": "Türkamera",
+     "urls": [
+      "/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg"
+     ]
+    },
+    "kind": "vision_images",
+    "offset": 145
+   },
+   {
+    "data": {
+     "body": "Eine Tür, davor ein Paket.\n\n*( TTFT: 0,40s    PP: 1.624,0 tok/s (812 tok)    40,0 tok/s    Inference: 1,5s    Load: 2,2s    Source: VL (qwen3-vl) [llamacpp]    <time> )*"
+    },
+    "kind": "vlm_output",
+    "offset": 145
+   }
+  ],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.\n\n![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\n<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">👁️ VLM-Analyse (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nEine Tür, davor ein Paket.\n\n*( TTFT: 0,40s    PP: 1.624,0 tok/s (812 tok)    40,0 tok/s    Inference: 1,5s    Load: 2,2s    Source: VL (qwen3-vl) [llamacpp]    <time> )*\n</div>\n</details>\n\nVor der Tür liegt ein Paket.",
+  "clean": "![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\nVor der Tür liegt ein Paket.",
+  "debug": [
+   "✅ 👁️ VLM done (1,5s, 40 tok, 40,0 tok/s)\n   (PP: 1.624,0 tok/s (812 tok) | cold start load 2,2s)"
+  ],
+  "text": "![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\n<think>plan</think>Ich schaue nach.Vor der Tür liegt ein Paket."
+ },
+ "analyze film": {
+  "answer": "Ein Mann.",
+  "artifacts": [
+   {
+    "data": {
+     "body": "Ein Mann geht vorbei.\n\n*( TTFT: 0,40s    PP: 1.624,0 tok/s (812 tok)    40,0 tok/s    Inference: 1,5s    Load: 2,2s    Source: VL (qwen3-vl) [llamacpp]    <time> )*"
+    },
+    "kind": "vlm_output",
+    "offset": 35
+   },
+   {
+    "data": {
+     "label": "Garten",
+     "url": "/_upload/vigilantia/films/cam_garden/2026-11-04/c1_140300_wide.mp4"
+    },
+    "kind": "vision_film",
+    "offset": 35
+   }
+  ],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.\n\n<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">👁️ VLM-Analyse (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nEin Mann geht vorbei.\n\n*( TTFT: 0,40s    PP: 1.624,0 tok/s (812 tok)    40,0 tok/s    Inference: 1,5s    Load: 2,2s    Source: VL (qwen3-vl) [llamacpp]    <time> )*\n</div>\n</details>\n\n🎬 Garten\n\n<video controls preload=\"metadata\" playsinline style=\"max-width:100%;border-radius:8px\" src=\"/_upload/vigilantia/films/cam_garden/2026-11-04/c1_140300_wide.mp4\"></video>\n\nEin Mann.",
+  "clean": "Ein Mann.",
+  "debug": [
+   "✅ 👁️ VLM done (1,5s, 40 tok, 40,0 tok/s)\n   (PP: 1.624,0 tok/s (812 tok) | cold start load 2,2s)"
+  ],
+  "text": "<think>plan</think>Ich schaue nach.Ein Mann."
+ },
+ "analyze upload": {
+  "answer": "![Snapshot](/_upload/images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/foto_2026-11-04_14-03-00_000.jpg)\n\nEin Hund.",
+  "artifacts": [
+   {
+    "data": {
+     "alt": "Snapshot",
+     "urls": [
+      "/_upload/images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/foto_2026-11-04_14-03-00_000.jpg"
+     ]
+    },
+    "kind": "vision_images",
+    "offset": 131
+   },
+   {
+    "data": {
+     "body": "Ein Hund im Gras.\n\n*( TTFT: 0,40s    PP: 1.624,0 tok/s (812 tok)    40,0 tok/s    Inference: 1,5s    Load: 2,2s    Source: VL (qwen3-vl) [llamacpp]    <time> )*"
+    },
+    "kind": "vlm_output",
+    "offset": 131
+   }
+  ],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.\n\n![Snapshot](/_upload/images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/foto_2026-11-04_14-03-00_000.jpg)\n\n<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">👁️ VLM-Analyse (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nEin Hund im Gras.\n\n*( TTFT: 0,40s    PP: 1.624,0 tok/s (812 tok)    40,0 tok/s    Inference: 1,5s    Load: 2,2s    Source: VL (qwen3-vl) [llamacpp]    <time> )*\n</div>\n</details>\n\nEin Hund.",
+  "clean": "![Snapshot](/_upload/images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/foto_2026-11-04_14-03-00_000.jpg)\n\nEin Hund.",
+  "debug": [
+   "✅ 👁️ VLM done (1,5s, 40 tok, 40,0 tok/s)\n   (PP: 1.624,0 tok/s (812 tok) | cold start load 2,2s)"
+  ],
+  "text": "![Snapshot](/_upload/images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/foto_2026-11-04_14-03-00_000.jpg)\n\n<think>plan</think>Ich schaue nach.Ein Hund."
+ },
+ "analyze without text": {
+  "answer": "Nichts.",
+  "artifacts": [],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.Nichts.",
+  "clean": "Nichts.",
+  "debug": [],
+  "text": "<think>plan</think>Ich schaue nach.Nichts."
+ },
+ "burst": {
+  "answer": "![Snapshot](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/f2.jpg)\n\nZwei Bilder.",
+  "artifacts": [
+   {
+    "data": {
+     "alt": "Snapshot",
+     "urls": [
+      "/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/f1.jpg",
+      "/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/f2.jpg"
+     ]
+    },
+    "kind": "vision_images",
+    "offset": 118
+   }
+  ],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.\n\n![Snapshot](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/f1.jpg) ![Snapshot](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/f2.jpg)\n\nZwei Bilder.",
+  "clean": "![Snapshot](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/f2.jpg)\n\nZwei Bilder.",
+  "debug": [],
+  "text": "![Snapshot](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/f2.jpg)\n\n<think>plan</think>Ich schaue nach.Zwei Bilder."
+ },
+ "failure": {
+  "answer": "Ging nicht.",
+  "artifacts": [],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.Ging nicht.",
+  "clean": "Ging nicht.",
+  "debug": [],
+  "text": "<think>plan</think>Ich schaue nach.Ging nicht."
+ },
+ "other tool with the keys": {
+  "answer": "Gelesen.",
+  "artifacts": [],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.Gelesen.",
+  "clean": "Gelesen.",
+  "debug": [],
+  "text": "<think>plan</think>Ich schaue nach.Gelesen."
+ },
+ "photo": {
+  "answer": "![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\nHier das Bild. ",
+  "artifacts": [
+   {
+    "data": {
+     "alt": "Türkamera",
+     "urls": [
+      "/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg"
+     ]
+    },
+    "kind": "vision_images",
+    "offset": 145
+   }
+  ],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.\n\n![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\nHier das Bild.",
+  "clean": "![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\nHier das Bild.",
+  "debug": [],
+  "text": "![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\n<think>plan</think>Ich schaue nach.Hier das Bild. "
+ },
+ "photo then analyze": {
+  "answer": "![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\nFertig. ",
+  "artifacts": [
+   {
+    "data": {
+     "alt": "Türkamera",
+     "urls": [
+      "/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg"
+     ]
+    },
+    "kind": "vision_images",
+    "offset": 145
+   },
+   {
+    "data": {
+     "body": "Eine Tür.\n\n*( TTFT: 0,40s    PP: 1.624,0 tok/s (812 tok)    40,0 tok/s    Inference: 1,5s    Load: 2,2s    Source: VL (qwen3-vl) [llamacpp]    <time> )*"
+    },
+    "kind": "vlm_output",
+    "offset": 145
+   }
+  ],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.\n\n![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\n<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">👁️ VLM-Analyse (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nEine Tür.\n\n*( TTFT: 0,40s    PP: 1.624,0 tok/s (812 tok)    40,0 tok/s    Inference: 1,5s    Load: 2,2s    Source: VL (qwen3-vl) [llamacpp]    <time> )*\n</div>\n</details>\n\nFertig.",
+  "clean": "![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\nFertig.",
+  "debug": [
+   "✅ 👁️ VLM done (1,5s, 40 tok, 40,0 tok/s)\n   (PP: 1.624,0 tok/s (812 tok) | cold start load 2,2s)"
+  ],
+  "text": "![Türkamera](/_upload/vigilantia/toolcall/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tuer_2026-11-04_14-03-00_000.jpg)\n\n<think>plan</think>Ich schaue nach.Fertig. "
+ },
+ "query events": {
+  "answer": "<image_descriptions>\n<b style=\"color:var(--aifred-primary)\">Garten · 14:03</b><br>\nEin Mann geht zur Tür.\n<hr style=\"border:none;border-top:1px solid var(--aifred-primary);opacity:0.6;margin:0.7em 0\">\n<b style=\"color:var(--aifred-primary)\">Büro · 15:00</b><br>\nEine Katze.\n</image_descriptions>[Weitwinkel](/_upload/vigilantia/films/cam_garden/2026-11-04/c1_140300_wide.mp4) [Zoom](/_upload/vigilantia/films/cam_garden/2026-11-04/c1_140300_zoom.mp4) ![Büro](/_upload/vigilantia/motion/cam_office/2026-11-04/b.jpg)",
+  "artifacts": [],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">📷 Bildbeschreibungen (AIfred (m))</summary>\n<div class=\"thinking-compact\">\n&lt;b style=\"color:var(--aifred-primary)\">Garten · 14:03&lt;/b>&lt;br>\nEin Mann geht zur Tür.\n&lt;hr style=\"border:none;border-top:1px solid var(--aifred-primary);opacity:0.6;margin:0.7em 0\">\n&lt;b style=\"color:var(--aifred-primary)\">Büro · 15:00&lt;/b>&lt;br>\nEine Katze.\n</div>\n</details>\n\n<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.[Weitwinkel](/_upload/vigilantia/films/cam_garden/2026-11-04/c1_140300_wide.mp4) [Zoom](/_upload/vigilantia/films/cam_garden/2026-11-04/c1_140300_zoom.mp4) ![Büro](/_upload/vigilantia/motion/cam_office/2026-11-04/b.jpg)",
+  "clean": "[Weitwinkel](/_upload/vigilantia/films/cam_garden/2026-11-04/c1_140300_wide.mp4) [Zoom](/_upload/vigilantia/films/cam_garden/2026-11-04/c1_140300_zoom.mp4) ![Büro](/_upload/vigilantia/motion/cam_office/2026-11-04/b.jpg)",
+  "debug": [],
+  "text": "<image_descriptions>\n<b style=\"color:var(--aifred-primary)\">Garten · 14:03</b><br>\nEin Mann geht zur Tür.\n<hr style=\"border:none;border-top:1px solid var(--aifred-primary);opacity:0.6;margin:0.7em 0\">\n<b style=\"color:var(--aifred-primary)\">Büro · 15:00</b><br>\nEine Katze.\n</image_descriptions><think>plan</think>Ich schaue nach.[Weitwinkel](/_upload/vigilantia/films/cam_garden/2026-11-04/c1_140300_wide.mp4) [Zoom](/_upload/vigilantia/films/cam_garden/2026-11-04/c1_140300_zoom.mp4) ![Büro](/_upload/vigilantia/motion/cam_office/2026-11-04/b.jpg)"
+ },
+ "recording": {
+  "answer": "Der Film: [Film](/_upload/vigilantia/recordings/cam_door/2026-11-04/a_6s.mp4)",
+  "artifacts": [
+   {
+    "data": {
+     "label": "Türkamera",
+     "url": "/_upload/vigilantia/recordings/cam_door/2026-11-04/a_6s.mp4"
+    },
+    "kind": "vision_film",
+    "offset": 35
+   }
+  ],
+  "bubble": "<details style=\"font-size: 0.9em; margin-bottom: 1em; margin-top: 0.2em;\">\n<summary style=\"cursor: pointer; font-weight: bold; color: var(--aifred-text-secondary); position: sticky; top: 0; z-index: 2; background: var(--aifred-input-bg); padding: 4px 0;\">💭 Denkprozess (AIfred (m))</summary>\n<div class=\"thinking-compact\">\nplan\n</div>\n</details>\n\nIch schaue nach.\n\n🎬 Türkamera\n\n<video controls preload=\"metadata\" playsinline style=\"max-width:100%;border-radius:8px\" src=\"/_upload/vigilantia/recordings/cam_door/2026-11-04/a_6s.mp4\"></video>\n\nDer Film: [Film](/_upload/vigilantia/recordings/cam_door/2026-11-04/a_6s.mp4)",
+  "clean": "Der Film: [Film](/_upload/vigilantia/recordings/cam_door/2026-11-04/a_6s.mp4)",
+  "debug": [],
+  "text": "<think>plan</think>Ich schaue nach.Der Film: [Film](/_upload/vigilantia/recordings/cam_door/2026-11-04/a_6s.mp4)"
+ }
+}

@@ -299,3 +299,22 @@ def test_the_list_of_plugins_still_naming_others_only_shrinks() -> None:
     assert STILL_NAMING_PLUGINS.keys() <= folders.keys()
     gone = sorted(name for name in STILL_NAMING_PLUGINS if not _foreign_plugin_names(folders[name], names))
     assert gone == [], f"no longer naming other plugins, take them off STILL_NAMING_PLUGINS: {gone}"
+
+
+# ── Core → Vigilantia at the places 5c-2a moved to hooks ───────────────────────────────────────────────────────────
+# Vigilantia's code still lies in aifred/lib until it moves into its plugin; these core places reach it only through
+# hooks now (on_shutdown, gpu_release_items, upload_folders, tool_bubble). The modules they imported before:
+VIGILANTIA_MODULES_LEFT = ("camera_utils", "face_crop_store", "vision_filters", "vision_watcher", "vision_snap")
+HOOKED_PLACES = ("server_startup.py", "api/gpu.py", "upload_files.py", "vision_utils.py", "message_processor.py",
+                 "llm_pipeline.py", "bubble.py")
+
+
+def test_the_places_moved_to_hooks_import_no_vigilantia_module() -> None:
+    trees = dict(_lib_modules())
+    importing = {
+        place: found for place in HOOKED_PLACES
+        if (found := sorted(name for name in _imported_modules(place, trees[place])
+                            if any(name == f"aifred.lib.{module}" or name.startswith(f"aifred.lib.{module}.")
+                                   for module in VIGILANTIA_MODULES_LEFT)))
+    }
+    assert importing == {}

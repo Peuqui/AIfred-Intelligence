@@ -1,8 +1,9 @@
 """Chat bubble artifacts: what a turn's tools produce for the bubble.
 
 The model's text is one part of a bubble. The other parts come from tools:
-sub-agent transcripts, fetched web pages, sandbox pages and plots, camera
-images and the VLM's description of them. The LLM pipeline collects them as
+sub-agent transcripts, fetched web pages, sandbox pages and plots, and what a
+plugin reads from its own tools' results (``ToolBubble``: pictures, films, a
+VLM's description of them). The LLM pipeline collects them as
 ``BubbleArtifact`` objects, each at the point of the turn where its tool ran,
 and ``render_bubble`` is the one place that turns text plus artifacts into
 bubble markup, in turn order.
@@ -15,7 +16,7 @@ shows up in the caller's bubble exactly like one of the caller's own.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 # Kinds and their ``data``
@@ -69,6 +70,19 @@ class BubbleArtifact:
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> BubbleArtifact:
         return cls(kind=str(raw["kind"]), data=dict(raw["data"]))
+
+
+@dataclass
+class ToolBubble:
+    """What one tool result adds to the turn's bubble, as the plugin that owns the tool reads it (its optional
+    ``tool_bubble(tool_name, result)``; the core reads no key of a plugin's result). ``artifacts`` come into the
+    bubble where the tool ran (a gallery once per URL and turn); ``image_descriptions`` (URL → label, text) are
+    shown as one ``<image_descriptions>`` collapsible over the pictures and films the answer actually shows;
+    ``debug_lines`` go to the debug console."""
+
+    artifacts: list[BubbleArtifact] = field(default_factory=list)
+    image_descriptions: dict[str, tuple[str, str]] = field(default_factory=dict)
+    debug_lines: list[str] = field(default_factory=list)
 
 
 def _find_source(entries: list[dict[str, Any]], url: str) -> dict[str, Any] | None:
