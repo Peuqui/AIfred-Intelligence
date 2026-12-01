@@ -150,6 +150,36 @@ def test_the_privacy_part_of_a_plugin_runs_while_it_is_off(world: dict[str, Any]
     asyncio.run(scenario())
 
 
+class _BrokenReport:
+    name = "broken"
+
+    def background_parts(self) -> dict[str, BackgroundPart]:
+        raise ImportError("a module of the plugin is missing")
+
+
+def test_a_plugin_whose_report_fails_does_not_keep_the_others_parts_away(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Plugin atomicity: a broken background_parts() is logged, the other plugins' parts and the start go on."""
+    logged: list[str] = []
+    monkeypatch.setattr("aifred.lib.logging_utils.log_exception", lambda text, _exc: logged.append(text))
+    monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", lambda: [_BrokenReport(), world["plugin"]])
+    assert {"alpha_hub", "alpha_loop"} <= set(plugin_background.wanted_parts())
+    assert logged == ["Background: the parts of plugin 'broken' are left out"]
+
+
+def test_vision_off_keeps_only_its_garbage_collection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The real vision plugin switched off: its privacy part (vision_gc) is wanted, its supervisor is not."""
+    from aifred.plugins.tools.vision import plugin as vision
+
+    monkeypatch.setattr(plugin_background, "discover_tools", list)               # every tool plugin off
+    monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", lambda: [vision])
+    monkeypatch.setattr(plugin_background, "all_channels", dict)
+    assert list(plugin_background.wanted_parts()) == ["vision_gc"]
+    monkeypatch.setattr(plugin_background, "discover_tools", lambda: [vision])
+    assert list(plugin_background.wanted_parts()) == ["vision_supervisor", "vision_gc"]
+
+
 def test_switching_a_tool_runs_its_hooks_and_the_sync(world: dict[str, Any]) -> None:
     async def scenario() -> None:
         await plugin_admin.set_tool("alpha", True)       # already on: nothing happens

@@ -33,12 +33,20 @@ _server_tasks: dict[str, asyncio.Task[None]] = {}
 def wanted_parts() -> dict[str, BackgroundPart]:
     """Every part that should run now: those of the tool plugins that are on, the ``privacy`` parts (deleting stored
     data past its retention) of those that are off too, the listeners of the channels that are on."""
+    from .logging_utils import log_exception
+
     parts: dict[str, BackgroundPart] = {}
     on = {plugin.name for plugin in discover_tools()}
     for plugin in tool_plugins_on_or_off():
         provider = getattr(plugin, "background_parts", None)
-        if callable(provider):
-            parts.update({name: part for name, part in provider().items() if plugin.name in on or part.privacy})
+        if not callable(provider):
+            continue
+        try:
+            reported = provider()
+        except Exception as exc:  # noqa: BLE001 — one plugin's broken report must not stop the others' parts or the start (plugin atomicity)
+            log_exception(f"Background: the parts of plugin '{plugin.name}' are left out", exc)
+            continue
+        parts.update({name: part for name, part in reported.items() if plugin.name in on or part.privacy})
     for name, channel in all_channels().items():
         listens = channel_switch(name, "monitor") and (channel.always_reply or channel_switch(name, "listener"))
         if channel.is_configured() and listens:
