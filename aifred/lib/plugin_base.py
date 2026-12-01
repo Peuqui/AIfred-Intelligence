@@ -31,58 +31,18 @@ if TYPE_CHECKING:
 
 
 def load_plugin_instructions(plugin: Any, lang: str, granted_tools: set[str]) -> str:
-    """Baut die Prompt-Anleitung eines Plugins aus ATOMAREN Fragment-Dateien im
-    Plugin-Ordner zusammen — layered, je nach freigeschalteten Tools.
-
-    Grundregel: KEIN Hardcoding — der Text lebt als Datei beim Plugin. Und
-    feingranular: das Modell sieht nur die Anleitung der Tools, die es auch
-    aufrufen darf (sonst hält es ein nicht-freigeschaltetes Tool für nutzbar).
-
-    Struktur ``<plugin_dir>/prompts/<de|en>/<requirement>.txt`` (durchgängig
-    ``.txt`` wie im globalen ``prompts/``-Baum — Markdown im INHALT ist ok):
-      * Der Dateiname kodiert die benötigten Tools, mit ``+`` verknüpft (UND):
-          ``my_tool.txt``              → nur wenn my_tool erlaubt
-          ``my_tool+other_tool.txt``   → nur wenn BEIDE erlaubt (Workflow-Layer), nach den einzelnen
-      * ``_intro.txt`` → Plugin-Übergreifendes, wird vorangestellt, sobald
-        mindestens ein Tool-Fragment greift.
-      * ``granted_tools`` ist immer die ausdrückliche Liste der erlaubten Tools (die Rechte des Agenten bzw. die Tools
-        des Aufrufs); es gibt keinen Wert „alle“.
-
-    Leerer String, wenn das Plugin keinen Ordner für die Sprache hat oder der
-    Agent kein Tool des Plugins hat.
+    """Die Prompt-Anleitung eines Plugins aus den atomaren Fragment-Dateien in seinem Ordner
+    (``<plugin_dir>/prompts/<de|en>/``), nur für die freigeschalteten Tools: Aufbau und Regeln bei
+    :func:`prompt_loader.load_tool_instructions`, derselbe Lader wie für die Werkzeuge des Kerns.
+    ``_intro.txt`` kommt, sobald der Agent mindestens ein Tool des Plugins hat.
     """
     import inspect
     from pathlib import Path
-    lang_code = "de" if str(lang).startswith("de") else "en"
-    prompts_dir = Path(inspect.getfile(plugin.__class__)).parent / "prompts"
 
-    per_tool_dir = prompts_dir / lang_code
-    if not per_tool_dir.is_dir():
-        return ""
-    intro_text = ""
-    fragments: list[str] = []
-    # The single tools first, then the workflows of several ("a+b"): a workflow line belongs after the
-    # list of the tools it combines, not between them (until 14.11.2026 "+" sorted before ".").
-    for f in sorted(per_tool_dir.glob("*.txt"), key=lambda path: ("+" in path.stem, path.stem)):
-        if f.stem == "_intro":
-            intro_text = f.read_text(encoding="utf-8").strip()
-            continue
-        required = set(f.stem.split("+"))
-        if required <= granted_tools:
-            txt = f.read_text(encoding="utf-8").strip()
-            if txt:
-                fragments.append(txt)
-    # ``_intro`` ist der allgemeine Plugin-Text (gilt für alle Tools des
-    # Plugins) → zeigen, sobald der Agent MINDESTENS EIN Tool des Plugins
-    # hat. So funktioniert es auch für Plugins, die NUR ein _intro haben
-    # (kein per-Tool-Text). Tool-spezifische Fragmente kommen zusätzlich.
-    out: list[str] = []
-    if intro_text:
-        ptools = _plugin_tool_names(plugin)
-        if not ptools or (ptools & granted_tools):
-            out.append(intro_text)
-    out.extend(fragments)
-    return "\n\n".join(out)  # "" wenn nichts greift
+    from .prompt_loader import load_tool_instructions
+
+    prompts_dir = Path(inspect.getfile(plugin.__class__)).parent / "prompts"
+    return load_tool_instructions(prompts_dir, lang, granted_tools, lambda: _plugin_tool_names(plugin))
 
 
 def load_plugin_prompt(plugin_file: str | Path, name: str, lang: str | None = None, **placeholders: Any) -> str:

@@ -11,7 +11,7 @@ Personality System (v2.15.3+):
 - When enabled, personality is appended after identity + task prompts
 """
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
@@ -494,6 +494,54 @@ def answer_situation(source: str, lang: str) -> tuple[str, bool]:
     channel = get_channel(source)
     own = channel.situation(lang) if channel is not None else None
     return (own, False) if own is not None else (conversation_situation(lang), True)
+
+
+def load_tool_instructions(
+    prompts_dir: Path, lang: str | None, granted_tools: Collection[str], own_tools: Callable[[], set[str]],
+    area: str = "",
+) -> str:
+    """Die Anleitung zu einer Gruppe von Werkzeugen aus ATOMAREN Fragment-Dateien, nur für die freigeschalteten:
+    das Modell sieht nur die Anleitung der Tools, die es auch aufrufen darf (sonst hält es ein nicht freigeschaltetes
+    Tool für nutzbar; Codine, nur lesend am Echo, rief am 10.10.2026 write_file). Kein Hardcoding: der Text lebt als
+    Datei. Für die Plugins (``plugin_base.load_plugin_instructions``) wie für die Werkzeuge des Kerns.
+
+    Struktur ``<prompts_dir>/<de|en>/<area>/<requirement>.txt``:
+      * Der Dateiname kodiert die benötigten Tools, mit ``+`` verknüpft (UND):
+          ``my_tool.txt``              → nur wenn my_tool erlaubt
+          ``my_tool+other_tool.txt``   → nur wenn BEIDE erlaubt (Workflow-Layer), nach den einzelnen
+      * ``_intro.txt`` → Gruppenübergreifendes, vorangestellt, sobald der Agent mindestens eins der eigenen Tools
+        hat (``own_tools``, erst dann gefragt; leer = nicht ermittelbar, dann kommt es immer). So geht es auch für
+        eine Gruppe, die NUR ein _intro hat.
+      * ``granted_tools`` ist immer die ausdrückliche Liste der erlaubten Tools (die Rechte des Agenten bzw. die Tools
+        des Aufrufs); es gibt keinen Wert „alle“.
+
+    Leerer String, wenn es keinen Ordner für die Sprache gibt oder keins der Tools freigeschaltet ist.
+    """
+    lang_code = "de" if str(lang).startswith("de") else "en"
+    per_tool_dir = prompts_dir / lang_code / area
+    if not per_tool_dir.is_dir():
+        return ""
+    granted = set(granted_tools)
+    intro_text = ""
+    fragments: list[str] = []
+    # The single tools first, then the workflows of several ("a+b"): a workflow line belongs after the
+    # list of the tools it combines, not between them (until 14.11.2026 "+" sorted before ".").
+    for f in sorted(per_tool_dir.glob("*.txt"), key=lambda path: ("+" in path.stem, path.stem)):
+        if f.stem == "_intro":
+            intro_text = f.read_text(encoding="utf-8").strip()
+            continue
+        required = set(f.stem.split("+"))
+        if required <= granted:
+            txt = f.read_text(encoding="utf-8").strip()
+            if txt:
+                fragments.append(txt)
+    out: list[str] = []
+    if intro_text:
+        own = own_tools()
+        if not own or (own & granted):
+            out.append(intro_text)
+    out.extend(fragments)
+    return "\n\n".join(out)  # "" wenn nichts greift
 
 
 def load_memory_instructions(lang: str | None = None) -> str:
