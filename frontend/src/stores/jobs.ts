@@ -1,21 +1,30 @@
-// The scheduler page: every scheduled job and what a job can be set to. Every change answers with the jobs again.
+// The scheduler page: every scheduled job, whether the Horarium pauses, and what a job can be set to. Every change
+// answers with the jobs again.
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { ApiError, api } from "../api/client";
-import type { JobOptions, JobRow, JobRun, JobStarted, JobWrite } from "../api/types";
+import type { JobList, JobOptions, JobRow, JobRun, JobStarted, JobWrite } from "../api/types";
 import { t } from "../i18n";
 import { onResourceChanged } from "../lib/resourceChanges";
 
 export const useJobs = defineStore("jobs", () => {
   const jobs = ref<JobRow[]>([]);
+  // The Horarium pauses: no job starts by its schedule, run now is refused (the server's answer of the list).
+  const paused = ref(false);
   const options = ref<JobOptions | null>(null);
   const notice = ref("");
+
+  async function readList(): Promise<void> {
+    const list = await api<JobList>("jobs");
+    jobs.value = list.jobs;
+    paused.value = list.paused;
+  }
 
   async function call(work: () => Promise<unknown>): Promise<boolean> {
     notice.value = "";
     try {
       await work();
-      jobs.value = await api<JobRow[]>("jobs");
+      await readList();
       return true;
     } catch (error) {
       notice.value = error instanceof ApiError ? error.detail : String(error);
@@ -36,11 +45,14 @@ export const useJobs = defineStore("jobs", () => {
   // Run a job now, outside its schedule; its plan keeps its times (the server answers 202 at once).
   const runNow = (id: number): Promise<boolean> =>
     call(() => api<JobStarted>(`jobs/${id}/run`, { method: "POST" }));
+  // Pause the Horarium or let it go on (the appointments of the pause lapse on the server).
+  const setPaused = (value: boolean): Promise<boolean> =>
+    call(() => api("jobs/paused", { method: "PUT", body: JSON.stringify({ paused: value }) }));
 
   // A job changed or ran (an agent's tool, another tab, the scheduler): the list is read anew, where it stands.
   onResourceChanged("jobs", async () => {
     try {
-      jobs.value = await api<JobRow[]>("jobs");
+      await readList();
     } catch (error) {
       notice.value = error instanceof ApiError ? error.detail : String(error);
     }
@@ -69,5 +81,5 @@ export const useJobs = defineStore("jobs", () => {
     }
   }
 
-  return { jobs, options, notice, channelOff, channelLabel, load, save, switchJob, remove, runs, runNow, preview };
+  return { jobs, paused, options, notice, channelOff, channelLabel, load, save, switchJob, remove, runs, runNow, setPaused, preview };
 });

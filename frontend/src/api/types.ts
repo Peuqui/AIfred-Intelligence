@@ -44,6 +44,7 @@ export type MemoryAgent = Schemas["MemoryAgent"];
 export type MemoryEntry = Schemas["MemoryEntry"];
 export type JobOptions = Schemas["JobOptions"];
 export type JobRow = Schemas["JobRow"];
+export type JobList = Schemas["JobList"];
 export type JobWrite = Schemas["JobWrite"];
 export type PlanPart = Schemas["PlanPartModel"];
 export type PlanColumn = Schemas["PlanColumnModel"];

@@ -1,7 +1,8 @@
 """Scheduler — time-based job execution for AIfred.
 
 Runs as a worker in the Message Hub. Checks every minute for due jobs
-and executes them in isolated sessions.
+and executes them in isolated sessions. While the Horarium pauses (the jobs
+page's switch, ``horarium_paused``) it starts none.
 
 Job types:
 - cron: Classic 5-field cron expression in local time (lib/cron.py)
@@ -37,7 +38,7 @@ from .logging_utils import log_exception, log_message
 from .security import JOB_DEFAULT_TIER
 from .task_plan import PLAN_KEYS, TaskPlan, plan_problem
 from .tts_voices import Sender
-from .user_error import Invalid, SystemFault
+from .user_error import Invalid, NotDone, SystemFault
 
 if TYPE_CHECKING:
     from .plan_engine import PartDone
@@ -55,6 +56,33 @@ CRON_PRESETS: tuple[tuple[str, str, str, str, str, str], ...] = (
     ("sched_preset_weekly", "0", "8", "*", "*", "1"),
     ("sched_preset_monthly", "0", "8", "1", "*", "*"),
 )
+
+
+# The key in settings.json (config.DEFAULT_SETTINGS) of the switch "Horarium pausiert".
+PAUSED_SETTING = "horarium_paused"
+
+
+def horarium_paused() -> bool:
+    """Whether the Horarium pauses: no job starts by its schedule, "run now" is refused. Read from settings.json on
+    every call (SettingsFileError when the file cannot be read: loud, no job starts)."""
+    from .settings import persisted_settings
+
+    return bool(persisted_settings()[PAUSED_SETTING])
+
+
+def set_horarium_paused(paused: bool) -> None:
+    """Pause the Horarium or let it go on. When a pause ends, the appointments that fell into it lapse first
+    (``JobStore.lapse_missed_runs``), before the loop may start anything: nothing is made up, as for a job switched on
+    again (``JobStore.enable``). NotDone when settings.json cannot be written (SettingsFileError when it cannot be
+    read)."""
+    from .settings import update_settings
+
+    if not paused and horarium_paused():
+        get_job_store().lapse_missed_runs()
+    if not update_settings({PAUSED_SETTING: paused}):
+        raise NotDone("settings_not_saved")
+    log_message(f"Horarium: {'paused' if paused else 'goes on'}")
+    notify_changed("jobs")
 
 
 # When a recurring job ends: a day ("2026-11-30": that day still runs, to its end) or a moment ("2026-11-30T18:00":
@@ -346,7 +374,7 @@ class JobStore:
     def lapse_missed_runs(self) -> int:
         """Let every appointment that is due now lapse without a run: a recurring job moves to its next regular
         appointment (or ends, if that falls after its end), a one-shot job is off. ``last_run`` and the run history
-        stay as they are: nothing ran. Used when the scheduler plugin is switched on again after a time off.
+        stay as they are: nothing ran. Used when a pause of the Horarium ends (``set_horarium_paused``).
         Returns how many jobs it moved."""
         now = _now_iso()
         lapsed = self.get_due_jobs(now)
@@ -361,7 +389,7 @@ class JobStore:
             conn.commit()
         if lapsed:
             self._changed()
-            log_message(f"Horarium: {len(lapsed)} appointment(s) of the time off lapsed: {[job.name for job in lapsed]}")
+            log_message(f"Horarium: {len(lapsed)} appointment(s) of the pause lapsed: {[job.name for job in lapsed]}")
         return len(lapsed)
 
     def mark_executed(self, job_id: int) -> None:
@@ -615,8 +643,10 @@ async def scheduler_loop() -> None:
     """Main scheduler loop — runs as a Message Hub worker, always: a background part of the core
     (``plugin_background``).
 
-    Checks for due jobs every minute and executes them. Cancelling the loop (the server stops) does not cancel the
-    job that is running: it runs to its end and marks itself; the loop only stops starting new ones.
+    Checks for due jobs every minute and executes them, unless the Horarium pauses (``horarium_paused``, asked
+    before each job: a pause set while one runs keeps the next from starting). Due jobs stay due while it pauses;
+    when the pause ends they lapse (``set_horarium_paused``). Cancelling the loop (the server stops) does not cancel
+    the job that is running: it runs to its end and marks itself; the loop only stops starting new ones.
     """
     store = get_job_store()
     log_message("Horarium: started")
@@ -625,6 +655,8 @@ async def scheduler_loop() -> None:
         try:
             now = _now_iso()
             for job in store.get_due_jobs(now):
+                if horarium_paused():
+                    break
                 if not claim_job(job.job_id):     # claimed elsewhere: an earlier loop's task or a run-now is on it
                     continue
                 await asyncio.shield(asyncio.ensure_future(_run_due_job(store, job)))

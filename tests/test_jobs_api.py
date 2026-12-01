@@ -78,7 +78,7 @@ def test_the_switch_keeps_notes_is_taken_stored_changed_and_listed(client: TestC
     assert "keeps_notes" not in store.get(job_id).payload  # type: ignore[union-attr]   # a column like max_tier, not a payload field
     on = client.put(f"/jobs/{job_id}", json={**CRON, "keeps_notes": True}).json()
     assert on["keeps_notes"] is True and store.get(job_id).keeps_notes is True  # type: ignore[union-attr]
-    assert [row["keeps_notes"] for row in client.get("/jobs").json()] == [True]
+    assert [row["keeps_notes"] for row in client.get("/jobs").json()["jobs"]] == [True]
 
 
 def test_a_job_without_the_switch_is_refused(client: TestClient, store: scheduler.JobStore) -> None:
@@ -113,7 +113,7 @@ def test_a_job_is_changed_switched_and_deleted(client: TestClient, store: schedu
     assert client.put(f"/jobs/{job_id}", json={**CRON, "schedule_expr": "falsch"}).status_code == 422
     store.add_run(job_id, "s1", "Erster Lauf")
     assert client.get(f"/jobs/{job_id}/runs").json()[0]["text"] == "Erster Lauf"
-    assert client.delete(f"/jobs/{job_id}").status_code == 204 and client.get("/jobs").json() == []
+    assert client.delete(f"/jobs/{job_id}").status_code == 204 and client.get("/jobs").json() == {"paused": False, "jobs": []}
     assert client.delete(f"/jobs/{job_id}").status_code == 404
 
 
@@ -128,7 +128,7 @@ def test_a_job_with_a_plan_keeps_it_when_saved_again_and_changes_it(client: Test
     created = client.post("/jobs", json={**CRON, **PLAN}).json()
     job_id = created["job_id"]
     assert {key: created[key] for key in PLAN} == PLAN and store.get(job_id).payload["parts"] == PLAN["parts"]  # type: ignore[union-attr]
-    assert {key: client.get("/jobs").json()[0][key] for key in PLAN} == PLAN
+    assert {key: client.get("/jobs").json()["jobs"][0][key] for key in PLAN} == PLAN
     saved = client.put(f"/jobs/{job_id}", json={**CRON, **PLAN, "message": "Abschluss neu"}).json()   # the form sends the plan back unchanged
     assert saved["message"] == "Abschluss neu" and {key: saved[key] for key in PLAN} == PLAN
     changed = client.put(f"/jobs/{job_id}", json={**CRON, **PLAN, "frame": "Neu", "columns": []}).json()
@@ -151,7 +151,7 @@ def test_an_invalid_plan_is_refused_with_its_reason(client: TestClient, store: s
 
 def test_the_end_of_a_schedule_is_stored_listed_changed_and_refused_when_wrong(client: TestClient, store: scheduler.JobStore) -> None:
     created = client.post("/jobs", json={**CRON, "schedule_expr": "0 8,14,20 * * *", "ends_at": "2099-11-30T18:00"}).json()
-    assert created["ends_at"] == "2099-11-30T18:00" and client.get("/jobs").json()[0]["ends_at"] == "2099-11-30T18:00"
+    assert created["ends_at"] == "2099-11-30T18:00" and client.get("/jobs").json()["jobs"][0]["ends_at"] == "2099-11-30T18:00"
     assert client.post("/jobs", json=CRON).json()["ends_at"] == ""                              # optional
     changed = client.put(f"/jobs/{created['job_id']}", json={**CRON, "ends_at": ""}).json()
     assert changed["ends_at"] == ""
@@ -213,6 +213,26 @@ def test_run_now_executes_outside_its_schedule(
     assert (after.next_run, after.last_run, after.enabled) == (before.next_run, before.last_run, before.enabled)
     assert [text for _, text in store.recent_runs(job_id, 5)] == [answer]
     assert scheduler._running_job_ids == {}     # the claim is given back when the run is over
+
+
+def test_run_now_is_refused_while_the_horarium_pauses(client: TestClient, store: scheduler.JobStore) -> None:
+    """Paket 7: the switch "Horarium pausiert" locks run now (409, worded for the user); before, only the plugin's switch
+    did. Setting it goes through the jobs API, the list carries it."""
+    job_id = client.post("/jobs", json=CRON).json()["job_id"]
+    assert client.get("/jobs").json()["paused"] is False
+    paused = client.put("/jobs/paused", json={"paused": True})
+    assert paused.status_code == 200 and paused.json() == {"paused": True}
+    assert client.get("/jobs").json()["paused"] is True
+    refused = client.post(f"/jobs/{job_id}/run")
+    assert refused.status_code == 409 and refused.json()["detail"] == t("error_horarium_paused")
+    assert scheduler._running_job_ids == {}                     # nothing claimed
+    assert client.put("/jobs/paused", json={"paused": False}).json() == {"paused": False}
+    assert client.get("/jobs").json()["paused"] is False
+
+
+def test_the_pause_switch_takes_a_bool_only(client: TestClient) -> None:
+    assert client.put("/jobs/paused", json={"paused": True, "extra": 1}).status_code == 422
+    assert client.put("/jobs/paused", json={}).status_code == 422
 
 
 def test_run_now_unknown_job_returns_404(client: TestClient) -> None:

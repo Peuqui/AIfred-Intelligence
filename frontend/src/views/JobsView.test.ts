@@ -1,5 +1,6 @@
 // The jobs page's run-now button: the endpoint it calls, disabled while the call runs, and the
-// server's refusal text at 409 (shown like every other error, in the page's notice).
+// server's refusal text at 409 (shown like every other error, in the page's notice). The switch "Horarium pausiert":
+// the notice above the list, in text, and the run-now buttons greyed out, not hidden.
 
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
@@ -30,6 +31,7 @@ const job = {
 };
 
 let listed: unknown[] = [job];
+let paused = false;
 
 // The view's mount reads the options and the list; both stay open until answered here.
 function mountView(): ReturnType<typeof mount> {
@@ -43,7 +45,7 @@ async function answerAll(): Promise<void> {
   for (let round = 0; round < 3; round++) {
     for (const request of [...requests]) {
       if (request.path === "jobs/options") request.answer({ agents: [], channels: [], rooms_channels: [] });
-      if (request.path === "jobs") request.answer(listed);
+      if (request.path === "jobs") request.answer({ paused, jobs: listed });
     }
     await flushPromises();
   }
@@ -59,6 +61,7 @@ describe("the run-now button", () => {
   beforeEach(() => {
     requests.length = 0;
     listed = [job];
+    paused = false;
   });
 
   it("calls the run endpoint and is disabled until the 202 is there", async () => {
@@ -92,9 +95,47 @@ describe("the run-now button", () => {
   });
 });
 
+describe("the pause of the Horarium", () => {
+  beforeEach(() => {
+    requests.length = 0;
+    listed = [job];
+    paused = false;
+  });
+
+  it("says so above the list and greys the run-now buttons out, still shown", async () => {
+    paused = true;
+    const view = mountView();
+    await answerAll();
+    expect(view.find("[data-test=paused-notice]").text()).toContain("jobs_paused_notice");
+    expect(runNowButton(view).attributes("disabled")).toBeDefined();
+    expect((view.find("[data-test=pause-switch]").element as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("shows no notice and lets a job run while the Horarium goes on", async () => {
+    const view = mountView();
+    await answerAll();
+    expect(view.find("[data-test=paused-notice]").exists()).toBe(false);
+    expect(runNowButton(view).attributes("disabled")).toBeUndefined();
+  });
+
+  it("the switch sends the pause and the page follows the server's list", async () => {
+    const view = mountView();
+    await answerAll();
+    await view.find("[data-test=pause-switch]").trigger("change");
+    const sent = requests.find((request) => request.path === "jobs/paused");
+    expect(sent?.init?.method).toBe("PUT");
+    expect(JSON.parse(String(sent?.init?.body))).toEqual({ paused: true });
+    sent?.answer({ paused: true });
+    paused = true;
+    await answerAll();
+    expect(view.find("[data-test=paused-notice]").exists()).toBe(true);
+  });
+});
+
 describe("the list", () => {
   beforeEach(() => {
     requests.length = 0;
+    paused = false;
   });
 
   it("counts the parts and positions of a job with a plan, and only of such a job", async () => {

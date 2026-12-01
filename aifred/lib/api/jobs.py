@@ -101,6 +101,16 @@ class JobWrite(BaseModel):
     columns: list[PlanColumnModel] = []
 
 
+class JobList(BaseModel):
+    paused: bool = Field(description="The Horarium pauses: no job starts by its schedule, run now is refused")
+    jobs: list[JobRow]
+
+
+class HorariumPause(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    paused: bool
+
+
 class JobSwitch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     enabled: bool
@@ -205,12 +215,22 @@ async def jobs_options() -> JobOptions:
     )
 
 
-@api_app.get("/jobs", response_model=list[JobRow], tags=["Jobs"])
-async def jobs_list() -> list[JobRow]:
-    """Every job, switched on or off."""
-    from ..scheduler import get_job_store
+@api_app.get("/jobs", response_model=JobList, tags=["Jobs"])
+async def jobs_list() -> JobList:
+    """Every job, switched on or off, and whether the Horarium pauses."""
+    from ..scheduler import get_job_store, horarium_paused
 
-    return [_row(job) for job in get_job_store().list_all()]
+    return JobList(paused=horarium_paused(), jobs=[_row(job) for job in get_job_store().list_all()])
+
+
+@api_app.put("/jobs/paused", response_model=HorariumPause, tags=["Jobs"])
+async def jobs_pause(pause: HorariumPause) -> HorariumPause:
+    """Pause the Horarium (no job starts by its schedule, run now is refused) or let it go on: the appointments that
+    fell into the pause lapse, nothing is made up. Declared before /jobs/{job_id}, which would take the path."""
+    from ..scheduler import set_horarium_paused
+
+    set_horarium_paused(pause.paused)
+    return pause
 
 
 @api_app.post("/jobs", response_model=JobRow, status_code=201, tags=["Jobs"])
@@ -255,10 +275,12 @@ async def jobs_run_now(job_id: int, background_tasks: BackgroundTasks) -> JobSta
     (run_job_now, no second logic), but the plan keeps its times and its on/off state — no
     mark_executed / mark_failed, so a recurring job's next appointment stays where it is and a
     one-shot job is not consumed by the trial run. The run continues in the background; the
-    answer comes at once (202). 409 when the job is already running, 404 for an unknown job. A
-    switched-off job still runs: the button is the explicit wish."""
-    from ..scheduler import claim_job, run_job_now
+    answer comes at once (202). 409 while the Horarium pauses or when the job is already running,
+    404 for an unknown job. A switched-off job still runs: the button is the explicit wish."""
+    from ..scheduler import claim_job, horarium_paused, run_job_now
 
+    if horarium_paused():
+        raise Conflict("horarium_paused")
     job = _job(job_id)
     if not claim_job(job.job_id):
         raise Conflict("job_already_running", job=job.name)

@@ -160,6 +160,9 @@ DEFAULT_SETTINGS = {
     # The last line-up chosen per discussion mode (mode → place → agent, lib/mode_lineups.py): a session that
     # enters a mode it has no line-up for takes it. No defaults: a place never chosen is empty.
     "last_lineups": {},
+    # The Horarium pauses (switch on the jobs page, scheduler.set_horarium_paused): no job starts by its schedule and
+    # "run now" is refused; the appointments of the pause lapse when it ends. The chat tools stay.
+    "horarium_paused": False,
 }
 
 # ============================================================
