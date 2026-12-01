@@ -332,10 +332,7 @@ with glasses".
 **Time format:** The active window and the quiet hours (`quiet_enabled` +
 `quiet_start`/`quiet_end`) are both `"HH:MM"` (default window 18:00 to 08:00,
 quiet hours 22:00 to 06:00); `vision_autostart.clock_minutes` is the only
-reader, and the API refuses an hour value such as `22`. Anyone coming from a
-state before 18 Nov 2026 converts the stored old values once, with the service
-stopped: `venv/bin/python scripts/migrate_vision_clock_times.py` (it first
-writes a copy `vigilantia.db.bak-<date>-<time>`).
+reader, and the API refuses an hour value such as `22`.
 
 ## Face recognition (InsightFace)
 
@@ -566,6 +563,10 @@ restarting. Key groups:
 - **`zone_masks`** — per-source painted zone mask (`cols`, `rows`, `cells` as
   digits 0–3, `enabled`); written by the zone editor.
 
+Ollama must be reachable (default `http://localhost:11434`) and the configured
+VLM must be pulled. InsightFace requires `insightface` + `onnxruntime` (GPU or
+CPU) installed.
+
 ## Data
 
 Everything Vigilantia stores lies under `data/vigilantia/` (`config.VIGILANTIA_DIR`):
@@ -581,17 +582,38 @@ Everything Vigilantia stores lies under `data/vigilantia/` (`config.VIGILANTIA_D
 Only the picture and film folders are served (the plugin's `upload_folders`); the database, `preview.json` and
 `models/` are never reachable under `/_upload/` and never a channel's attachment.
 
-Until Paket 5c-3 (01.12.2026) the plugin was called `vision`; its database lay in `data/vision/vision.db`, the faces in
-`data/vision/faces/`, the live view's settings in `data/vision_preview.json`. The move runs once with the service
-stopped, after updating the code and before the first start:
-`venv/bin/python scripts/migrate_vision_to_vigilantia.py --dry-run`, then without `--dry-run`. The script first makes
-a full copy under `data/vision.bak-<date>-<time>/`, compares it (SHA-256 per file, rows per table) and compares again
-after the move; it also moves the files of the plugin folder (`settings.json`, `.disabled`) and the rules in
-`data/alert_rules.json` (producer `vigilantia`).
+### Move from the old name `vision` (Paket 5c-3, once)
 
-Ollama must be reachable (default `http://localhost:11434`) and the configured
-VLM must be pulled. InsightFace requires `insightface` + `onnxruntime` (GPU or
-CPU) installed.
+Until 01.12.2026 the plugin was called `vision`; its database lay in `data/vision/vision.db`, the faces in
+`data/vision/faces/`, the live view's settings in `data/vision_preview.json`, its settings in
+`aifred/plugins/tools/vision/settings.json`. `scripts/migrate_vision_to_vigilantia.py` moves everything once, the rules
+in `data/alert_rules.json` too (producer `vigilantia`). On the Mini, in this order:
+
+1. Stop the service (`systemctl stop aifred-intelligence.service`) **before** updating the code: the unit has
+   `Restart=always`, and the running process loads modules that are gone then.
+2. Update the code (merge).
+3. `venv/bin/python scripts/migrate_vision_to_vigilantia.py --dry-run`: shows paths, numbers of files, sizes and what
+   would stop the run.
+4. Run it without `--dry-run`.
+5. Start the service.
+
+The script stops before writing anything when the service runs or a process holds the database open (with its PID),
+when a target exists already or `data/alert_rules.json` holds rules of `vigilantia` already. If the new code ran once
+before the script, it made an empty `vigilantia.db` or an empty `faces/` folder at its start: the script names this
+case and the paths to remove by hand after checking; it deletes nothing itself.
+
+Before moving it makes a full copy under `data/vision.bak-<date>-<time>/` (`data/…` as below `data/`, `plugin/…` the
+plugin folder's files), compares it (SHA-256 per file, rows per table) and compares again after the move. A second run
+after one that stopped halfway first compares what the first one moved with its copy.
+
+**Delete the backup afterwards:** it holds the whole face database and is beyond the retention and the deleting of
+persons. Once the result is checked (persons, events and cameras on the Vigilantia page), delete `data/vision.bak-*`.
+
+**Restoring** (while the backup is there): stop the service, set the new places aside
+(`data/vigilantia/vigilantia.db` with `-wal`/`-shm`, `data/vigilantia/faces/`, `data/vigilantia/preview.json`,
+`settings.json` and `.disabled` in `aifred/plugins/tools/vigilantia/`), copy the content of `<backup>/data/` to `data/`
+(`cp -a <backup>/data/. data/`, which brings back the old `alert_rules.json` too) and `<backup>/plugin/*` to
+`aifred/plugins/tools/vision/`; then run the script again.
 
 ## Usage examples
 

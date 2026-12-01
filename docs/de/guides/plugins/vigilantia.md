@@ -345,10 +345,7 @@ an den Fenstergrenzen.
 **Uhrzeitformat:** Aktiv-Fenster und Ruhezeit (`quiet_enabled` +
 `quiet_start`/`quiet_end`) sind beide `"HH:MM"` (Standard Fenster 18:00 bis
 08:00, Ruhezeit 22:00 bis 06:00); `vision_autostart.clock_minutes` ist der
-einzige Leser, ein Stundenwert wie `22` wird von der API abgelehnt. Wer von
-einem Stand vor dem 18.11.2026 kommt, wandelt die gespeicherten Altwerte
-einmal um, bei gestopptem Dienst: `venv/bin/python scripts/migrate_vision_clock_times.py`
-(legt vorher eine Kopie `vigilantia.db.bak-<Datum>-<Zeit>` an).
+einzige Leser, ein Stundenwert wie `22` wird von der API abgelehnt.
 
 ## Gesichtserkennung (InsightFace)
 
@@ -589,6 +586,10 @@ Neustart anpassen kann. Wichtige Gruppen:
 - **`zone_masks`** — pro Quelle die gemalte Zonen-Maske (`cols`, `rows`,
   `cells` als Ziffern 0–3, `enabled`); wird über den Zonen-Editor geschrieben.
 
+Ollama muss erreichbar sein (Standard `http://localhost:11434`) und das
+konfigurierte VLM muss gepullt sein. InsightFace braucht installiertes
+`insightface` + `onnxruntime` (GPU oder CPU).
+
 ## Daten
 
 Alles, was Vigilantia speichert, liegt unter `data/vigilantia/` (`config.VIGILANTIA_DIR`):
@@ -604,17 +605,40 @@ Alles, was Vigilantia speichert, liegt unter `data/vigilantia/` (`config.VIGILAN
 Ausgeliefert werden nur die Bild- und Film-Ordner (`upload_folders` des Plugins); die Datenbank, `preview.json` und
 `models/` sind nie unter `/_upload/` erreichbar und nie Anhang eines Kanals.
 
-Bis Paket 5c-3 (01.12.2026) hieß das Plugin `vision`; seine Datenbank lag in `data/vision/vision.db`, die Gesichter in
-`data/vision/faces/`, die Einstellungen der Live-Ansicht in `data/vision_preview.json`. Der Umzug geht einmalig mit
-gestopptem Dienst, nach dem Aktualisieren des Codes und vor dem ersten Start:
-`venv/bin/python scripts/migrate_vision_to_vigilantia.py --dry-run`, dann ohne `--dry-run`. Das Skript legt vorher
-eine vollständige Kopie unter `data/vision.bak-<Datum>-<Zeit>/` an, vergleicht sie (SHA-256 je Datei, Zeilen je
-Tabelle) und vergleicht nach dem Verschieben noch einmal; es zieht auch die Dateien des Plugin-Ordners
-(`settings.json`, `.disabled`) und die Regeln in `data/alert_rules.json` (Erzeuger `vigilantia`) mit.
+### Umzug vom alten Namen `vision` (Paket 5c-3, einmalig)
 
-Ollama muss erreichbar sein (Standard `http://localhost:11434`) und das
-konfigurierte VLM muss gepullt sein. InsightFace braucht installiertes
-`insightface` + `onnxruntime` (GPU oder CPU).
+Bis 01.12.2026 hieß das Plugin `vision`; seine Datenbank lag in `data/vision/vision.db`, die Gesichter in
+`data/vision/faces/`, die Einstellungen der Live-Ansicht in `data/vision_preview.json`, seine Einstellungen in
+`aifred/plugins/tools/vision/settings.json`. `scripts/migrate_vision_to_vigilantia.py` zieht alles einmalig um, auch
+die Regeln in `data/alert_rules.json` (Erzeuger `vigilantia`). Auf dem Mini, in dieser Reihenfolge:
+
+1. Dienst stoppen (`systemctl stop aifred-intelligence.service`), **vor** dem Aktualisieren des Codes: Die Unit hat
+   `Restart=always`, und der laufende Prozess lädt Module nach, die es dann nicht mehr gibt.
+2. Code aktualisieren (merge).
+3. `venv/bin/python scripts/migrate_vision_to_vigilantia.py --dry-run`: zeigt Pfade, Dateizahlen, Größen und was den
+   Lauf aufhalten würde.
+4. Ohne `--dry-run` laufen lassen.
+5. Dienst starten.
+
+Das Skript hält vor jedem Schreiben an, wenn der Dienst läuft oder ein Prozess die Datenbank offen hält (mit PID), wenn
+ein Ziel schon existiert oder `data/alert_rules.json` schon Regeln von `vigilantia` hat. Lief der neue Code schon einmal
+vor dem Skript, hat er am Start eine leere `vigilantia.db` bzw. einen leeren `faces/`-Ordner angelegt: Das Skript nennt
+diesen Fall und die Pfade, die nach Prüfung von Hand weg müssen; es löscht selbst nichts.
+
+Vor dem Verschieben legt es eine vollständige Kopie unter `data/vision.bak-<Datum>-<Zeit>/` an (`data/…` wie unter
+`data/`, `plugin/…` die Dateien des Plugin-Ordners), vergleicht sie (SHA-256 je Datei, Zeilen je Tabelle) und vergleicht
+nach dem Verschieben noch einmal. Ein zweiter Lauf nach einem, der mittendrin stehen blieb, vergleicht zuerst, was der
+erste schon verschoben hat, mit dessen Kopie.
+
+**Die Sicherung danach löschen:** Sie enthält die ganze Gesichtsdatenbank und entgeht der Aufbewahrungsfrist und dem
+Löschen von Personen. Sobald das Ergebnis geprüft ist (Personen, Ereignisse und Kameras auf der Seite Vigilantia),
+`data/vision.bak-*` löschen.
+
+**Wiederherstellen** (solange die Sicherung da ist): Dienst stoppen, die neuen Orte beiseitelegen
+(`data/vigilantia/vigilantia.db` samt `-wal`/`-shm`, `data/vigilantia/faces/`, `data/vigilantia/preview.json`,
+`settings.json` und `.disabled` in `aifred/plugins/tools/vigilantia/`), den Inhalt von `<Sicherung>/data/` nach `data/`
+kopieren (`cp -a <Sicherung>/data/. data/`, das bringt auch die alte `alert_rules.json` zurück) und
+`<Sicherung>/plugin/*` nach `aifred/plugins/tools/vision/`; dann das Skript wieder laufen lassen.
 
 ## Anwendungsbeispiele
 

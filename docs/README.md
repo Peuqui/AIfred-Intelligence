@@ -41,7 +41,7 @@ one, update the other.
 | RPC calibration (draft) | [EN](en/architecture/calibration-rpc.md) · [DE](de/architecture/calibration-rpc.md) | Work-package sketch for distributed inference |
 | Audio pipeline | [EN](en/architecture/audio-pipeline.md) · [DE](de/architecture/audio-pipeline.md) | STT/TTS flow, browser + FreeEcho.2 output paths |
 | Browser push bus | [EN](en/architecture/browser-push-bus.md) · [DE](de/architecture/browser-push-bus.md) | The session event stream: server→open tabs (speech, music, status line, "list changed"), replay on reconnect |
-| Proactive alerts | [EN](en/architecture/proactive-alerts.md) · [DE](de/architecture/proactive-alerts.md) | From vision events to user notification |
+| Proactive alerts | [EN](en/architecture/proactive-alerts.md) · [DE](de/architecture/proactive-alerts.md) | From camera events (Vigilantia) to user notification |
 | Vision routing | [EN](en/architecture/vision-routing.md) · [DE](de/architecture/vision-routing.md) | Swap vs. no-swap decision for vision workloads |
 | TTS-Suite | [EN](en/architecture/tts-suite.md) · [DE](de/architecture/tts-suite.md) | AIfred as client of the TTS-Suite service: list, speech unit, VRAM reserve and release, browser voice, announce API |
 | DashScope Qwen-Audio 3 | [EN](en/architecture/dashscope-voice-cloning.md) · [DE](de/architecture/dashscope-voice-cloning.md) | Cloud TTS, system voices, voice cloning via enrollment |
