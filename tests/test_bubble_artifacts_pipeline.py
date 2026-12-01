@@ -181,3 +181,38 @@ def test_the_description_of_a_burst_event_hangs_on_the_film_shown():
     block = result.text[: result.text.index("</image_descriptions>")]
     assert block.count("Ein Mann geht zur Tür.") == 1        # both films carry it: shown once
     assert "Garten · 14:03" in block and "Eine Katze." in block and "Büro · 15:00" in block
+
+
+class _PlaybackStarted:
+    """A tool that answered by acting: its result carries the core's protocol key ``SILENT_REPLY``."""
+
+    backend_type = "vllm"
+
+    def __init__(self, flag: object) -> None:
+        self._flag = flag
+
+    async def chat_stream(self, model, messages, options, toolkit=None, compression=None, interjections=None):
+        from aifred.lib.function_calling import SILENT_REPLY
+
+        yield {"type": "tool_call", "name": "any_tool", "arguments": "{}"}
+        yield {"type": "tool_result", "name": "any_tool", "result": json.dumps({"success": True, SILENT_REPLY: self._flag})}
+        yield {"type": "content", "text": "Läuft."}
+        yield {"type": "done", "metrics": {}}
+
+
+def test_a_tool_that_answered_by_acting_silences_the_reply_whoever_it_is():
+    """``function_calling.SILENT_REPLY``: the one key of a tool's result the core reads (besides the error form), from
+    any tool; only ``true`` counts."""
+    def silent(flag: object) -> bool:
+        async def run():
+            async for event in run_llm_stream(
+                _PlaybackStarted(flag), "m", [], SimpleNamespace(enable_thinking=False), "AIfred", source="browser",  # type: ignore[arg-type]
+            ):
+                if event["type"] == "pipeline_result":
+                    return event["result"].silent_reply
+            return None
+
+        return bool(asyncio.run(run()))
+
+    assert silent(True) is True
+    assert silent("true") is False and silent(False) is False

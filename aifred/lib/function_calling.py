@@ -74,6 +74,13 @@ def _identical_call_refusal(name: str, repeats: int, unchanged_result: bool) -> 
     )
 
 
+# The protocol of a tool's result that the core reads (besides the error form ``{"error": "..."}``): a JSON object
+# with this key set to true says the tool already answered by acting (playback started), so a channel says nothing
+# more (``PipelineResult.silent_reply``, read in llm_pipeline). What a plugin's result adds to the bubble beyond
+# this, the plugin reads itself (``ToolPlugin.tool_bubble``).
+SILENT_REPLY = "silent_reply"
+
+
 @dataclass
 class Tool:
     """A single tool that an LLM can call."""

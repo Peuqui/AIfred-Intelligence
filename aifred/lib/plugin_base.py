@@ -373,8 +373,8 @@ class ToolPlugin(Protocol):
 
     **Optional** ``tool_bubble(tool_name, result) -> ToolBubble | None``: what one result of the plugin's own tool adds
     to the turn's bubble (``lib/bubble.ToolBubble``: artifacts where the tool ran, descriptions over the pictures the
-    answer shows, debug lines); None for a tool not its own. The LLM pipeline asks every plugin that is on; the core
-    reads no key of a plugin's result.
+    answer shows, debug lines); None for a tool not its own. The LLM pipeline asks every plugin that is on; of a result
+    the core reads only its own protocol (``function_calling.SILENT_REPLY``, the error form ``{"error": …}``).
 
     **Optional** ``upload_folders: list[UploadFolder]``: folders the plugin serves under ``/_upload/`` (URL path,
     directory, route name, login needed; ``session_parent``: a folder per session that goes with the session's chat;

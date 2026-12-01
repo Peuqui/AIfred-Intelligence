@@ -843,6 +843,8 @@ liest das aus `outbound.metadata` und skippt TTS-Render+Send komplett.
 Music läuft sofort, ohne dass der Butler erklärt was er tut. Reply-Text
 bleibt im Chat-Log fürs Browser-UI sichtbar.
 
+Der Schlüssel ist ein Protokoll des Kerns: `function_calling.SILENT_REPLY`.
+
 Pfad: Tool-Result-JSON → `llm_pipeline.run_llm_stream` parst silent_reply →
 `PipelineResult.silent_reply` → `llm_engine` setzt `metadata_dict["silent_reply"]` →
 `message_processor` setzt `outbound.metadata["silent_reply"]` →

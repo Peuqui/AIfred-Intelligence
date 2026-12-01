@@ -841,6 +841,8 @@ reads it from `outbound.metadata` and skips TTS render+send completely.
 Music starts immediately, without the butler explaining what he is doing. The reply text
 stays visible in the chat log for the browser UI.
 
+The key is a protocol of the core: `function_calling.SILENT_REPLY`.
+
 Path: tool result JSON → `llm_pipeline.run_llm_stream` parses silent_reply →
 `PipelineResult.silent_reply` → `llm_engine` sets `metadata_dict["silent_reply"]` →
 `message_processor` sets `outbound.metadata["silent_reply"]` →

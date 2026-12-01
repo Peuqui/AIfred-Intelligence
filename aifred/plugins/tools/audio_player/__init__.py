@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from ....lib.file_areas import ACTIONS, FileArea
-from ....lib.function_calling import Tool
+from ....lib.function_calling import SILENT_REPLY, Tool
 from ....lib.logging_utils import log_exception
 from ....lib.plugin_base import (
     BackgroundPart,
@@ -169,7 +169,7 @@ class AudioPlayerPlugin:
             # Butler erklaert was er tut). send_reply respektiert das Flag
             # via outbound.metadata und skippt TTS-Render+Send.
             if isinstance(result, dict) and result.get("success"):
-                result["silent_reply"] = True
+                result[SILENT_REPLY] = True
             return json.dumps(result)
 
         return Tool(
@@ -316,7 +316,7 @@ class AudioPlayerPlugin:
                 "label": label,
                 "folder": sub or "(root)",
                 "files": files[:10] + (["..."] if len(files) > 10 else []),
-                "silent_reply": True,
+                SILENT_REPLY: True,
             })
 
         return Tool(
@@ -439,7 +439,7 @@ class AudioPlayerPlugin:
                             return json.dumps({
                                 "success": True, "resumed": True,
                                 "method": "unpause", "target": target,
-                                "silent_reply": True,
+                                SILENT_REPLY: True,
                             })
                 else:
                     # Iterate all channels, unpause the first that has a paused stream
@@ -454,7 +454,7 @@ class AudioPlayerPlugin:
                                 return json.dumps({
                                     "success": True, "resumed": True,
                                     "method": "unpause", "target": tinfo.id,
-                                    "silent_reply": True,
+                                    SILENT_REPLY: True,
                                 })
 
             # Case 1 + 3: load from saved position with pre-roll, routed

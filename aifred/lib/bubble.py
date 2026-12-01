@@ -75,7 +75,8 @@ class BubbleArtifact:
 @dataclass
 class ToolBubble:
     """What one tool result adds to the turn's bubble, as the plugin that owns the tool reads it (its optional
-    ``tool_bubble(tool_name, result)``; the core reads no key of a plugin's result). ``artifacts`` come into the
+    ``tool_bubble(tool_name, result)``; of a result the core reads only its own protocol, ``function_calling.SILENT_REPLY``
+    and the error form). ``artifacts`` come into the
     bubble where the tool ran (a gallery once per URL and turn); ``image_descriptions`` (URL → label, text) are
     shown as one ``<image_descriptions>`` collapsible over the pictures and films the answer actually shows;
     ``debug_lines`` go to the debug console."""

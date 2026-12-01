@@ -1,7 +1,7 @@
 """What the camera tools' results add to the turn's bubble (``VisionPlugin.tool_bubble``): the pictures and films they
 took or analysed, the VLM's description with its metrics footer, and the VLM descriptions of queried events for the
-pictures and films the answer shows. Moved unchanged from the core's LLM pipeline (5c-2a): the core reads no key of a
-plugin's result."""
+pictures and films the answer shows. Moved unchanged from the core's LLM pipeline (5c-2a): of a tool's result the core
+reads only its own protocol (``function_calling.SILENT_REPLY``, the error form), none of the camera tools' keys."""
 
 from __future__ import annotations
 

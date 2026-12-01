@@ -34,6 +34,7 @@ from .bubble import (
 from .config import DEBUG_LOG_RAW_OUTPUT
 from .context_manager import LoopCompression, estimate_tokens, strip_thinking_blocks
 from .formatting import build_inference_metadata
+from .function_calling import SILENT_REPLY
 from .logging_utils import log_message, log_raw_messages, log_system_prompt
 from .model_discovery import running_profile_label
 from .perf_metrics import InferenceWork
@@ -231,7 +232,7 @@ async def run_llm_stream(
     ttft = 0.0
     load_time = 0.0
     metrics: dict[str, Any] = {}
-    silent_reply = False  # set True if any tool_result has silent_reply
+    silent_reply = False  # set True if any tool_result has SILENT_REPLY
     # Bubble artifacts in turn order (lib/bubble.py). Each gets an anchor in
     # full_response where its tool ran; post-processing turns anchors into
     # offsets.
@@ -389,14 +390,12 @@ async def run_llm_stream(
                         KIND_SANDBOX_IMAGE, {"url": line[len(SANDBOX_IMAGE_URL_MARKER):].strip()},
                     ))
 
-            # silent_reply: Audio-Tools (audio_play, audio_play_folder,
-            # audio_resume) markieren erfolgreichen Audio-Start damit der
-            # Channel die TTS-Bestaetigung skippt — Music laeuft sofort,
-            # kein "DJ labert in den Song". JSON-Result wird hier geparst.
-            if not silent_reply and result_text and "silent_reply" in result_text:
+            # SILENT_REPLY (function_calling): a tool that already answered by acting (playback started) says so in
+            # its result, and the channel skips its spoken confirmation — no talking into the music.
+            if not silent_reply and result_text and SILENT_REPLY in result_text:
                 try:
                     parsed = json.loads(result_text)
-                    if isinstance(parsed, dict) and parsed.get("silent_reply") is True:
+                    if isinstance(parsed, dict) and parsed.get(SILENT_REPLY) is True:
                         silent_reply = True
                 except (ValueError, json.JSONDecodeError):
                     pass

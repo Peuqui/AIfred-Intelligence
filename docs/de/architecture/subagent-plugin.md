@@ -232,7 +232,7 @@ Alles, was die Werkzeuge eines Turns für die Bubble liefern, ist ein
 Bubble-Artefakt (`aifred/lib/bubble.py`): Sub-Agenten-Transkripte, Quellen,
 Sandbox-Seiten und -Bilder, Kamerabilder (auch ganze Serien) und die
 VLM-Beschreibung. Was ein Plugin aus dem Ergebnis seiner eigenen Werkzeuge liest (Bilder, Filme, VLM-Beschreibung),
-meldet es über `tool_bubble` (`ToolBubble`); der Kern liest keinen Schlüssel eines Plugin-Ergebnisses.
+meldet es über `tool_bubble` (`ToolBubble`); aus einem Ergebnis liest der Kern nur sein eigenes Protokoll (`function_calling.SILENT_REPLY`, die Fehlerform `{"error": …}`).
 `llm_pipeline` sammelt sie in `PipelineResult.artifacts`,
 jedes mit einem Anker an der Stelle des Turns, an der sein Werkzeug lief.
 `render_bubble` ist die eine Stelle, die Text und Artefakte in Turn-Reihenfolge

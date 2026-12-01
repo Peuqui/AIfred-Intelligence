@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ....lib.function_calling import SILENT_REPLY
 from .player_settings import build_configured_resolver, load_player_settings
 
 if TYPE_CHECKING:
@@ -117,6 +118,6 @@ async def resume_saved(ctx: PluginContext, item: str | None, target: str | None,
         "saved_pos_sec": saved_pos,
         "started_pos_sec": started_pos,
         "pre_roll_applied_sec": max(0.0, saved_pos - started_pos),
-        "silent_reply": True,
+        SILENT_REPLY: True,
     })
     return result
