@@ -399,14 +399,15 @@ def test_the_badge_over_the_api(client: TestClient, monkeypatch: pytest.MonkeyPa
 
 def test_deleting_stays_possible_with_vision_off_everything_else_is_refused(client: TestClient, store: VisionStore,
                                                                               monkeypatch: pytest.MonkeyPatch) -> None:
-    """Data protection (Peuqui 14.11.2026): the stored events and persons can be counted and deleted with the plugin
-    off (409 for every other vision endpoint)."""
+    """Data protection (Peuqui 14.11.2026, widened 01.12.2026): the stored events and persons can be seen, counted and
+    deleted with the plugin off (409 for every other vision endpoint)."""
     from aifred.lib import plugin_registry
 
     monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: name != "vision")
     assert client.get("/vision/casus/recent").status_code == 409
-    assert client.get("/vision/casus/events").status_code == 409
-    assert client.get("/vision/face/list").status_code == 409
+    assert client.get("/vision/casus/runs").status_code == 409
+    assert client.get("/vision/casus/events").json()["total"] == 10
+    assert [row["name"] for row in client.get("/vision/face/list").json()["faces"]] == ["Anna", "Bert"]
     assert client.get("/vision/stored").json() == {"events": 10, "persons": [{"id": "1", "label": "Anna"}, {"id": "2", "label": "Bert"}]}
     one = store.list_events_with_summary()[0]["id"]
     assert client.delete(f"/vision/casus/events/{one}").status_code == 204
