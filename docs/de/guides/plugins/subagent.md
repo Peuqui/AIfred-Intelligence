@@ -124,7 +124,7 @@ hat.
 
 ## Was der Sub-Agent bekommt
 
-- **System-Prompt**, bewusst schlank: der Rahmen aus `prompts/<lang>/shared/subagent_frame.txt`,
+- **System-Prompt**, bewusst schlank: der Rahmen aus `prompts/<lang>/shared/task_run_frame.txt`,
   die Werkzeug-Anleitungen genau der Plugins, deren Werkzeuge er hält, die
   Sicherheitsgrenze, wenn die Nachricht nicht vom Eigentümer ist, und die geteilte
   Schicht `disciplines`. Er antwortet dem Aufrufer, nicht dem Benutzer: kein
@@ -135,7 +135,7 @@ hat.
   Identity, Reasoning, Rahmen, Sicherheitsgrenze, Personality, Werkzeug-Anleitungen, `disciplines`.
   Ist der Persönlichkeits-Schalter dieses Agenten in den Einstellungen aus,
   fehlt die Personality auch hier.
-- **User-Nachricht**: `task` und `expected_result` aus `prompts/<lang>/shared/subagent_task.txt`. History: leer.
+- **User-Nachricht**: `task` und `expected_result` aus `prompts/<lang>/shared/task_run_task.txt`. History: leer.
 - **Modell, Sampling, Thinking und Kontextgröße** des Aufrufers, oder des per
   `agent` gewählten Agenten, über dieselben Helfer wie ein normaler Turn.
 - **Werkzeugkasten**: der normale Kasten des Agenten über die Werkzeug-Fabrik,

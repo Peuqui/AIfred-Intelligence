@@ -60,7 +60,7 @@ class RunParams:
 
 
 def transcript_labels(lang: str) -> dict[str, str]:
-    return {key: t(f"subagent_transcript_{key}", lang=lang) for key in _TRANSCRIPT_LABEL_KEYS}
+    return {key: t(f"task_run_transcript_{key}", lang=lang) for key in _TRANSCRIPT_LABEL_KEYS}
 
 
 def within_tiers(tools: list[Tool], allowed_tiers: frozenset[int]) -> list[Tool]:
@@ -171,12 +171,12 @@ def task_messages(
 
     granted = {tool.name for tool in toolkit.tools} if toolkit else set()
     system_prompt = agent_system_prompt(
-        persona_agent, load_prompt("shared/subagent_frame", lang=ctx.lang), ctx.lang,
+        persona_agent, load_prompt("shared/task_run_frame", lang=ctx.lang), ctx.lang,
         answer_channel=ctx.source, external=not in_owner_context(ctx.source, ctx.trust), tools=granted, memory=False,
         answers_user=False,
     )
     user_text = stamp_user_turn(
-        load_prompt("shared/subagent_task", lang=ctx.lang, task=task, expected_result=expected_result),
+        load_prompt("shared/task_run_task", lang=ctx.lang, task=task, expected_result=expected_result),
         user_turn_stamp(),
     )
     return [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_text}]

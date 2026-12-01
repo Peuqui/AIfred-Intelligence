@@ -27,7 +27,7 @@ def build_llm_options(
 
     Central function to ensure ALL sampling parameters are passed consistently.
     A turn (turn_service, turn_debate) passes its RuntimeSettings view, read from
-    ``settings.json`` at the turn's start; the sub-agent plugin passes None and the
+    ``settings.json`` at the turn's start; a task run (task_run) passes None and the
     same keys are read from ``settings.json`` directly, so the per-agent settings
     (thinking, reasoning effort, sampling) apply alike everywhere.
 

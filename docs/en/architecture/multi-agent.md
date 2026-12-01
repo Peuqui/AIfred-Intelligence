@@ -62,7 +62,7 @@ every system prompt (direct path, channels, debate seats, symposion, sub-agent);
 
 The situation (layer 4) is the only layer that depends on the path:
 `shared/conversation_roles` (direct path and channels), the seat's task
-(`debate/*`), `shared/symposion`, `shared/subagent_frame` or a channel's own
+(`debate/*`), `shared/symposion`, `shared/task_run_frame` or a channel's own
 situation (`BaseChannel.situation()`; AI-Connect answers another assistant, not
 the user). The output language lives only in `shared/output_language` and is
 put into the last user message together with the personality reminder at

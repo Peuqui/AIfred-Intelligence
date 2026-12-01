@@ -119,7 +119,7 @@ memories would write down things nobody saw in the conversation.
 
 ## What the sub-agent gets
 
-- **System prompt**, deliberately lean: the frame from `prompts/<lang>/shared/subagent_frame.txt`,
+- **System prompt**, deliberately lean: the frame from `prompts/<lang>/shared/task_run_frame.txt`,
   the tool instructions of exactly the plugins whose tools it holds, the
   security boundary when the message is not the owner's, and the shared
   `disciplines` layer. It answers the caller, not the user: no output format, no
@@ -130,7 +130,7 @@ memories would write down things nobody saw in the conversation.
   boundary, personality, tool instructions, `disciplines`. If that agent's
   personality toggle is off in the settings, the personality is missing here
   too.
-- **User message**: `task` and `expected_result` from `prompts/<lang>/shared/subagent_task.txt`. History: empty.
+- **User message**: `task` and `expected_result` from `prompts/<lang>/shared/task_run_task.txt`. History: empty.
 - **Model, sampling, thinking and context size** of the caller, or of the agent
   chosen via `agent`, through the same helpers as a normal turn.
 - **Toolkit**: the agent's normal kit from the toolkit factory, memory off,

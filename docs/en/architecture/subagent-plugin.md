@@ -93,7 +93,7 @@ today does not get them through a sub-agent either.
    goes to the caller, not to the user: no user prefix, no output format, no
    formatting rules, no announcing of tool calls, no asking back) and
    `memory=False`. It consists of the frame
-   `prompts/<lang>/shared/subagent_frame.txt` as the situation, the tool
+   `prompts/<lang>/shared/task_run_frame.txt` as the situation, the tool
    instructions only for the tools the sub-agent actually has, and the shared
    layer `disciplines`. The security boundary comes when the caller's message
    is not the owner's (`not in_owner_context(ctx.source, ctx.trust)`). No
@@ -110,7 +110,7 @@ today does not get them through a sub-agent either.
    delegate further only if you hold the `delegate_task` tool (that is, only
    below the recursion depth).
 3. The sub-agent's user message: `task` and `expected_result` from
-   `prompts/<lang>/shared/subagent_task.txt`, with the time stamp of every user
+   `prompts/<lang>/shared/task_run_task.txt`, with the time stamp of every user
    message (`stamp_user_turn`; the disciplines promise date and time from it).
    History: empty. This is the core of
    the context relief, and it forces the caller into a complete handover.
@@ -184,7 +184,7 @@ extra_tools=())`.
 - `toolkit` is readable after `run()`. `plan_record` uses it to get the set of addresses read (`ToolKit.read_urls`).
 
 The labels of the transcript (title, task, thinking, tool, result, expected result, report, no report, follow-up) are
-`subagent_transcript_*` in `aifred/lib/i18n/de.json` and `en.json`, one source for both callers (`transcript_labels`).
+`task_run_transcript_*` in `aifred/lib/i18n/de.json` and `en.json`, one source for both callers (`transcript_labels`).
 
 ## Second tool: `run_task_plan`
 
@@ -245,11 +245,11 @@ pattern from the paper without Codine becoming a new agent type.
 | File | New or change |
 |---|---|
 | `aifred/plugins/tools/subagent/__init__.py` | new, plugin (settings, tools, delegation rules); the run itself is `TaskSession` in the lib |
-| `aifred/lib/task_run.py` | the core: build the toolkit, messages, model run, transcript, report. `TaskSession.run()` for the first request, `follow_up(text)` for one more user message in the same run, `extra_tools` for tools of the caller, `toolkit` for access afterwards. Transcript labels are in `lib/i18n` (`subagent_transcript_*`). Callers: the plugin and the plan engine |
+| `aifred/lib/task_run.py` | the core: build the toolkit, messages, model run, transcript, report. `TaskSession.run()` for the first request, `follow_up(text)` for one more user message in the same run, `extra_tools` for tools of the caller, `toolkit` for access afterwards. Transcript labels are in `lib/i18n` (`task_run_transcript_*`). Callers: the plugin and the plan engine |
 | `aifred/plugins/tools/subagent/prompts/tools/run_task_plan.*`, `prompts/de/run_task_plan.txt`, `en/run_task_plan.txt` | second tool `run_task_plan`: runs a task plan (frame, parts, columns) through `lib/plan_engine.run_plan`; field schema from `lib/task_plan.plan_parameters_schema()` (`prompts/tools/task_plan.params.json`), same recursion bound as `delegate_task` |
 | `aifred/plugins/tools/subagent/prompts/tools/delegate_task.txt` | new, tool description for the model |
 | `aifred/plugins/tools/subagent/prompts/de/delegate_task.txt`, `en/delegate_task.txt` | new, instructions to the caller: when to delegate, what belongs in `task` (fragment, only when `delegate_task` is granted) |
-| `prompts/de/shared/subagent_frame.txt`, `prompts/en/shared/subagent_frame.txt` | new, frame for the sub-agent |
+| `prompts/de/shared/task_run_frame.txt`, `prompts/en/shared/task_run_frame.txt` | new, frame for the sub-agent |
 | `aifred/plugins/tools/subagent/settings.json` | created on the first save through the gear icon: allowed tiers, recursion depth, sub-agent as another main agent (`credential_fields`, not secret) |
 | `aifred/lib/bubble.py` | bubble artifacts and `render_bubble`, the one place that builds the bubble |
 | `aifred/lib/function_calling.py`, `aifred/backends/base.py`, `aifred/lib/llm_pipeline.py` | executor event `artifacts` → `tool_artifacts` through the tool loop, collected with anchors in `PipelineResult.artifacts` |

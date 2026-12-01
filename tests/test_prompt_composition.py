@@ -107,7 +107,7 @@ def test_the_situation_is_the_task_and_no_agent_file_names_other_agents() -> Non
 
 
 def test_a_sub_agent_works_for_its_caller_not_for_the_user() -> None:
-    frame = _block("shared/subagent_frame")
+    frame = _block("shared/task_run_frame")
 
     def worker(persona: str | None) -> str:
         return agent_system_prompt(persona, frame, LANG, answer_channel="browser", external=False, tools={"web_search"}, memory=False,

@@ -63,7 +63,7 @@ jeden System-Prompt (Direktweg, Kanäle, Debattenplätze, Symposion, Sub-Agent);
 
 Die Situation (Schicht 4) ist die einzige Schicht, die vom Weg abhängt:
 `shared/conversation_roles` (Direktweg und Kanäle), die Aufgabe des Platzes
-(`debate/*`), `shared/symposion`, `shared/subagent_frame` oder die eigene
+(`debate/*`), `shared/symposion`, `shared/task_run_frame` oder die eigene
 Situation eines Kanals (`BaseChannel.situation()`; AI-Connect antwortet einem
 anderen Assistenten, nicht dem Benutzer). Die Ausgabesprache steht nur in
 `shared/output_language` und wird mit der Persönlichkeits-Erinnerung an jedem

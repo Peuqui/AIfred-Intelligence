@@ -405,7 +405,7 @@ def agent_system_prompt(
 ) -> str:
     """The system prompt of an agent, on every path: the direct answer and every channel
     (``situation`` = shared/conversation_roles), a seat of a debate (its task), the symposion (its
-    rules), a sub-agent (shared/subagent_frame). The agent's own files are only identity, personality
+    rules), a sub-agent (shared/task_run_frame). The agent's own files are only identity, personality
     and reminder; what it is to do comes from the situation.
 
     ``answer_channel``: where the answer arrives (a job's delivery channel, else the message's): the

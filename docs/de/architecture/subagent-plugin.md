@@ -97,7 +97,7 @@ bekommt sie auch über einen Sub-Agenten nicht.
    mit `answers_user=False` (die Antwort geht an den Aufrufer, nicht an den
    Benutzer: kein User-Präfix, kein Ausgabeformat, keine Formatregeln, keine
    Ankündigung der Werkzeugaufrufe, keine Rückfrage) und `memory=False`. Er
-   besteht aus dem Rahmen `prompts/<lang>/shared/subagent_frame.txt` als
+   besteht aus dem Rahmen `prompts/<lang>/shared/task_run_frame.txt` als
    Situation, den Werkzeug-Anleitungen nur für die Werkzeuge, die der
    Sub-Agent tatsächlich hat, und der geteilten Schicht `disciplines`. Die
    Sicherheitsgrenze kommt, wenn die Nachricht des Aufrufers nicht vom
@@ -116,7 +116,7 @@ bekommt sie auch über einen Sub-Agenten nicht.
    hineinzukopieren (Datei oder URL nennen genügt), und du delegierst nur weiter, wenn du das
    Werkzeug `delegate_task` hast (also nur unterhalb der Rekursionstiefe).
 3. User-Nachricht des Sub-Agenten: `task` und `expected_result` aus
-   `prompts/<lang>/shared/subagent_task.txt`, mit dem Zeitstempel jeder
+   `prompts/<lang>/shared/task_run_task.txt`, mit dem Zeitstempel jeder
    Nutzernachricht (`stamp_user_turn`; die Disziplinen versprechen Datum und
    Uhrzeit daraus). History: leer. Das ist der Kern
    der Kontextentlastung, und es zwingt den Aufrufer zu einer vollständigen
@@ -200,7 +200,7 @@ expected_result=…, with_persona=False, extra_tools=())`.
   (`ToolKit.read_urls`).
 
 Die Beschriftungen des Transkripts (Titel, Aufgabe, Werkzeug, Ergebnis, erwartetes Ergebnis, Bericht, kein Bericht,
-Nachforderung) stehen als `subagent_transcript_*` in `aifred/lib/i18n/de.json` und `en.json`, eine Quelle für beide
+Nachforderung) stehen als `task_run_transcript_*` in `aifred/lib/i18n/de.json` und `en.json`, eine Quelle für beide
 Aufrufer (`transcript_labels`).
 
 ## Zweites Werkzeug: `run_task_plan`
@@ -266,11 +266,11 @@ ohne dass Codine ein neuer Agententyp wird.
 | Datei | Neu oder Änderung |
 |---|---|
 | `aifred/plugins/tools/subagent/__init__.py` | neu, Plugin (Einstellungen, Werkzeug, Delegationsregeln); der Lauf selbst ist `TaskSession` in der lib |
-| `aifred/lib/task_run.py` | der Kern: Toolkit bauen, Nachrichten, Modelllauf, Transkript, Bericht. `TaskSession.run()` für die erste Anfrage, `follow_up(text)` für eine weitere Nutzernachricht im selben Lauf (gleiches Toolkit, Bericht als Assistenten-Zug), `extra_tools` für Werkzeuge des Aufrufers, `toolkit` für den Zugriff danach. Die Beschriftungen des Transkripts stehen in `lib/i18n` (`subagent_transcript_*`). Aufrufer: das Plugin und die Plan-Engine |
+| `aifred/lib/task_run.py` | der Kern: Toolkit bauen, Nachrichten, Modelllauf, Transkript, Bericht. `TaskSession.run()` für die erste Anfrage, `follow_up(text)` für eine weitere Nutzernachricht im selben Lauf (gleiches Toolkit, Bericht als Assistenten-Zug), `extra_tools` für Werkzeuge des Aufrufers, `toolkit` für den Zugriff danach. Die Beschriftungen des Transkripts stehen in `lib/i18n` (`task_run_transcript_*`). Aufrufer: das Plugin und die Plan-Engine |
 | `aifred/plugins/tools/subagent/prompts/tools/delegate_task.txt` | neu, Werkzeugbeschreibung für das Modell |
 | `aifred/plugins/tools/subagent/prompts/de/delegate_task.txt`, `en/delegate_task.txt` | neu, Anleitung an den Aufrufer: wann delegieren, was in `task` gehört (Fragment, nur wenn `delegate_task` freigeschaltet) |
 | `aifred/plugins/tools/subagent/prompts/tools/run_task_plan.*`, `prompts/de/run_task_plan.txt`, `en/run_task_plan.txt` | zweites Werkzeug `run_task_plan`: führt einen Aufgabenplan (frame, parts, columns) über `lib/plan_engine.run_plan` aus; Schema der Felder aus `lib/task_plan.plan_parameters_schema()` (`prompts/tools/task_plan.params.json`), gleiche Rekursionsgrenze wie `delegate_task` |
-| `prompts/de/shared/subagent_frame.txt`, `prompts/en/shared/subagent_frame.txt` | neu, Rahmen für den Sub-Agenten |
+| `prompts/de/shared/task_run_frame.txt`, `prompts/en/shared/task_run_frame.txt` | neu, Rahmen für den Sub-Agenten |
 | `aifred/plugins/tools/subagent/settings.json` | entsteht beim ersten Speichern über das Zahnrad: erlaubte Tiers, Rekursionstiefe, Sub-Agent als anderer Hauptagent (`credential_fields`, nicht geheim) |
 | `aifred/lib/bubble.py` | Bubble-Artefakte und `render_bubble`, die eine Stelle für den Aufbau der Bubble |
 | `aifred/lib/function_calling.py`, `aifred/backends/base.py`, `aifred/lib/llm_pipeline.py` | Executor-Ereignis `artifacts` → `tool_artifacts` durch die Tool-Schleife, gesammelt mit Anker in `PipelineResult.artifacts` |

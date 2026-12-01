@@ -44,7 +44,7 @@ The three that belong to the agent itself:
 |-------|------|---------|------------|
 | Identity | `identity.txt` | WHO am I (name, role) | No (always loaded) |
 | Personality | `personality.txt` | HOW do I speak (style) | Yes (via settings) |
-| Situation | not the agent's: `shared/conversation_roles` (direct answer, channels), `debate/*` (a seat's task), `shared/symposion`, `shared/subagent_frame`, or a channel's own (`BaseChannel.situation()`) | WHAT should I do here | No (set by the path) |
+| Situation | not the agent's: `shared/conversation_roles` (direct answer, channels), `debate/*` (a seat's task), `shared/symposion`, `shared/task_run_frame`, or a channel's own (`BaseChannel.situation()`) | WHAT should I do here | No (set by the path) |
 
 `reminder.txt` (the short style reminder) and `memory_context.txt` (how recalled memories are
 presented) are also the agent's own files, but no layers of the system prompt: the reminder and the
@@ -94,7 +94,7 @@ is chosen by the code (`debate_seats.round_rules`) and goes into `{round_rules}`
 | `shared/security_boundary.txt`, `shared/retrieved_data_owner.txt`, `shared/retrieved_data_external.txt` | Trust boundary (only for a message that is not the owner's) and for retrieved content |
 | `shared/channel_header.txt`, `shared/channel_header_routed.txt`, `shared/channel_sender_via.txt` | Generic framing of an incoming message (the channel plugins have their own in `context/inbound.txt`) |
 | `shared/agent_message.txt`, `shared/autonomous_event.txt` | Message from another agent, automatic notification |
-| `shared/subagent_frame.txt`, `shared/subagent_task.txt` | Work order of a sub-agent |
+| `shared/task_run_frame.txt`, `shared/task_run_task.txt` | Work order of a sub-agent |
 | `shared/*_marker.txt` | Notes the system adds to an answer or a tool result |
 | `utility/history_summarization.txt` | Compress conversation history (`{conversation}`, `{max_tokens}`, `{max_words}`) |
 | `utility/context_guard.txt` | Note when the context is full and no more tools are allowed |
