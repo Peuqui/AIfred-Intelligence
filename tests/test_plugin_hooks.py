@@ -238,13 +238,13 @@ def test_a_tool_plugin_that_fails_to_import_does_not_keep_the_others_endpoints_a
     """Building the API imports every tool plugin, on or off: a broken one is logged and left out (plugin atomicity)."""
     working = _ToolWithout()
 
-    def load(name: str) -> Any:
-        if name == "broken":
+    def load(plugin_dir: Path) -> Any:
+        if plugin_dir.name == "broken":
             raise ImportError("a dependency of a switched-off plugin is missing")
         return working
 
     monkeypatch.setattr(plugin_registry, "_plugin_dirs", lambda kind: [Path("broken"), Path("translator")])
-    monkeypatch.setattr(plugin_registry, "get_tool_plugin_on_or_off", load)
+    monkeypatch.setattr(plugin_registry, "_tool_plugin_in", load)
     assert plugin_registry.tool_plugins_on_or_off() == [working]
 
 

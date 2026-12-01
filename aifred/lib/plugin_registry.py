@@ -155,25 +155,29 @@ def get_tool_plugin(name: str) -> ToolPlugin | None:
     return None
 
 
-def get_tool_plugin_on_or_off(name: str) -> ToolPlugin | None:
-    """A tool plugin by name, switched on or off (its module is imported either way). Only for what has to work
-    with the plugin off, its settings form; whatever acts as the plugin asks ``get_tool_plugin``."""
-    if _plugin_dir(name) is None:
-        return None
-    plugin = getattr(importlib.import_module(f".tools.{name}", package="aifred.plugins"), "plugin", None)
+def _tool_plugin_in(plugin_dir: Path) -> ToolPlugin | None:
+    """The tool plugin of a folder of ``_plugin_dirs("tool")``, switched on or off (its module is imported either way)."""
+    plugin = getattr(importlib.import_module(f".tools.{plugin_dir.name}", package="aifred.plugins"), "plugin", None)
     return plugin if isinstance(plugin, ToolPlugin) else None
 
 
+def get_tool_plugin_on_or_off(name: str) -> ToolPlugin | None:
+    """A tool plugin by name, switched on or off (its module is imported either way). Only for what has to work
+    with the plugin off, its settings form; whatever acts as the plugin asks ``get_tool_plugin``."""
+    path = _plugin_dir(name)
+    return None if path is None else _tool_plugin_in(path)
+
+
 def tool_plugins_on_or_off() -> list[ToolPlugin]:
-    """Every tool plugin, switched on or off (``get_tool_plugin_on_or_off``): for what has to exist while a plugin is
-    off, e.g. its endpoints, which then answer with its refusal. One that fails to import is logged and left out,
-    as in ``discover_tools``."""
+    """Every tool plugin, switched on or off: for what has to exist while a plugin is off, e.g. its endpoints, which
+    then answer with its refusal. One that fails to import is logged and left out, as in ``discover_tools``. The
+    folder is listed once (asked for every path an upload folder of a plugin resolves, ``vision_utils``)."""
     from .logging_utils import log_exception
 
     plugins: list[ToolPlugin] = []
     for plugin_dir in _plugin_dirs("tool"):
         try:
-            plugin = get_tool_plugin_on_or_off(plugin_dir.name)
+            plugin = _tool_plugin_in(plugin_dir)
         except Exception as exc:  # noqa: BLE001 — one broken plugin must not stop the others (plugin atomicity)
             log_exception(f"Plugin Registry: failed to load tool '{plugin_dir.name}'", exc)
             continue
