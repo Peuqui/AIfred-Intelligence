@@ -104,6 +104,16 @@ describe("films of the folders the server names", () => {
     expect(renderMarkdown("[x](https://example.org/_upload/demo/films/a.mp4)")).not.toContain("<video");
   });
 
+  it.each(["http://[::1", "//[/f.mp4", "http://%zz/f.mp4"])("a link no URL can be made of (%s) is no film: the bubble renders, the link stays as markdown-it shows it", (link) => {
+    const text = `Vorher [x](${link}) nachher`;
+    const html = renderMarkdown(text);
+    expect(html).not.toContain("<video");
+    expect(html).toContain("Vorher");
+    expect(html).toContain("nachher");
+    filmFolders.value = [];
+    expect(html).toBe(renderMarkdown(text));    // as without any film folder, where the rule does nothing
+  });
+
   it("without a folder named no text is a film, and a text renders anew once they come", async () => {
     filmFolders.value = [];
     expect(renderMarkdown(`[x](${film})`)).not.toContain("<video");

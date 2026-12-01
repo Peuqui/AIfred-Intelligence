@@ -39,8 +39,9 @@ markdown.renderer.rules.link_open = (tokens, index, options, env, self) => {
 const FILM_IN_TEXT = /\/_upload\/[^\s)"'<>]+\.mp4/g;   // the candidates in a text; filmPath decides
 
 // The film's path on this server, resolved like every link ("../" and "%2e%2e" lead nowhere else), when it lies in a
-// film folder; otherwise null.
+// film folder; otherwise null. A link no URL can be made of (markdown-it lets "http://[::1" through) is no film either.
 function filmPath(address: string): string | null {
+  if (!URL.canParse(address, window.location.origin)) return null;
   const url = new URL(address, window.location.origin);
   const inFolder = filmFolders.value.some((folder) => url.pathname.startsWith(`${folder}/`));
   return url.origin === window.location.origin && inFolder && url.pathname.endsWith(".mp4") ? url.pathname : null;
