@@ -1308,9 +1308,6 @@ DOCUMENT_SEARCH_DIVERSITY_WINDOW = 100
 # k der Reciprocal Rank Fusion: Punkte je Rangliste = 1 / (k + Platz). Der übliche Wert;
 # je kleiner, desto stärker zählen die ersten Plätze.
 DOCUMENT_SEARCH_RANK_CONSTANT = 60
-# Eigene Bestände mit eigenen Werkzeugen (search_bible, search_judaica): Eine Suche ohne
-# Ordnerangabe lässt sie aus, mit folder="bibel" oder folder="judaica" sind sie erreichbar.
-DOCUMENT_SEARCH_SEPARATE_CORPORA = ("bibel", "judaica")
 DOCUMENT_SEARCH_NEIGHBOR_WINDOW = 1 # ±N neighbor chunks returned per hit. Compensates for
                                      # mid-sentence chunk cuts: a hit at chunk K also returns
                                      # K-1 and K+1 so the model sees the full sentence/paragraph

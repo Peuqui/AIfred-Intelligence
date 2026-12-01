@@ -37,6 +37,8 @@ from .reference import (
 @dataclass
 class BiblePlugin:
     name: str = "bible"
+    # The Bible is searched with the plugin's own tools; a document search without a folder leaves it out.
+    separate_document_folders: tuple[str, ...] = (BIBLE_FOLDER,)
 
     # ── Plugin settings (settings.json next to this module) ──────────
     @property

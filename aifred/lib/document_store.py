@@ -23,13 +23,23 @@ from .config import (
     DOCUMENT_EMBED_BATCH_SIZE,
     DOCUMENT_SEARCH_DIVERSITY_WINDOW,
     DOCUMENT_SEARCH_NEIGHBOR_WINDOW,
-    DOCUMENT_SEARCH_SEPARATE_CORPORA,
     DOCUMENTS_DIR,
 )
 from .document_search_index import DocumentSearchIndex
 from .embeddings import OLLAMA_EMBEDDING_MODEL, OllamaEmbeddingFunction
 from .logging_utils import log_message
 from .lxml_thread import run_in_lxml_thread, run_in_lxml_thread_freeing_cycles
+
+
+def separate_document_folders() -> list[str]:
+    """The folders of the documents a plugin searches with its own tools alone (``separate_document_folders`` of a
+    tool plugin, on or off): a search without a folder leaves them out, named they are searched. A folder two plugins
+    claim is an error (``plugin_registry.reported_by_tool_plugins``)."""
+    from .plugin_registry import reported_by_tool_plugins
+
+    reported = reported_by_tool_plugins("separate_document_folders", "separate document folder",
+                                        lambda folder: (folder,), verb="claimed")
+    return [folder for _plugin, folder in reported]
 
 
 def _read_text_file(file_path: Path) -> str:
@@ -578,7 +588,7 @@ class DocumentStore:
         if folder is not None:
             return index.folder_mask(self._expand_folder_prefix(folder))
         corpora = [
-            stored for corpus in DOCUMENT_SEARCH_SEPARATE_CORPORA if without_corpora
+            stored for corpus in (separate_document_folders() if without_corpora else [])
             for stored in self._expand_folder_prefix(corpus)
         ]
         return ~index.folder_mask(corpora)
@@ -587,9 +597,8 @@ class DocumentStore:
         """Return all stored folder values that the requested folder covers.
 
         Exact match counts, plus any folder that lives below it. So
-        ``"bibel"`` covers ``"bibel/Schlachter"`` and ``"bibel/GuteNachricht"``,
-        ``"judaica"`` covers ``"judaica"`` itself plus ``"judaica/talmud"``,
-        ``"judaica/midrash"`` etc.
+        ``"archiv"`` covers ``"archiv"`` itself plus ``"archiv/2025"`` and
+        ``"archiv/2026/rechnungen"``, ``"archiv/2025"`` stays narrow.
         """
         prefix = folder + "/"
         return [
@@ -696,8 +705,8 @@ class DocumentStore:
             query: Search query.
             n_results: Page size — number of ranked hits per page.
             folder: If set, restrict search to this folder *or any folder
-                    nested under it*. ``"bibel"`` covers ``"bibel/Schlachter"``
-                    and ``"bibel/GuteNachricht"``; ``"bibel/Schlachter"``
+                    nested under it*. ``"archiv"`` covers ``"archiv/2025"``
+                    and ``"archiv/2026"``; ``"archiv/2025"``
                     stays narrow. ``None`` covers the whole store.
             neighbor_window: Per hit, also include ±N adjacent chunks of the
                     same document so the model sees the full surrounding
@@ -713,9 +722,10 @@ class DocumentStore:
                   returning many near-duplicate chunks from one dominant document.
             mmr_lambda: λ in [0, 1]. 1.0 = pure relevance, 0.0 = pure diversity.
                   0.5 (default) = balanced.
-            without_corpora: Leave out DOCUMENT_SEARCH_SEPARATE_CORPORA when no
-                  folder is named. They have their own tools and would bury a
-                  question about a document in scripture.
+            without_corpora: Leave out the folders a plugin searches with its own
+                  tools alone (``separate_document_folders``) when no folder is
+                  named: a large corpus of its own would bury a question about a
+                  document.
 
         Returns:
             (hits, has_more, total_hits): hits is the page's chunks (ranked + neighbors),

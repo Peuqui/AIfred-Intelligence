@@ -5,8 +5,9 @@ Kontrakt (lib/document_search_index.py, DocumentStore.search):
   einzelnes Dokument unter Tausenden wird gefunden, und jeder Treffer ist seitenweise erreichbar.
 - Wortsuche und Vektorsuche laufen zusammen. Ein Wort findet auch, was der Bedeutung nach weit weg
   liegt, ohne Rücksicht auf Groß- und Kleinschreibung, Diakritika und Wortgrenzen.
-- ``without_corpora`` lässt die eigenen Bestände (Bibel, Judaica) aus, wenn kein Ordner genannt ist:
-  So fragt ``search_documents``. Mit Ordnerangabe sind sie da, die Bibliothek sucht weiter überall.
+- ``without_corpora`` lässt die eigenen Bestände aus, wenn kein Ordner genannt ist: die Ordner, die ein Plugin mit
+  eigenen Werkzeugen durchsucht und über ``separate_document_folders`` meldet (Bibel, Judaica). So fragt
+  ``search_documents``. Mit Ordnerangabe sind sie da, die Bibliothek sucht weiter überall.
 - Eine Änderung am Bestand gilt bei der nächsten Suche, auch wenn sie von außen kam.
 
 Ohne Netz: FakeCollection steht für ChromaDB, gesucht wird mit dem echten Index.
@@ -16,13 +17,15 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
 
 from aifred.lib.document_search_index import DocumentSearchIndex, _word_query
-from aifred.lib.document_store import DocumentStore
+from aifred.lib import plugin_registry
+from aifred.lib.document_store import DocumentStore, separate_document_folders
 
 DIMENSIONS = 16
 
@@ -209,6 +212,37 @@ class TestScope:
 
     def test_a_folder_that_does_not_exist_finds_nothing(self, store: DocumentStore) -> None:
         assert _search(store, "Anfang", folder="gibtsnicht") == ([], False, 0)
+
+
+class TestSeparateFolders:
+    """The core knows no corpus: a plugin reports the folders its own tools search alone (Paket 6a, before a constant
+    of the core named the folders of the Bible and Judaica plugins)."""
+
+    def test_the_bible_and_judaica_plugins_report_their_corpora(self) -> None:
+        from aifred.plugins.tools.bible import plugin as bible
+        from aifred.plugins.tools.judaica import plugin as judaica
+
+        assert (bible.separate_document_folders, judaica.separate_document_folders) == (("bibel",), ("judaica",))
+        assert {"bibel", "judaica"} <= set(separate_document_folders())
+
+    def test_the_search_leaves_out_what_the_plugins_report(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        collection = FakeCollection()
+        collection.add("mine", "Mein Dokument", _unit(1), folder="")
+        collection.add("mail", "Anhang einer Mail", _unit(1), folder="anhaenge/2026")
+        collection.add("verse", "Am Anfang schuf Gott", _unit(1), folder="bibel/Schlachter")
+        store = _store(collection, _unit(1))
+        monkeypatch.setattr(plugin_registry, "tool_plugins_on_or_off",
+                            lambda: [SimpleNamespace(name="post", separate_document_folders=("anhaenge",))])
+        assert set(_names(_search(store, "Anfang", without_corpora=True)[0])) == {"Mein Dokument", "Am Anfang schuf Gott"}
+        assert _names(_search(store, "Anfang", folder="anhaenge", without_corpora=True)[0]) == ["Anhang einer Mail"]
+
+    def test_a_folder_two_plugins_claim_is_an_error_naming_both(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(plugin_registry, "tool_plugins_on_or_off", lambda: [
+            SimpleNamespace(name="psalter", separate_document_folders=("bibel",)),
+            SimpleNamespace(name="bible", separate_document_folders=("bibel",)),
+        ])
+        with pytest.raises(RuntimeError, match="'bibel'.*'psalter' and 'bible'"):
+            separate_document_folders()
 
 
 class TestStaysCurrent:

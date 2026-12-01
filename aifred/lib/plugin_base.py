@@ -429,6 +429,10 @@ class ToolPlugin(Protocol):
     **Optional** ``document_source`` / ``document_source_key``: a source of the documents page
     (``lib/document_sources``).
 
+    **Optional** ``separate_document_folders: tuple[str, ...]``: folders of the documents folder that only the plugin's
+    own tools search (a corpus of its own): a document search without a folder leaves them out, one that names the
+    folder searches it (``document_store.separate_document_folders``), on or off. A folder two plugins claim is an error.
+
     **Optional** ``side_channels: list[SideChannel]``: chats the plugin keeps under a channel name of its own, e.g. the
     chat its alerts land in (``AlertEvent.producer`` is the channel of their session); the session list and the bubbles
     show their emoji and name, on or off (``message_processor.channel_emoji``, ``channel_display_label``).

@@ -718,12 +718,13 @@ async def search_index(
                    bring along ±DOCUMENT_SEARCH_NEIGHBOR_WINDOW neighbor
                    chunks so the model sees the full surrounding context.
         folder: If set, restrict to this folder. Recursively includes
-                sub-folders via prefix match — ``"bibel"`` covers
-                ``"bibel/Schlachter"`` AND ``"bibel/GuteNachricht"``;
-                ``"bibel/Schlachter"`` stays narrow. ``None`` = whole store.
+                sub-folders via prefix match — ``"archiv"`` covers
+                ``"archiv/2025"`` AND ``"archiv/2026"``;
+                ``"archiv/2025"`` stays narrow. ``None`` = whole store.
         page: 1-based page number for pagination. ``page=2`` skips the
               first ``n_results`` hits — same query, deeper into the ranking.
-        without_corpora: Leave out the separate corpora when no folder is named.
+        without_corpora: Leave out the separate corpora when no folder is named
+                         (``document_store.separate_document_folders``).
     """
     from .document_store import get_document_store
     store = get_document_store()

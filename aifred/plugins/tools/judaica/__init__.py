@@ -36,6 +36,8 @@ from .reference import resolve
 @dataclass
 class JudaicaPlugin:
     name: str = "judaica"
+    # The Judaica corpus is searched with the plugin's own tools; a document search without a folder leaves it out.
+    separate_document_folders: tuple[str, ...] = (_JUDAICA_FOLDER,)
 
     def is_available(self) -> bool:
         return _JUDAICA_DIR.is_dir()
