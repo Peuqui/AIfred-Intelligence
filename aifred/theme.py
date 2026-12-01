@@ -1,9 +1,11 @@
 """
 Dark Theme Configuration for AIfred Intelligence (Gradio-Style)
 
-COLORS ist die einzige Quelle aller Farben. Python liest sie als ``COLORS["name"]``,
+COLORS ist die einzige Quelle aller Kern-Farben. Python liest sie als ``COLORS["name"]``,
 CSS/JS/HTML als ``var(--aifred-name)`` (``css_variables()`` erzeugt die Variablen).
-Eine neue Farbe gehört hierher, nie als Hex-Wert in den Code.
+Eine neue Farbe des Kerns gehört hierher, nie als Hex-Wert in den Code. Ein Plugin bringt seine
+eigenen Farben in seinem Ordner mit (``theme.json``, als ``--<plugin>-<name>``,
+``plugin_registry.plugin_theme_css``).
 """
 
 # Hybrid Dark Theme - GitHub Professional + Matrix Debug Console
@@ -80,12 +82,6 @@ COLORS = {
     "warning_bg": "#2d1f00",
     "warning_bg_mid": "#3d2a00",
     "warning_bg_hover": "#4d3500",
-
-    # === ZONEN-MASKE (Zellen halbtransparent über dem Kamerabild) ===
-    "zone_ignore": "rgba(255, 80, 80, 0.45)",    # Bewegung ignorieren
-    "zone_blackout": "rgba(0, 0, 0, 0.55)",      # Pixel schwärzen
-    "zone_only_here": "rgba(0, 220, 90, 0.40)",  # nur hier beobachten
-    "zone_grid": "rgba(255, 255, 255, 0.08)",    # Rasterlinien
 
     # === DEBUG CONSOLE (Matrix/Hacker Terminal) ===
     "debug_text": "#00ff41",     # Matrix neon green

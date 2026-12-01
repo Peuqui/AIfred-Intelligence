@@ -1,0 +1,6 @@
+{
+  "zone_ignore": "rgba(255, 80, 80, 0.45)",
+  "zone_blackout": "rgba(0, 0, 0, 0.55)",
+  "zone_only_here": "rgba(0, 220, 90, 0.40)",
+  "zone_grid": "rgba(255, 255, 255, 0.08)"
+}

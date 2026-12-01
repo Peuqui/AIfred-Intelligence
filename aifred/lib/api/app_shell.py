@@ -37,8 +37,8 @@ async def _send_build_id(request: Request, call_next: Callable[[Request], Awaita
 
 @api_app.get("/app/theme.css", include_in_schema=False)
 async def app_theme() -> Response:
-    """The colours of theme.py, the text sizes, the heights of the collapsibles in answers and of the chat history
-    (config.py) as CSS variables."""
+    """The colours of theme.py, the tool plugins' own (their theme.json, as ``--<plugin>-<name>``), the text sizes,
+    the heights of the collapsibles in answers and of the chat history (config.py) as CSS variables."""
     from ..config import (
         UI_CHAT_HEIGHT_DESKTOP,
         UI_CHAT_HEIGHT_MOBILE,
@@ -65,7 +65,9 @@ async def app_theme() -> Response:
         f"    --sessions-column-width: {UI_SESSIONS_COLUMN_WIDTH};\n"
         f"    --text-base: {UI_FONT_SIZE};\n    --text-small: {UI_FONT_SIZE_SMALL};\n}}"
     )
-    return Response(f"{css_variables()}\n{heights}", media_type="text/css")
+    from ..plugin_registry import plugin_theme_css
+
+    return Response(f"{css_variables()}\n{plugin_theme_css()}\n{heights}", media_type="text/css")
 
 
 @api_app.get("/app/manifest.webmanifest", include_in_schema=False)

@@ -22,6 +22,67 @@ def test_theme_carries_every_colour_without_login() -> None:
         assert f"--aifred-{name.replace('_', '-')}: {value};" in response.text
 
 
+def test_theme_carries_every_plugins_own_colours_under_its_name() -> None:
+    """A plugin's colours come from its theme.json as ``--<plugin>-<name>``, next to the core's (Vigilantia: the zone
+    mask's), whether the plugin is on or off."""
+    css = TestClient(api_app).get("/app/theme.css").text
+    colours = json.loads((PLUGINS_DIR / "vigilantia" / "theme.json").read_text(encoding="utf-8"))
+    assert colours and set(colours).isdisjoint(COLORS)
+    for name, value in colours.items():
+        assert f"--vigilantia-{name.replace('_', '-')}: {value};" in css
+
+
+def _themed(root: Path, name: str, colours: str | None, *, off: bool = False) -> None:
+    folder = root / "tools" / name
+    folder.mkdir(parents=True)
+    (folder / "__init__.py").write_text("")
+    if colours is not None:
+        (folder / "theme.json").write_text(colours)
+    if off:
+        (folder / ".disabled").write_text("")
+
+
+def _theme_with(root: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    from aifred.lib import plugin_registry
+
+    monkeypatch.setattr(plugin_registry, "_plugins_root", lambda: root)
+    monkeypatch.setattr(plugin_registry, "_theme_css", None)
+    return TestClient(api_app).get("/app/theme.css").text
+
+
+def test_a_plugin_off_or_missing_leaves_the_core_theme_as_it_is(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Off, its colours still come (like its texts: an open page keeps its stylesheet); missing, none; the core's
+    colours stand the same in both."""
+    from aifred.theme import css_variables
+
+    _themed(tmp_path, "sleepy", json.dumps({"glow": "#123456"}), off=True)
+    off = _theme_with(tmp_path, monkeypatch)
+    assert css_variables() in off and "--sleepy-glow: #123456;" in off
+    (tmp_path / "empty" / "tools").mkdir(parents=True)
+    missing = _theme_with(tmp_path / "empty", monkeypatch)
+    assert css_variables() in missing and "--sleepy-" not in missing
+
+
+@pytest.mark.parametrize("broken", [
+    json.dumps({"glow": "red; } body { display: none"}),          # a value that would break out of the block
+    json.dumps({"Glow": "#123456"}),                              # a name of no CSS variable form
+    "{ not json",
+])
+def test_a_broken_plugins_colours_are_left_out_and_logged_once(
+    broken: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from aifred.lib import logging_utils
+
+    _themed(tmp_path, "fine", json.dumps({"glow": "rgba(1, 2, 3, 0.5)"}))
+    _themed(tmp_path, "lonely", broken)
+    logged: list[str] = []
+    monkeypatch.setattr(logging_utils, "log_exception", lambda message, error: logged.append(message))
+    css = _theme_with(tmp_path, monkeypatch)
+    assert "--fine-glow: rgba(1, 2, 3, 0.5);" in css and "--lonely-" not in css and "display: none" not in css
+    assert TestClient(api_app).get("/app/theme.css").text == css     # read once
+    assert len(logged) == 1 and "lonely" in logged[0] and "theme.json" in logged[0]
+
+
 def test_ui_texts_are_the_json_files_and_the_plugins_own_without_login() -> None:
     """The core's texts as they are, every tool plugin's own (its i18n.json) under "<plugin>.<key>", nothing else."""
     client = TestClient(api_app)

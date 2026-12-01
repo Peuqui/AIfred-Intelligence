@@ -476,6 +476,12 @@ export default frontend;
   `whileOff` is a part that stays below `PluginGate`'s hint while the plugin is off, and belongs to data protection
   only: seeing and deleting stored data about people (CLAUDE.md, "Off means off"; example: Vigilantia's
   `VisionStored.vue`).
+- **Colours:** colours of its own the plugin brings as `theme.json` in its folder (name → CSS colour in the form of the
+  core's: `#rrggbb` or `rgba(…)`). `GET /api/app/theme.css` hands them out, on or off, as `--<plugin>-<name>`
+  (underscores as hyphens), beside the core's colours, whose only source stays `aifred/theme.py`; the plugin's code holds
+  no colour value, only `var(--<plugin>-<name>)`. A broken file leaves out only this plugin's colours, with an error
+  line in the log (`tests/test_app_shell.py`). Example: the zone mask's colours of Vigilantia
+  (`--vigilantia-zone-ignore` …).
 - **Helps:** a help of its own the plugin reports as a `PluginHelp` (`@core/components/help/topics`: `title`,
   `tooltip`, `body` = the component with the text) and hands it to the core's button, `<HelpButton :topic="…" />`;
   the core's dialog shows it, and a link in it (`inject(OPEN_HELP)`) leads on to a core topic.

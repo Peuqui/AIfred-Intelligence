@@ -10,6 +10,7 @@ aifred/plugins/channels/ by the unified registry.
 
 from __future__ import annotations
 
+import re
 import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -247,6 +248,32 @@ def load_plugin_i18n(plugin_dir: Path) -> dict[str, dict[str, str]]:
     with open(path, encoding="utf-8") as f:
         data: dict[str, dict[str, str]] = json.load(f)
     return data
+
+
+# A plugin's own colours (``theme.json`` in its folder, beside its texts): a name as the core's (theme.COLORS) and a
+# colour in one of the forms the core's take. Nothing else reaches the stylesheet (/app/theme.css) as it is.
+PLUGIN_THEME_FILE = "theme.json"
+_THEME_NAME = re.compile(r"[a-z][a-z0-9_]*")
+_THEME_COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}|rgba?\([0-9.,%\s]+\)")
+
+
+def plugin_theme_colors(plugin_dir: Path) -> dict[str, str]:
+    """The plugin's own colours, name → CSS colour ({} without a ``theme.json``). Read fresh, like its texts.
+
+    Raises:
+        ValueError: a name or a colour the stylesheet cannot take as it is (the file is the plugin's packaging error).
+    """
+    import json
+
+    path = plugin_dir / PLUGIN_THEME_FILE
+    if not path.exists():
+        return {}
+    colours: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
+    wrong = sorted(f"{name}: {value!r}" for name, value in colours.items()
+                   if not (isinstance(value, str) and _THEME_NAME.fullmatch(name) and _THEME_COLOUR.fullmatch(value)))
+    if wrong:
+        raise ValueError(f"{plugin_dir.name}/{PLUGIN_THEME_FILE}: no colour of the stylesheet: {wrong}")
+    return colours
 
 
 def _required_text(plugin_dir: Path, translations: dict[str, dict[str, str]], key: str, lang: str) -> str:

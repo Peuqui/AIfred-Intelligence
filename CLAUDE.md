@@ -44,7 +44,8 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   meldet das Plugin auf dem Server, `UploadFolder.films`, der Plugin-Überblick liefert sie, an oder aus). Seine Texte stehen in seiner `i18n.json` und kommen im Frontend als
   `<plugin>.<key>` an (`GET /app/i18n/{lang}`; kein Kern-Schlüssel hat einen Punkt; die Texte eines kaputten Plugins
   fallen weg, laut im Log, statt die ganze Oberfläche samt Login zu sperren); Texte, die auch Kern-Seiten nutzen, liest
-  es mit dem Kern-Schlüssel. Plugin-Dateien holen Kern-Module als
+  es mit dem Kern-Schlüssel. Seine Farben stehen in seiner `theme.json` und kommen als `--<plugin>-<name>` in
+  `/app/theme.css`; `aifred/theme.py` bleibt die einzige Quelle der Kern-Farben. Plugin-Dateien holen Kern-Module als
   `@core/…`; ihre Tests (`*.test.ts`) findet vitest dort. Keine Namenslisten im Kern, die Seiten ein- oder ausblenden.
   Wächter: `tests/test_core_names_no_plugin.py` (Oberfläche, Kern-Texte und der Text von `aifred/lib/**/*.py`; die
   Ausnahmelisten `STILL_NAMED` und `STILL_NAMED_IN_CODE` schrumpfen nur). Pilot: der Vorleser.

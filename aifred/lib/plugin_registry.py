@@ -422,6 +422,34 @@ def plugin_ui_texts(lang: str) -> dict[str, str]:
     return texts
 
 
+# The tool plugins' colours as CSS variables, read once (``plugin_theme_css``).
+_theme_css: str | None = None
+
+
+def plugin_theme_css() -> str:
+    """A ``:root`` block with every tool plugin's own colours (its theme.json; switched on or off, like its texts) as
+    ``--<plugin>-<name>`` (underscores as hyphens), "" when no plugin brings any. The core's colours are theme.COLORS
+    alone; a plugin's names cannot reach them (``--aifred-…``). Read once. A plugin whose file cannot be read or holds
+    a value that is no colour is logged and left out, as its texts would be."""
+    global _theme_css
+    if _theme_css is not None:
+        return _theme_css
+    from .logging_utils import log_exception
+    from .plugin_base import PLUGIN_THEME_FILE, plugin_theme_colors
+
+    lines: list[str] = []
+    for plugin_dir in _plugin_dirs("tool"):
+        try:
+            colours = plugin_theme_colors(plugin_dir)
+        except Exception as exc:  # noqa: BLE001 — one broken plugin must not stop the others (plugin atomicity)
+            log_exception(f"Plugin Registry: colours of tool '{plugin_dir.name}' left out ({plugin_dir / PLUGIN_THEME_FILE})", exc)
+            continue
+        prefix = plugin_dir.name.replace("_", "-")
+        lines += [f"    --{prefix}-{name.replace('_', '-')}: {value};" for name, value in colours.items()]
+    _theme_css = ":root {\n" + "\n".join(lines) + "\n}" if lines else ""
+    return _theme_css
+
+
 def _plugin_dir(name: str) -> Path | None:
     """The folder of the tool plugin ``name``; None if there is no such plugin."""
     path = _plugins_root() / _SUBDIRS["tool"] / name

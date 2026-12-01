@@ -22,9 +22,9 @@ const STREAM_FPS = 4;
 const MEASURE_MS = 300;
 const STATUS_MS = 3500;
 const KINDS = [
-  { value: IGNORE, label: "vigilantia.zone_editor_mode_motion", help: "vigilantia.zone_editor_help_red", color: "--aifred-zone-ignore" },
-  { value: BLACKOUT, label: "vigilantia.zone_editor_mode_blackout", help: "vigilantia.zone_editor_help_black", color: "--aifred-zone-blackout" },
-  { value: ONLY_HERE, label: "vigilantia.zone_editor_mode_roi", help: "vigilantia.zone_editor_help_green", color: "--aifred-zone-only-here" },
+  { value: IGNORE, label: "vigilantia.zone_editor_mode_motion", help: "vigilantia.zone_editor_help_red", color: "--vigilantia-zone-ignore" },
+  { value: BLACKOUT, label: "vigilantia.zone_editor_mode_blackout", help: "vigilantia.zone_editor_help_black", color: "--vigilantia-zone-blackout" },
+  { value: ONLY_HERE, label: "vigilantia.zone_editor_mode_roi", help: "vigilantia.zone_editor_help_green", color: "--vigilantia-zone-only-here" },
 ] as const;
 
 const canvas = ref<HTMLCanvasElement | null>(null);
@@ -76,7 +76,7 @@ function draw(): void {
     context.fillStyle = colors.get(cell) ?? "";
     context.fillRect((index % cols) * cellWidth, Math.floor(index / cols) * cellHeight, cellWidth + 0.5, cellHeight + 0.5);
   });
-  context.strokeStyle = style.getPropertyValue("--aifred-zone-grid");
+  context.strokeStyle = style.getPropertyValue("--vigilantia-zone-grid");
   context.lineWidth = 1;
   context.beginPath();
   for (let col = 0; col <= cols; col++) { context.moveTo(col * cellWidth, 0); context.lineTo(col * cellWidth, element.height); }

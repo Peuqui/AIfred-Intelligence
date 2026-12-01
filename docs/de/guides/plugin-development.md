@@ -477,6 +477,12 @@ export default frontend;
   `redirect` auf die, zu der die Adresse der Seite führt. `whileOff` ist ein Teil, der bei abgeschaltetem Plugin unter
   dem Hinweis von `PluginGate` bleibt, und gehört nur dem Datenschutz: gespeicherte Daten über Menschen einsehen und
   löschen (CLAUDE.md, „Aus heißt aus“; Beispiel `VisionStored.vue` von Vigilantia).
+- **Farben:** Eigene Farben bringt das Plugin als `theme.json` in seinem Ordner mit (Name → CSS-Farbe in der Form der
+  Kern-Farben: `#rrggbb` oder `rgba(…)`). `GET /api/app/theme.css` gibt sie, an oder aus, als `--<plugin>-<name>` aus
+  (Unterstriche als Bindestriche), neben den Kern-Farben, deren einzige Quelle `aifred/theme.py` bleibt; im Code des
+  Plugins steht kein Farbwert, nur `var(--<plugin>-<name>)`. Eine kaputte Datei lässt nur die Farben dieses Plugins
+  weg, mit einer Fehlerzeile im Log (`tests/test_app_shell.py`). Beispiel: die Farben der Zonen-Maske von Vigilantia
+  (`--vigilantia-zone-ignore` …).
 - **Hilfen:** Eine eigene Hilfe meldet das Plugin als `PluginHelp` (`@core/components/help/topics`: `title`,
   `tooltip`, `body` = die Komponente mit dem Text) und übergibt sie dem Kern-Knopf, `<HelpButton :topic="…" />`; der
   Dialog des Kerns zeigt sie, und ein Verweis darin (`inject(OPEN_HELP)`) führt auf ein Thema des Kerns weiter.

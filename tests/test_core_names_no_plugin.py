@@ -356,3 +356,20 @@ def test_the_alert_bus_has_no_word_of_the_camera() -> None:
     naming = sorted({f"{place}: {node.value}" for place in ALERT_CORE for node in ast.walk(trees[place])
                      if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in words})
     assert naming == []
+
+
+# ── The core's colours (aifred/theme.py) hold no plugin's (5c-5) ───────────────────────────────────────────────────
+# A plugin brings its colours in its folder (theme.json, served as --<plugin>-<name>); theme.py is the core's alone.
+# Before, it held the zone mask's colours of the camera plugin.
+THEME = Path(__file__).resolve().parent.parent / "aifred" / "theme.py"
+CAMERA_WORDS = ("kamera", "camera", "zone", "vigilantia", "casus", "personarium")
+
+
+def test_the_core_theme_holds_no_plugins_colours() -> None:
+    from aifred.theme import COLORS
+
+    text = THEME.read_text(encoding="utf-8").lower()
+    assert [word for word in CAMERA_WORDS if word in text] == []
+    plugin_colours = {name for path in TOOL_PLUGINS.glob("*/theme.json")
+                      for name in json.loads(path.read_text(encoding="utf-8"))}
+    assert plugin_colours & COLORS.keys() == set()
