@@ -42,7 +42,7 @@ def patched_settings(monkeypatch, tmp_path: Path):
     state: dict[str, Any] = {"image_model": {}, "plugin_needs": True, "visiond": None, "visiond_fits": True,
                              "vision_llm": "qwen3-vl:4b-instruct-q8_0"}
 
-    monkeypatch.setattr(settings_module, "persisted_settings", lambda: {"image_model": state["image_model"]})
+    monkeypatch.setattr(settings_module, "persisted_settings", lambda: {"backend_type": "ollama", "image_model": state["image_model"]})
     monkeypatch.setattr(pr, "discover_tools", lambda: [_Needing(), _NotNeeding()] if state["plugin_needs"] else [_NotNeeding()])
     # Describer-Auflösung isolieren (sonst liest sie die ECHTE llama-swap-
     # config): Default None = Ollama-Fallback-Pfad; Tests für den

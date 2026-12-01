@@ -106,7 +106,7 @@ class TestAnalyzeFrame:
         import ollama
 
         monkeypatch.setattr(ollama, "AsyncClient", Client)
-        stored = {"image_model": {"num_ctx": 2048, "keep_alive": "5m", "host": "http://vlm.test:1"}}
+        stored = {"backend_type": "ollama", "image_model": {"num_ctx": 2048, "keep_alive": "5m", "host": "http://vlm.test:1"}}
         monkeypatch.setattr(settings, "persisted_settings", lambda: stored)     # this file fakes it (dict) anyway
         run(analyze_sequence([_make_frame(0)], "Describe", while_held="wait", model="qwen2.5vl:7b"))
         assert captured["model"] == "qwen2.5vl:7b"
