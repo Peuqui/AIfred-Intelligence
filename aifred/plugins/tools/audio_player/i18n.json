@@ -35,13 +35,25 @@
     "de": "Alles neu einlesen",
     "en": "Read everything anew"
   },
+  "audio_source_index_force_short": {
+    "de": "Alles neu",
+    "en": "All anew"
+  },
   "audio_source_clear": {
     "de": "Index leeren",
     "en": "Empty the index"
   },
+  "audio_source_clear_short": {
+    "de": "Leeren",
+    "en": "Empty"
+  },
   "audio_source_remove": {
     "de": "Quelle entfernen",
     "en": "Remove the source"
+  },
+  "audio_source_remove_short": {
+    "de": "Entfernen",
+    "en": "Remove"
   },
   "audio_source_remove_confirm": {
     "de": "„{source}“ entfernen? Der Ordner, auf den sie zeigt, bleibt.",

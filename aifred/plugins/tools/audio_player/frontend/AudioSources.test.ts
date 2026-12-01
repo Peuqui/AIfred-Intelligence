@@ -100,3 +100,14 @@ test("the sources' root hint is visible text, and a long target is not cut with 
   expect(wrapper.find("[title='audio_player.audio_settings_root_help']").exists()).toBe(false);
   expect(wrapper.find(".target").attributes("title")).toBeUndefined();
 });
+
+test("every button of a source says in words what it does, not only in a tooltip (no mouse-over on a phone)", async () => {
+  usePlugins().overview = overview(true);
+  const wrapper = mountPage();
+  await flushPromises();
+  const buttons = wrapper.findAll(".sources .entry button");
+  expect(buttons.map((button) => button.text())).toEqual([
+    "audio_player.audio_source_index", "audio_player.audio_source_index_force_short",
+    "audio_player.audio_source_clear_short", "audio_player.audio_source_remove_short",
+  ]);
+});

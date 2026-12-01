@@ -111,9 +111,9 @@ onBeforeUnmount(() => {
       <span class="count">{{ entry.type === "http_stream" ? t("audio_player.audio_source_stream") : tCount("audio_player.audio_source_indexed", entry.indexed) }}</span>
       <span v-if="entry.type !== 'http_stream'" class="actions">
         <button :disabled="library.indexing !== ''" @click="read(entry.label, false)"><Hourglass v-if="library.indexing === entry.label" :size="16" /><RefreshCw v-else :size="16" /> {{ t("audio_player.audio_source_index") }}</button>
-        <button :disabled="library.indexing !== ''" :title="t('audio_player.audio_source_index_force')" @click="read(entry.label, true)"><RefreshCcwDot :size="16" /></button>
-        <button :disabled="library.indexing !== '' || !entry.indexed" :title="t('audio_player.audio_source_clear')" @click="clear(entry.label)"><BrushCleaning :size="16" /></button>
-        <button v-if="removing !== entry.label" class="danger" :title="t('audio_player.audio_source_remove')" @click="removing = entry.label"><Trash2 :size="16" /></button>
+        <button :disabled="library.indexing !== ''" :title="t('audio_player.audio_source_index_force')" @click="read(entry.label, true)"><RefreshCcwDot :size="16" /> {{ t("audio_player.audio_source_index_force_short") }}</button>
+        <button :disabled="library.indexing !== '' || !entry.indexed" :title="t('audio_player.audio_source_clear')" @click="clear(entry.label)"><BrushCleaning :size="16" /> {{ t("audio_player.audio_source_clear_short") }}</button>
+        <button v-if="removing !== entry.label" class="danger" :title="t('audio_player.audio_source_remove')" @click="removing = entry.label"><Trash2 :size="16" /> {{ t("audio_player.audio_source_remove_short") }}</button>
         <template v-else>
           <span class="confirm">{{ t("audio_player.audio_source_remove_confirm", { source: entry.label }) }}</span>
           <button class="danger" @click="remove(entry.label)">{{ t("audio_player.audio_source_remove") }}</button>
