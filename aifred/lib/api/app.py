@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter, Depends, FastAPI, Header, Request
+from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -93,11 +93,7 @@ async def _unreadable_request(request: Request, error: RequestValidationError) -
 # A plugin reports its endpoints itself (``api``: a ``PluginApi``, a property of every channel, an optional attribute
 # of a tool plugin); ``mount_plugin_routers`` (called by ``build_api`` in api/__init__.py, the step that makes the API
 # servable, never at an import) mounts each behind the caller's check and the check of its plugin's switch, except the
-# plugin's ``privacy`` endpoints (seeing and deleting its stored data), which only the login cookie guards. The routers
-# below hold the endpoints of a tool plugin whose code still lives in the core; the plugin reports them as its ``api``.
-
-vision_api = APIRouter()
-vision_privacy_api = APIRouter()
+# plugin's ``privacy`` endpoints (seeing and deleting its stored data), which only the login cookie guards.
 
 @dataclass(frozen=True)
 class _TokenRoute:

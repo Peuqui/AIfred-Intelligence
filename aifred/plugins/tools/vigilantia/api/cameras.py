@@ -9,10 +9,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..logging_utils import log_message
-from ..user_error import Invalid, Missing
-from .app import vision_api
-from .schemas import ChoiceOption
+from .....lib.api.schemas import ChoiceOption
+from .....lib.logging_utils import log_message
+from .....lib.user_error import Invalid, Missing
+from .routers import router
 
 PtzDirection = Literal["left", "right", "up", "down", "zoom_in", "zoom_out"]
 
@@ -105,8 +105,8 @@ class PhotoTaken(BaseModel):
 
 
 def _fps_label(fps: float, lang: str) -> str:
-    from ..formatting import format_number
-    from ..i18n import t
+    from .....lib.formatting import format_number
+    from .....lib.i18n import t
 
     if fps == 0:
         return t("vision_fps_still", lang=lang)
@@ -117,8 +117,8 @@ def _fps_label(fps: float, lang: str) -> str:
 
 def _interval_label(seconds: float, lang: str) -> str:
     """Seconds of a pause; below one second also how many a second."""
-    from ..formatting import format_number
-    from ..i18n import t
+    from .....lib.formatting import format_number
+    from .....lib.i18n import t
 
     digits = 0 if seconds == int(seconds) else 1
     if seconds < 1:
@@ -127,7 +127,7 @@ def _interval_label(seconds: float, lang: str) -> str:
 
 
 def _live() -> LiveView:
-    from ..config import (
+    from .....lib.config import (
         VISION_PREVIEW_FACE_THROTTLE_CHOICES,
         VISION_PREVIEW_FPS_CHOICES,
         VISION_PREVIEW_VLM_COOLDOWN_CHOICES,
@@ -135,10 +135,10 @@ def _live() -> LiveView:
         VISION_PTZ_HEARTBEAT_SEC,
         VISION_PTZ_SPEEDS,
     )
-    from ..i18n import t
-    from ..prompt_loader import get_language
-    from ..vision_cameras import cameras, preview_settings, visible_cameras
-    from ..vision_live_analysis import analysis
+    from .....lib.i18n import t
+    from .....lib.prompt_loader import get_language
+    from .....lib.vision_cameras import cameras, preview_settings, visible_cameras
+    from .....lib.vision_live_analysis import analysis
 
     lang = get_language()
     found = cameras()
@@ -158,30 +158,30 @@ def _live() -> LiveView:
     )
 
 
-@vision_api.get("/vigilantia/live", response_model=LiveView, tags=["Vigilantia"])
+@router.get("/vigilantia/live", response_model=LiveView, tags=["Vigilantia"])
 async def vision_live() -> LiveView:
     """The cameras, which of them the view shows and the view's settings."""
     return await asyncio.to_thread(_live)
 
 
-@vision_api.put("/vigilantia/live/analysis/{source_id:path}", response_model=LiveAnalysisRow, tags=["Vigilantia"])
+@router.put("/vigilantia/live/analysis/{source_id:path}", response_model=LiveAnalysisRow, tags=["Vigilantia"])
 async def vision_live_analysis(source_id: str, wanted: LiveAnalysisRow) -> LiveAnalysisRow:
     """Start, change or end a camera's live analysis (both off: back to its background watch). It lasts while a
     page follows ``GET /vigilantia/events/{id}`` (5 s after the last one leaves it ends); 404 for no such camera, 500
     when the watcher does not start."""
-    from ..vision_live_analysis import LiveAnalysis, set_analysis
+    from .....lib.vision_live_analysis import LiveAnalysis, set_analysis
 
     running = await set_analysis(source_id, LiveAnalysis(vlm=wanted.vlm, faces=wanted.faces))
     log_message(f"👁️ Live analysis {source_id}: image model {'on' if running.vlm else 'off'}, faces {'on' if running.faces else 'off'}")
     return LiveAnalysisRow(vlm=running.vlm, faces=running.faces)
 
 
-@vision_api.patch("/vigilantia/live", response_model=LiveView, tags=["Vigilantia"])
+@router.patch("/vigilantia/live", response_model=LiveView, tags=["Vigilantia"])
 async def vision_live_change(change: PreviewChange) -> LiveView:
     """Frame rate, layout, rhythm of the analysis or the cameras shown; 422 for a value outside its range. A running
     live analysis takes a new pace at once."""
-    from ..vision_cameras import save_preview_settings
-    from ..vision_live_analysis import renew_all
+    from .....lib.vision_cameras import save_preview_settings
+    from .....lib.vision_live_analysis import renew_all
 
     changes = change.model_dump(exclude_none=True)
     await asyncio.to_thread(save_preview_settings, **changes)
@@ -190,34 +190,34 @@ async def vision_live_change(change: PreviewChange) -> LiveView:
     return await asyncio.to_thread(_live)
 
 
-@vision_api.post("/vigilantia/cameras/rescan", response_model=LiveView, tags=["Vigilantia"])
+@router.post("/vigilantia/cameras/rescan", response_model=LiveView, tags=["Vigilantia"])
 async def vision_cameras_rescan() -> LiveView:
     """Look for cameras again (a webcam plugged in, an RTSP camera added)."""
-    from ..frame_sources import rescan
+    from .....lib.frame_sources import rescan
 
     await asyncio.to_thread(rescan)
     return await asyncio.to_thread(_live)
 
 
-@vision_api.get("/vigilantia/cameras/{source_id:path}/resolutions", response_model=list[ChoiceOption], tags=["Vigilantia"])
+@router.get("/vigilantia/cameras/{source_id:path}/resolutions", response_model=list[ChoiceOption], tags=["Vigilantia"])
 async def vision_camera_resolutions(source_id: str) -> list[ChoiceOption]:
     """The modes the camera offers (a probe of the device): its driver's default first."""
-    from ..i18n import t
-    from ..prompt_loader import get_language
-    from ..vision_cameras import resolutions
+    from .....lib.i18n import t
+    from .....lib.prompt_loader import get_language
+    from .....lib.vision_cameras import resolutions
 
     offered = await asyncio.to_thread(resolutions, source_id)
     lang = get_language()
     return [ChoiceOption(id=value, label=label or t("vision_resolution_default", lang=lang)) for value, label in offered]
 
 
-@vision_api.patch("/vigilantia/cameras/{source_id:path}", response_model=CameraRow, tags=["Vigilantia"])
+@router.patch("/vigilantia/cameras/{source_id:path}", response_model=CameraRow, tags=["Vigilantia"])
 async def vision_camera_change(source_id: str, change: CameraChange) -> CameraRow:
     """What the user sets for a camera: name, resolution, briefing, background switch, alerts, quiet hours, active
     window, event interval; 422 for a value the camera cannot take. A change of the background switch or the
     window takes effect at once (the background watcher starts or stops as the eye and the window say)."""
-    from ..vision_autostart import apply_background_watch
-    from ..vision_cameras import camera, change_camera
+    from .....lib.vision_autostart import apply_background_watch
+    from .....lib.vision_cameras import camera, change_camera
 
     watch = await asyncio.to_thread(lambda: change_camera(source_id, **change.model_dump(exclude_none=True)))
     if watch:
@@ -230,42 +230,42 @@ async def vision_camera_change(source_id: str, change: CameraChange) -> CameraRo
 
 
 async def _ptz(action: str, source_id: str, *args: str) -> None:
-    from ..ptz_control import ptz_driver
+    from .....lib.ptz_control import ptz_driver
 
     await getattr(ptz_driver, action)(source_id, *args)
 
 
-@vision_api.post("/vigilantia/ptz/{source_id:path}/press", status_code=204, tags=["Vigilantia"])
+@router.post("/vigilantia/ptz/{source_id:path}/press", status_code=204, tags=["Vigilantia"])
 async def vision_ptz_press(source_id: str, press: PtzPress) -> None:
     """The head moves while the key is held: the page sends ``keepalive`` every few hundred ms and ``release``
     at the end; without a sign of life the server stops it after VISION_PTZ_DEADMAN_SEC."""
-    from ..config import VISION_PTZ_SPEEDS
+    from .....lib.config import VISION_PTZ_SPEEDS
 
     if press.speed not in VISION_PTZ_SPEEDS:
         raise Invalid("unknown_speed", speed=press.speed)
     await _ptz("press", source_id, press.direction, press.speed)
 
 
-@vision_api.post("/vigilantia/ptz/{source_id:path}/keepalive", status_code=204, tags=["Vigilantia"])
+@router.post("/vigilantia/ptz/{source_id:path}/keepalive", status_code=204, tags=["Vigilantia"])
 async def vision_ptz_keepalive(source_id: str) -> None:
     await _ptz("keep_alive", source_id)
 
 
-@vision_api.post("/vigilantia/ptz/{source_id:path}/release", status_code=204, tags=["Vigilantia"])
+@router.post("/vigilantia/ptz/{source_id:path}/release", status_code=204, tags=["Vigilantia"])
 async def vision_ptz_release(source_id: str) -> None:
     await _ptz("release", source_id)
 
 
-@vision_api.post("/vigilantia/ptz/{source_id:path}/home", status_code=204, tags=["Vigilantia"])
+@router.post("/vigilantia/ptz/{source_id:path}/home", status_code=204, tags=["Vigilantia"])
 async def vision_ptz_home(source_id: str) -> None:
     """The head goes to the camera's guard position."""
     await _ptz("home", source_id)
 
 
-@vision_api.post("/vigilantia/photo/{source_id:path}", response_model=PhotoTaken, tags=["Vigilantia"])
+@router.post("/vigilantia/photo/{source_id:path}", response_model=PhotoTaken, tags=["Vigilantia"])
 async def vision_photo(source_id: str) -> PhotoTaken:
     """A photo in full resolution (the camera's own snapshot when it has one), kept under the vigilantia folder."""
-    from ..vision_photo import take_photo
+    from .....lib.vision_photo import take_photo
 
     url = await take_photo(source_id)
     log_message(f"📸 Photo of {source_id}: {url}")

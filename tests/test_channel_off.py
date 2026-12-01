@@ -98,7 +98,7 @@ def test_an_alert_goes_on_to_its_other_sinks_when_one_channel_is_off(channels: d
 
 def test_a_channel_that_is_off_is_not_offered_as_a_target(channels: dict[str, _Channel], monkeypatch: pytest.MonkeyPatch) -> None:
     from aifred.lib.api.jobs import jobs_options
-    from aifred.lib.api.vigilantia import _rules
+    from aifred.plugins.tools.vigilantia.api.vigilantia import _rules
 
     monkeypatch.setattr("aifred.lib.plugin_base.plugin_display_name", lambda plugin, lang: str(plugin.name))
     assert [option.id for option in asyncio.run(jobs_options()).channels] == ["mail"]

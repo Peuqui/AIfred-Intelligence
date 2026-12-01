@@ -9,20 +9,21 @@ from typing import Any
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from .....lib.api.schemas import ChoiceOption, SystemActionResponse
+
 # resolve_source_resolution lives in camera_utils.py — shared with the
 # plugin tools so popup-UI resolution and tool-call resolution match.
-from ..camera_utils import resolve_source_resolution as _resolve_resolution
-from ..camera_utils import scale_jpeg
-from ..logging_utils import log_message
-from ..server_shutdown import until_shutdown
-from ..user_error import BadRequest, Invalid, Missing, UpstreamFailed
-from ..vision_settings import load_vision_settings, update_vision_settings
-from .app import vision_api, vision_privacy_api
+from .....lib.camera_utils import resolve_source_resolution as _resolve_resolution
+from .....lib.camera_utils import scale_jpeg
+from .....lib.logging_utils import log_message
+from .....lib.server_shutdown import until_shutdown
+from .....lib.user_error import BadRequest, Invalid, Missing, UpstreamFailed
+from .....lib.vision_settings import load_vision_settings, update_vision_settings
 from .casus import Deleted
-from .schemas import ChoiceOption, SystemActionResponse
+from .routers import privacy_router, router
 
 
-@vision_api.get("/vigilantia/snapshot/{source_id:path}", tags=["Vigilantia"])
+@router.get("/vigilantia/snapshot/{source_id:path}", tags=["Vigilantia"])
 async def vision_snapshot_endpoint(
     source_id: str, width: int = 0, height: int = 0
 ) -> Response:
@@ -33,8 +34,8 @@ async def vision_snapshot_endpoint(
     kein zweiter V4L2-Open. Wenn niemand sonst zugreift, startet der
     Hub einen kurzen Reader und beendet ihn nach Grace-Period.
     """
-    from ..frame_hub import get_default_hub
-    from ..frame_sources import get as get_source
+    from .....lib.frame_hub import get_default_hub
+    from .....lib.frame_sources import get as get_source
 
     src = get_source(source_id)
     if src is None:
@@ -93,8 +94,8 @@ class _MotionOverlay:
     def __init__(self) -> None:
         import numpy as np
 
-        from ..vision_filters import MotionDetector
-        from ..vision_watch_types import WatchConfig
+        from .....lib.vision_filters import MotionDetector
+        from .....lib.vision_watch_types import WatchConfig
 
         cfg = WatchConfig()
         self._det = MotionDetector(
@@ -154,7 +155,7 @@ async def _mjpeg_stream(
     """
     import time
 
-    from ..frame_hub import get_default_hub
+    from .....lib.frame_hub import get_default_hub
 
     hub = get_default_hub()
     # Drossel-Intervall in Sekunden. Bei fps <= 0 (Manual-Modus) wird
@@ -175,7 +176,7 @@ async def _mjpeg_stream(
         yield _encode_mjpeg_chunk(frame)
 
 
-@vision_api.get("/vigilantia/stream/{source_id:path}", tags=["Vigilantia"])
+@router.get("/vigilantia/stream/{source_id:path}", tags=["Vigilantia"])
 async def vision_stream_endpoint(
     source_id: str, fps: float = 1.0, width: int = 0, height: int = 0,
     overlay: str = "",
@@ -198,7 +199,7 @@ async def vision_stream_endpoint(
     """
     from starlette.responses import StreamingResponse
 
-    from ..frame_sources import get as get_source
+    from .....lib.frame_sources import get as get_source
 
     src = get_source(source_id)
     if src is None:
@@ -231,7 +232,7 @@ async def vision_stream_endpoint(
     )
 
 
-@vision_api.get("/vigilantia/events/{source_id:path}", tags=["Vigilantia"])
+@router.get("/vigilantia/events/{source_id:path}", tags=["Vigilantia"])
 async def vision_events_endpoint(source_id: str) -> Any:
     """Server-Sent-Events stream of VLM analysis events for a source.
 
@@ -250,7 +251,7 @@ async def vision_events_endpoint(source_id: str) -> Any:
 
     from starlette.responses import StreamingResponse
 
-    from ..vision_event_bus import subscribe
+    from .....lib.vision_event_bus import subscribe
 
     async def _gen() -> Any:
         # Initial comment-line so the EventSource sees a successful
@@ -314,22 +315,22 @@ class FaceRenameRequest(BaseModel):
     name: str = Field(..., min_length=1)
 
 
-@vision_privacy_api.get("/vigilantia/face/list", response_model=FaceSummaryList, tags=["Vigilantia"])
+@privacy_router.get("/vigilantia/face/list", response_model=FaceSummaryList, tags=["Vigilantia"])
 async def vision_face_list() -> FaceSummaryList:
     """Every person with its picture (the newest crop), how many embeddings it has and when it was seen last."""
-    from ..personarium import persons
+    from .....lib.personarium import persons
 
     return FaceSummaryList(faces=[FaceSummary(**row) for row in await asyncio.to_thread(persons)])
 
 
-@vision_privacy_api.get(
+@privacy_router.get(
     "/vigilantia/face/{face_id}/details",
     response_model=FaceDetailResponse,
     tags=["Vigilantia"],
 )
 async def vision_face_details(face_id: int) -> FaceDetailResponse:
     """Detail-View einer Identity: alle face-Events mit Crops."""
-    from ..vision_store import VisionStore
+    from .....lib.vision_store import VisionStore
     store = VisionStore()
     face = store.get_face_by_id(face_id)
     if not face:
@@ -345,7 +346,7 @@ async def vision_face_details(face_id: int) -> FaceDetailResponse:
     )
 
 
-@vision_api.post(
+@router.post(
     "/vigilantia/face/{face_id}/rename",
     response_model=SystemActionResponse,
     tags=["Vigilantia"],
@@ -353,7 +354,7 @@ async def vision_face_details(face_id: int) -> FaceDetailResponse:
 async def vision_face_rename(face_id: int, request: FaceRenameRequest) -> SystemActionResponse:
     """Rename a person (the recognition uses the new name at once); 404 for no such person, 409 for a name another
     person has."""
-    from ..personarium import rename
+    from .....lib.personarium import rename
 
     await asyncio.to_thread(rename, face_id, request.name)
     return SystemActionResponse(success=True, message=f"renamed to '{request.name.strip()}'")
@@ -364,19 +365,19 @@ class StoredVisionData(BaseModel):
     persons: list[ChoiceOption] = Field(description="Every person (id as text, name)")
 
 
-@vision_privacy_api.get("/vigilantia/stored", response_model=StoredVisionData, tags=["Vigilantia"])
+@privacy_router.get("/vigilantia/stored", response_model=StoredVisionData, tags=["Vigilantia"])
 async def vision_stored() -> StoredVisionData:
     """What Vigilantia keeps (events, persons) so it can be deleted with the plugin off (data protection): this and
     the deletions below are the plugin's ``privacy`` endpoints, served while it is off too."""
-    from ..personarium import persons
-    from ..vision_store import VisionStore
+    from .....lib.personarium import persons
+    from .....lib.vision_store import VisionStore
 
     events = await asyncio.to_thread(VisionStore().count_events)
     return StoredVisionData(events=events, persons=[ChoiceOption(id=str(row["id"]), label=str(row["name"]))
                                                    for row in await asyncio.to_thread(persons)])
 
 
-@vision_privacy_api.delete(
+@privacy_router.delete(
     "/vigilantia/face/{face_id}",
     response_model=SystemActionResponse,
     tags=["Vigilantia"],
@@ -384,9 +385,9 @@ async def vision_stored() -> StoredVisionData:
 async def vision_face_delete(face_id: int) -> SystemActionResponse:
     """Delete a person with its embeddings (its events keep no person; the crops stay until the cleanup's
     retention). ``message`` says it in the page's language. 404 for no such person."""
-    from ..i18n import t
-    from ..personarium import delete
-    from ..prompt_loader import get_language
+    from .....lib.i18n import t
+    from .....lib.personarium import delete
+    from .....lib.prompt_loader import get_language
 
     name, embeddings_deleted = await asyncio.to_thread(delete, face_id)
     log_message(f"👤 Person {face_id} ({name}) deleted with {embeddings_deleted} embeddings")
@@ -394,11 +395,11 @@ async def vision_face_delete(face_id: int) -> SystemActionResponse:
                                                          count=embeddings_deleted))
 
 
-@vision_privacy_api.post("/vigilantia/face/delete", response_model=Deleted, tags=["Vigilantia"])
+@privacy_router.post("/vigilantia/face/delete", response_model=Deleted, tags=["Vigilantia"])
 async def vision_faces_delete_all() -> Deleted:
     """Delete every person with its embeddings, each as ``DELETE /vigilantia/face/{face_id}`` does (data protection: a
     ``privacy`` endpoint, so with the plugin off too)."""
-    from ..personarium import delete_all
+    from .....lib.personarium import delete_all
 
     deleted = await asyncio.to_thread(delete_all)
     log_message(f"👤 {deleted} persons deleted")
@@ -412,22 +413,22 @@ class FaceEmbedding(BaseModel):
     crop_url: str
 
 
-@vision_privacy_api.get("/vigilantia/face/{face_id}/embeddings", response_model=list[FaceEmbedding], tags=["Vigilantia"])
+@privacy_router.get("/vigilantia/face/{face_id}/embeddings", response_model=list[FaceEmbedding], tags=["Vigilantia"])
 async def vision_face_embeddings(face_id: int) -> list[FaceEmbedding]:
     """A person's embeddings, newest first (without the vector); 404 for no such person."""
-    from ..personarium import embeddings
+    from .....lib.personarium import embeddings
 
     return [FaceEmbedding(**row) for row in await asyncio.to_thread(embeddings, face_id)]
 
 
-@vision_privacy_api.delete(
+@privacy_router.delete(
     "/vigilantia/face/embedding/{embedding_id}",
     response_model=SystemActionResponse,
     tags=["Vigilantia"],
 )
 async def vision_embedding_delete(embedding_id: int) -> SystemActionResponse:
     """Delete one embedding (a poor sample: wrong pose, bad light) without the person; 404 for no such one."""
-    from ..personarium import delete_embedding
+    from .....lib.personarium import delete_embedding
 
     await asyncio.to_thread(delete_embedding, embedding_id)
     return SystemActionResponse(success=True, message="embedding deleted")
@@ -459,34 +460,34 @@ class ActionDone(BaseModel):
     message: str = Field(description="What happened, in the page's language")
 
 
-@vision_privacy_api.get("/vigilantia/face/open", response_model=list[OpenFace], tags=["Vigilantia"])
+@privacy_router.get("/vigilantia/face/open", response_model=list[OpenFace], tags=["Vigilantia"])
 async def vision_open_faces() -> list[OpenFace]:
     """Every face no person is confirmed for and nobody dismissed, newest first, one card per crop file."""
     from dataclasses import asdict
 
-    from ..personarium import open_faces
+    from .....lib.personarium import open_faces
 
     return [OpenFace(**asdict(card)) for card in await asyncio.to_thread(open_faces)]
 
 
-@vision_api.post("/vigilantia/face/open/dismiss", response_model=ActionDone, tags=["Vigilantia"])
+@router.post("/vigilantia/face/open/dismiss", response_model=ActionDone, tags=["Vigilantia"])
 async def vision_open_faces_dismiss(dismissing: OpenFacesDismiss) -> ActionDone:
     """Take cards out of the open faces (their events stay in the Casus); 404 for a card no longer open."""
-    from ..i18n import t
-    from ..personarium import dismiss
-    from ..prompt_loader import get_language
+    from .....lib.i18n import t
+    from .....lib.personarium import dismiss
+    from .....lib.prompt_loader import get_language
 
     dismissed = await asyncio.to_thread(dismiss, dismissing.cards)
     return ActionDone(message=t("personarium_dismissed", lang=get_language(), count=dismissed))
 
 
-@vision_api.post("/vigilantia/face/open/{card_id}/assign", response_model=ActionDone, tags=["Vigilantia"])
+@router.post("/vigilantia/face/open/{card_id}/assign", response_model=ActionDone, tags=["Vigilantia"])
 async def vision_open_face_assign(card_id: int, assigning: OpenFaceAssign) -> ActionDone:
     """Assign the card's face to a person (``face_id``, or ``name`` for an existing or a new one) and learn it from
     the picture (the face model computes the embedding). 404 for a card no longer open, 422 for neither or both of
     ``face_id`` and ``name``, no such person, an empty name, or a face the model no longer finds."""
-    from ..personarium import assign
-    from ..prompt_loader import get_language
+    from .....lib.personarium import assign
+    from .....lib.prompt_loader import get_language
 
     if (assigning.face_id is None) == (assigning.name is None):
         raise Invalid("person_or_name")
@@ -501,29 +502,29 @@ class RematchState(BaseModel):
 
 
 def _rematch_state() -> RematchState:
-    from ..personarium import rematch
-    from ..prompt_loader import get_language
+    from .....lib.personarium import rematch
+    from .....lib.prompt_loader import get_language
 
     state = rematch()
     return RematchState(running=state.running, message=state.message(get_language()))
 
 
-@vision_api.get("/vigilantia/face/rematch", response_model=RematchState, tags=["Vigilantia"])
+@router.get("/vigilantia/face/rematch", response_model=RematchState, tags=["Vigilantia"])
 async def vision_face_rematch_state() -> RematchState:
     return _rematch_state()
 
 
-@vision_api.post("/vigilantia/face/rematch", response_model=RematchState, status_code=202, tags=["Vigilantia"])
+@router.post("/vigilantia/face/rematch", response_model=RematchState, status_code=202, tags=["Vigilantia"])
 async def vision_face_rematch() -> RematchState:
     """Recognise every open face again against the embeddings: sure matches are assigned (no new embeddings), the
     rest stays open. Answers at once, ``GET`` follows it; 409 while it runs."""
-    from ..personarium import start_rematch
+    from .....lib.personarium import start_rematch
 
     start_rematch()
     return _rematch_state()
 
 
-@vision_privacy_api.get("/vigilantia/frame", tags=["Vigilantia"])
+@privacy_router.get("/vigilantia/frame", tags=["Vigilantia"])
 async def vision_frame(id: int, w: int = 0, zoom: int = 0, thumb: int = 0) -> Response:
     """Gespeichertes Event-Bild als JPEG ausliefern.
 
@@ -537,7 +538,7 @@ async def vision_frame(id: int, w: int = 0, zoom: int = 0, thumb: int = 0) -> Re
     Kein extra Auth-Gate — es gilt die Login-Cookie-Pflicht der API
     (lib/api/app.py), von außen zusätzlich die Anmeldung am Reverse-Proxy
     (gleiches Niveau wie die face-crop-Auslieferung unter /_upload)."""
-    from ..vision_store import VisionStore
+    from .....lib.vision_store import VisionStore
     path_str = VisionStore().get_event_frame_path(id, zoom=bool(zoom), thumb=bool(thumb))
     if not path_str:
         raise Missing("event_without_picture", event=id)
@@ -572,7 +573,7 @@ class ZoneMask(BaseModel):
     enabled: bool = Field(default=True, description="Off: the mask stays stored but does not act")
 
 
-@vision_api.get("/vigilantia/zone-mask", response_model=ZoneMask, tags=["Vigilantia"])
+@router.get("/vigilantia/zone-mask", response_model=ZoneMask, tags=["Vigilantia"])
 async def get_zone_mask(source_id: str) -> ZoneMask:
     """Gespeicherte Zonen-Maske einer Quelle (für den Editor zum Laden)."""
     entry = (load_vision_settings().get("zone_masks") or {}).get(source_id)
@@ -582,7 +583,7 @@ async def get_zone_mask(source_id: str) -> ZoneMask:
                     cells=entry.get("cells", ""), enabled=entry.get("enabled", True))
 
 
-@vision_api.post(
+@router.post(
     "/vigilantia/zone-mask", response_model=SystemActionResponse, tags=["Vigilantia"]
 )
 async def save_zone_mask(payload: ZoneMaskPayload) -> SystemActionResponse:
@@ -624,7 +625,7 @@ async def save_zone_mask(payload: ZoneMaskPayload) -> SystemActionResponse:
     # Live in den laufenden Watcher übernehmen — greift sofort, kein
     # Re-Arm/Neustart der Quelle nötig. No-op wenn die Quelle nicht läuft.
     try:
-        from ..vision_watcher import get_default_watcher
+        from .....lib.vision_watcher import get_default_watcher
         get_default_watcher().reload_zone_mask(payload.source_id)
     except (ValueError, sqlite3.Error) as e:  # saved; the watch takes it on its next start
         log_message(f"⚠️ zone mask live-reload failed: {e}")

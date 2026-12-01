@@ -8,10 +8,10 @@ from dataclasses import asdict
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..logging_utils import log_message
-from ..user_error import Invalid
-from .app import vision_api
-from .schemas import ChoiceOption
+from .....lib.api.schemas import ChoiceOption
+from .....lib.logging_utils import log_message
+from .....lib.user_error import Invalid
+from .routers import router
 
 
 class VigilantiaRow(BaseModel):
@@ -43,12 +43,12 @@ class ModelState(BaseModel):
 
 
 def _row() -> VigilantiaRow:
-    from ..config import VISION_ALERT_TYPES, VISION_EVENT_INTERVAL_CHOICES
-    from ..formatting import format_number
-    from ..i18n import t
-    from ..prompt_loader import get_language
-    from ..vigilantia import vigilantia
-    from ..vision_prewarm import get_active_vlm_model
+    from .....lib.config import VISION_ALERT_TYPES, VISION_EVENT_INTERVAL_CHOICES
+    from .....lib.formatting import format_number
+    from .....lib.i18n import t
+    from .....lib.prompt_loader import get_language
+    from .....lib.vigilantia import vigilantia
+    from .....lib.vision_prewarm import get_active_vlm_model
 
     lang = get_language()
     current = vigilantia()
@@ -61,16 +61,16 @@ def _row() -> VigilantiaRow:
     )
 
 
-@vision_api.get("/vigilantia/settings", response_model=VigilantiaRow, tags=["Vigilantia"])
+@router.get("/vigilantia/settings", response_model=VigilantiaRow, tags=["Vigilantia"])
 async def vision_settings() -> VigilantiaRow:
     """The eye and the general settings of Vigilantia, with their choices."""
     return await asyncio.to_thread(_row)
 
 
-@vision_api.patch("/vigilantia/settings", response_model=VigilantiaRow, tags=["Vigilantia"])
+@router.patch("/vigilantia/settings", response_model=VigilantiaRow, tags=["Vigilantia"])
 async def vision_settings_change(change: VigilantiaChange) -> VigilantiaRow:
     """Change some of the general settings (face and person detection)."""
-    from ..vigilantia import change as change_settings
+    from .....lib.vigilantia import change as change_settings
 
     changes = change.model_dump(exclude_none=True)
     await change_settings(**changes)
@@ -78,30 +78,30 @@ async def vision_settings_change(change: VigilantiaChange) -> VigilantiaRow:
     return await asyncio.to_thread(_row)
 
 
-@vision_api.put("/vigilantia/armed", response_model=VigilantiaRow, tags=["Vigilantia"])
+@router.put("/vigilantia/armed", response_model=VigilantiaRow, tags=["Vigilantia"])
 async def vision_armed(change: ArmedChange) -> VigilantiaRow:
     """Arm or disarm the eye: every camera with its background switch on starts (inside its schedule) or stops.
     409 when the Vigilantia plugin is off."""
-    from ..vigilantia import set_armed
+    from .....lib.vigilantia import set_armed
 
     changed = await set_armed(change.armed)
     log_message(f"👁️ Eye {'armed' if change.armed else 'disarmed'}: {changed} watcher(s)")
     return await asyncio.to_thread(_row)
 
 
-@vision_api.get("/vigilantia/model", response_model=ModelState, tags=["Vigilantia"])
+@router.get("/vigilantia/model", response_model=ModelState, tags=["Vigilantia"])
 async def vision_model() -> ModelState:
     """Whether the image model is loaded, as its backend reports it."""
-    from ..vigilantia import model_loaded
+    from .....lib.vigilantia import model_loaded
 
     return ModelState(loaded=await model_loaded())
 
 
-@vision_api.put("/vigilantia/model", response_model=ModelState, tags=["Vigilantia"])
+@router.put("/vigilantia/model", response_model=ModelState, tags=["Vigilantia"])
 async def vision_model_load(state: ModelState) -> ModelState:
     """Load the image model (also in on-demand mode) or unload it; answers with what the backend reports then.
     409 without a model chosen."""
-    from ..vigilantia import load_model
+    from .....lib.vigilantia import load_model
 
     loaded = await load_model(state.loaded)
     log_message(f"👁️ Image model {'loaded' if loaded else 'not loaded'} (asked: {'load' if state.loaded else 'unload'})")
@@ -131,11 +131,11 @@ class AlertRuleChange(BaseModel):
 
 
 def _rules() -> AlertRules:
-    from ..i18n import t
-    from ..plugin_base import plugin_display_name
-    from ..plugin_registry import on_channels
-    from ..prompt_loader import get_language
-    from ..vision_alerts import vision_rules
+    from .....lib.i18n import t
+    from .....lib.plugin_base import plugin_display_name
+    from .....lib.plugin_registry import on_channels
+    from .....lib.prompt_loader import get_language
+    from .....lib.vision_alerts import vision_rules
 
     lang = get_language()
     return AlertRules(
@@ -145,16 +145,16 @@ def _rules() -> AlertRules:
     )
 
 
-@vision_api.get("/vigilantia/alert-rules", response_model=AlertRules, tags=["Vigilantia"])
+@router.get("/vigilantia/alert-rules", response_model=AlertRules, tags=["Vigilantia"])
 async def vision_alert_rules() -> AlertRules:
     return await asyncio.to_thread(_rules)
 
 
-@vision_api.patch("/vigilantia/alert-rules/{category}", response_model=AlertRules, tags=["Vigilantia"])
+@router.patch("/vigilantia/alert-rules/{category}", response_model=AlertRules, tags=["Vigilantia"])
 async def vision_alert_rule_change(category: str, change: AlertRuleChange) -> AlertRules:
     """A channel of a category on or off (``sink`` with ``sink_on``), or its description by the image model; the
     alert dispatcher reads the rules again at once. 422 for an unknown category or channel."""
-    from ..vision_alerts import change_vision_rule
+    from .....lib.vision_alerts import change_vision_rule
 
     if (change.sink is None) != (change.sink_on is None):
         raise Invalid("sink_needs_switch")
@@ -211,20 +211,20 @@ class NewRtspCamera(RtspConnection):
 
 
 def _rtsp() -> RtspCameras:
-    from ..rtsp_cameras import PROFILES, rtsp_cameras
+    from .....lib.rtsp_cameras import PROFILES, rtsp_cameras
 
     return RtspCameras(cameras=[RtspCamera(**camera) for camera in rtsp_cameras()], profiles=list(PROFILES))
 
 
-@vision_api.get("/vigilantia/rtsp-cameras", response_model=RtspCameras, tags=["Vigilantia"])
+@router.get("/vigilantia/rtsp-cameras", response_model=RtspCameras, tags=["Vigilantia"])
 async def vision_rtsp_cameras() -> RtspCameras:
     return await asyncio.to_thread(_rtsp)
 
 
-@vision_api.post("/vigilantia/rtsp-cameras", response_model=RtspCameras, status_code=201, tags=["Vigilantia"])
+@router.post("/vigilantia/rtsp-cameras", response_model=RtspCameras, status_code=201, tags=["Vigilantia"])
 async def vision_rtsp_camera_add(camera: NewRtspCamera) -> RtspCameras:
     """A new camera; 409 for a name another camera has, 422 for a field it cannot take."""
-    from ..rtsp_cameras import add_rtsp_camera
+    from .....lib.rtsp_cameras import add_rtsp_camera
 
     fields = camera.model_dump(exclude_none=True, exclude={"name", "user", "password"})
     await asyncio.to_thread(add_rtsp_camera, camera.name, fields, camera.user, camera.password)
@@ -232,10 +232,10 @@ async def vision_rtsp_camera_add(camera: NewRtspCamera) -> RtspCameras:
     return await asyncio.to_thread(_rtsp)
 
 
-@vision_api.put("/vigilantia/rtsp-cameras/{name}", response_model=RtspCameras, tags=["Vigilantia"])
+@router.put("/vigilantia/rtsp-cameras/{name}", response_model=RtspCameras, tags=["Vigilantia"])
 async def vision_rtsp_camera_change(name: str, connection: RtspConnection) -> RtspCameras:
     """Change the connection: the fields sent go into the entry, every other stays (a field sent as "" leaves it)."""
-    from ..rtsp_cameras import change_rtsp_camera
+    from .....lib.rtsp_cameras import change_rtsp_camera
 
     fields = connection.model_dump(exclude_unset=True, exclude={"user", "password"})
     await asyncio.to_thread(change_rtsp_camera, name, fields, connection.user, connection.password)
@@ -243,10 +243,10 @@ async def vision_rtsp_camera_change(name: str, connection: RtspConnection) -> Rt
     return await asyncio.to_thread(_rtsp)
 
 
-@vision_api.delete("/vigilantia/rtsp-cameras/{name}", response_model=RtspCameras, tags=["Vigilantia"])
+@router.delete("/vigilantia/rtsp-cameras/{name}", response_model=RtspCameras, tags=["Vigilantia"])
 async def vision_rtsp_camera_delete(name: str) -> RtspCameras:
     """Take the camera out; its credentials leave the .env when no other camera uses them, its events stay."""
-    from ..rtsp_cameras import delete_rtsp_camera
+    from .....lib.rtsp_cameras import delete_rtsp_camera
 
     await asyncio.to_thread(delete_rtsp_camera, name)
     log_message(f"📷 RTSP camera {name!r} taken out")

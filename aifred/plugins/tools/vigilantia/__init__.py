@@ -32,7 +32,6 @@ from ....lib.frame_sources import (
     rescan as rescan_sources,
 )
 from ....lib.function_calling import Tool
-from ....lib.api.app import vision_api, vision_privacy_api
 from ....lib.config import VIGILANTIA_PLUGIN
 from ....lib.plugin_base import (
     BackgroundPart,
@@ -87,6 +86,7 @@ from ....lib.vision_utils import (
 )
 from ....lib.vision_watch_types import WatchConfig
 from ....lib.vision_watcher import VisionWatcher, get_default_watcher
+from .api import PLUGIN_API
 from .bubble import tool_bubble
 
 
@@ -218,10 +218,9 @@ class VigilantiaPlugin:
 
     @property
     def api(self) -> PluginApi:
-        # Its endpoints still live in the core (lib/api) until its code moves here; the core mounts them through this
-        # report like any plugin's, behind the login cookie and its switch. Seeing and deleting what it stored about
-        # people (events, persons) stays possible with the plugin off: its privacy endpoints.
-        return PluginApi(vision_api, privacy=vision_privacy_api)
+        # Its endpoints (api/); the core mounts them behind the login cookie and its switch. Seeing and deleting what it
+        # stored about people (events, persons) stays possible with the plugin off: its privacy endpoints.
+        return PLUGIN_API
 
     def is_available(self) -> bool:
         # Plugin is always loadable — individual tools fail gracefully

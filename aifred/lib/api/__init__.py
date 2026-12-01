@@ -45,7 +45,6 @@ from . import chat
 from . import system
 from . import about
 from . import agents
-from . import vision
 from . import tts
 from . import documents
 from . import service_status
@@ -55,12 +54,8 @@ from . import agent_choices
 from . import memory
 from . import jobs
 from . import speech
-from . import cameras
-from . import vigilantia
 from . import describers
 from . import image_model
-from . import casus
-from . import enrollment
 from . import plugins
 from . import housekeeping
 from . import backend
@@ -96,5 +91,4 @@ __all__ = [
     "service_status",
     "system",
     "tts",
-    "vision",
 ]

@@ -274,16 +274,14 @@ def test_the_plugins_endpoints_are_mounted_once_per_app(mounted) -> None:
 
 
 def test_the_routers_of_tool_plugins_are_reported_by_their_plugins() -> None:
-    """Vision still has its endpoints in the core, the narrator and the player have their own (their api.py): each
-    plugin reports its router, behind the login cookie like every page."""
-    from aifred.lib.api.app import vision_api
+    """Vigilantia, the narrator and the player have their endpoints in their own folder (api/, api.py): each plugin
+    reports its router, behind the login cookie like every page; Vigilantia also its privacy router."""
     from aifred.plugins.tools.audio_player.api import router as player_router
     from aifred.plugins.tools.narrator.api import router as narrator_router
-
-    from aifred.lib.api.app import vision_privacy_api
+    from aifred.plugins.tools.vigilantia.api.routers import privacy_router, router as vigilantia_router
 
     reported = {plugin.name: getattr(plugin, "api", None) for plugin in plugin_registry.tool_plugins_on_or_off()}
-    assert reported["vigilantia"] == PluginApi(vision_api, privacy=vision_privacy_api)
+    assert reported["vigilantia"] == PluginApi(vigilantia_router, privacy=privacy_router)
     assert reported["audio_player"] == PluginApi(player_router)
     assert reported["narrator"] == PluginApi(narrator_router)
 
