@@ -13,7 +13,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import config, plugin_admin, plugin_registry, vision_settings
+from aifred.lib import config, plugin_admin, plugin_registry
+from aifred.plugins.tools.vigilantia import vision_settings
 from aifred.plugins.tools.vigilantia import vision_cleanup
 from aifred.lib.user_error import Invalid
 

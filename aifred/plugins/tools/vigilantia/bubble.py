@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ....lib import camera_utils
 from ....lib.bubble import (
     KIND_VISION_FILM,
     KIND_VISION_IMAGES,
@@ -16,6 +15,7 @@ from ....lib.bubble import (
     ToolBubble,
 )
 from ....lib.image_describe import add_description
+from . import camera_utils
 
 
 def _source_alias(source_id: Any) -> str:

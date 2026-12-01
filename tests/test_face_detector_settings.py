@@ -8,8 +8,9 @@ from typing import Any
 
 import pytest
 
-from aifred.lib import vision_gpu_select, vision_settings
-from aifred.lib.vision_filters import face_detect
+from aifred.lib import vision_gpu_select
+from aifred.plugins.tools.vigilantia import vision_settings
+from aifred.plugins.tools.vigilantia.vision_filters import face_detect
 
 CUDA, CPU = "CUDAExecutionProvider", "CPUExecutionProvider"
 

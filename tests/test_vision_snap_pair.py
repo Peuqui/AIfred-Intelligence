@@ -7,7 +7,7 @@ import asyncio
 from _vision_fakes import FakeAiClient, noise_jpeg
 
 from aifred.lib.frame import Frame
-from aifred.lib.vision_snap import snap_pair
+from aifred.plugins.tools.vigilantia.vision_snap import snap_pair
 
 
 class _SameSceneClient(FakeAiClient):

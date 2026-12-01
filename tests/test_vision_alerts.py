@@ -351,7 +351,7 @@ class _DescribeWorld:
     """The shared Vigilantia describer and the event store, faked: what was asked, what was written back."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from aifred.lib import vision_event_analysis, vision_store
+        from aifred.plugins.tools.vigilantia import vision_event_analysis, vision_store
 
         self.calls: list[tuple] = []
         self.store_fails = False

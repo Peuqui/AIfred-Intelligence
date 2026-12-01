@@ -14,13 +14,14 @@ import numpy as np
 import pytest
 from _vision_fakes import noise_jpeg
 
-from aifred.lib import alert_bus, vision_store
+from aifred.lib import alert_bus
+from aifred.plugins.tools.vigilantia import vision_store
 import aifred.plugins.tools.vigilantia.vision_alerts as va
 import aifred.plugins.tools.vigilantia.vision_burst_media as vbm
-import aifred.lib.vision_film as vf
+import aifred.plugins.tools.vigilantia.vision_film as vf
 from aifred.lib.config import DATA_DIR, VISION_ALERT_ANALYZED_BY
 from aifred.lib.vision_routing import NoVisionModelError
-from aifred.lib.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg fehlt")
 

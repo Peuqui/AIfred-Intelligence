@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 
 import aifred.plugins.tools.vigilantia.vision_autostart as autostart
-from aifred.lib import frame_sources
-from aifred.lib.frame_sources import v4l2_source
+from aifred.plugins.tools.vigilantia import frame_sources
+from aifred.plugins.tools.vigilantia.frame_sources import v4l2_source
 
 USB = "cam/image_ugreen_camera_4k_ll_0000000001"
 

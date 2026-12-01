@@ -11,7 +11,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import plugin_registry, vision_settings
+from aifred.lib import plugin_registry
+from aifred.plugins.tools.vigilantia import vision_settings
 from aifred.plugins.tools.vigilantia import vision_autostart
 from aifred.plugins.tools.vigilantia import vision_cleanup
 from aifred.plugins.tools.audio_player import sinks
@@ -42,7 +43,7 @@ def test_no_watcher_starts_while_vision_is_off_however_armed(plugin_on: dict[str
         def list_sources(self) -> list[dict[str, Any]]:
             return [{"source_id": "cam/rtsp", "kind": "rtsp", "auto_start": True, "settings": {}}]
 
-    monkeypatch.setattr("aifred.lib.vision_store.VisionStore", Store)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.vision_store.VisionStore", Store)
     monkeypatch.setattr("aifred.plugins.tools.vigilantia.vision_watcher.get_default_watcher", lambda: watcher)
     monkeypatch.setattr(vision_autostart, "load_vision_settings", lambda: {"vigilantia_armed": True})
     monkeypatch.setattr(vision_autostart, "_build_background_config", lambda record, plugin: None)
@@ -69,7 +70,7 @@ def test_the_supervisor_does_nothing_while_vision_is_off(plugin_on: dict[str, bo
 
     monkeypatch.setattr(vision_autostart.asyncio, "sleep", one_round)
     monkeypatch.setattr(vision_autostart, "load_vision_settings", lambda: {"vigilantia_armed": True})
-    monkeypatch.setattr("aifred.lib.vision_store.VisionStore", Store)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.vision_store.VisionStore", Store)
     plugin_on["vigilantia"] = False
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(vision_autostart.schedule_supervisor())
@@ -225,7 +226,7 @@ def test_the_privacy_endpoints_of_vision_answer_while_it_is_off(
         deleted.append("events")
         return 4
 
-    monkeypatch.setattr("aifred.lib.vision_store.VisionStore.count_events", lambda _self: 3)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.vision_store.VisionStore.count_events", lambda _self: 3)
     monkeypatch.setattr("aifred.plugins.tools.vigilantia.personarium.persons", lambda: [{"id": 7, "name": "Rex"}])
     monkeypatch.setattr("aifred.plugins.tools.vigilantia.personarium.delete", delete_face)
     monkeypatch.setattr("aifred.plugins.tools.vigilantia.personarium.delete_all", delete_faces)

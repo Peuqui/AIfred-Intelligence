@@ -16,16 +16,16 @@ import numpy as np
 import pytest
 
 from aifred.lib.frame import Frame
-from aifred.lib.frame_sources import (
+from aifred.plugins.tools.vigilantia.frame_sources import (
     SourceInfo,
     register,
     unregister_kind,
 )
-from aifred.lib.vision_filters.face_detect import FaceDetection, FaceDetector
-from aifred.lib.vision_filters.face_recognize import FaceRecognizer
-from aifred.lib.vision_filters.person_detect import PersonDetection, PersonDetector
-from aifred.lib.vision_store import VisionStore
-from aifred.lib.vision_watch_types import WatchConfig
+from aifred.plugins.tools.vigilantia.vision_filters.face_detect import FaceDetection, FaceDetector
+from aifred.plugins.tools.vigilantia.vision_filters.face_recognize import FaceRecognizer
+from aifred.plugins.tools.vigilantia.vision_filters.person_detect import PersonDetection, PersonDetector
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_watch_types import WatchConfig
 from aifred.plugins.tools.vigilantia.vision_watcher import VisionWatcher
 
 

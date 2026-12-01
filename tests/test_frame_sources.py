@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.frame_sources — Registry + Frame/SourceInfo dataclasses.
+"""Tests für aifred.plugins.tools.vigilantia.frame_sources — Registry + Frame/SourceInfo dataclasses.
 
 V4L2-Hardware wird nicht vorausgesetzt; die Discovery-Funktion ist so
 geschrieben, dass sie ohne ``/sys/class/video4linux`` eine leere Liste
@@ -14,7 +14,7 @@ from datetime import datetime
 import pytest
 
 from aifred.lib.frame import Frame
-from aifred.lib.frame_sources import (
+from aifred.plugins.tools.vigilantia.frame_sources import (
     FrameSource,
     SourceInfo,
     get,
@@ -174,7 +174,7 @@ class TestV4L2DiscoveryWithoutHardware:
     def test_discover_is_safe_without_sysfs(self):
         # discover() is called at module import — must not raise even when
         # /sys/class/video4linux/ does not exist (typical CI environment).
-        from aifred.lib.frame_sources import v4l2_source
+        from aifred.plugins.tools.vigilantia.frame_sources import v4l2_source
 
         # Re-run discover explicitly — should be safe and idempotent.
         v4l2_source.discover()

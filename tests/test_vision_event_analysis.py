@@ -10,8 +10,9 @@ from datetime import datetime, timedelta
 import asyncio
 from types import SimpleNamespace
 
-from aifred.lib import vision_event_analysis, vision_routing
-from aifred.lib.vision_event_analysis import _select_keyframes
+from aifred.plugins.tools.vigilantia import vision_event_analysis
+from aifred.lib import vision_routing
+from aifred.plugins.tools.vigilantia.vision_event_analysis import _select_keyframes
 
 _T0 = datetime(2026, 6, 3, 19, 0, 0)
 

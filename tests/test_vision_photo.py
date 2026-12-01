@@ -11,7 +11,7 @@ import aifred.plugins.tools.vigilantia as vigilantia_plugin
 from aifred.plugins.tools.vigilantia import vision_capture, vision_photo
 from aifred.lib.frame import Frame
 from aifred.lib.user_error import Missing
-from aifred.lib.vision_output import OutputChain
+from aifred.plugins.tools.vigilantia.vision_output import OutputChain
 from camera_folders import serve_camera_folders_from
 
 SOURCE = "cam/rtsp_test"

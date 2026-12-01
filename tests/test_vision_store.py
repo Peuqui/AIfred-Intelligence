@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.vision_store — SQLite-Schema und CRUD."""
+"""Tests für aifred.plugins.tools.vigilantia.vision_store — SQLite-Schema und CRUD."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from aifred.lib.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 
 
 @pytest.fixture()

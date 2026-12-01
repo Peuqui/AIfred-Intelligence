@@ -52,10 +52,10 @@ import numpy as np
 # Cluster-Schwelle für unknowns und Kopfanteil der Personenbox — SSOT in
 # der config, weil beide unmittelbar bestimmen, wen eine Alert-Galerie
 # zeigt (und wie oft dieselbe Person doppelt).
-from .config import (
+from ....lib.config import (
     VISION_PERSON_CROP_TOP_RATIO,
 )
-from .config import (
+from ....lib.config import (
     VISION_UNKNOWN_CLUSTER_SIM as UNKNOWN_SIM,
 )
 
@@ -489,7 +489,7 @@ def get_default_store() -> FaceCropStore:
     global _default_store
     if _default_store is not None:
         return _default_store
-    from .config import VIGILANTIA_FACES_DIR
+    from ....lib.config import VIGILANTIA_FACES_DIR
     with _default_lock:
         if _default_store is None:
             _default_store = FaceCropStore(VIGILANTIA_FACES_DIR)

@@ -193,7 +193,7 @@ async def vision_live_change(change: PreviewChange) -> LiveView:
 @router.post("/vigilantia/cameras/rescan", response_model=LiveView, tags=["Vigilantia"])
 async def vision_cameras_rescan() -> LiveView:
     """Look for cameras again (a webcam plugged in, an RTSP camera added)."""
-    from .....lib.frame_sources import rescan
+    from ..frame_sources import rescan
 
     await asyncio.to_thread(rescan)
     return await asyncio.to_thread(_live)
@@ -230,7 +230,7 @@ async def vision_camera_change(source_id: str, change: CameraChange) -> CameraRo
 
 
 async def _ptz(action: str, source_id: str, *args: str) -> None:
-    from .....lib.ptz_control import ptz_driver
+    from ..ptz_control import ptz_driver
 
     await getattr(ptz_driver, action)(source_id, *args)
 

@@ -15,10 +15,10 @@ import pytest
 from starlette.testclient import TestClient
 
 from aifred.plugins.tools.vigilantia import face_enroll, personarium
-from aifred.lib import vision_store
+from aifred.plugins.tools.vigilantia import vision_store
 from aifred.lib.user_error import Conflict, Invalid
-from aifred.lib.vision_filters import face_recognize
-from aifred.lib.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_filters import face_recognize
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 
 START = datetime(2026, 11, 4, 14, 0, 0)
 

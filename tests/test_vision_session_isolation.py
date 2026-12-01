@@ -8,7 +8,7 @@ Kamera-Bilder) sind nicht session-gebunden.
 
 from __future__ import annotations
 
-from aifred.lib.camera_utils import MOTION_DIR
+from aifred.plugins.tools.vigilantia.camera_utils import MOTION_DIR
 from aifred.lib.vision_utils import UPLOAD_IMAGES_DIR, url_to_file_path
 
 

@@ -34,20 +34,20 @@ from ....lib.config import (
 )
 from ....lib.frame import Frame
 from ....lib.logging_utils import log_message
-from ....lib.reolink_ai import ReolinkAIError
-from ....lib.vision_detect import DetectionService
-from ....lib.vision_edge_source import EdgeAiEventSource
-from ....lib.vision_output import OutputChain
-from ....lib.vision_snap import snap_pair
-from ....lib.vision_store import VisionStore
-from ....lib.vision_watch_types import WatchConfig
+from .reolink_ai import ReolinkAIError
 from .vision_alerts import BurstReport
+from .vision_detect import DetectionService
+from .vision_edge_source import EdgeAiEventSource
+from .vision_output import OutputChain
 from .vision_recorder import EventRecorder, face_event_type
+from .vision_snap import snap_pair
+from .vision_store import VisionStore
+from .vision_watch_types import WatchConfig
 
 if TYPE_CHECKING:
-    from ....lib.face_crop_store import CropResult
-    from ....lib.vision_filters.face_detect import FaceDetection
-    from ....lib.vision_filters.face_recognize import FaceMatch
+    from .face_crop_store import CropResult
+    from .vision_filters.face_detect import FaceDetection
+    from .vision_filters.face_recognize import FaceMatch
 
 logger = logging.getLogger(__name__)
 

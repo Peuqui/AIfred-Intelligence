@@ -9,7 +9,7 @@ from starlette.testclient import TestClient
 
 from aifred.lib.api.app import api_app
 from aifred.lib.gpu_release import GpuReleaseResult
-from aifred.lib.vision_filters import face_detect
+from aifred.plugins.tools.vigilantia.vision_filters import face_detect
 
 TOKEN = "test-gpu-release-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}

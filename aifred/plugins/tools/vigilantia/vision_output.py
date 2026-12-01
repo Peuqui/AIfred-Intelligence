@@ -15,11 +15,11 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .i18n import t
+from ....lib.i18n import t
 from .vision_filters.zone_mask import ZoneMask
 
 if TYPE_CHECKING:
-    from .frame import Frame
+    from ....lib.frame import Frame
 
 logger = logging.getLogger(__name__)
 

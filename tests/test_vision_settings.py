@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.vision_settings — SSOT der Vigilantia-Einstellungsdatei."""
+"""Tests für aifred.plugins.tools.vigilantia.vision_settings — SSOT der Vigilantia-Einstellungsdatei."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from aifred.lib import vision_settings
+from aifred.plugins.tools.vigilantia import vision_settings
 
 
 @pytest.fixture

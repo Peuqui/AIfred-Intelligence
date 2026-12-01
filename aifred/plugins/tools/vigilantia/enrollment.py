@@ -57,7 +57,7 @@ def start(face_id: int = 0) -> Session:
     global _session
     name = ""
     if face_id:
-        from ....lib.vision_store import VisionStore
+        from .vision_store import VisionStore
 
         face = VisionStore().get_face_by_id(face_id)
         if face is None:
@@ -84,8 +84,8 @@ async def fresh_face_frame(source_id: str) -> Any:
 async def capture(token: str, source_id: str) -> Session:
     """Take the pose asked for now (after the last pose: one more) from the camera: the largest face of its freshest
     picture. :class:`SessionGone`, :class:`NoFace`, KeyError for no such camera."""
-    from ....lib.face_crop_store import crop_face_from_jpeg
-    from ....lib.vision_filters.face_detect import get_default_detector
+    from .face_crop_store import crop_face_from_jpeg
+    from .vision_filters.face_detect import get_default_detector
 
     session = current(token)
     frame = await fresh_face_frame(source_id)
@@ -133,9 +133,9 @@ def finish(token: str, name: str = "") -> tuple[int, str, int]:
     again and the session ends. Returns ``(face_id, name, captures)``. :class:`SessionGone`, ValueError without a
     capture or (new person) without a name."""
     global _session
-    from ....lib.face_crop_store import get_default_store
-    from ....lib.vision_filters.face_recognize import bump_enrollment_epoch
-    from ....lib.vision_store import VisionStore
+    from .face_crop_store import get_default_store
+    from .vision_filters.face_recognize import bump_enrollment_epoch
+    from .vision_store import VisionStore
 
     session = current(token)
     if not session.captures:

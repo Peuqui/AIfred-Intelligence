@@ -31,10 +31,10 @@ from collections.abc import AsyncIterator
 from threading import Lock
 from typing import TYPE_CHECKING
 
-from .task_utils import cancel_and_wait
+from ....lib.task_utils import cancel_and_wait
 
 if TYPE_CHECKING:
-    from .frame import Frame
+    from ....lib.frame import Frame
     from .frame_sources.base import FrameSource
 
 logger = logging.getLogger(__name__)

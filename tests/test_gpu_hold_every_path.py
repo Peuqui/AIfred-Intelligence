@@ -31,12 +31,12 @@ from aifred.lib import (
     process_utils,
     remote_describers,
     vision_analyzer,
-    vision_event_analysis,
     vision_prewarm,
     vision_routing,
     vision_utils,
     vision_vram_check,
 )
+from aifred.plugins.tools.vigilantia import vision_event_analysis
 from aifred.plugins.tools.vigilantia import vision_burst_media
 from aifred.lib.calibration import llamaswap_io, service
 from aifred.lib.calibration.service import CalibrationRequest, CalibrationRun
@@ -280,7 +280,7 @@ def test_vigilantia_under_a_hold_ends_like_no_describer_free(orc, seen, describe
     monkeypatch.setattr(vision_event_analysis, "build_vlm_prompt", lambda *_a, **_k: "p")
     infos: list[str] = []
     monkeypatch.setattr(vision_burst_media.logger, "info", lambda message, *a: infos.append(message % a))
-    monkeypatch.setattr("aifred.lib.camera_prompts.get_vision_event_summary_prompt", lambda: "summary")
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.camera_prompts.get_vision_event_summary_prompt", lambda: "summary")
     description = asyncio.run(vision_burst_media._describe(SimpleNamespace(), [{"id": 1, "frame_path": "a.jpg"}], 0))  # type: ignore[arg-type]
     assert description == "" and infos == ["burst: no describer free, burst without description"]
     assert described == []
@@ -451,7 +451,7 @@ def test_a_calibration_that_ends_under_a_hold_leaves_llama_swap_stopped_and_says
 
 
 def test_the_person_detector_uses_the_cpu_while_the_cards_are_held_and_moves_when_they_are_free(orc, monkeypatch) -> None:
-    from aifred.lib.vision_filters import face_detect, person_detect
+    from aifred.plugins.tools.vigilantia.vision_filters import face_detect, person_detect
 
     built: list[list[str]] = []
 

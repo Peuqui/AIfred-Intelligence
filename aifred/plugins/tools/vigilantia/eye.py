@@ -14,7 +14,7 @@ from typing import Any
 
 from ....lib.config import VIGILANTIA_PLUGIN
 from ....lib.user_error import Conflict
-from ....lib.vision_settings import load_vision_settings, update_vision_settings
+from .vision_settings import load_vision_settings, update_vision_settings
 
 
 @dataclass(frozen=True)

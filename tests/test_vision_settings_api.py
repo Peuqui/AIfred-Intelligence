@@ -13,8 +13,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import frame_sources, ptz_control, vision_settings, vision_store
-from aifred.lib.frame_sources.base import SourceInfo
+from aifred.plugins.tools.vigilantia import frame_sources, ptz_control, vision_settings, vision_store
+from aifred.plugins.tools.vigilantia.frame_sources.base import SourceInfo
 
 
 class _Camera:

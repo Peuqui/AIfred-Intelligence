@@ -31,32 +31,32 @@ from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING
 
-from ....lib import vision_snap
-from ....lib.camera_utils import MOTION_DIR, resolve_source_resolution
-from ....lib.frame_hub import get_default_hub
-from ....lib.frame_sources import get as get_source
 from ....lib.task_utils import cancel_and_wait
-from ....lib.vision_detect import DetectionService
-from ....lib.vision_edge_source import create_event_source
-from ....lib.vision_filters import MotionDetector, MotionResult
-from ....lib.vision_filters.face_detect import FaceDetector
-from ....lib.vision_filters.face_recognize import FaceRecognizer
-from ....lib.vision_filters.person_detect import PersonDetector
-from ....lib.vision_filters.zone_mask import load_zone_mask
-from ....lib.vision_frames import LiveFrames
-from ....lib.vision_output import OutputChain
-from ....lib.vision_store import VisionStore
-from ....lib.vision_watch_types import WatchConfig, WatchStatus
+from . import vision_snap
+from .camera_utils import MOTION_DIR, resolve_source_resolution
+from .frame_hub import get_default_hub
+from .frame_sources import get as get_source
 from .vision_burst import BurstRunner
 from .vision_continuous_vlm import ContinuousVlm
+from .vision_detect import DetectionService
 from .vision_edge_ai import EdgeAiHandler, run_edge_ai_cycle
+from .vision_edge_source import create_event_source
 from .vision_faces import FacePipeline
+from .vision_filters import MotionDetector, MotionResult
+from .vision_filters.face_detect import FaceDetector
+from .vision_filters.face_recognize import FaceRecognizer
+from .vision_filters.person_detect import PersonDetector
+from .vision_filters.zone_mask import load_zone_mask
+from .vision_frames import LiveFrames
 from .vision_motion import MotionEventHandler
+from .vision_output import OutputChain
 from .vision_recorder import EventRecorder
+from .vision_store import VisionStore
+from .vision_watch_types import WatchConfig, WatchStatus
 
 if TYPE_CHECKING:
     from ....lib.frame import Frame
-    from ....lib.frame_sources import FrameSource
+    from .frame_sources import FrameSource
 
 logger = logging.getLogger(__name__)
 

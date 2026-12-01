@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.vision_filters.motion — Motion-Detection."""
+"""Tests für aifred.plugins.tools.vigilantia.vision_filters.motion — Motion-Detection."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 
 from aifred.lib.frame import Frame
-from aifred.lib.vision_filters import MotionDetector
+from aifred.plugins.tools.vigilantia.vision_filters import MotionDetector
 
 
 def _make_frame_from_array(img: np.ndarray, source_id: str = "cam/test") -> Frame:

@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from xml.sax.saxutils import escape as xml_escape
 
-from .credential_broker import broker
+from ....lib.credential_broker import broker
 
 _WSSE = (
     "http://docs.oasis-open.org/wss/2004/01/"

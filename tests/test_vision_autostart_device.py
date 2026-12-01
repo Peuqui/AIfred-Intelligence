@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 import aifred.plugins.tools.vigilantia.vision_autostart as autostart
-from aifred.lib import frame_sources
+from aifred.plugins.tools.vigilantia import frame_sources
 
 
 class FakeWatcher:
@@ -34,7 +34,7 @@ def setup(monkeypatch: pytest.MonkeyPatch):
         def list_sources(self) -> list[dict[str, Any]]:
             return records
 
-    monkeypatch.setattr("aifred.lib.vision_store.VisionStore", FakeStore)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.vision_store.VisionStore", FakeStore)
     monkeypatch.setattr("aifred.plugins.tools.vigilantia.vision_watcher.get_default_watcher", lambda: watcher)
     monkeypatch.setattr(autostart, "load_vision_settings", lambda: {"vigilantia_armed": True})
     monkeypatch.setattr(autostart, "_build_background_config", lambda record, plugin: None)

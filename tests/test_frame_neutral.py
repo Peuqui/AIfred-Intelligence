@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 from aifred.lib import sandbox, vision_analyzer, vision_routing, vision_utils
 
-assert "aifred.lib.frame_sources" not in sys.modules, "importing sandbox and vision_analyzer loaded frame_sources"
+assert "aifred.plugins.tools.vigilantia.frame_sources" not in sys.modules, "importing sandbox and vision_analyzer loaded frame_sources"
 
 image = Path(sys.argv[1])
 seen = []
@@ -34,7 +34,7 @@ async def run():
         pass
 
 asyncio.run(run())
-assert "aifred.lib.frame_sources" not in sys.modules, "describing a sandbox screenshot loaded frame_sources"
+assert "aifred.plugins.tools.vigilantia.frame_sources" not in sys.modules, "describing a sandbox screenshot loaded frame_sources"
 assert seen == ["aifred.lib.frame"], seen
 """
 

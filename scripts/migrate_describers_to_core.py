@@ -23,8 +23,9 @@ from typing import Any
 os.environ.setdefault("AIFRED_CLI_MODE", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from aifred.lib import settings, vision_settings
+from aifred.lib import settings
 from aifred.lib.describer_list import SETTINGS_KEY, parse
+from aifred.plugins.tools.vigilantia import vision_settings
 
 BACKUP_SUFFIX = ".bak-describers"
 

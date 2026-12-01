@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.vision_filters.face_recognize — Cosine-Match.
+"""Tests für aifred.plugins.tools.vigilantia.vision_filters.face_recognize — Cosine-Match.
 
 InsightFace selbst wird nicht geladen; wir testen mit synthetischen
 512-dim Embeddings, deren Cosine-Similarity wir gezielt steuern können.
@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from aifred.lib.vision_filters.face_recognize import FaceRecognizer
-from aifred.lib.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_filters.face_recognize import FaceRecognizer
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 
 
 @pytest.fixture()

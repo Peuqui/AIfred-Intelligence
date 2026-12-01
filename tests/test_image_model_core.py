@@ -16,7 +16,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import image_model, plugin_registry, settings, vision_prewarm, vision_routing, vision_settings
+from aifred.lib import image_model, plugin_registry, settings, vision_prewarm, vision_routing
+from aifred.plugins.tools.vigilantia import vision_settings
 
 
 @pytest.fixture

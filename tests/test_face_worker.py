@@ -23,9 +23,9 @@ import pytest
 
 from aifred.lib.frame import Frame
 from aifred.lib.user_error import UserError
-from aifred.lib.vision_filters import face_worker
-from aifred.lib.vision_filters.face_detect import CPU_PROVIDER, CUDA_PROVIDER, AnalyzerSettings
-from aifred.lib.vision_filters.face_worker import FaceWorker, FaceWorkerEnded
+from aifred.plugins.tools.vigilantia.vision_filters import face_worker
+from aifred.plugins.tools.vigilantia.vision_filters.face_detect import CPU_PROVIDER, CUDA_PROVIDER, AnalyzerSettings
+from aifred.plugins.tools.vigilantia.vision_filters.face_worker import FaceWorker, FaceWorkerEnded
 
 CARD_UUID = "GPU-00000000-test"
 

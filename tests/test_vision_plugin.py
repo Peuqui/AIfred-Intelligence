@@ -22,15 +22,15 @@ from fake_tts_service import FakeTTSService, catalog_row, install_fake_service
 
 import aifred.plugins.tools.vigilantia as vp
 from aifred.lib.frame import Frame
-from aifred.lib.frame_sources import (
+from aifred.plugins.tools.vigilantia.frame_sources import (
     SourceInfo,
     register,
     unregister_kind,
 )
 from aifred.lib.image_model import ImageModel, parse
 from aifred.lib.plugin_base import PluginContext
-from aifred.lib.vision_filters.face_detect import FaceDetection
-from aifred.lib.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_filters.face_detect import FaceDetection
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 from aifred.plugins.tools.vigilantia.vision_watcher import VisionWatcher
 from camera_folders import serve_camera_folders_from
 
@@ -250,7 +250,7 @@ class TestCapture:
     def test_the_zone_blackout_reaches_the_photo(self, patched_plugin, ctx, monkeypatch, tmp_path: Path):
         """A photo an agent asks for goes through the output chain: a blacked-out zone is black in it (DSGVO)."""
         import aifred.plugins.tools.vigilantia.vision_capture as vc
-        from aifred.lib.vision_filters.zone_mask import ZoneMask
+        from aifred.plugins.tools.vigilantia.vision_filters.zone_mask import ZoneMask
 
         vig = tmp_path / "vigilantia"
         serve_camera_folders_from(monkeypatch, vp, vig)
@@ -669,7 +669,7 @@ class TestShutdown:
     def test_every_watch_ends_then_the_cameras_log_out_even_when_the_watcher_fails(self, monkeypatch):
         """The server's end (``on_shutdown``, until 5c-2a called by name from server_startup): the camera logout runs
         even when ending the watches fails."""
-        from aifred.lib import vision_snap
+        from aifred.plugins.tools.vigilantia import vision_snap
 
         calls: list[str] = []
 

@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from aifred.lib.vision_store import VisionStore
-from aifred.lib.camera_utils import VIGILANTIA_DIR
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.camera_utils import VIGILANTIA_DIR
 from camera_folders import serve_camera_folders_from
 
 _BASE = datetime(2026, 6, 3, 9, 0, 0)
@@ -119,7 +119,7 @@ class TestQueryEventsDedup:
         """After a burst the pictures are gone (frame_path empty, zoom_frame_path removed): the row names the films
         and gives no image_url that leads nowhere."""
         import aifred.plugins.tools.vigilantia as vision_plugin
-        from aifred.lib import camera_utils
+        from aifred.plugins.tools.vigilantia import camera_utils
 
         serve_camera_folders_from(monkeypatch, vision_plugin, tmp_path / "vigilantia")      # the path tables (its upload folders)
         monkeypatch.setattr(camera_utils, "FILMS_DIR", tmp_path / "vigilantia" / "films")

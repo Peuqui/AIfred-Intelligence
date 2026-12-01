@@ -24,9 +24,9 @@ from typing import Any
 
 import numpy as np
 
+from ....lib.config import DATA_DIR, VIGILANTIA_DB_PATH, VISION_THUMB_WIDTH
+from ....lib.user_error import Conflict
 from .camera_utils import cluster_film_files, scale_jpeg
-from .config import DATA_DIR, VIGILANTIA_DB_PATH, VISION_THUMB_WIDTH
-from .user_error import Conflict
 
 # Default-Speicherort. Tests übergeben einen tmp-Path im Konstruktor.
 DEFAULT_DB_PATH = VIGILANTIA_DB_PATH
@@ -640,7 +640,7 @@ class VisionStore:
             neu = speicher.save_raw(quelle.read_bytes(), face_id)
             return neu or crop_url
         except Exception as e:  # noqa: BLE001 — Anlernen darf nie scheitern
-            from .logging_utils import log_message
+            from ....lib.logging_utils import log_message
             log_message(f"crop persist failed for {crop_url}: {e}")
             return crop_url
 

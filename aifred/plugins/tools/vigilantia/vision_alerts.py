@@ -28,9 +28,9 @@ from ....lib.config import (
 from ....lib.envelope import Attachment
 from ....lib.i18n import t
 from ....lib.user_error import Invalid
-from ....lib.vision_settings import load_vision_settings
 from .vision_autostart import in_clock_window
 from .vision_burst_media import BurstMedia, finish_burst_media
+from .vision_settings import load_vision_settings
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ def _source_alias(source_id: str, store: Any) -> str:
     """Anzeigename der Kamera für den Alert. Geht über die SSoT
     :meth:`VisionStore.source_label` (Alias > display_name > source_id) —
     derselbe Name wie in den Event-Panels und im Zonen-Editor."""
-    from ....lib.vision_store import VisionStore
+    from .vision_store import VisionStore
     rec = store.get_source(source_id) if store else None
     if rec:
         return VisionStore.source_label(rec)
@@ -201,7 +201,7 @@ async def _describe_happening(
     log at once AND the nightly bulk-describe skips these events (no second VLM run for the same happening). The
     cluster comes from the metadata, NOT from the dedup_key: burst reports append a running index there (several
     wanted alerts per happening), so the key would match no cluster and the description was lost."""
-    from ....lib.vision_event_analysis import (
+    from .vision_event_analysis import (
         analyze_frames_with_vlm,
         describe_cluster_by_id,
     )
@@ -214,8 +214,8 @@ async def _describe_happening(
     else:
         if not subject or not Path(subject).exists():
             return None
-        from ....lib.camera_prompts import get_vision_event_single_prompt
         from ....lib.frame import Frame
+        from .camera_prompts import get_vision_event_single_prompt
 
         frames = [Frame(source_id=source_id, timestamp=timestamp, image_bytes=Path(subject).read_bytes())]
         if context and Path(context).exists():
@@ -230,7 +230,7 @@ async def _describe_happening(
         )
     if description and cluster_id:
         try:
-            from ....lib.vision_store import VisionStore
+            from .vision_store import VisionStore
 
             n = VisionStore().apply_cluster_description(cluster_id, description, VISION_ALERT_ANALYZED_BY)
             if n:
@@ -247,7 +247,7 @@ async def _ready(description: str) -> str:
 
 def _attachment(path: str) -> Attachment:
     """A file of an alert with its label: a burst film by its lens ("Weitwinkel"/"Zoom"), any other by its name."""
-    from ....lib.vision_film import film_label
+    from .vision_film import film_label
 
     return Attachment(path, film_label(path))
 

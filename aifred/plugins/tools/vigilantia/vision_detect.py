@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
-from .config import (
+from ....lib.config import (
     EDGE_AI_COCO_MAP,
     VISION_FACE_THRESHOLD_KNOWN,
     VISION_FACE_THRESHOLD_UNSURE,
@@ -34,7 +34,7 @@ from .vision_settings import load_vision_settings
 from .vision_store import VisionStore
 
 if TYPE_CHECKING:
-    from .frame import Frame
+    from ....lib.frame import Frame
 
 
 class DetectionService:

@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 
 from aifred.lib.frame import Frame
-from aifred.lib.vision_filters.person_detect import (
+from aifred.plugins.tools.vigilantia.vision_filters.person_detect import (
     PersonDetector,
     _letterbox,
 )

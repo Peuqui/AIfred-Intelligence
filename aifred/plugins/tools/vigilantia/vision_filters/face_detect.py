@@ -29,7 +29,7 @@ import cv2
 import numpy as np
 
 if TYPE_CHECKING:
-    from ..frame import Frame
+    from .....lib.frame import Frame
 
 logger = logging.getLogger(__name__)
 
@@ -48,14 +48,10 @@ def _preload_cuda_runtime() -> bool:
     onnxruntime sie beim dlopen() der EP-DLL findet.
     """
     import ctypes
-    from pathlib import Path
 
-    # aifred/lib/vision_filters/face_detect.py
-    # → ../../../venv/lib/python3.12/site-packages/nvidia/
-    project_root = Path(__file__).resolve().parents[3]
-    nvidia_base = (
-        project_root / "venv/lib/python3.12/site-packages/nvidia"
-    )
+    from .....lib.config import PROJECT_ROOT
+
+    nvidia_base = PROJECT_ROOT / "venv/lib/python3.12/site-packages/nvidia"
     if not nvidia_base.exists():
         logger.debug(
             "nvidia pip packages not found under %s — skipping preload",
@@ -370,14 +366,14 @@ def _detector_kwargs() -> dict[str, Any]:
     FACE_DETECT_USE_GPU. Read when the detector is made, by whoever needs it first: until 08.11.2026 only the vision
     plugin's tools applied the settings, and a watcher that came first after a start ran on the CPU until the next.
     Whether CUDA's libraries load is the face worker's question (``FaceAnalyzer.load``)."""
-    from ..config import (
+    from .....lib.config import (
         FACE_DETECT_GPU_ID,
         FACE_DETECT_MIN_SCORE,
         FACE_DETECT_MIN_SIZE_PX,
         FACE_DETECT_ROI_DEDUPE_IOU,
         FACE_DETECT_USE_GPU,
     )
-    from ..vision_gpu_select import resolve_gpu_id
+    from .....lib.vision_gpu_select import resolve_gpu_id
     from ..vision_settings import load_vision_settings
 
     settings = load_vision_settings().get("face_recognition") or {}

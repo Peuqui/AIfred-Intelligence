@@ -12,14 +12,14 @@ import numpy as np
 import pytest
 
 from aifred.plugins.tools.vigilantia import face_enroll, personarium, vision_cleanup
-from aifred.lib import vision_store
-from aifred.lib.face_crop_store import CropResult
+from aifred.plugins.tools.vigilantia import vision_store
+from aifred.plugins.tools.vigilantia.face_crop_store import CropResult
 from aifred.lib.user_error import Invalid
-from aifred.lib.vision_filters.face_detect import FaceDetection
-from aifred.lib.vision_filters.face_recognize import FaceMatch
+from aifred.plugins.tools.vigilantia.vision_filters.face_detect import FaceDetection
+from aifred.plugins.tools.vigilantia.vision_filters.face_recognize import FaceMatch
 from aifred.plugins.tools.vigilantia.vision_recorder import EventRecorder
-from aifred.lib.vision_store import VisionStore
-from aifred.lib.vision_watch_types import WatchStatus
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_watch_types import WatchStatus
 
 SOURCE = "cam/door"
 START = datetime(2026, 11, 19, 9, 0, 0)

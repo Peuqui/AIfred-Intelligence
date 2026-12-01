@@ -16,13 +16,13 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import frame_sources, ptz_control, vision_settings, vision_store
+from aifred.plugins.tools.vigilantia import frame_sources, ptz_control, vision_settings, vision_store
 from aifred.plugins.tools.vigilantia import vision_cameras, vision_event_bus, vision_live_analysis
 from aifred.lib.config import VISION_LIVE_ANALYSIS_MIN_FPS
-from aifred.lib.frame_sources.base import SourceInfo
+from aifred.plugins.tools.vigilantia.frame_sources.base import SourceInfo
 from aifred.lib.user_error import Missing, NotDone
 from aifred.plugins.tools.vigilantia.vision_live_analysis import LiveAnalysis
-from aifred.lib.vision_watch_types import WatchConfig
+from aifred.plugins.tools.vigilantia.vision_watch_types import WatchConfig
 
 CAMERA = "cam/rtsp_garten"
 

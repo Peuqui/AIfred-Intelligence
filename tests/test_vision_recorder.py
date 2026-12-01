@@ -7,10 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from aifred.lib.vision_filters.person_detect import PersonDetection
+from aifred.plugins.tools.vigilantia.vision_filters.person_detect import PersonDetection
 from aifred.plugins.tools.vigilantia.vision_recorder import EventRecorder, face_event_type
-from aifred.lib.vision_store import VisionStore
-from aifred.lib.vision_watch_types import WatchStatus
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_watch_types import WatchStatus
 
 SOURCE = "cam/test"
 TS = datetime(2026, 5, 6, 7, 8, 9)

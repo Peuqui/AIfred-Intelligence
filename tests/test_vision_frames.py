@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.vision_frames.LiveFrames — latest, Vorlauf-Ring, Takt-Iterator."""
+"""Tests für aifred.plugins.tools.vigilantia.vision_frames.LiveFrames — latest, Vorlauf-Ring, Takt-Iterator."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from aifred.lib.frame import Frame
-from aifred.lib.vision_frames import LiveFrames
+from aifred.plugins.tools.vigilantia.vision_frames import LiveFrames
 import itertools
 
 T0 = datetime(2026, 1, 1, 12, 0, 0)

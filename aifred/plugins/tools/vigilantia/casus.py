@@ -14,8 +14,8 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ....lib.user_error import Conflict, Invalid, Missing
-from ....lib.vision_film import FilmClip, cluster_films
-from ....lib.vision_store import VisionStore
+from .vision_film import FilmClip, cluster_films
+from .vision_store import VisionStore
 
 logger = logging.getLogger(__name__)
 
@@ -236,7 +236,7 @@ def start_analysis(event_id: int) -> asyncio.Task[None]:
 
 async def _analyse(event_id: int) -> None:
     global _analysis
-    from ....lib.vision_event_analysis import analyze_event_with_vlm
+    from .vision_event_analysis import analyze_event_with_vlm
 
     error = ""
     try:

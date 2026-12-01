@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Any
 from .reolink_ai import ReolinkAIError
 
 if TYPE_CHECKING:
-    from .frame import Frame
+    from ....lib.frame import Frame
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +62,7 @@ def frame_from_snap(
     """``Frame`` aus Snap-JPEG bauen — eine Wahrheit für alle Snap-Pfade
     (auch der Watcher nutzt dies). ``width/height=0``: der Caller dekodiert
     bei Bedarf; ``via=snap`` markiert die Herkunft."""
-    from .frame import Frame
+    from ....lib.frame import Frame
     return Frame(
         source_id=source_id,
         timestamp=timestamp or datetime.now(),

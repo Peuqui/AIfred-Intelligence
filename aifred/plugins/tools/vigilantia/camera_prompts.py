@@ -5,7 +5,7 @@ Split off ``prompt_loader`` (whose rest serves the chat); it moves into the came
 files stay in ``prompts/<lang>/vision/`` for now (that folder is also the image agent's of the core).
 """
 
-from .prompt_loader import PROMPTS_DIR, prompt_language
+from ....lib.prompt_loader import PROMPTS_DIR, prompt_language
 
 
 def get_vision_stamp_context_prompt(lang: str | None = None) -> str:

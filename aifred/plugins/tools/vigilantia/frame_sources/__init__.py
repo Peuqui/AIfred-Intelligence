@@ -2,7 +2,7 @@
 
 Public API::
 
-    from aifred.lib.frame_sources import (
+    from aifred.plugins.tools.vigilantia.frame_sources import (
         FrameSource, SourceInfo,
         register, unregister, get,
         list_all, list_available, rescan,

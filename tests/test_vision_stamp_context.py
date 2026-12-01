@@ -4,8 +4,8 @@ lesbar“."""
 
 from __future__ import annotations
 
-from aifred.lib.camera_prompts import get_vision_stamp_context_prompt
-from aifred.lib.vision_event_analysis import build_vlm_prompt
+from aifred.plugins.tools.vigilantia.camera_prompts import get_vision_stamp_context_prompt
+from aifred.plugins.tools.vigilantia.vision_event_analysis import build_vlm_prompt
 
 
 def test_every_vigilantia_prompt_explains_the_burned_in_timestamp() -> None:

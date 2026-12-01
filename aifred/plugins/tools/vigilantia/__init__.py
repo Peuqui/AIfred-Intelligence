@@ -2,7 +2,7 @@
 
 LLM-facing API of the camera pipeline. Heavy lifting (frame capture,
 motion detection, face recognition, VLM call) lives in
-``aifred.lib.frame_sources`` / ``vision_filters`` / ``vision_analyzer``
+``aifred.plugins.tools.vigilantia.frame_sources`` / ``vision_filters`` / ``vision_analyzer``
 / ``vision_watcher`` — this plugin is just the glue that wraps those
 in ``Tool``-instances.
 
@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from ....lib.bubble import ToolBubble
-from ....lib.frame_sources import (
+from .frame_sources import (
     get as get_source,
     list_all as list_all_sources,
     rescan as rescan_sources,
@@ -56,15 +56,15 @@ from .vision_cleanup import (
     cleanup_form_values,
     save_cleanup_form_values,
 )
-from ....lib.vision_film import cluster_films
+from .vision_film import cluster_films
 from ....lib.gpu_release import GpuReleaseItem, GpuReleaseResult
-from ....lib.vision_filters import face_detect
-from ....lib.vision_filters.face_detect import get_default_detector
-from ....lib.vision_filters.face_worker import ITEM as FACE_WORKER_ITEM
+from .vision_filters import face_detect
+from .vision_filters.face_detect import get_default_detector
+from .vision_filters.face_worker import ITEM as FACE_WORKER_ITEM
 from ....lib.vision_gpu_select import resolve_gpu_id
-from ....lib.vision_settings import VISION_SETTINGS_PATH, load_vision_settings
-from ....lib.vision_store import VisionStore
-from ....lib.camera_utils import (
+from .vision_settings import VISION_SETTINGS_PATH, load_vision_settings
+from .vision_store import VisionStore
+from .camera_utils import (
     FILMS_DIR,
     MOTION_DIR,
     PHOTOS_DIR,
@@ -84,7 +84,7 @@ from ....lib.vision_utils import (
     is_video_file,
     save_image_to_file,
 )
-from ....lib.vision_watch_types import WatchConfig
+from .vision_watch_types import WatchConfig
 from .vision_watcher import VisionWatcher, get_default_watcher
 from .api import PLUGIN_API
 from .bubble import tool_bubble
@@ -188,7 +188,7 @@ class VigilantiaPlugin:
         with the session's chat; a channel may send them), and the face crops of the recognized persons (shown side by
         side in a message's gallery). Folder by folder, not data/vigilantia/ as a whole: it also holds the database
         with the persons' face embeddings, which must never be served or sent (camera_utils)."""
-        from ....lib.face_crop_store import FaceCropStore, get_default_store
+        from .face_crop_store import FaceCropStore, get_default_store
 
         media = [UploadFolder(f"{VIGILANTIA_URL}/{folder.name}", folder, f"vigilantia_{folder.name}", True,
                               sendable=True)
@@ -283,7 +283,7 @@ class VigilantiaPlugin:
             await get_default_watcher().shutdown()
         except Exception as exc:  # noqa: BLE001 — shutting down: the camera logout below must still run
             log_exception("Shutdown: Vigilantia watcher", exc)
-        from ....lib.vision_snap import close_clients
+        from .vision_snap import close_clients
 
         await close_clients()
 
@@ -344,7 +344,7 @@ class VigilantiaPlugin:
 
     def _tool_list_sources(self, ctx: PluginContext) -> Tool:
         async def _exec() -> str:
-            from ....lib.camera_utils import resolve_source_label
+            from .camera_utils import resolve_source_label
             sources = []
             for src in list_all_sources():
                 info = src.info()
@@ -399,9 +399,9 @@ class VigilantiaPlugin:
         async def _exec(source_id: str, duration_s: float = 0.0, interval_s: float = 0.5) -> str:
             from ....lib.user_error import Invalid, Missing
             from .vision_capture import grab_frame, output_chain
-            from ....lib.vision_film import FilmEncodeError
+            from .vision_film import FilmEncodeError
             from .vision_recording import record_film
-            from ....lib.camera_utils import resolve_source_id
+            from .camera_utils import resolve_source_id
             # LLMs übergeben gern den Anzeigenamen ("Büro") — auflösen wie in vigilantia_analyze.
             source_id = resolve_source_id(source_id)
             source = get_source(source_id)
@@ -481,7 +481,7 @@ class VigilantiaPlugin:
             # technischen id — auflösen, sonst werden Kamera-Briefing und
             # Event-Logging still übersprungen bzw. falsch verschlagwortet.
             if source_id:
-                from ....lib.camera_utils import resolve_source_id
+                from .camera_utils import resolve_source_id
                 source_id = resolve_source_id(source_id)
             # Separated capture/analyze: this tool does NOT take a photo. It runs the VLM on ALREADY-captured camera
             # pictures or films, the files in the plugin's own folders (upload_folders); a picture of the conversation
@@ -526,7 +526,7 @@ class VigilantiaPlugin:
                         # over the film's length, as many as a description takes (VISION_DESCRIBE_MAX_FRAMES).
                         if len(urls) != 1:
                             return _err("pass a film (.mp4) alone, not together with other image_urls")
-                        from ....lib.vision_film import FilmEncodeError, film_frames
+                        from .vision_film import FilmEncodeError, film_frames
                         try:
                             jpegs = await film_frames(p, VISION_DESCRIBE_MAX_FRAMES)
                         except (FilmEncodeError, ValueError, OSError) as e:  # ffprobe/ffmpeg failed, or unreadable
@@ -547,7 +547,7 @@ class VigilantiaPlugin:
                 # it the analysis still runs, just without the location hint.
                 if source_id:
                     try:
-                        from ....lib.vision_store import VisionStore
+                        from .vision_store import VisionStore
                         _info = VisionStore().get_source(source_id)
                         briefing = (_info or {}).get("prompt_context") or ""
                         if isinstance(briefing, str) and briefing.strip():
@@ -606,14 +606,14 @@ class VigilantiaPlugin:
             name = name.strip()
             if not name:
                 return _err("name must not be empty")
-            from ....lib.camera_utils import resolve_source_id
+            from .camera_utils import resolve_source_id
             source_id = resolve_source_id(source_id)
             source = get_source(source_id)
             if source is None:
                 return _err(f"unknown source: {source_id}")
             if not source.is_available():
                 return _err(f"source not available: {source_id}")
-            from ....lib.frame_hub import get_default_hub
+            from .frame_hub import get_default_hub
             try:
                 # FrameHub statt direktem source.snapshot() (Deadlock bei
                 # laufendem Watcher, siehe vigilantia_capture).
@@ -639,7 +639,7 @@ class VigilantiaPlugin:
             )
             # Signal ALL live recognizers in the process (invalidating a
             # fresh instance would be a no-op — see bump_enrollment_epoch).
-            from ....lib.vision_filters.face_recognize import bump_enrollment_epoch
+            from .vision_filters.face_recognize import bump_enrollment_epoch
             bump_enrollment_epoch()
             return _ok(
                 face_id=face_id,
@@ -665,7 +665,7 @@ class VigilantiaPlugin:
             fps: float | None = None,
             run_face_detect: bool | None = None,
         ) -> str:
-            from ....lib.camera_utils import resolve_source_id
+            from .camera_utils import resolve_source_id
             source_id = resolve_source_id(source_id)
             record = _store().get_source(source_id) or {}
             cam_settings = record.get("settings") or {}
@@ -720,7 +720,7 @@ class VigilantiaPlugin:
             # Resolve display names ("Büro") to the real source_id — otherwise
             # stop() silently no-ops and reports success while the watch (and
             # its recording) keeps running (privacy-relevant silent fail).
-            from ....lib.camera_utils import resolve_source_id
+            from .camera_utils import resolve_source_id
             source_id = resolve_source_id(source_id)
             stopped = await _watcher().stop(source_id)
             return _ok(

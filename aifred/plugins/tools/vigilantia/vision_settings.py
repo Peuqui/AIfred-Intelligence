@@ -14,12 +14,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .atomic_write import write_text_atomic
-from .config import VIGILANTIA_PLUGIN
+from ....lib.atomic_write import write_text_atomic
 
-VISION_SETTINGS_PATH = (
-    Path(__file__).resolve().parents[1] / "plugins" / "tools" / VIGILANTIA_PLUGIN / "settings.json"
-)
+# The plugin's own folder (next to this module), where every plugin keeps its settings.json.
+VISION_SETTINGS_PATH = Path(__file__).resolve().parent / "settings.json"
 
 _write_lock = threading.Lock()
 

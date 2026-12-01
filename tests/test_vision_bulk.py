@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from aifred.plugins.tools.vigilantia import vision_bulk
-from aifred.lib import vision_cluster, vision_event_analysis
+from aifred.plugins.tools.vigilantia import vision_cluster, vision_event_analysis
 from aifred.lib.vision_routing import NoVisionModelError
 
 

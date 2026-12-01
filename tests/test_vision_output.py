@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.vision_output.OutputChain — Schwärzen, Stempeln, Speichern.
+"""Tests für aifred.plugins.tools.vigilantia.vision_output.OutputChain — Schwärzen, Stempeln, Speichern.
 
 Der Stempel liest den Kameranamen über ``camera_utils.source_overlay_label``,
 das den Default-``VisionStore`` öffnet; das wird hier durch einen festen Namen
@@ -18,11 +18,11 @@ import numpy as np
 import pytest
 from _vision_fakes import blank_jpeg, noise_jpeg
 
-from aifred.lib import camera_utils
+from aifred.plugins.tools.vigilantia import camera_utils
 from aifred.lib.i18n import t
 from aifred.lib.frame import Frame
-from aifred.lib.vision_filters.zone_mask import ZoneMask
-from aifred.lib.vision_output import OutputChain
+from aifred.plugins.tools.vigilantia.vision_filters.zone_mask import ZoneMask
+from aifred.plugins.tools.vigilantia.vision_output import OutputChain
 
 TS = datetime(2026, 3, 4, 5, 6, 7, 123456)
 SOURCE = "cam/front"
@@ -98,7 +98,7 @@ class TestFinalize:
         assert _saved(tmp_path) == []
 
     def test_save_error_returns_empty_path_and_warns(self, tmp_path, caplog):
-        caplog.set_level(logging.WARNING, logger="aifred.lib.vision_output")
+        caplog.set_level(logging.WARNING, logger="aifred.plugins.tools.vigilantia.vision_output")
         blocker = tmp_path / "datei"
         blocker.write_text("x")
         result = run(OutputChain(blocker).finalize(_frame()))

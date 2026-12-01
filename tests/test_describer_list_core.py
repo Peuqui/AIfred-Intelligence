@@ -11,7 +11,8 @@ from types import ModuleType
 
 import pytest
 
-from aifred.lib import describer_list, settings, vision_settings
+from aifred.lib import describer_list, settings
+from aifred.plugins.tools.vigilantia import vision_settings
 from aifred.lib.describer_list import LOCAL, MAIN, Entry
 
 OLD_LIST = [{"source": MAIN, "enabled": False}, {"source": LOCAL, "enabled": False}]

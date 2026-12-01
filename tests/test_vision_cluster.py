@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from aifred.lib.vision_cluster import IncrementalClusterer, cluster_events
+from aifred.plugins.tools.vigilantia.vision_cluster import IncrementalClusterer, cluster_events
 
 _T0 = datetime(2026, 6, 3, 9, 0, 0)
 _BASE = 0xF0F0F0F0F0F0F0F0

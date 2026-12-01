@@ -149,10 +149,10 @@ async def _bulk_describe_impl(
     progress_cb: ProgressCb | None = None,
     cancel_cb: CancelCb | None = None,
 ) -> BulkDescribeResult:
-    from ....lib.vision_cluster import cluster_events, write_clusters
-    from ....lib.vision_event_analysis import analyze_cluster_with_vlm
     from ....lib.vision_routing import NoVisionModelError
-    from ....lib.vision_store import VisionStore
+    from .vision_cluster import cluster_events, write_clusters
+    from .vision_event_analysis import analyze_cluster_with_vlm
+    from .vision_store import VisionStore
 
     store = store or VisionStore()
     event_types = event_types or list(DEFAULT_EVENT_TYPES)

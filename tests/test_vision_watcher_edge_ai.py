@@ -30,11 +30,11 @@ from _vision_fakes import (
     make_face,
 )
 
-from aifred.lib.frame_sources import register, unregister_kind
-from aifred.lib.vision_filters.face_recognize import FaceRecognizer
-from aifred.lib.vision_filters.person_detect import PersonDetection
-from aifred.lib.vision_store import VisionStore
-from aifred.lib.vision_watch_types import EdgeAiConfig, WatchConfig
+from aifred.plugins.tools.vigilantia.frame_sources import register, unregister_kind
+from aifred.plugins.tools.vigilantia.vision_filters.face_recognize import FaceRecognizer
+from aifred.plugins.tools.vigilantia.vision_filters.person_detect import PersonDetection
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_watch_types import EdgeAiConfig, WatchConfig
 from aifred.plugins.tools.vigilantia.vision_watcher import VisionWatcher
 
 POLL_SEC = 0.02
@@ -82,7 +82,7 @@ def _stub_alerts(monkeypatch) -> dict[str, list[dict[str, Any]]]:
 @pytest.fixture(autouse=True)
 def _isolated_crop_store(monkeypatch, tmp_path: Path):
     """Gesichts-Crops des Burst-Pfads nicht nach data/vigilantia/faces schreiben."""
-    import aifred.lib.face_crop_store as fcs
+    import aifred.plugins.tools.vigilantia.face_crop_store as fcs
 
     monkeypatch.setattr(fcs, "_default_store", fcs.FaceCropStore(tmp_path / "faces"))
 
@@ -90,7 +90,7 @@ def _isolated_crop_store(monkeypatch, tmp_path: Path):
 @pytest.fixture()
 def ai_client(monkeypatch) -> FakeAiClient:
     """Der Watcher holt den Kamera-Client über ``vision_snap.get_client``."""
-    import aifred.lib.vision_snap as vs
+    import aifred.plugins.tools.vigilantia.vision_snap as vs
 
     client = FakeAiClient()
     monkeypatch.setattr(vs, "get_client", lambda source_id: client)

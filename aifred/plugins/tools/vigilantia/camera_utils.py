@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .config import VIGILANTIA_DIR, VISION_THUMB_JPEG_QUALITY
+from ....lib.config import VIGILANTIA_DIR, VISION_THUMB_JPEG_QUALITY
 
 # Camera images live under data/vigilantia/ (config.VIGILANTIA_DIR), each kind in a folder of its own, served at
 # /_upload/vigilantia/<folder>/… (the plugin reports them, upload_folders):

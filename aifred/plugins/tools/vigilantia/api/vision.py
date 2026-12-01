@@ -10,15 +10,15 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .....lib.api.schemas import ChoiceOption, SystemActionResponse
-
-# resolve_source_resolution lives in camera_utils.py — shared with the
-# plugin tools so popup-UI resolution and tool-call resolution match.
-from .....lib.camera_utils import resolve_source_resolution as _resolve_resolution
-from .....lib.camera_utils import scale_jpeg
 from .....lib.logging_utils import log_message
 from .....lib.server_shutdown import until_shutdown
 from .....lib.user_error import BadRequest, Invalid, Missing, UpstreamFailed
-from .....lib.vision_settings import load_vision_settings, update_vision_settings
+
+# resolve_source_resolution lives in camera_utils.py — shared with the
+# plugin tools so popup-UI resolution and tool-call resolution match.
+from ..camera_utils import resolve_source_resolution as _resolve_resolution
+from ..camera_utils import scale_jpeg
+from ..vision_settings import load_vision_settings, update_vision_settings
 from .casus import Deleted
 from .routers import privacy_router, router
 
@@ -34,8 +34,8 @@ async def vision_snapshot_endpoint(
     kein zweiter V4L2-Open. Wenn niemand sonst zugreift, startet der
     Hub einen kurzen Reader und beendet ihn nach Grace-Period.
     """
-    from .....lib.frame_hub import get_default_hub
-    from .....lib.frame_sources import get as get_source
+    from ..frame_hub import get_default_hub
+    from ..frame_sources import get as get_source
 
     src = get_source(source_id)
     if src is None:
@@ -94,8 +94,8 @@ class _MotionOverlay:
     def __init__(self) -> None:
         import numpy as np
 
-        from .....lib.vision_filters import MotionDetector
-        from .....lib.vision_watch_types import WatchConfig
+        from ..vision_filters import MotionDetector
+        from ..vision_watch_types import WatchConfig
 
         cfg = WatchConfig()
         self._det = MotionDetector(
@@ -155,7 +155,7 @@ async def _mjpeg_stream(
     """
     import time
 
-    from .....lib.frame_hub import get_default_hub
+    from ..frame_hub import get_default_hub
 
     hub = get_default_hub()
     # Drossel-Intervall in Sekunden. Bei fps <= 0 (Manual-Modus) wird
@@ -199,7 +199,7 @@ async def vision_stream_endpoint(
     """
     from starlette.responses import StreamingResponse
 
-    from .....lib.frame_sources import get as get_source
+    from ..frame_sources import get as get_source
 
     src = get_source(source_id)
     if src is None:
@@ -330,7 +330,7 @@ async def vision_face_list() -> FaceSummaryList:
 )
 async def vision_face_details(face_id: int) -> FaceDetailResponse:
     """Detail-View einer Identity: alle face-Events mit Crops."""
-    from .....lib.vision_store import VisionStore
+    from ..vision_store import VisionStore
     store = VisionStore()
     face = store.get_face_by_id(face_id)
     if not face:
@@ -369,8 +369,8 @@ class StoredVisionData(BaseModel):
 async def vision_stored() -> StoredVisionData:
     """What Vigilantia keeps (events, persons) so it can be deleted with the plugin off (data protection): this and
     the deletions below are the plugin's ``privacy`` endpoints, served while it is off too."""
-    from .....lib.vision_store import VisionStore
     from ..personarium import persons
+    from ..vision_store import VisionStore
 
     events = await asyncio.to_thread(VisionStore().count_events)
     return StoredVisionData(events=events, persons=[ChoiceOption(id=str(row["id"]), label=str(row["name"]))
@@ -538,7 +538,7 @@ async def vision_frame(id: int, w: int = 0, zoom: int = 0, thumb: int = 0) -> Re
     Kein extra Auth-Gate — es gilt die Login-Cookie-Pflicht der API
     (lib/api/app.py), von außen zusätzlich die Anmeldung am Reverse-Proxy
     (gleiches Niveau wie die face-crop-Auslieferung unter /_upload)."""
-    from .....lib.vision_store import VisionStore
+    from ..vision_store import VisionStore
     path_str = VisionStore().get_event_frame_path(id, zoom=bool(zoom), thumb=bool(thumb))
     if not path_str:
         raise Missing("event_without_picture", event=id)

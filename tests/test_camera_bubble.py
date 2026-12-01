@@ -14,7 +14,8 @@ from typing import Any
 import pytest
 from camera_bubble_scenarios import SCENARIOS, alias, bubble_of, without_the_time
 
-from aifred.lib import camera_utils, plugin_registry
+from aifred.plugins.tools.vigilantia import camera_utils
+from aifred.lib import plugin_registry
 from aifred.lib.bubble import KIND_VISION_IMAGES, BubbleArtifact, ToolBubble
 from aifred.lib.llm_pipeline import run_llm_stream
 

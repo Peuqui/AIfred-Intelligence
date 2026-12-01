@@ -12,21 +12,21 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from ....lib.camera_prompts import (
+from ....lib.config import VISION_IDENTITY_CONTEXT_WINDOW_SEC
+from ....lib.logging_utils import log_message
+from ....lib.vision_analyzer import analyze_sequence
+from ....lib.vision_prewarm import get_active_vlm_model
+from ....lib.vision_routing import camera_describer, describe_via
+from .camera_prompts import (
     get_vision_continuous_prompt,
     get_vision_identity_context_prompt,
     get_vision_ir_context_prompt,
     get_vision_stamp_context_prompt,
 )
-from ....lib.camera_utils import get_source_briefing, is_grayscale_image
-from ....lib.config import VISION_IDENTITY_CONTEXT_WINDOW_SEC
-from ....lib.logging_utils import log_message
-from ....lib.vision_analyzer import analyze_sequence
-from ....lib.vision_output import OutputChain
-from ....lib.vision_prewarm import get_active_vlm_model
-from ....lib.vision_routing import camera_describer, describe_via
-from ....lib.vision_store import VisionStore
+from .camera_utils import get_source_briefing, is_grayscale_image
 from .vision_event_bus import publish_vlm_event
+from .vision_output import OutputChain
+from .vision_store import VisionStore
 
 if TYPE_CHECKING:
     from ....lib.frame import Frame

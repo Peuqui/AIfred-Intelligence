@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.onvif_soap — SOAP-Umschlag, Security-Header, Antwortprüfung.
+"""Tests für aifred.plugins.tools.vigilantia.onvif_soap — SOAP-Umschlag, Security-Header, Antwortprüfung.
 
 Reine Unit-Tests ohne Netz; die Zugangsdaten kommen über einen gefakten
 CredentialBroker.
@@ -12,8 +12,8 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from aifred.lib import onvif_soap
-from aifred.lib.onvif_soap import (
+from aifred.plugins.tools.vigilantia import onvif_soap
+from aifred.plugins.tools.vigilantia.onvif_soap import (
     OnvifError,
     content_type,
     envelope,

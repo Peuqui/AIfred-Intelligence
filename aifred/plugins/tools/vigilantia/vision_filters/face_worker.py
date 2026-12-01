@@ -14,7 +14,7 @@ GPU-Orc's traffic light is red (a big model loading, or the cards held free): it
 and the first detection after the light turned green moves it back onto the card. The socket and not stdout carries
 the frames because ``aifred/__init__.py`` and InsightFace print to stdout.
 
-Run as ``python -m aifred.lib.vision_filters.face_worker <fd>`` by ``FaceWorker`` only.
+Run as ``python -m aifred.plugins.tools.vigilantia.vision_filters.face_worker <fd>`` by ``FaceWorker`` only.
 """
 
 from __future__ import annotations
@@ -30,13 +30,17 @@ from dataclasses import dataclass, replace
 from multiprocessing.connection import Connection
 from typing import TYPE_CHECKING
 
-from ..config import FACE_WORKER_END_TIMEOUT_S, FACE_WORKER_PROOF_POLL_S, PROJECT_ROOT
-from ..gpu_release import GpuReleaseResult
-from ..user_error import UserError
+from .....lib.config import (
+    FACE_WORKER_END_TIMEOUT_S,
+    FACE_WORKER_PROOF_POLL_S,
+    PROJECT_ROOT,
+)
+from .....lib.gpu_release import GpuReleaseResult
+from .....lib.user_error import UserError
 from .face_detect import CPU_PROVIDER, AnalyzerSettings, FaceAnalyzer, FaceDetection
 
 if TYPE_CHECKING:
-    from ..frame import Frame
+    from .....lib.frame import Frame
 
 logger = logging.getLogger(__name__)
 
@@ -182,13 +186,13 @@ class FaceWorker:
 
 def _light_refusal() -> UserError | None:
     """Why nothing may go on a card right now (GPU-Orc's traffic light), None when it may."""
-    from ..vision_routing import load_in_progress
+    from .....lib.vision_routing import load_in_progress
 
     return load_in_progress()
 
 
 def _uuid_of_card(index: int) -> str:
-    from ..nvidia_smi import query
+    from .....lib.nvidia_smi import query
 
     for row in query("index,uuid") or []:
         if int(row["index"]) == index:
@@ -198,7 +202,7 @@ def _uuid_of_card(index: int) -> str:
 
 def _memory_on_card_mib(pid: int, gpu_uuid: str) -> int | None:
     """The memory nvidia-smi lists for ``pid`` on ``gpu_uuid``; None while it lists the process there not (yet)."""
-    from ..nvidia_smi import compute_apps
+    from .....lib.nvidia_smi import compute_apps
 
     for app in compute_apps():
         if app["pid"] == str(pid) and app["gpu_uuid"] == gpu_uuid:

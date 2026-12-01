@@ -28,10 +28,10 @@ from typing import Any
 
 import cv2
 
-from .config import (
+from ....lib.config import (
     VISION_CLUSTER_GAP_SECONDS as GAP_SECONDS,
 )
-from .config import (
+from ....lib.config import (
     VISION_CLUSTER_MAX_SECONDS as MAX_SECONDS,
 )
 from .vision_phash import phash_file

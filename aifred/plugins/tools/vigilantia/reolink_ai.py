@@ -34,7 +34,7 @@ from typing import Any
 
 import httpx
 
-from .credential_broker import broker
+from ....lib.credential_broker import broker
 
 logger = logging.getLogger(__name__)
 

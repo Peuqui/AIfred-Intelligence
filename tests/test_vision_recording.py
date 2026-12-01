@@ -14,13 +14,13 @@ from _vision_fakes import noise_jpeg
 
 import aifred.plugins.tools.vigilantia.vision_capture as vc
 import aifred.plugins.tools.vigilantia.vision_recording as vr
-from aifred.lib import camera_utils
+from aifred.plugins.tools.vigilantia import camera_utils
 from aifred.lib.config import VISION_RECORD_MAX_DURATION_S, VISION_RECORD_MIN_INTERVAL_S
 from aifred.lib.frame import Frame
 from aifred.lib.user_error import Invalid
-from aifred.lib.vision_film import encode_film, film_frames
-from aifred.lib.vision_output import OutputChain
-from aifred.lib.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_film import encode_film, film_frames
+from aifred.plugins.tools.vigilantia.vision_output import OutputChain
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg fehlt")
 

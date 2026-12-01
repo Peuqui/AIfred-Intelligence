@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ....lib.vision_detect import DetectionService
-from ....lib.vision_store import VisionStore
 from . import vision_alerts
+from .vision_detect import DetectionService
 from .vision_recorder import EventRecorder, face_event_type
+from .vision_store import VisionStore
 
 if TYPE_CHECKING:
     from ....lib.frame import Frame

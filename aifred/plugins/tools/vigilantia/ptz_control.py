@@ -32,15 +32,16 @@ import xml.etree.ElementTree as ET
 
 import requests
 
-from . import vision_snap
-from .config import (
+from ....lib.config import (
     VISION_PTZ_DEADMAN_SEC,
     VISION_PTZ_DEFAULT_SPEED,
     VISION_PTZ_MIN_MOVE_SEC,
     VISION_PTZ_SPEEDS,
 )
+from ....lib.logging_utils import log_message
+from ....lib.user_error import Conflict
+from . import vision_snap
 from .frame_sources.rtsp_source import find_camera_config
-from .logging_utils import log_message
 from .onvif_soap import (
     OnvifError,
     content_type,
@@ -50,7 +51,6 @@ from .onvif_soap import (
     xml_escape,
 )
 from .reolink_ai import ReolinkAIError
-from .user_error import Conflict
 
 logger = logging.getLogger(__name__)
 

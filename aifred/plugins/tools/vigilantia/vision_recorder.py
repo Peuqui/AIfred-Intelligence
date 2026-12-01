@@ -12,15 +12,15 @@ import logging
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from ....lib.face_crop_store import CropResult, get_default_store
-from ....lib.vision_cluster import IncrementalClusterer
-from ....lib.vision_filters.face_detect import FaceDetection
-from ....lib.vision_filters.face_recognize import FaceMatch
-from ....lib.vision_filters.person_detect import PersonDetection
-from ....lib.vision_phash import phash_bytes
-from ....lib.vision_store import VisionStore
-from ....lib.vision_watch_types import WatchStatus
+from .face_crop_store import CropResult, get_default_store
+from .vision_cluster import IncrementalClusterer
 from .vision_event_bus import publish_vlm_event
+from .vision_filters.face_detect import FaceDetection
+from .vision_filters.face_recognize import FaceMatch
+from .vision_filters.person_detect import PersonDetection
+from .vision_phash import phash_bytes
+from .vision_store import VisionStore
+from .vision_watch_types import WatchStatus
 
 if TYPE_CHECKING:
     from ....lib.frame import Frame

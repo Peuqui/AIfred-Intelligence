@@ -14,7 +14,7 @@ import asyncio
 import logging
 from typing import Any, Protocol
 
-from .config import (
+from ....lib.config import (
     VISION_EDGE_AI_BACKOFF_MAX_DOUBLINGS,
     VISION_EDGE_AI_BACKOFF_MAX_SEC,
     VISION_EDGE_AI_EVENT_SOURCES,

@@ -17,9 +17,9 @@ import pytest
 from starlette.testclient import TestClient
 
 from aifred.plugins.tools.vigilantia import casus
-from aifred.lib import vision_store
+from aifred.plugins.tools.vigilantia import vision_store
 from aifred.plugins.tools.vigilantia.casus import EventFilter
-from aifred.lib.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 from camera_folders import serve_camera_folders_from
 
 START = datetime(2026, 11, 4, 14, 0, 0)
@@ -109,7 +109,7 @@ def test_the_film_runs_oldest_first_and_knows_its_tele_pictures(store: VisionSto
 def burst_films(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     """Two burst films (wide, zoom) of the occurrence "b" in the films tree (served below /_upload/vigilantia)."""
     import aifred.plugins.tools.vigilantia as vision_plugin
-    from aifred.lib import camera_utils
+    from aifred.plugins.tools.vigilantia import camera_utils
 
     serve_camera_folders_from(monkeypatch, vision_plugin, tmp_path / "vigilantia")      # the path tables (its upload folders)
     monkeypatch.setattr(camera_utils, "FILMS_DIR", tmp_path / "vigilantia" / "films")
@@ -129,7 +129,7 @@ def _burst_over(store: VisionStore) -> int:
 
 
 def test_an_occurrence_with_burst_films_plays_them_and_has_no_pictures(store: VisionStore, burst_films: list[Path]) -> None:
-    from aifred.lib.vision_film import film_label
+    from aifred.plugins.tools.vigilantia.vision_film import film_label
 
     event = _burst_over(store)
     played = casus.film(event)
@@ -253,7 +253,7 @@ def runs(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_one_event_at_a_time_goes_to_the_image_model_and_a_failure_is_kept(
     store: VisionStore, runs: None, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from aifred.lib import vision_event_analysis
+    from aifred.plugins.tools.vigilantia import vision_event_analysis
 
     rows = {row["event_type"]: row["id"] for row in store.list_events_with_summary()}
     asked: list[int] = []
@@ -359,7 +359,7 @@ def test_how_a_run_of_every_event_ended(runs: None, monkeypatch: pytest.MonkeyPa
 
 
 def test_the_runs_over_the_api(client: TestClient, store: VisionStore, runs: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.lib import vision_event_analysis
+    from aifred.plugins.tools.vigilantia import vision_event_analysis
 
     rows = {row["event_type"]: row["id"] for row in store.list_events_with_summary()}
 

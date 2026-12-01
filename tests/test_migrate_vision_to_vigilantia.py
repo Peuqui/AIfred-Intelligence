@@ -273,7 +273,7 @@ def test_a_process_holding_the_database_stops_the_run(layout: Any, tmp_path: Pat
 
 def test_a_database_the_new_code_made_empty_is_named_with_what_to_remove(layout: Any, tmp_path: Path,
                                                                         capsys: pytest.CaptureFixture[str]) -> None:
-    from aifred.lib.vision_store import VisionStore
+    from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 
     layout.new_db.parent.mkdir(parents=True, exist_ok=True)
     VisionStore(layout.new_db)                                 # as the new code does at its start

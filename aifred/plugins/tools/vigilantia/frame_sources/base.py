@@ -10,7 +10,7 @@ ein neutrales Kern-Modul ohne Nebenwirkung beim Import).
 
 Implementierungen leben in ``aifred/lib/frame_sources/<name>_source.py``
 und registrieren sich beim Import ihres Moduls per ``register()`` aus
-``aifred.lib.frame_sources``.
+``aifred.plugins.tools.vigilantia.frame_sources``.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
-from ..frame import Frame
+from .....lib.frame import Frame
 
 
 @dataclass(frozen=True)

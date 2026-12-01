@@ -50,8 +50,9 @@ from typing import Any
 os.environ.setdefault("AIFRED_CLI_MODE", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from aifred.lib import alert_bus, config, vision_settings
+from aifred.lib import alert_bus, config
 from aifred.lib.atomic_write import write_text_atomic
+from aifred.plugins.tools.vigilantia import vision_settings
 
 # The names before the rename: this script is the one place that still knows them.
 OLD_NAME = "vision"

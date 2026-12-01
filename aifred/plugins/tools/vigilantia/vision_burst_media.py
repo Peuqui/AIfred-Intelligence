@@ -16,10 +16,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ....lib.config import VISION_ALERT_ANALYZED_BY
-from ....lib.vision_event_analysis import analyze_cluster_with_vlm
-from ....lib.vision_film import FilmEncodeError, make_cluster_films
 from ....lib.vision_routing import NoVisionModelError
-from ....lib.vision_store import VisionStore
+from .vision_event_analysis import analyze_cluster_with_vlm
+from .vision_film import FilmEncodeError, make_cluster_films
+from .vision_store import VisionStore
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ async def _describe(
     """Die Bilder des Bursts einmal beschreiben (Zusammenfassungs-Prompt) und die Beschreibung an ALLE Ereignisse
     der Menge schreiben, damit Casus und das nächtliche Nachbeschreiben sie haben. Kann keiner beschreiben:
     Warnung, leere Beschreibung."""
-    from ....lib.camera_prompts import get_vision_event_summary_prompt
+    from .camera_prompts import get_vision_event_summary_prompt
 
     try:
         description = await analyze_cluster_with_vlm(

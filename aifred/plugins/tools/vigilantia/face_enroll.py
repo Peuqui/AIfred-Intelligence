@@ -100,8 +100,8 @@ def rematch_untagged_faces() -> dict[str, Any]:
 
     Returnt ``{"checked": int, "resolved": int, "by_name": {name: n}}``.
     """
-    from ....lib.vision_store import VisionStore
     from .personarium import open_faces
+    from .vision_store import VisionStore
 
     store = VisionStore()
     found = [store.get_event(event_id) for card in open_faces() for event_id in card.member_ids]
@@ -123,7 +123,7 @@ def confirm_group_events(event_ids: list[int], face_id: int) -> None:
     """Events, die hinter derselben Personarium-Karte stehen (gleiche Crop-
     Datei), der Person zuordnen und als geklärt markieren. Es entsteht kein
     weiteres Embedding — die Karte zeigt dasselbe Bild."""
-    from ....lib.vision_store import VisionStore
+    from .vision_store import VisionStore
 
     store = VisionStore()
     for event_id in event_ids:
@@ -154,8 +154,8 @@ def enroll_face_from_event(
     embedding_skipped, similarity}``. Wirft ``Missing`` bei unbekanntem Event und
     ``Invalid``, wenn zum Event kein Embedding gespeichert ist.
     """
-    from ....lib.vision_filters.face_recognize import bump_enrollment_epoch
-    from ....lib.vision_store import VisionStore
+    from .vision_filters.face_recognize import bump_enrollment_epoch
+    from .vision_store import VisionStore
 
     if (face_id is None) == (name is None):
         raise ValueError("exactly one of face_id / name required")

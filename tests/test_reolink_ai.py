@@ -1,10 +1,10 @@
-"""Tests für aifred.lib.reolink_ai (Befehle ohne echte Kamera)."""
+"""Tests für aifred.plugins.tools.vigilantia.reolink_ai (Befehle ohne echte Kamera)."""
 
 from __future__ import annotations
 
 import asyncio
 
-from aifred.lib.reolink_ai import ReolinkAIClient
+from aifred.plugins.tools.vigilantia.reolink_ai import ReolinkAIClient
 
 
 def test_goto_guard_sends_to_pos_and_never_set_pos(monkeypatch):

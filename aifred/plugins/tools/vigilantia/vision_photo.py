@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ....lib.camera_utils import PHOTOS_DIR
 from ....lib.user_error import UpstreamFailed
 from ....lib.vision_utils import get_image_url
+from .camera_utils import PHOTOS_DIR
 from .vision_capture import grab_frame, output_chain
 
 

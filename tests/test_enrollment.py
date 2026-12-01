@@ -15,10 +15,10 @@ import pytest
 from starlette.testclient import TestClient
 
 from aifred.plugins.tools.vigilantia import enrollment
-from aifred.lib import face_crop_store, vision_store
-from aifred.lib.vision_filters import face_detect, face_recognize
+from aifred.plugins.tools.vigilantia import face_crop_store, vision_store
+from aifred.plugins.tools.vigilantia.vision_filters import face_detect, face_recognize
 from aifred.lib.user_error import Missing
-from aifred.lib.vision_store import VisionStore
+from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 
 
 def _picture() -> bytes:

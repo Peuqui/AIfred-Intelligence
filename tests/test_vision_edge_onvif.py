@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.vision_edge_onvif.OnvifPullPointSource.
+"""Tests für aifred.plugins.tools.vigilantia.vision_edge_onvif.OnvifPullPointSource.
 
 Die Kamera ist ein ``httpx.MockTransport``-Handler, der je nach SOAP-Operation
 (CreatePullPointSubscription, PullMessages, Renew, Unsubscribe) antwortet.
@@ -17,10 +17,10 @@ from typing import Any
 import httpx
 import pytest
 
-import aifred.lib.vision_edge_onvif as onvif_module
-from aifred.lib import onvif_soap
-from aifred.lib.onvif_soap import local_name
-from aifred.lib.vision_edge_onvif import OnvifPullPointSource
+import aifred.plugins.tools.vigilantia.vision_edge_onvif as onvif_module
+from aifred.plugins.tools.vigilantia import onvif_soap
+from aifred.plugins.tools.vigilantia.onvif_soap import local_name
+from aifred.plugins.tools.vigilantia.vision_edge_onvif import OnvifPullPointSource
 
 SUB_ADDRESS = "http://host:8000/onvif/PullSubManager?Idx=1"
 _REAL_SLEEP = asyncio.sleep
@@ -261,7 +261,7 @@ class TestRisingEdges:
 
 class TestErrorsAndResubscribe:
     def test_pull_error_warns_resubscribes_and_recovers(self, monkeypatch, caplog):
-        caplog.set_level(logging.WARNING, logger="aifred.lib.vision_edge_onvif")
+        caplog.set_level(logging.WARNING, logger="aifred.plugins.tools.vigilantia.vision_edge_onvif")
         sleeps: list[float] = []
 
         async def fake_sleep(seconds: float) -> None:
@@ -361,7 +361,7 @@ class TestErrorsAndResubscribe:
         assert camera.count("CreatePullPointSubscription") == 1
 
     def test_connection_error_is_failure(self, monkeypatch, caplog):
-        caplog.set_level(logging.WARNING, logger="aifred.lib.vision_edge_onvif")
+        caplog.set_level(logging.WARNING, logger="aifred.plugins.tools.vigilantia.vision_edge_onvif")
 
         async def fake_sleep(seconds: float) -> None:
             await _REAL_SLEEP(0)

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ....lib.user_error import Conflict, Invalid, Missing
-from ....lib.vision_store import VisionStore
+from .vision_store import VisionStore
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ OPEN_FACE_TYPES = ("face_unknown", "face_unsure")
 
 
 def _recognisers_reload() -> None:
-    from ....lib.vision_filters.face_recognize import bump_enrollment_epoch
+    from .vision_filters.face_recognize import bump_enrollment_epoch
 
     bump_enrollment_epoch()
 

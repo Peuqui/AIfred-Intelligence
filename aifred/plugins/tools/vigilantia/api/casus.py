@@ -120,9 +120,9 @@ async def casus_recent() -> CasusRecent:
         VISION_BADGE_REFRESH_SEC,
         VISION_BADGE_WINDOW_MIN,
     )
-    from .....lib.vision_store import VisionStore
     from ..casus import recent
     from ..eye import vigilantia
+    from ..vision_store import VisionStore
 
     events, count = await asyncio.to_thread(recent, VISION_BADGE_WINDOW_MIN, VISION_BADGE_EVENTS)
     sources = await asyncio.to_thread(VisionStore().list_sources)
@@ -181,7 +181,7 @@ async def casus_film(event_id: int) -> CasusFilm:
 async def casus_stream() -> StreamingResponse:
     """Server-sent events: ``stored`` with ``{latest}`` (the newest event id) once at the start and whenever an
     event was stored; the page loads its list again then."""
-    from .....lib.vision_store import VisionStore, stored_events
+    from ..vision_store import VisionStore, stored_events
 
     async def stream() -> AsyncGenerator[bytes, None]:
         yield f"event: stored\ndata: {json.dumps({'latest': await asyncio.to_thread(VisionStore().latest_event_id)})}\n\n".encode()

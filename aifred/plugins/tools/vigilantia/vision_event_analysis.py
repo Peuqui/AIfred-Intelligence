@@ -99,9 +99,9 @@ async def analyze_frames_with_vlm(
     ``NoVisionModelError``, wenn automatisch niemand beschreiben kann.
     Persistiert NICHT — das machen die Caller, die wissen, an welchem Event
     die Beschreibung hängt."""
-    from .vision_analyzer import analyze_sequence
-    from .vision_prewarm import get_active_vlm_model
-    from .vision_routing import camera_describer, describe_via
+    from ....lib.vision_analyzer import analyze_sequence
+    from ....lib.vision_prewarm import get_active_vlm_model
+    from ....lib.vision_routing import camera_describer, describe_via
 
     if not frames:
         raise ValueError("analyze_frames_with_vlm requires at least one frame")
@@ -151,8 +151,8 @@ async def analyze_event_with_vlm(
     # hat) ZUERST, dann das Weitwinkel als Szenen-Kontext — beide in EINEM
     # VLM-Aufruf über den geteilten analyze_sequence-Pfad (SSoT: Backend-
     # Dispatch + Downscale leben dort, kein eigener Ollama-Call mehr).
+    from ....lib.frame import Frame
     from .camera_prompts import get_vision_event_single_prompt
-    from .frame import Frame
 
     target_prompt = (prompt or get_vision_event_single_prompt()).strip()
 
@@ -279,9 +279,9 @@ async def analyze_cluster_with_vlm(
 
     ``headcount``: von der Objekterkennung gezählte Personen (Alert-Pfad).
     """
+    from ....lib.config import VISION_DESCRIBE_MAX_FRAMES
+    from ....lib.frame import Frame
     from .camera_prompts import get_vision_event_sequence_prompt
-    from .config import VISION_DESCRIBE_MAX_FRAMES
-    from .frame import Frame
 
     if not event_ids:
         raise ValueError("analyze_cluster_with_vlm requires at least one event")

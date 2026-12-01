@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.ptz_control — Controller-Registry und PtzDriver
+"""Tests für aifred.plugins.tools.vigilantia.ptz_control — Controller-Registry und PtzDriver
 (gedrückt halten fährt, Loslassen hält an, Sicherheitsabschaltung)."""
 
 from __future__ import annotations
@@ -7,9 +7,9 @@ import asyncio
 
 import pytest
 
-from aifred.lib import ptz_control
-from aifred.lib.ptz_control import DIRECTIONS, PtzDriver, PTZError, get_controller
-from aifred.lib.reolink_ai import ReolinkAIError
+from aifred.plugins.tools.vigilantia import ptz_control
+from aifred.plugins.tools.vigilantia.ptz_control import DIRECTIONS, PtzDriver, PTZError, get_controller
+from aifred.plugins.tools.vigilantia.reolink_ai import ReolinkAIError
 
 SOURCE = "cam/rtsp_test"
 

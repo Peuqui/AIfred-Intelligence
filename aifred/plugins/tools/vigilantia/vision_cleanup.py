@@ -40,7 +40,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from ....lib.camera_utils import FILMS_DIR, MOTION_DIR, RECORDINGS_DIR
 from ....lib.config import (
     GARBAGE_COLLECTION_HOUR,
     VIGILANTIA_FACES_DIR,
@@ -48,7 +47,8 @@ from ....lib.config import (
 )
 from ....lib.logging_utils import log_exception, log_message
 from ....lib.user_error import Invalid
-from ....lib.vision_settings import load_vision_settings, update_vision_settings
+from .camera_utils import FILMS_DIR, MOTION_DIR, RECORDINGS_DIR
+from .vision_settings import load_vision_settings, update_vision_settings
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +110,7 @@ def _cleanup_vision_db_events(cutoff: datetime) -> int:
     """Löscht face-/motion-Events aus dem vision_store, die vor dem
     Cutoff-Zeitpunkt liegen. Gibt Anzahl gelöschter Rows zurück."""
     try:
-        from ....lib.vision_store import VisionStore
+        from .vision_store import VisionStore
     except ImportError:
         return 0
     try:
