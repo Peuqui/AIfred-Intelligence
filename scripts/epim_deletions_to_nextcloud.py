@@ -43,8 +43,8 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from aifred.lib import firebird_embedded
 from aifred.lib.config import DATA_DIR
+from aifred.plugins.tools.epim import firebird
 
 SETTINGS_FILE = DATA_DIR / "epim" / "deletion_sync.json"
 STATE_FILE = DATA_DIR / "epim" / "deletion_sync_state.json"
@@ -197,14 +197,14 @@ def fetch_restored(settings: Settings, remote: str) -> tuple[Path, Path]:
     subprocess.run(["scp", "-q", "-P", str(settings.ssh_port),
                     f"{settings.ssh_user}@{settings.ssh_host}:{remote}", str(backup)],
                    timeout=900, check=True)
-    firebird_embedded.restore(backup, restored)
+    firebird.restore(backup, restored)
     return backup, restored
 
 
 def read_epim(path: Path, deleted_after: datetime | None) -> EpimBin:
     """Entries deleted after ``deleted_after``, the keys of all active entries and
     the newest deletion. Without a point in time there is nothing to compare with."""
-    con = firebird_embedded.connect(path)
+    con = firebird.connect(path)
     try:
         cur = con.cursor()
 

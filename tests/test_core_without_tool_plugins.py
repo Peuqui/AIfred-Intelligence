@@ -1,7 +1,8 @@
 """The machinery behind a plugin's tools lives in the plugin (Paket 6a, Peuqui 01.12.2026: the core can do little more
 than chat): the web search's pipeline (search APIs, ranking, scraper) lies in the plugin ``research``, running code in
-bubblewrap and rendering pages in headless Chrome in the plugin ``sandbox``. Switched off or missing, nothing of them is
-left in the core, and the core still starts and answers a chat.
+bubblewrap and rendering pages in headless Chrome in the plugin ``sandbox``, the embedded Firebird of the EPIM database
+in the plugin ``epim``. Switched off or missing, nothing of them is left in the core, and the core still starts and
+answers a chat.
 
 Two checks. First, by what only that machinery needs: no module of ``aifred/lib`` imports its libraries or starts its
 program. Second, in a copy of the code tree, once with both plugins on, once with their ``.disabled`` markers and once
@@ -28,6 +29,7 @@ LIB = REPO / "aifred" / "lib"
 PLUGIN_ONLY_LIBRARIES = {
     "trafilatura": "research: the scraper of the web search",
     "playwright": "research and sandbox: the scraper's browser fallback and the render browser",
+    "fdb": "epim: the embedded Firebird of the EPIM database",
 }
 # Program a module starts → the plugin whose machinery alone runs it.
 PLUGIN_ONLY_PROGRAMS = {"bwrap": "sandbox: the code execution"}
