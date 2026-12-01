@@ -459,6 +459,13 @@ def test_render_llamaswap_entry_quoting(monkeypatch, tmp_path: Path) -> None:
     assert any(e.startswith("CUDA_VISIBLE_DEVICES=0") for e in entry["env"])
 
 
+def test_the_entry_keeps_the_model_as_long_as_the_config_says(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(vllm_flow, "load_vllm_runtime", lambda: RUNTIME)
+    monkeypatch.setattr(vllm_flow, "LLAMASWAP_MAIN_MODEL_TTL_S", 4321)
+    spec = VllmSpec(checkpoint=tmp_path, served_name="m", gpu_ids=[0], k=4, capture_sizes=[1, 2, 4])
+    assert vllm_flow.render_llamaswap_entry(spec)["ttl"] == 4321
+
+
 def test_operating_point_apply_and_hardware_guard(monkeypatch, tmp_path: Path) -> None:
     cfg = tmp_path / "config.yaml"
     cfg.write_text(yaml.safe_dump({

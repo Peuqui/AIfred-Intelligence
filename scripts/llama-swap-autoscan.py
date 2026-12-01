@@ -145,14 +145,20 @@ PROJECT_ROOT = SCRIPT_DIR.parent
 VRAM_CACHE_FILE = PROJECT_ROOT / "data" / "model_vram_cache.json"
 
 LLAMA_SERVER_BIN = Path.home() / "llama.cpp" / "build" / "bin" / "llama-server"
-DEFAULT_TTL_SMALL = 1800  # < LARGE_MODEL_GB (30 min)
-DEFAULT_TTL_LARGE = 3600  # >= LARGE_MODEL_GB (60 min) — Nachladen dauert Minuten, lange warm halten
-LARGE_MODEL_GB = 20
 
 
 def ttl_for_model_size(model_size_gb: float) -> int:
-    """TTL policy for new entries: one rule for every generator."""
-    return DEFAULT_TTL_LARGE if model_size_gb >= LARGE_MODEL_GB else DEFAULT_TTL_SMALL
+    """TTL policy for new entries: one rule for every generator, its values in AIfred's config.py (imported here, not
+    at the top: the script imports the AIfred package only where it needs it)."""
+    if str(PROJECT_ROOT) not in sys.path:
+        sys.path.insert(0, str(PROJECT_ROOT))
+    from aifred.lib.config import (
+        LLAMASWAP_LARGE_MODEL_GB,
+        LLAMASWAP_MAIN_MODEL_TTL_S,
+        LLAMASWAP_SMALL_MODEL_TTL_S,
+    )
+
+    return LLAMASWAP_MAIN_MODEL_TTL_S if model_size_gb >= LLAMASWAP_LARGE_MODEL_GB else LLAMASWAP_SMALL_MODEL_TTL_S
 DEFAULT_NGL = 99
 DEFAULT_FLAGS_BASE = "--flash-attn on -np 1 -t 4 --mlock --direct-io --jinja --no-context-shift"
 DEFAULT_CONTEXT = 32768  # Fallback if GGUF metadata unreadable
@@ -1726,7 +1732,7 @@ def seed_vllm_entries(config_path: Path) -> int:
                 tool_call_parser=parsers.tool_call,
                 reasoning_parser=parsers.reasoning,
             )
-            entry = render_llamaswap_entry(spec, ttl=DEFAULT_TTL_LARGE)
+            entry = render_llamaswap_entry(spec)
         except Exception as err:  # noqa: BLE001 — ein kaputter Checkpoint
             # darf die uebrigen Seeds nicht verhindern
             print(f"  ✗ {name}: analysis failed ({err}) — skipping")

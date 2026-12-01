@@ -304,6 +304,12 @@ LLAMASWAP_START_SETTLE_S = 2.0
 BACKEND_READY_POLL_S = 0.5
 OLLAMA_READY_TIMEOUT_S = 5.0
 LLAMASWAP_READY_TIMEOUT_S = 20.0
+# How long llama-swap keeps a model loaded after its last request, in seconds: the ``ttl`` of every entry AIfred writes
+# (the vLLM calibration, scripts/llama-swap-autoscan.py). A main model (vLLM, or a GGUF of at least
+# LLAMASWAP_LARGE_MODEL_GB) takes minutes to load again, so it stays longer (Peuqui 01.12.2026: two hours).
+LLAMASWAP_MAIN_MODEL_TTL_S = 7200
+LLAMASWAP_SMALL_MODEL_TTL_S = 1800
+LLAMASWAP_LARGE_MODEL_GB = 20
 # The server (aifred/server.py): the API, the Vue app under /api/app/ and the folders under /_upload/ on one port.
 # Machine-specific values go to .env (AIFRED_SERVER_HOST, AIFRED_SERVER_PORT).
 AIFRED_SERVER_HOST = os.environ.get("AIFRED_SERVER_HOST", "0.0.0.0")

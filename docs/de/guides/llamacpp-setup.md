@@ -532,7 +532,7 @@ models:
     # Multi-GPU (aktueller Rechner: 2x RTX 8000 + 3x V100 → 2,2,1,1,1);
     # Anpassung hat q8_0-KV gewählt → -ctk/-ctv vor den Default-Flags
     cmd: /home/YOUR_USER/llama.cpp/build/bin/llama-server --port ${PORT} --model /home/YOUR_USER/models/<Large-Model-Q4_K_M>.gguf -ngl 99 -c <ctx> -sm layer --tensor-split 2,2,1,1,1 -fit off -b 512 -ub 512 -ctk q8_0 -ctv q8_0 --flash-attn on -np 1 -t 4 --mlock --direct-io --jinja --no-context-shift --temp 0.8 --top-k 40 --top-p 0.95 --min-p 0.05 --repeat-penalty 1.0
-    ttl: 3600   # Modell ≥ 20 GB
+    ttl: 7200   # Modell ≥ 20 GB
 
   # Handgepflegtes reines CPU-Embedding-Profil (-ngl 0) → Gruppe "embed"
   bge-m3-567M-Q8_0-embed:
@@ -745,9 +745,9 @@ Done. 1 added, 1 VRAM cache entries added.
 | `HF_CACHE_DIR` | `~/.cache/huggingface/hub` | Wurzel des HuggingFace-Caches |
 | `LLAMASWAP_CONFIG` | `~/.config/llama-swap/config.yaml` | llama-swap-Config-Datei. Überschreibbar per Umgebungsvariable `LLAMASWAP_CONFIG` (lesen auch `aifred/lib/config.py`, `llama-swap-restart` und `llama-swap-build-config`) |
 | `LLAMA_SERVER_BIN` | `~/llama.cpp/build/bin/llama-server` | Pfad zum llama-server-Binary — nur genutzt, wenn kein vorhandener Config-Eintrag einen `llama-server`-Pfad enthält |
-| `DEFAULT_TTL_SMALL` | 1800 | Inaktivitäts-Timeout in Sekunden für Modelle < `LARGE_MODEL_GB` |
-| `DEFAULT_TTL_LARGE` | 3600 | Inaktivitäts-Timeout in Sekunden für Modelle ≥ `LARGE_MODEL_GB` (Nachladen dauert Minuten) |
-| `LARGE_MODEL_GB` | 20 | Größenschwelle (GB, alle Split-Teile summiert) zwischen den beiden TTLs |
+| `LLAMASWAP_SMALL_MODEL_TTL_S` (config.py) | 1800 | Inaktivitäts-Timeout in Sekunden für Modelle < `LLAMASWAP_LARGE_MODEL_GB` |
+| `LLAMASWAP_MAIN_MODEL_TTL_S` (config.py) | 7200 | Inaktivitäts-Timeout in Sekunden für Modelle ≥ `LLAMASWAP_LARGE_MODEL_GB` und jedes kalibrierte vLLM-Modell (Nachladen dauert Minuten) |
+| `LLAMASWAP_LARGE_MODEL_GB` (config.py) | 20 | Größenschwelle (GB, alle Split-Teile summiert) zwischen den beiden TTLs |
 | `DEFAULT_NGL` | 99 | GPU-Layer für neue Einträge |
 | `DEFAULT_FLAGS_BASE` | `--flash-attn on -np 1 -t 4 --mlock --direct-io --jinja --no-context-shift` | Default-Flags für llama-server; `-ctk <q> -ctv <q>` wird nur vorangestellt, wenn die Anpassung einen quantisierten KV-Cache gewählt hat |
 | `DEFAULT_CONTEXT` / `FALLBACK_CONTEXT` | 32768 | Context bei unlesbaren GGUF-Metadaten / Untergrenze der Context-Suche |

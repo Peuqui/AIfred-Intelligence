@@ -26,6 +26,7 @@ from pathlib import Path
 
 from ..config import (
     LLAMASWAP_CONFIG_PATH,
+    LLAMASWAP_MAIN_MODEL_TTL_S,
     PROJECT_ROOT,
     VLLM_CALIBRATION_CACHE_MAX_GIB,
     VLLM_CALIBRATION_CACHE_ROOT,
@@ -1432,8 +1433,9 @@ def _write_matrix(log_dir: Path, entry_name: str, matrix: list[dict]) -> Path:
     return path
 
 
-def render_llamaswap_entry(spec: VllmSpec, ttl: int = 3600) -> dict:
-    """Aus Spec + Runtime den llama-swap-Eintrag bauen (cmd mit ${PORT})."""
+def render_llamaswap_entry(spec: VllmSpec) -> dict:
+    """Aus Spec + Runtime den llama-swap-Eintrag bauen (cmd mit ${PORT}); ``ttl`` aus
+    ``config.LLAMASWAP_MAIN_MODEL_TTL_S``."""
     runtime = load_vllm_runtime()
     cmd_parts = spec.build_cmd(runtime, port=0)
     # Port-Platzhalter: das letzte "--port 0" durch ${PORT} ersetzen
@@ -1445,7 +1447,7 @@ def render_llamaswap_entry(spec: VllmSpec, ttl: int = 3600) -> dict:
     return {
         "cmd": " ".join(quoted),
         "cmdStop": f"{PROJECT_ROOT}/scripts/vllm-swap-stop ${{PID}}",
-        "ttl": ttl,
+        "ttl": LLAMASWAP_MAIN_MODEL_TTL_S,
         "env": [f"{k}={v}" for k, v in env_map.items()],
     }
 

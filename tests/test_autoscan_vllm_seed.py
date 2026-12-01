@@ -58,3 +58,15 @@ def test_registered_model_paths_resolve_renamed_entries(autoscan, tmp_path: Path
 )
 def test_vllm_seed_name_marks_mtp(autoscan, base: str, has_mtp: bool, expected: str) -> None:
     assert autoscan.vllm_seed_name(base, has_mtp) == expected
+
+
+def test_the_ttl_of_a_new_entry_comes_from_the_config(autoscan, monkeypatch) -> None:
+    """The TTL policy lives in config.py only: a main model (a GGUF from the size threshold) gets the main models' TTL,
+    a smaller one the short one (Peuqui 01.12.2026: nothing fixed in the code)."""
+    from aifred.lib import config
+
+    monkeypatch.setattr(config, "LLAMASWAP_MAIN_MODEL_TTL_S", 4321)
+    monkeypatch.setattr(config, "LLAMASWAP_SMALL_MODEL_TTL_S", 123)
+    monkeypatch.setattr(config, "LLAMASWAP_LARGE_MODEL_GB", 10)
+    assert autoscan.ttl_for_model_size(10) == 4321
+    assert autoscan.ttl_for_model_size(9.9) == 123

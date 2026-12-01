@@ -534,7 +534,7 @@ models:
     # Multi-GPU (current machine: 2x RTX 8000 + 3x V100 → 2,2,1,1,1);
     # calibration chose q8_0 KV → -ctk/-ctv prepended to the default flags
     cmd: /home/YOUR_USER/llama.cpp/build/bin/llama-server --port ${PORT} --model /home/YOUR_USER/models/<Large-Model-Q4_K_M>.gguf -ngl 99 -c <ctx> -sm layer --tensor-split 2,2,1,1,1 -fit off -b 512 -ub 512 -ctk q8_0 -ctv q8_0 --flash-attn on -np 1 -t 4 --mlock --direct-io --jinja --no-context-shift --temp 0.8 --top-k 40 --top-p 0.95 --min-p 0.05 --repeat-penalty 1.0
-    ttl: 3600   # model ≥ 20 GB
+    ttl: 7200   # model ≥ 20 GB
 
   # Hand-maintained CPU-only embedding profile (-ngl 0) → group "embed"
   bge-m3-567M-Q8_0-embed:
@@ -749,9 +749,9 @@ Done. 1 added, 1 VRAM cache entries added.
 | `HF_CACHE_DIR` | `~/.cache/huggingface/hub` | HuggingFace cache root |
 | `LLAMASWAP_CONFIG` | `~/.config/llama-swap/config.yaml` | llama-swap config file. Override: env var `LLAMASWAP_CONFIG` (also read by `aifred/lib/config.py`, `llama-swap-restart` and `llama-swap-build-config`) |
 | `LLAMA_SERVER_BIN` | `~/llama.cpp/build/bin/llama-server` | Path to the llama-server binary — only used when no existing config entry contains a `llama-server` path |
-| `DEFAULT_TTL_SMALL` | 1800 | Inactivity timeout in seconds for models < `LARGE_MODEL_GB` |
-| `DEFAULT_TTL_LARGE` | 3600 | Inactivity timeout in seconds for models ≥ `LARGE_MODEL_GB` (reloading takes minutes) |
-| `LARGE_MODEL_GB` | 20 | Size threshold (GB, all split parts summed) between the two TTLs |
+| `LLAMASWAP_SMALL_MODEL_TTL_S` (config.py) | 1800 | Inactivity timeout in seconds for models < `LLAMASWAP_LARGE_MODEL_GB` |
+| `LLAMASWAP_MAIN_MODEL_TTL_S` (config.py) | 7200 | Inactivity timeout in seconds for models ≥ `LLAMASWAP_LARGE_MODEL_GB` and every calibrated vLLM model (reloading takes minutes) |
+| `LLAMASWAP_LARGE_MODEL_GB` (config.py) | 20 | Size threshold (GB, all split parts summed) between the two TTLs |
 | `DEFAULT_NGL` | 99 | GPU layers for new entries |
 | `DEFAULT_FLAGS_BASE` | `--flash-attn on -np 1 -t 4 --mlock --direct-io --jinja --no-context-shift` | Default llama-server flags; `-ctk <q> -ctv <q>` is prepended only when the fit picked a quantized KV cache |
 | `DEFAULT_CONTEXT` / `FALLBACK_CONTEXT` | 32768 | Context when the GGUF metadata is unreadable / lower bound of the context search |
