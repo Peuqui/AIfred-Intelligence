@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from .camera_prompts import (
     get_vision_continuous_prompt,
@@ -20,18 +20,13 @@ from .camera_prompts import (
 )
 from .camera_utils import get_source_briefing, is_grayscale_image
 from .config import VISION_IDENTITY_CONTEXT_WINDOW_SEC
+from .image_model import image_model
 from .logging_utils import log_message
-from .vigilantia import vision_mode
-from .vision_analyzer import (
-    DEFAULT_KEEP_ALIVE,
-    DEFAULT_NUM_CTX,
-    analyze_sequence,
-)
+from .vision_analyzer import analyze_sequence
 from .vision_event_bus import publish_vlm_event
 from .vision_output import OutputChain
 from .vision_prewarm import get_active_vlm_model
 from .vision_routing import camera_describer, describe_via
-from .vision_settings import load_vision_settings
 from .vision_store import VisionStore
 
 if TYPE_CHECKING:
@@ -78,10 +73,7 @@ class ContinuousVlm:
             ) if part
         )
 
-        vlm_cfg: dict[str, Any] = load_vision_settings().get("vlm") or {}
-        keep_alive: Any = -1 if vision_mode() == "live" else str(
-            vlm_cfg.get("keep_alive", DEFAULT_KEEP_ALIVE)
-        )
+        setting = image_model()
         # ``inference_start`` ist der Hauptzeitstempel im Live-Event — die
         # Differenz zu frame.timestamp ist der Frame-Lag (wie alt war das Bild,
         # als die VLM es bekam).
@@ -97,9 +89,9 @@ class ContinuousVlm:
                 prompt,
                 while_held="refuse",  # the watcher runs outside any turn: it must not block for hours
                 model=describer.model,
-                num_ctx=int(vlm_cfg.get("num_ctx", DEFAULT_NUM_CTX)),
-                keep_alive=keep_alive,
-                host=vlm_cfg.get("host"),
+                num_ctx=setting.num_ctx,
+                keep_alive=setting.call_keep_alive(),
+                host=setting.host,
             ),
         )
         # Stale-Resultat verwerfen: zwischen Call-Start und -Ende wurde der

@@ -1,40 +1,49 @@
 """Tests für aifred.lib.vision_prewarm.
 
-New model (see is_vision_active docstring):
-* is_vision_active() == "Vision plugin enabled" (the override trigger),
-  NOT vision_mode. The plugin status is a filesystem fact (the off marker in
-  the plugin's folder), so we mock plugin_registry.is_plugin_enabled.
-* prewarm_vlm() only PRELOADS the VLM in ``live`` mode. ``on-demand`` keeps
-  the reserved slot empty (loads lazily on first request), so it's a no-op.
-  Plugin disabled → no-op too.
+* The image model's space is held (``image_model.space_held``) when the core setting ``image_model.reserve`` asks for
+  it or a tool plugin that is on reports ``needs_image_model`` (Vigilantia does) — never by the plugin's name.
+* ``get_active_vlm_model()`` is the Vision-LLM of the main settings, held space or not: the chat's describer needs no
+  plugin (until 5c-2b it was None with the vision plugin off, and the local describer dropped out of the chat's list).
+* prewarm_vlm() only PRELOADS the VLM in ``live`` mode and while the space is held. ``on-demand`` keeps the reserved
+  slot empty (loads lazily on first request), so it's a no-op; no held space → no-op too.
 """
 
 from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 import aifred.lib.plugin_registry as pr
+import aifred.lib.settings as settings_module
 import aifred.lib.vision_prewarm as vpw
+from aifred.lib import image_model
 
 
 def run(coro):
     return asyncio.run(coro)
 
 
+class _Needing:
+    name = "eye"
+    needs_image_model = True
+
+
+class _NotNeeding:
+    name = "calculator"
+
+
 @pytest.fixture()
 def patched_settings(monkeypatch, tmp_path: Path):
-    """Fake vision settings + plugin-enabled status.
+    """The core setting ``image_model`` (``state["image_model"]``) and whether a plugin that is on needs the image model
+    (``state["plugin_needs"]``)."""
+    state: dict[str, Any] = {"image_model": {}, "plugin_needs": True, "visiond": None, "visiond_fits": True,
+                             "vision_llm": "qwen3-vl:4b-instruct-q8_0"}
 
-    ``state["settings"]`` feeds load_vision_settings (vision_mode/vlm),
-    ``state["plugin_enabled"]`` feeds is_plugin_enabled (the override trigger)."""
-    state: dict = {"settings": {}, "plugin_enabled": True, "visiond": None, "visiond_fits": True,
-                   "vision_llm": "qwen3-vl:4b-instruct-q8_0"}
-
-    monkeypatch.setattr(vpw, "load_vision_settings", lambda: state["settings"])
-    monkeypatch.setattr(pr, "is_plugin_enabled", lambda *a, **k: state["plugin_enabled"])
+    monkeypatch.setattr(settings_module, "persisted_settings", lambda: {"image_model": state["image_model"]})
+    monkeypatch.setattr(pr, "discover_tools", lambda: [_Needing(), _NotNeeding()] if state["plugin_needs"] else [_NotNeeding()])
     # Describer-Auflösung isolieren (sonst liest sie die ECHTE llama-swap-
     # config): Default None = Ollama-Fallback-Pfad; Tests für den
     # llama-swap-Zweig setzen state["visiond"] auf einen Profilnamen,
@@ -51,43 +60,57 @@ def patched_settings(monkeypatch, tmp_path: Path):
         return (state["visiond"] if state["visiond_fits"] else None), fit
 
     monkeypatch.setattr(vr, "fitting_visiond", fitting)
-    # The image model is the Vision-LLM of the main settings (state["vision_llm"]), not a field of the vision settings.
+    # The image model is the Vision-LLM of the main settings (state["vision_llm"]), not a field of the setting.
     monkeypatch.setattr(vr, "settings_model", lambda role: state["vision_llm"] if role == "vision" else "")
     return state
 
 
-class TestActiveCheck:
-    def test_plugin_disabled(self, patched_settings):
-        # Override trigger is off when the plugin is disabled, regardless of mode.
-        patched_settings["plugin_enabled"] = False
-        patched_settings["settings"] = {"vision_mode": "live"}
-        assert vpw.is_vision_active() is False
+class TestSpaceHeld:
+    def test_no_plugin_needs_it_and_no_reserve(self, patched_settings):
+        patched_settings["plugin_needs"] = False
+        patched_settings["image_model"] = {"mode": "live"}
+        assert image_model.space_held() is False
 
-    def test_plugin_enabled_on_demand(self, patched_settings):
-        patched_settings["plugin_enabled"] = True
-        patched_settings["settings"] = {
-            "vision_mode": "on-demand",
-        }
-        assert vpw.is_vision_active() is True
-        assert vpw.get_active_vlm_model() == "qwen3-vl:4b-instruct-q8_0"
+    def test_a_plugin_that_is_on_and_needs_it_holds_the_space(self, patched_settings):
+        patched_settings["image_model"] = {"mode": "on-demand"}
+        assert image_model.space_held() is True
+        assert [plugin.name for plugin in image_model.plugins_needing_it()] == ["eye"]
 
-    def test_the_image_model_is_the_vision_llm_not_a_vision_settings_field(self, patched_settings):
-        patched_settings["settings"] = {"vision_mode": "on-demand", "vlm": {"model": "Stale-Field-VL"}}
+    def test_the_core_setting_holds_the_space_without_any_plugin(self, patched_settings):
+        """Until 5c-2b only the vision plugin's switch held it."""
+        patched_settings["plugin_needs"] = False
+        patched_settings["image_model"] = {"reserve": True}
+        assert image_model.space_held() is True
+
+    def test_the_image_model_is_the_vision_llm_with_the_plugin_off_too(self, patched_settings):
+        """5c-2b: the chat's describer is core; with no plugin needing it the model is still this machine's."""
         patched_settings["vision_llm"] = "Vision-LLM-27B"
         assert vpw.get_active_vlm_model() == "Vision-LLM-27B"
-        patched_settings["plugin_enabled"] = False
-        assert vpw.get_active_vlm_model() is None          # vision off: nothing
+        patched_settings["plugin_needs"] = False
+        assert vpw.get_active_vlm_model() == "Vision-LLM-27B"
+        patched_settings["vision_llm"] = ""
+        assert vpw.get_active_vlm_model() is None
 
-    def test_plugin_enabled_live(self, patched_settings):
-        patched_settings["plugin_enabled"] = True
-        patched_settings["settings"] = {"vision_mode": "live"}
-        assert vpw.is_vision_active() is True
+    def test_the_setting_has_defaults_and_refuses_an_unknown_mode(self, patched_settings):
+        from aifred.lib.config import VISION_VLM_KEEP_ALIVE_DEFAULT, VLM_NUM_CTX
+
+        assert image_model.image_model() == image_model.ImageModel(
+            mode="on-demand", reserve=False, host=None, keep_alive=VISION_VLM_KEEP_ALIVE_DEFAULT, num_ctx=VLM_NUM_CTX)
+        patched_settings["image_model"] = {"mode": "sometimes"}
+        with pytest.raises(ValueError, match="image_model.mode"):
+            image_model.image_model()
+
+    def test_live_keeps_it_loaded_on_demand_takes_the_keep_alive(self, patched_settings):
+        patched_settings["image_model"] = {"mode": "live", "keep_alive": "2h"}
+        assert image_model.image_model().call_keep_alive() == -1
+        patched_settings["image_model"] = {"mode": "on-demand", "keep_alive": "2h"}
+        assert image_model.image_model().call_keep_alive() == "2h"
 
 
 class TestPrewarm:
-    def test_plugin_disabled_is_noop(self, patched_settings):
-        patched_settings["plugin_enabled"] = False
-        patched_settings["settings"] = {"vision_mode": "live"}
+    def test_no_held_space_is_noop(self, patched_settings):
+        patched_settings["plugin_needs"] = False
+        patched_settings["image_model"] = {"mode": "live"}
         assert run(vpw.prewarm_vlm()) is True
 
     def test_the_describer_check_runs_off_the_event_loop(self, patched_settings, monkeypatch):
@@ -95,7 +118,7 @@ class TestPrewarm:
         import threading
 
         import aifred.lib.vision_routing as vr
-        patched_settings["settings"] = {"vision_mode": "live"}
+        patched_settings["image_model"] = {"mode": "live"}
         patched_settings["vision_llm"] = "Local-VL"
         asked: list[int] = []
 
@@ -114,10 +137,7 @@ class TestPrewarm:
 
     def test_on_demand_does_not_preload(self, patched_settings, monkeypatch):
         # on-demand: slot reserved but empty → no Ollama call, just True.
-        patched_settings["settings"] = {
-            "vision_mode": "on-demand",
-            "vlm": {"keep_alive": "30m"},
-        }
+        patched_settings["image_model"] = {"mode": "on-demand", "keep_alive": "30m"}
         called: dict = {"hit": False}
 
         async def fake_generate(self, **kwargs):
@@ -132,10 +152,7 @@ class TestPrewarm:
     def test_live_mode_forces_keep_alive_minus_one(
         self, patched_settings, monkeypatch
     ):
-        patched_settings["settings"] = {
-            "vision_mode": "live",
-            "vlm": {"keep_alive": "30m"},
-        }
+        patched_settings["image_model"] = {"mode": "live", "keep_alive": "30m"}
         captured: dict = {}
 
         async def fake_generate(self, **kwargs):
@@ -155,9 +172,7 @@ class TestPrewarm:
     ):
         # Existiert ein -visiond-Profil, lädt der Prewarm es per
         # Mini-Request über llama-swap statt über Ollama.
-        patched_settings["settings"] = {
-            "vision_mode": "live",
-        }
+        patched_settings["image_model"] = {"mode": "live"}
         patched_settings["visiond"] = "Qwen3VL-4B-Instruct-Q8_0-visiond"
         captured: dict = {}
 
@@ -189,9 +204,7 @@ class TestPrewarm:
     def test_no_fitting_placement_skips_the_load(self, patched_settings, monkeypatch):
         # Passt der Describer auf keiner Karte neben das Geladene, lädt der
         # Prewarm nichts (kein Request, der das Chat-LLM verdrängen würde).
-        patched_settings["settings"] = {
-            "vision_mode": "live",
-        }
+        patched_settings["image_model"] = {"mode": "live"}
         patched_settings["visiond"] = "Qwen3VL-4B-Instruct-Q8_0-visiond"
         patched_settings["visiond_fits"] = False
 
@@ -205,14 +218,12 @@ class TestPrewarm:
 
     def test_returns_false_when_no_model_configured(self, patched_settings):
         # live mode reaches the model check (on-demand would no-op earlier).
-        patched_settings["settings"] = {"vision_mode": "live"}
+        patched_settings["image_model"] = {"mode": "live"}
         patched_settings["vision_llm"] = ""
         assert run(vpw.prewarm_vlm()) is False
 
     def test_ollama_failure_returns_false(self, patched_settings, monkeypatch):
-        patched_settings["settings"] = {
-            "vision_mode": "live",
-        }
+        patched_settings["image_model"] = {"mode": "live"}
 
         async def boom(self, **kwargs):
             raise ConnectionError("ollama unreachable")
@@ -223,10 +234,7 @@ class TestPrewarm:
 
     def test_keep_alive_override_wins(self, patched_settings, monkeypatch):
         # override bypasses the on-demand no-op and forces a load.
-        patched_settings["settings"] = {
-            "vision_mode": "on-demand",
-            "vlm": {"keep_alive": "30m"},
-        }
+        patched_settings["image_model"] = {"mode": "on-demand", "keep_alive": "30m"}
         captured: dict = {}
 
         async def fake_generate(self, **kwargs):

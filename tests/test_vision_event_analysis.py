@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 import asyncio
 from types import SimpleNamespace
 
-from aifred.lib import vision_event_analysis, vision_prewarm, vision_routing
+from aifred.lib import vision_event_analysis, vision_routing
 from aifred.lib.vision_event_analysis import _select_keyframes
 
 _T0 = datetime(2026, 6, 3, 19, 0, 0)
@@ -72,7 +72,6 @@ def test_the_describing_target_follows_the_vision_llm_of_the_main_settings(monke
         pick()
         return SimpleNamespace(text="a person at the door", model="m")
 
-    monkeypatch.setattr(vision_prewarm, "is_vision_active", lambda: True)
     monkeypatch.setattr(vision_routing, "settings_model", lambda role: "Vision-LLM-27B" if role == "vision" else "")
     monkeypatch.setattr(vision_routing, "camera_describer", describer)
     monkeypatch.setattr(vision_routing, "describe_via", describe_via)
@@ -97,7 +96,6 @@ def test_without_a_vision_llm_the_describer_list_still_describes(monkeypatch):
         pick()
         return SimpleNamespace(text="a parcel on the step", model="Aragon/Remote-VL-visiond")
 
-    monkeypatch.setattr(vision_prewarm, "is_vision_active", lambda: True)
     monkeypatch.setattr(vision_routing, "settings_model", lambda role: "")
     monkeypatch.setattr(vision_routing, "camera_describer", describer)
     monkeypatch.setattr(vision_routing, "describe_via", describe_via)

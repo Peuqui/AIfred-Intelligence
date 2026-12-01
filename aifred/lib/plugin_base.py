@@ -394,6 +394,10 @@ class ToolPlugin(Protocol):
     ``holders()`` and ``release()``), listed and freed by GPU-Orc through ``/api/gpu/holders`` and ``/api/gpu/release``
     (``lib/gpu_release.gpu_release_items``), on or off. A name two plugins report is an error.
 
+    **Optional** ``needs_image_model: bool``: while the plugin is on it needs the image model at any moment (a tool that
+    looks at a camera in the middle of an answer): the core holds the image model's space on the cards
+    (``lib/image_model.space_held``). How the image model stays is the core's setting, not the plugin's.
+
     **Optional** ``document_source`` / ``document_source_key``: a source of the documents page
     (``lib/document_sources``).
 

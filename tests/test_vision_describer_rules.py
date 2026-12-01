@@ -235,3 +235,16 @@ def test_a_gpu_orc_that_says_nothing_is_no_green_light(monkeypatch) -> None:
     monkeypatch.setattr(gpu_orc_client, "_default_client", gpu_orc_client.GpuOrcClient("http://127.0.0.1:9"))
     progress = vision_routing.load_in_progress()
     assert progress is not None and "GPU-Orc gives no information" in str(progress)
+
+
+def test_the_local_describer_stays_in_the_chats_list_with_the_vision_plugin_off(world, monkeypatch):
+    """5c-2b: describing the chat's images is core. With the vision plugin off (no plugin needs the image model) this
+    machine's entry still names the Vision-LLM and describes first; until then it dropped out and the seeing main model
+    described instead."""
+    from aifred.lib import plugin_registry
+
+    world(fits=True, visiond_for={VISION_LLM: f"{VISION_LLM}-visiond"})
+    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda _name: False)
+    monkeypatch.setattr(plugin_registry, "discover_tools", list)
+    d = image_describer(MAIN_SEEING)
+    assert (d.model, d.evicts_chat_model) == (f"{VISION_LLM}-visiond", False)

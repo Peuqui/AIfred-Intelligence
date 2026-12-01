@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// AIfred's general settings: language and the user, debate, the keyboard, the image describers, the LLM backend with GPUs and calibration, the plugins
+// AIfred's general settings: language and the user, debate, the keyboard, the image model and the image describers, the LLM backend with GPUs and calibration, the plugins
 // (channels and tools with their settings).
 // Speech output and input have their own page (Audio), the agents' models and switches are their quick choices (🎛️ in the chat);
 // switching the backend, starting a calibration and the restarts follow.
 import { Languages, Mars, TriangleAlert, User, Venus } from "lucide-vue-next";
 import BackendSettings from "../components/BackendSettings.vue";
 import DescriberList from "../components/DescriberList.vue";
+import ImageModelSettings from "../components/ImageModelSettings.vue";
 import InputSettings from "../components/InputSettings.vue";
 import PluginSettings from "../components/PluginSettings.vue";
 import { t } from "../i18n";
@@ -69,6 +70,7 @@ function named(event: Event): void {
       </label>
     </section>
     <InputSettings />
+    <ImageModelSettings />
     <DescriberList />
     <BackendSettings />
     <PluginSettings />

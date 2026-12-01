@@ -786,12 +786,14 @@ ollama pull qwen3-vl:8b-instruct-q8_0    # ~11 GB VRAM, more accurate
 
 ### Enable in the UI
 
-1. Settings → Vision → set `vision_mode` to:
-   - `off` — disabled (default)
-   - `on-demand` — VLM loaded only when a vision tool is called
-   - `live` — VLM stays resident in VRAM (lower latency, higher idle
-     cost)
-2. Pick the active VLM model under Settings → Vision → Model
+1. Pick the image model: main page → "Agents and models" (slider button below the input) → Vision-LLM
+2. Settings → "Image model" (the core setting `image_model` in `data/settings.json`):
+   - mode `on-demand` ("On demand", default) — the VLM loads on the first request
+   - mode `live` ("Always loaded") — the VLM stays resident in VRAM (lower latency, higher idle cost); takes
+     effect only while its space is held
+   - "Hold space on the graphics cards" — the calibration plans the main model so that the VLM fits beside it at any
+     moment; a plugin that is on and needs the image model at any moment (Vigilantia) holds the space anyway
+   - In the file only: `host`, `keep_alive`, `num_ctx` for the Ollama side channel
 3. (Optional) Configure face recognition:
    - Settings → Vision → Face Recognition → Execution Provider
      (CUDA / CPU / CoreML)
@@ -799,8 +801,8 @@ ollama pull qwen3-vl:8b-instruct-q8_0    # ~11 GB VRAM, more accurate
 
 ### Calibrate the LLM with VLM-awareness
 
-When `vision_mode` is `on-demand` or `live`, the LLM profile needs to
-reserve VRAM on the side-channel GPU for the VLM container. Re-run the
+While the image model's space is held (`image_model.space_held`: the setting, or a plugin that is on and needs it),
+the LLM profile needs to reserve VRAM on the side-channel GPU for the VLM container. Re-run the
 calibration (Section 9) with the **Vigilantia 4B** or **Vigilantia 8B**
 row ticked — that produces a `<base>-vlm-<key>` profile and the
 resolver picks it automatically when vision is active.

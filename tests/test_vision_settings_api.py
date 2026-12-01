@@ -1,5 +1,5 @@
 """The vision page's settings (lib/api/vigilantia.py, PATCH /vision/cameras): the eye armed and disarmed with every
-background watcher, arming refused without the plugin, mode with its consequence (live loads; the model is the Vision-LLM of the main settings, not set here), the general settings checked; a camera's alerts, quiet hours, window and event
+background watcher, arming refused without the plugin, the model shown (the Vision-LLM of the main settings; its mode is the core's setting image_model, not set here), the general settings checked; a camera's alerts, quiet hours, window and event
 interval checked and kept, its background switch and window applied at once; the alert rules, the RTSP cameras and
 the describer list with its burn-in. Cameras, vision.db, the plugin's settings.json, the watcher, the model backend
 and the other machine are stand-ins."""
@@ -51,7 +51,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Tes
     from aifred.lib.auth import USERNAME_COOKIE_NAME
 
     settings_file = tmp_path / "vision_settings.json"
-    settings_file.write_text(json.dumps({"vision_mode": "on-demand", "vigilantia_armed": False,
+    settings_file.write_text(json.dumps({"vigilantia_armed": False,
                                          "face_recognition": {"enabled": True, "retention_days": 7}}))
     monkeypatch.setattr(vision_settings, "VISION_SETTINGS_PATH", settings_file)
     monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vision.db")
@@ -111,12 +111,13 @@ def test_the_settings_show_the_vision_llm_and_change_with_their_consequences(wor
     assert shown["model"] == "Qwen3VL-4B-Instruct-Q8_0"          # the Vision-LLM of the main settings
     assert "models" not in shown
     assert [kind["id"] for kind in shown["alert_types"]] == ["person", "vehicle", "animal", "face"]
-    client.patch("/vision/settings", json={"mode": "live", "face_continuous": True})
-    assert state["calls"] == ["prewarm"]                          # live loads
+    assert "mode" not in shown and "modes" not in shown              # the image model's mode is the core's (image_model)
+    client.patch("/vision/settings", json={"face_continuous": True})
+    assert state["calls"] == []
     stored = json.loads(settings_file.read_text())
-    assert stored["vision_mode"] == "live" and "vlm" not in stored
+    assert "vision_mode" not in stored and "vlm" not in stored
     assert stored["face_recognition"] == {"enabled": True, "retention_days": 7, "continuous": True}   # the rest stays
-    assert client.patch("/vision/settings", json={"mode": "off"}).status_code == 422
+    assert client.patch("/vision/settings", json={"mode": "live"}).status_code == 422
     assert client.patch("/vision/settings", json={"model": "qwen3-vl:8b"}).status_code == 422   # chosen in the main settings only
     assert "vlm" not in json.loads(settings_file.read_text())
     for gone in ({"retention_days": 30}, {"gc_prune": False}, {"gc_describe": False}):    # only the plugin's form changes these

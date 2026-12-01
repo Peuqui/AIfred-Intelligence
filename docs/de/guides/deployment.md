@@ -795,12 +795,15 @@ ollama pull qwen3-vl:8b-instruct-q8_0    # ~11 GB VRAM, more accurate
 
 ### In der Benutzeroberfläche aktivieren
 
-1. Einstellungen → Vision → setze `vision_mode` auf:
-   - `off` – deaktiviert (Standard)
-   - `on-demand` – VLM wird nur geladen, wenn ein Vision-Tool aufgerufen wird
-   - `live` – VLM bleibt im VRAM resident (geringere Latenz, höhere
-     Leerlaufkosten)
-2. Wähle das aktive VLM-Modell unter „Einstellungen“ → „Vision“ → „Modell“ aus
+1. Wähle das Bildmodell: Hauptseite → „Agenten und Modelle“ (Regler-Knopf unter dem Eingabefeld) → Vision-LLM
+2. Einstellungen → „Bildmodell“ (Kern-Einstellung `image_model` in `data/settings.json`):
+   - Modus `on-demand` („Bei Bedarf“, Standard) – das VLM lädt bei der ersten Anfrage
+   - Modus `live` („Immer geladen“) – das VLM bleibt im VRAM (geringere Latenz, höhere Leerlaufkosten);
+     wirkt nur, solange sein Platz freigehalten wird
+   - „Platz auf den Grafikkarten freihalten“ – die Kalibrierung plant das Hauptmodell so, dass das VLM jederzeit
+     daneben passt; ein eingeschaltetes Plugin, das das Bildmodell jederzeit braucht (Vigilantia), hält den Platz
+     ohnehin frei
+   - Nur in der Datei: `host`, `keep_alive`, `num_ctx` für den Ollama-Seitenkanal
 3. (Optional) Konfiguriere die Gesichtserkennung:
    - Einstellungen → Vision → Gesichtserkennung → Ausführungsanbieter
      (CUDA / CPU / CoreML)
@@ -808,8 +811,9 @@ ollama pull qwen3-vl:8b-instruct-q8_0    # ~11 GB VRAM, more accurate
 
 ### Kalibriere das LLM mit VLM-Unterstützung
 
-Wenn `vision_mode` auf `on-demand` oder `live` gesetzt ist, muss das LLM-Profil
-VRAM auf der Side-Channel-GPU für den VLM-Container reservieren. Führe die
+Solange der Platz des Bildmodells freigehalten wird (`image_model.space_held`: die Einstellung oder ein
+eingeschaltetes Plugin, das es braucht), muss das LLM-Profil VRAM auf der Side-Channel-GPU für den VLM-Container
+reservieren. Führe die
 Kalibrierung (Abschnitt 9) erneut durch, wobei die Zeile **Vigilantia 4B** oder **Vigilantia 8B**
 angekreuzt ist – das erzeugt ein `<base>-vlm-<key>`-Profil, und der
 Resolver wählt es automatisch aus, wenn die Bildverarbeitung aktiv ist.

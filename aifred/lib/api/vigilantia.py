@@ -1,4 +1,4 @@
-"""The vision page's settings: the eye (armed or not), how the image model stays and which one, face and person
+"""The vision page's settings: the eye (armed or not), which image model it is, face and person
 detection, the image model loaded or not (``lib/vigilantia.py``); the alert rules
 (``alert_bus``), the RTSP cameras (``lib/rtsp_cameras.py``) and the describer list (``lib/describer_list.py``). The
 cameras' own settings are ``PATCH /vision/cameras/{id}`` (``api/cameras.py``)."""
@@ -17,19 +17,16 @@ from .schemas import ChoiceOption
 class VigilantiaRow(BaseModel):
     plugin_enabled: bool = Field(description="The eye can only be armed with the vision plugin on")
     armed: bool
-    mode: str
-    model: str = Field(description="The image model of this machine: the Vision-LLM of the main settings ('' = none set or vision off)")
+    model: str = Field(description="The image model of this machine: the Vision-LLM of the main settings ('' = none set)")
     face_enabled: bool
     face_continuous: bool
     person_detect: bool
-    modes: list[ChoiceOption]
     alert_types: list[ChoiceOption] = Field(description="The event types a camera can alert on")
     event_intervals: list[ChoiceOption]
 
 
 class VigilantiaChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    mode: str | None = None
     face_enabled: bool | None = None
     face_continuous: bool | None = None
     person_detect: bool | None = None
@@ -50,17 +47,15 @@ def _row() -> VigilantiaRow:
     from ..formatting import format_number
     from ..i18n import t
     from ..prompt_loader import get_language
-    from ..vigilantia import VISION_MODES, vigilantia
+    from ..vigilantia import vigilantia
     from ..vision_prewarm import get_active_vlm_model
 
     lang = get_language()
     current = vigilantia()
     fields = asdict(current)
     fields["model"] = get_active_vlm_model() or ""
-    mode_labels = {"on-demand": "vision_settings_mode_ondemand", "live": "vision_settings_mode_live"}
     return VigilantiaRow(
         **fields,
-        modes=[ChoiceOption(id=mode, label=t(mode_labels[mode], lang=lang)) for mode in VISION_MODES],
         alert_types=[ChoiceOption(id=kind, label=t(f"vision_settings_alert_type_{kind}", lang=lang)) for kind in VISION_ALERT_TYPES],
         event_intervals=[ChoiceOption(id=f"{seconds:g}", label=f"{format_number(seconds, 0)} s") for seconds in VISION_EVENT_INTERVAL_CHOICES],
     )
@@ -74,7 +69,7 @@ async def vision_settings() -> VigilantiaRow:
 
 @vision_api.patch("/vision/settings", response_model=VigilantiaRow, tags=["Vision"])
 async def vision_settings_change(change: VigilantiaChange) -> VigilantiaRow:
-    """Change some of the general settings: a mode switched to live loads the model at once, 422 for a mode the eye does not take."""
+    """Change some of the general settings (face and person detection)."""
     from ..vigilantia import change as change_settings
 
     changes = change.model_dump(exclude_none=True)

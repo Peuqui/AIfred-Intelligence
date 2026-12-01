@@ -36,12 +36,8 @@ from ....lib.api.app import vision_api, vision_privacy_api
 from ....lib.plugin_base import BackgroundPart, CredentialField, NumberRange, PluginApi, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, senders_verified
 from ....lib.upload_files import UploadFolder
-from ....lib.vision_analyzer import (
-    DEFAULT_KEEP_ALIVE,
-    DEFAULT_NUM_CTX,
-    analyze_sequence,
-)
-from ....lib.vigilantia import vision_mode
+from ....lib.image_model import image_model
+from ....lib.vision_analyzer import analyze_sequence
 from ....lib.vision_cleanup import (
     DEFAULT_RETENTION_DAYS,
     GC_FORM_KEYS,
@@ -180,6 +176,12 @@ class VisionPlugin:
                          session_parent=TOOLCALL_IMAGES_DIR, sendable=True),
             UploadFolder(FaceCropStore.URL_PREFIX, get_default_store().base_dir, "face_crops", True, thumbnails=True),
         ]
+
+    @property
+    def needs_image_model(self) -> bool:
+        """While it is on, a tool may look at a camera in the middle of an answer: the image model must fit beside the
+        main model at any moment, so the core holds its space on the cards (``lib/image_model.space_held``)."""
+        return True
 
     @property
     def gpu_release_items(self) -> dict[str, GpuReleaseItem]:
@@ -514,7 +516,7 @@ class VisionPlugin:
                 ))
                 resolved_paths.append(p)
 
-            vlm_cfg = load_vision_settings().get("vlm", {})
+            setting = image_model()
             from ....lib.prompt_loader import load_prompt
             actual_prompt = prompt or load_prompt("vision/default_question")
             # Per-camera briefing (prompt_context) — only when the caller passes
@@ -530,12 +532,6 @@ class VisionPlugin:
                         actual_prompt = f"{briefing.strip()}\n\n{actual_prompt}"
                 except sqlite3.Error as e:  # busy database: the prompt without the briefing
                     logger.warning("analyze briefing load failed: %s", e)
-            # In "live"-Mode (Türsteher/Always-On) override keep_alive auf -1,
-            # damit das VLM permanent im VRAM bleibt. Muss int sein — Ollama
-            # parsed strings als Duration ("30m") und scheitert an "-1".
-            keep_alive: Any = -1 if vision_mode() == "live" else str(
-                vlm_cfg.get("keep_alive", DEFAULT_KEEP_ALIVE)
-            )
             # Wer beschreibt (SSOT vision_routing): Kamerabilder nach Regel B
             # — der Agent ruft im Auftrag des Users, darf also verdrängen;
             # hochgeladene/gespeicherte Bilder nach Regel A (Beschreiber-Liste,
@@ -566,9 +562,10 @@ class VisionPlugin:
                         actual_prompt,
                         while_held="wait",  # the agent's own tool call inside a turn
                         model=describer.model,
-                        num_ctx=int(vlm_cfg.get("num_ctx", DEFAULT_NUM_CTX)),
-                        keep_alive=keep_alive,
-                        host=vlm_cfg.get("host"),
+                        num_ctx=setting.num_ctx,
+                        # live mode: -1, the VLM stays in VRAM (door keeper, always-on)
+                        keep_alive=setting.call_keep_alive(),
+                        host=setting.host,
                         # Bewusster Tool-Call → volle Auflösung (kein Downscale).
                         # Der Watcher/Alert-Pfad bleibt beim 0,8-MP-Default; hier
                         # will der User echte Detailanalyse (kleiner Text, OCR).

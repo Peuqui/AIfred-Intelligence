@@ -307,14 +307,14 @@ async def resolve_vlm_reserve(
 
     Two call modes:
 
-    * **Phase 1 — no override.** Reads :func:`is_vision_active` and
-      :func:`get_active_vlm_model` (the Vision-LLM of the main settings); if vision is
-      off, returns ``(None, 0)``. This is the path the BASE/TTS
+    * **Phase 1 — no override.** Reads :func:`image_model.space_held` and
+      :func:`get_active_vlm_model` (the Vision-LLM of the main settings); if no space is
+      held for the image model, returns ``(None, 0)``. This is the path the BASE/TTS
       calibration takes when the user did not pick any VLM checkbox in
       the modal.
     * **Phase 2 — explicit override.** The modal loop passes a concrete
-      ``model_id`` (e.g. ``qwen3-vl:8b-instruct-q8_0``); ``vision_mode``
-      and the Vision-LLM of the main settings are ignored. This is how the
+      ``model_id`` (e.g. ``qwen3-vl:8b-instruct-q8_0``); the image model's
+      setting and the Vision-LLM of the main settings are ignored. This is how the
       multi-variant loop measures each user-selected VLM independently.
 
     Resolution order — hardware-agnostic, no hand-pinned tables:
@@ -329,12 +329,13 @@ async def resolve_vlm_reserve(
     over-allocate (waste VRAM) or under-allocate (OOM) without any signal
     to the user; better to surface the problem than paper over it.
     """
-    # 1. Resolve model id — explicit override wins over plugin settings
+    # 1. Resolve model id — explicit override wins over the image model's setting
     if model_id_override:
         model_id: str | None = model_id_override
     else:
-        from .vision_prewarm import get_active_vlm_model, is_vision_active
-        if not is_vision_active():
+        from .image_model import space_held
+        from .vision_prewarm import get_active_vlm_model
+        if not space_held():
             return None, 0
         model_id = get_active_vlm_model()
     if not model_id:

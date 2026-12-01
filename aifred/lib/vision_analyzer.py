@@ -41,16 +41,17 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Defaults — übersteuerbar pro Call oder via Plugin-Settings. Das Modell hat keine Vorgabe: es ist immer der
-# Beschreiber, den vision_routing gewählt hat.
+# Defaults — übersteuerbar pro Call (die Aufrufer geben die Kern-Einstellung image_model mit). Das Modell hat keine
+# Vorgabe: es ist immer der Beschreiber, den vision_routing gewählt hat.
+from .config import (
+    VISION_VLM_KEEP_ALIVE_DEFAULT as DEFAULT_KEEP_ALIVE,
+)
 from .config import (
     VISION_VLM_MAX_PIXELS as DEFAULT_MAX_PIXELS,
 )
 from .config import (
     VLM_NUM_CTX as DEFAULT_NUM_CTX,
 )
-
-DEFAULT_KEEP_ALIVE = "30m"
 
 
 @dataclass(frozen=True)
@@ -108,7 +109,7 @@ async def analyze_sequence(
     while_held: WhileHeld,
     model: str,
     num_ctx: int = DEFAULT_NUM_CTX,
-    keep_alive: str = DEFAULT_KEEP_ALIVE,
+    keep_alive: str | int = DEFAULT_KEEP_ALIVE,
     host: str | None = None,
     extra_options: dict[str, Any] | None = None,
     max_pixels: int = DEFAULT_MAX_PIXELS,
@@ -217,7 +218,7 @@ async def _analyze_via_ollama(
     images_b64: list[str],
     *,
     num_ctx: int,
-    keep_alive: str,
+    keep_alive: str | int,
     host: str | None,
     extra_options: dict[str, Any] | None,
     n_frames: int,

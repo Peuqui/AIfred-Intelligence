@@ -19,6 +19,7 @@ Endpoints (all prefixed with /api):
 - GET  /gpu/holders         - What AIfred holds on the GPUs (the items the plugins report), for GPU-Orc (Bearer token)
 - POST /gpu/release         - Release it: end the item's process, proven by nvidia-smi (Bearer token)
 - GET  /service-status     - Model, STT and TTS state with time left (login cookie)
+- GET  /image-model        - This machine's image model: mode, reserve, what holds its space (PATCH changes)
 - GET  /backend             - Backend in use, the ones the GPUs can run, cloud providers, GPUs
 - PUT  /backend             - Switch the backend; PUT /backend/cloud-provider the cloud's provider
 - GET  /calibration         - Calibration of the agents' models, matrix of AIfred's model
@@ -57,6 +58,7 @@ from . import speech
 from . import cameras
 from . import vigilantia
 from . import describers
+from . import image_model
 from . import casus
 from . import enrollment
 from . import plugins

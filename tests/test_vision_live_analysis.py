@@ -59,7 +59,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[_Wa
     from aifred.lib import vision_watcher
 
     settings_file = tmp_path / "vision_settings.json"
-    settings_file.write_text(json.dumps({"vision_mode": "on-demand", "vigilantia_armed": True,
+    settings_file.write_text(json.dumps({"vigilantia_armed": True,
                                          "face_recognition": {"enabled": True, "continuous": True},
                                          "watch": {"run_person_detect_on_motion": True}}))
     monkeypatch.setattr(vision_settings, "VISION_SETTINGS_PATH", settings_file)
@@ -100,7 +100,7 @@ def test_ending_it_gives_an_armed_camera_back_to_its_background_watch(world: tup
 
 def test_ending_it_on_an_unarmed_camera_stops_the_watcher(world: tuple[_Watcher, Path]) -> None:
     watcher, settings_file = world
-    settings_file.write_text(json.dumps({"vision_mode": "on-demand", "vigilantia_armed": False}))
+    settings_file.write_text(json.dumps({"vigilantia_armed": False}))
     asyncio.run(vision_live_analysis.set_analysis(CAMERA, LiveAnalysis(faces=True)))
     asyncio.run(vision_live_analysis.set_analysis(CAMERA, LiveAnalysis()))
     assert watcher.running == {}
@@ -111,10 +111,10 @@ def test_the_background_decisions_leave_a_live_analysis_alone(world: tuple[_Watc
 
     watcher, settings_file = world
     asyncio.run(vision_live_analysis.set_analysis(CAMERA, LiveAnalysis(vlm=True)))
-    settings_file.write_text(json.dumps({"vision_mode": "on-demand", "vigilantia_armed": False}))
+    settings_file.write_text(json.dumps({"vigilantia_armed": False}))
     asyncio.run(vision_autostart.apply_background_watch(CAMERA))       # the eye unarmed: it would stop the camera
     asyncio.run(vision_autostart.stop_all_background_watchers())
-    settings_file.write_text(json.dumps({"vision_mode": "on-demand", "vigilantia_armed": True}))
+    settings_file.write_text(json.dumps({"vigilantia_armed": True}))
     asyncio.run(vision_autostart.start_all_background_watchers())
     assert watcher.running[CAMERA].run_vlm_continuous
 

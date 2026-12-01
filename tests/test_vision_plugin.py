@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from aifred.lib.frame_sources import (
     register,
     unregister_kind,
 )
+from aifred.lib.image_model import ImageModel, parse
 from aifred.lib.plugin_base import PluginContext
 from aifred.lib.vision_filters.face_detect import FaceDetection
 from aifred.lib.vision_store import VisionStore
@@ -727,15 +729,20 @@ class TestCaptureSources:
             name: name in self.BEFORE for name in all_channels()}
 
 
+def _image_model(mode: str) -> ImageModel:
+    """The core's setting image_model with ``mode`` and the defaults (this file's fixtures fake persisted_settings)."""
+    return replace(parse({}), mode=mode)
+
+
 class TestVisionMode:
     def test_mode_on_demand_returns_all_tools(self, patched_plugin, ctx, monkeypatch):
-        monkeypatch.setattr(vp, "vision_mode", lambda: "on-demand")
+        monkeypatch.setattr(vp, "image_model", lambda: _image_model("on-demand"))
         names = {t.name for t in vp.plugin.get_tools(ctx)}
         assert "vision_capture" in names
         assert len(names) == 9
 
     def test_mode_live_returns_all_tools(self, patched_plugin, ctx, monkeypatch):
-        monkeypatch.setattr(vp, "vision_mode", lambda: "live")
+        monkeypatch.setattr(vp, "image_model", lambda: _image_model("live"))
         names = {t.name for t in vp.plugin.get_tools(ctx)}
         assert len(names) == 9
 
@@ -758,7 +765,7 @@ class TestVisionMode:
         import ollama
 
         monkeypatch.setattr(ollama.AsyncClient, "generate", fake_generate)
-        monkeypatch.setattr(vp, "vision_mode", lambda: "live")
+        monkeypatch.setattr(vp, "image_model", lambda: _image_model("live"))
 
         register(FakeSource("cam/test-live"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}
@@ -784,7 +791,7 @@ class TestVisionMode:
         import ollama
 
         monkeypatch.setattr(ollama.AsyncClient, "generate", fake_generate)
-        monkeypatch.setattr(vp, "vision_mode", lambda: "on-demand")
+        monkeypatch.setattr(vp, "image_model", lambda: _image_model("on-demand"))
 
         register(FakeSource("cam/test-od"))
         tools = {t.name: t for t in vp.plugin.get_tools(ctx)}

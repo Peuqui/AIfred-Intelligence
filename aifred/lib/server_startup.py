@@ -1,6 +1,6 @@
 """What AIfred starts once per process, with or without a browser: the debug log and the platform line, the background
 tasks (cleanups of lookup caches, the session trash, the audit log and the vLLM compile cache), the
-vision pre-warm in live mode, the GPU detection and an empty Ollama; and the lifespans of the server: the event loop's
+image model's pre-warm in live mode, the GPU detection and an empty Ollama; and the lifespans of the server: the event loop's
 watchdog, the session events' loop, the check of agents.json, the Message Hub with the plugins' background parts and their ``on_startup`` (at the end their ``on_shutdown``), the service status, the local hold.
 
 The server (aifred/server.py) runs them all from its lifespan (``SERVER_LIFESPANS``).
@@ -36,15 +36,15 @@ async def start_process_tasks() -> None:
         env_label = "Native Linux (no VRAM swapping)"
     log_message(f"🖥️ Platform: {platform.system()} {kernel} — {env_label}")
 
-    # Vision pre-warm: when vision_mode is "live" the VLM
-    # is supposed to stay resident in VRAM. Fire-and-forget
-    # because the load can take seconds and we don't want
+    # Image model pre-warm: in live mode (core setting image_model.mode) the VLM
+    # is supposed to stay resident in VRAM (prewarm_vlm loads only while its space
+    # is held). Fire-and-forget because the load can take seconds and we don't want
     # to block server startup behind it. On-demand mode
     # deliberately skips this — the whole point of
     # on-demand is lazy loading.
-    from .vigilantia import vision_mode
+    from .image_model import image_model
     from .vision_prewarm import prewarm_vlm
-    if vision_mode() == "live":
+    if image_model().mode == "live":
         log_message("🎥 Vision pre-warm: starting (mode=live)")
         asyncio.create_task(prewarm_vlm())
 

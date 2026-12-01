@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The vision's settings: the eye in the mode line (armed: every camera with its background switch watched, inside its window), the
-// image model (on demand or live, loaded or not; which one is the Vision-LLM of the main settings, shown here only), face and person
-// detection, how long events are kept, the alert rules, and per camera everything that belongs to it: name,
+// The vision's settings: the eye (armed: every camera with its background switch watched, inside its window), the
+// image model (loaded or not; which one is the Vision-LLM of the main settings and how it stays is the core's setting, both shown on the
+// settings page), face and person detection, how long events are kept, the alert rules, and per camera everything that belongs to it: name,
 // background, alerts with their types, quiet hours, active window, event interval, zones, its connection. A change
 // of the background or the window takes effect at once.
 import { Bell, MapIcon, Plug, Power, TriangleAlert } from "lucide-vue-next";
@@ -101,10 +101,6 @@ const checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 
     <article>
       <div class="line">
-        <span class="name">{{ t("vision_settings_mode_label") }}</span>
-        <select :value="settings.mode" :title="t('vision_settings_mode_help')" @change="change({ mode: value($event) })">
-          <option v-for="mode in settings.modes" :key="mode.id" :value="mode.id">{{ mode.label }}</option>
-        </select>
         <VigilantiaEye
           :armed="settings.armed"
           :disabled="busy || (!settings.plugin_enabled && !settings.armed)"

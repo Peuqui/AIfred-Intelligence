@@ -22,7 +22,7 @@ KEYS = (vision_cleanup.RETENTION_FORM_KEY, *vision_cleanup.GC_FORM_KEYS.values()
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     settings_file = tmp_path / "vision_settings.json"
-    settings_file.write_text(json.dumps({"vision_mode": "live", "face_recognition": {"enabled": True, "continuous": True}}))
+    settings_file.write_text(json.dumps({"vigilantia_armed": True, "face_recognition": {"enabled": True, "continuous": True}}))
     monkeypatch.setattr(vision_settings, "VISION_SETTINGS_PATH", settings_file)
     monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
     (tmp_path / ".env").write_text("")
@@ -52,7 +52,7 @@ def test_saving_writes_into_the_vision_settings_and_keeps_the_rest(world: Path) 
     stored = json.loads(world.read_text())
     assert stored["face_recognition"] == {"enabled": True, "continuous": True, "retention_days": 30,
                                           "gc_prune": False, "gc_describe": True}
-    assert stored["vision_mode"] == "live"
+    assert stored["vigilantia_armed"] is True
     assert (vision_cleanup.retention_days(), vision_cleanup.gc_switch("gc_prune"), vision_cleanup.gc_switch("gc_describe")) == (30, False, True)
     assert _shown() == {"VISION_RETENTION_DAYS": "30", "VISION_GC_PRUNE": "off", "VISION_GC_DESCRIBE": "on"}
 

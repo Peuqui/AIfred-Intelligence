@@ -45,9 +45,8 @@ das laufende Chat-Modell, nur eine ausdrückliche Bitte darf es.
 
 ## Tools
 
-Die Tools werden dem LLM nur präsentiert, wenn Vision aktiviert ist (siehe
-*Vision-Modus* unten). Bei `vision_mode = off` liefert `get_tools` eine leere
-Liste und der Assistent sieht das Plugin gar nicht.
+Die Tools werden dem LLM nur präsentiert, wenn das Plugin eingeschaltet ist; abgeschaltet
+sieht der Assistent es gar nicht.
 
 | Tool | Beschreibung | Tier |
 |------|-------------|------|
@@ -541,7 +540,7 @@ Zwei Modelle stützen dieses Plugin, beide bei Bedarf geladen:
   Multi-Image-Inputs werden als zeitliche Sequenz
   gesendet. Das Modell bleibt per `keep_alive` (Standard `30m`) im VRAM; im
   `live`-Modus wird `keep_alive` auf `-1` gezwungen, sodass das Modell für
-  Always-On-Überwachung dauerhaft geladen bleibt.
+  Always-On-Überwachung dauerhaft geladen bleibt (beides Kern-Einstellung `image_model`, siehe unten).
 
 Die GPU-Platzierung ist automatisch (`gpu_id: "auto"`). Der Chat-LLM besitzt die
 schnellste Compute-Klasse; das VLM und InsightFace teilen sich den
@@ -549,19 +548,22 @@ schnellste Compute-Klasse; das VLM und InsightFace teilen sich den
 Capability ≥ 7.0 (Volta+), damit eine langsame Pascal-Karte nur als Notnagel
 genutzt wird. Siehe `aifred/lib/vision_gpu_select.py`.
 
-## Vision-Modus
+## Bildmodell (Kern-Einstellung)
 
-Ein globaler Toggle in `settings.json` (`vision_mode`) steuert das gesamte
-Subsystem:
+Wie das Bildmodell bleibt, ist seit 5c-2b keine Einstellung des Plugins mehr, sondern des Kerns
+(`image_model` in `data/settings.json`, `aifred/lib/image_model.py`; Oberfläche: Einstellungen → „Bildmodell“),
+denn auch die Bildbeschreibung im Chat braucht es:
 
-- **`off`** — Vision deaktiviert; das Plugin präsentiert keine Tools und der LLM
-  sieht es nie. Keine VRAM-Reservierung während der Kalibration, keine
-  Watch-Tasks werden angenommen.
-- **`on-demand`** (Standard) — Snapshot/Analyze laufen on demand; Watch-Tasks
-  brauchen ein explizites `vision_start_watch`. Das VLM wird mit `keep_alive`
-  (typisch 30 min) gehalten.
-- **`live`** — wie on-demand, plus das VLM bleibt dauerhaft geladen
-  (`keep_alive=-1`) für Always-On-/Türsteher-Überwachung.
+- **`mode`** — `on-demand` (Standard): das VLM lädt bei Bedarf und bleibt `keep_alive` (typisch 30 min);
+  `live`: es bleibt dauerhaft geladen (`keep_alive=-1`) für Always-On-/Türsteher-Überwachung, lädt beim
+  Umschalten und beim Serverstart, solange sein Platz freigehalten wird.
+- **`reserve`** — Platz auf den Karten freihalten, auch ohne Plugin, das ihn braucht.
+- **`host`**, **`keep_alive`**, **`num_ctx`** — der Ollama-Seitenkanal (nur in der Datei).
+
+Das Plugin meldet `needs_image_model` (solange es an ist): Ein Werkzeug kann mitten in einer Antwort eine Kamera
+ansehen, also hält der Kern den Platz des Bildmodells frei (`image_model.space_held`), unabhängig davon, ob das Auge
+scharf ist. Beim Umzug zieht `scripts/migrate_image_model_to_core.py` die alten Schlüssel `vision_mode` und `vlm`
+einmalig aus der `settings.json` des Plugins in den Kern.
 
 ## Konfiguration
 
@@ -569,7 +571,6 @@ Alle Einstellungen liegen in `aifred/plugins/tools/vision/settings.json` und
 werden bei jedem Call frisch geladen, sodass man sie aus dem Plugin-Manager ohne
 Neustart anpassen kann. Wichtige Gruppen:
 
-- **`vlm`** — `num_ctx`, `keep_alive`, `host` (das Modell ist das Vision-LLM der Haupteinstellungen).
 - **`face_recognition`** — `providers`, `gpu_id` (int / `"auto"` / `null` für
   Nur-CPU), `det_size`, `model_name` (`buffalo_l`), `threshold_known`,
   `threshold_unsure`, `retention_days`, `gc_describe` und `gc_prune` (die zwei

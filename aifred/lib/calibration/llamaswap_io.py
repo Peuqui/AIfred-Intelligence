@@ -772,7 +772,7 @@ def resolve_effective_suffix(
     unter vLLM die Basis-Id laden, während der Browser ``-vlm-…`` lud
     (llama-swap tauschte bei jeder Kanal-Anfrage).
 
-    Holt den prozessweiten VLM-Zustand (``is_vision_active`` /
+    Holt den prozessweiten VLM-Zustand (``image_model.space_held`` /
     ``get_active_vlm_key``) und die GPU-Engine-Menge intern — die
     Callsites geben nur noch ihre eigenen Flags herein. SSOT für den
     vorher an vier Stellen kopierten Prolog; verhindert, dass eine
@@ -780,10 +780,11 @@ def resolve_effective_suffix(
     """
     from ..config import LLAMASWAP_BACKENDS
     from ..tts_service import gpu_engine_keys
-    from ..vision_prewarm import is_vision_active, get_active_vlm_key
+    from ..image_model import space_held
+    from ..vision_prewarm import get_active_vlm_key
     if backend_type not in LLAMASWAP_BACKENDS:
         return ""
-    vlm_active = is_vision_active()
+    vlm_active = space_held()
     vlm_key = get_active_vlm_key() if vlm_active else ""
     return resolve_variant_suffix(
         config_path,

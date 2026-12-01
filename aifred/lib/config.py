@@ -912,7 +912,8 @@ VISION_EDGE_AI_BACKOFF_MAX_SEC = 60.0
 # Tipp muss ein kleines Stück fahren, nicht drei grobe Sprünge.
 VISION_PTZ_SPEEDS = {"fine": 0.05, "medium": 0.3, "fast": 0.6}
 VISION_PTZ_DEFAULT_SPEED = "fast"
-# How long Ollama keeps the image model loaded after a call in on-demand mode (the plugin's vlm.keep_alive overrides it).
+# How long Ollama keeps the image model loaded after a call in on-demand mode (image_model.keep_alive in settings.json
+# overrides it).
 VISION_VLM_KEEP_ALIVE_DEFAULT = "30m"
 # A held key of the live view sends a sign of life this often; it must stay well below VISION_PTZ_DEADMAN_SEC.
 VISION_PTZ_HEARTBEAT_SEC = 0.4

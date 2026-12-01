@@ -57,6 +57,8 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   01.12.2026: Datenschutz geht vor „aus heißt aus“): Einsicht in gespeicherte Daten über Menschen und ihr Löschen
   meldet das Plugin als `PluginApi.privacy` (eingehängt ohne Schalter-Prüfung, nur hinter dem Login-Cookie), das Löschen
   nach Aufbewahrungsfrist als `BackgroundPart(…, privacy=True)` (läuft auch bei aus); nichts anderes gehört dorthin.
+  Das Bildmodell ist Kern (`lib/image_model.py`, `settings.json` → `image_model`: Modus, Platz freihalten, Ollama-Host,
+  Keep-Alive, Kontext); ein Plugin meldet nur seinen Bedarf (`needs_image_model`), dann hält der Kern den Platz frei.
   Ein Kanal hat keine `.disabled`-Markierung.
 - **Plugins pflegen sich selbst** (Peuqui 22.11.2026: „sonst kommt man in ein Rabbit Hole“): Was nur ein Plugin
   wissen kann (welche Felder geheim sind, welche Hintergrundteile es hat, wie es heißt …), meldet das Plugin selbst;

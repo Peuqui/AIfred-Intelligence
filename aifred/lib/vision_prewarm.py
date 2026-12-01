@@ -9,12 +9,12 @@ automatisch — keine doppelten Reservierungs-Tabellen nötig.
 Wird genutzt von:
 
 * Calibration-Hooks (vor der eigentlichen GPU-Probe)
-* Plugin-Lifecycle bei ``vision_mode=live`` (beim App-Start)
+* Serverstart bei ``image_model.mode = live`` (Kern-Einstellung, ``lib/image_model.py``)
 * Tests (zum manuellen Anwerfen)
 
-Bei ``vision_mode=off`` ist der Pre-Warmup ein No-Op — die Calibration
-sieht dann alle GPUs frei, was korrekt ist, weil dann eh kein VLM-Bedarf
-besteht.
+Ohne freigehaltenen Platz (``image_model.space_held``) ist der Pre-Warmup ein
+No-Op — die Calibration sieht dann alle GPUs frei, was korrekt ist, weil dann
+kein dauernder VLM-Bedarf besteht.
 """
 
 from __future__ import annotations
@@ -23,48 +23,24 @@ import asyncio
 import logging
 from typing import Any
 
-from .config import VISION_VLM_KEEP_ALIVE_DEFAULT
+from .image_model import image_model, space_held
 from .ollama_models import OLLAMA_ERRORS
-from .vision_settings import load_vision_settings
 
 logger = logging.getLogger(__name__)
 
 
-def is_vision_active() -> bool:
-    """True when the Vision plugin is enabled — the trigger for the permanent
-    VLM VRAM reserve (the calibration "Override").
-
-    Rationale: as long as the plugin is on, the model can be asked at any time
-    to snapshot/analyse a camera. That tool call happens *mid-answer*, so the
-    pinned VLM daemon (V100) and the main LLM must coexist — the V100 slot
-    must stay free, otherwise the big LLM would have to be swapped out (far
-    too slow). So the override hangs on the *plugin* being enabled, NOT on the
-    Watcher (vigilantia_armed) and NOT on vision_mode.
-
-    Independent paths, deliberately NOT counted here:
-    - The Watcher (vigilantia_armed) only decides if continuous monitoring
-      runs; it needs the same slot, which the plugin reserve already provides.
-    - vision_mode (on-demand/live) only decides whether the VLM sits
-      permanently in that reserved slot (live) or loads on demand.
-    - Chat image upload is a separate path (Vision Fast Path) and loads the
-      VLM on the fly, swapping if needed — no permanent reserve."""
-    from .plugin_registry import is_plugin_enabled
-    return is_plugin_enabled("vision")
-
-
 def get_active_vlm_model() -> str | None:
     """The image model of this machine: the Vision-LLM of the main settings (``settings.json``,
-    ``backend_models[<backend>]["vision"]``), the one source of every reader (Vigilantia, describer list,
-    watcher, analysis). ``None`` if vision is off or no Vision-LLM is set."""
-    if not is_vision_active():
-        return None
+    ``backend_models[<backend>]["vision"]``), the one source of every reader (describer list, chat images, and a
+    plugin's cameras). ``None`` if no Vision-LLM is set. Whether its space on the cards is held is a question of its
+    own (``image_model.space_held``): the chat's describer needs no plugin."""
     from .vision_routing import settings_model
     return settings_model("vision") or None
 
 
 def get_active_vlm_key() -> str:
     """Return the short calibration key for the currently active VLM
-    (e.g. ``qwen3vl4b``), or empty string when vision is off / the
+    (e.g. ``qwen3vl4b``), or empty string when no Vision-LLM is set / the
     active model has no ``-visiond``-Profil (siehe
     :func:`vision_routing.vlm_calibration_choices`).
 
@@ -94,10 +70,11 @@ async def prewarm_vlm(
     """Trigger Ollama to load the configured VLM into VRAM, then wait until
     it's actually loaded (or timeout). Returns True on success, False otherwise.
 
-    No-op + ``True`` return when the Watcher is disarmed OR the mode is
-    on-demand: only ``live`` (armed) actually preloads the VLM into VRAM.
-    On-demand keeps the reserved slot free and loads the VLM lazily on the
-    first real request, so there's nothing to prewarm.
+    No-op + ``True`` return when no space is held for the image model
+    (``image_model.space_held``) OR the mode is on-demand: only ``live`` with
+    the space held actually preloads the VLM into VRAM. On-demand keeps the
+    reserved slot free and loads the VLM lazily on the first real request, so
+    there's nothing to prewarm.
 
     The "load" call is an empty ``/api/generate`` with ``prompt=""`` — Ollama
     treats this as a model-load request and the response carries ``"done": true``
@@ -106,17 +83,15 @@ async def prewarm_vlm(
     ``keep_alive_override`` is useful in tests where the caller wants a
     specific keep_alive regardless of mode.
     """
-    if not is_vision_active():
-        logger.info("prewarm_vlm: vision plugin disabled, skipping")
+    if not space_held():
+        logger.info("prewarm_vlm: no space held for the image model, skipping")
         return True
 
-    cfg = load_vision_settings()
-    mode = str(cfg.get("vision_mode", "on-demand")).lower().strip()
-    if mode != "live" and keep_alive_override is None:
+    setting = image_model()
+    if setting.mode != "live" and keep_alive_override is None:
         logger.info("prewarm_vlm: on-demand → reserved slot stays empty, VLM loads on demand")
         return True
 
-    vlm_cfg = cfg.get("vlm", {})
     model = get_active_vlm_model()
     if not model:
         logger.warning("prewarm_vlm: no Vision-LLM set in the main settings")
@@ -168,13 +143,7 @@ async def prewarm_vlm(
     # integer (negative = permanent, positive = seconds). Plain "-1" as
     # a string fails with "missing unit in duration". For "live" we want
     # permanent residency, so pass the integer -1.
-    keep_alive: Any
-    if keep_alive_override is not None:
-        keep_alive = keep_alive_override
-    elif mode == "live":
-        keep_alive = -1
-    else:
-        keep_alive = str(vlm_cfg.get("keep_alive", VISION_VLM_KEEP_ALIVE_DEFAULT))
+    keep_alive: Any = keep_alive_override if keep_alive_override is not None else setting.call_keep_alive()
 
     try:
         from ollama import AsyncClient
@@ -184,10 +153,10 @@ async def prewarm_vlm(
 
     # Resolve the Ollama endpoint dynamically: pinned VLM daemon if chat
     # uses a non-ollama backend, default daemon otherwise. Explicit
-    # ``host=`` arg wins for tests, then plugin-settings ``vlm.host``,
+    # ``host=`` arg wins for tests, then the core setting ``image_model.host``,
     # then the AIfred-orchestrated default.
     from .config import resolve_vlm_host
-    effective_host = host or vlm_cfg.get("host") or resolve_vlm_host()
+    effective_host = host or setting.host or resolve_vlm_host()
     client = AsyncClient(host=effective_host)
 
     # Pass num_ctx explicitly — without it Ollama loads the model with
@@ -244,10 +213,8 @@ async def is_vlm_loaded(model: str | None = None, host: str | None = None) -> bo
     except ImportError as e:
         logger.warning("is_vlm_loaded: ollama python client missing: %s", e)
         return False
-    cfg = load_vision_settings()
-    vlm_cfg = cfg.get("vlm", {})
     from .config import resolve_vlm_host
-    effective_host = host or vlm_cfg.get("host") or resolve_vlm_host()
+    effective_host = host or image_model().host or resolve_vlm_host()
     client = AsyncClient(host=effective_host)
     try:
         # ollama-python AsyncClient.ps() liefert die laufenden Modelle.

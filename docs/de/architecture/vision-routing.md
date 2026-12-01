@@ -45,7 +45,10 @@ entfernt `-vlm-`-Varianten, deren Describer kein Profil mehr hat. Die
 Kalibrierung entdeckt ihre Describer-Auswahl aus genau diesen Profilen
 (`vlm_calibration_choices`).
 
-Die Reserve stellt die Kalibrierung: Sobald ein Vision-Modell aktiv ist,
+Die Reserve stellt die Kalibrierung: Sobald der Platz des Bildmodells freigehalten wird
+(`image_model.space_held` in [`aifred/lib/image_model.py`](../../../aifred/lib/image_model.py): die Kern-Einstellung
+„Platz auf den Grafikkarten freihalten“ oder ein eingeschaltetes Plugin, das `needs_image_model` meldet, z. B.
+Vigilantia; bis 5c-2b hing das am Schalter des Vision-Plugins),
 wählt `resolve_variant_suffix`
 ([`aifred/lib/calibration/llamaswap_io.py`](../../../aifred/lib/calibration/llamaswap_io.py))
 für das Chat-LLM das `<base>-vlm-<key>`-Profil, das den Reserve-Slot
@@ -62,7 +65,7 @@ mehreren Minuten dauern).
 **Die Beschreiber-Liste** ([`aifred/lib/describer_list.py`](../../../aifred/lib/describer_list.py), eine Kern-Einstellung in `data/settings.json` unter `describers`; „Grundeinstellungen laden“ setzt sie mit zurück, wie die TTS-Liste),
 in den Einstellungen („Bildbeschreiber (Reihenfolge)“) bearbeitet wie die TTS-Liste (Pfeile, Schalter): Einträge sind ein Modell
 eines anderen Rechners (`<rechner>/<modell>`), dieser Rechner (das Vision-LLM der Haupteinstellungen über
-sein `-visiond`-Profil, in der Liste mit dem Namen des Rechners, `lib/machine.py`; es gibt kein zweites Bildmodell in den Vigilantia-Einstellungen, dort steht sein Name nur zur Anzeige) und das Hauptmodell, wenn es selbst sieht. Der erste eingeschaltete Eintrag, der
+sein `-visiond`-Profil, in der Liste mit dem Namen des Rechners, `lib/machine.py`; es gibt kein zweites Bildmodell in den Vigilantia-Einstellungen, dort steht sein Name nur zur Anzeige; der Eintrag bleibt auch bei abgeschaltetem Vision-Plugin, seit 5c-2b, denn die Bildbeschreibung im Chat ist Kern) und das Hauptmodell, wenn es selbst sieht. Der erste eingeschaltete Eintrag, der
 jetzt kann, beschreibt. Die angezeigte und gespeicherte Liste ist immer der Abgleich mit dem, was da ist:
 Neues kommt ausgeschaltet ans Ende, ein Modell, das ein antwortender Rechner nicht mehr hat, fällt raus,
 die Einträge eines Rechners, der nicht antwortet, bleiben. Ohne gespeicherte Liste: dieser Rechner, dann das

@@ -43,7 +43,10 @@ variants without home or card), and `cleanup_stale_vlm_variants` removes `-vlm-`
 variants whose describer no longer has a profile. The calibration discovers
 its describer choice from these profiles (`vlm_calibration_choices`).
 
-The reserve is provided by calibration: as soon as a vision model is active,
+The reserve is provided by calibration: as soon as the image model's space is held
+(`image_model.space_held` in [`aifred/lib/image_model.py`](../../../aifred/lib/image_model.py): the core setting
+"Hold space on the graphics cards" or a plugin that is on and reports `needs_image_model`, e.g. Vigilantia; until
+5c-2b it hung on the vision plugin's switch),
 `resolve_variant_suffix`
 ([`aifred/lib/calibration/llamaswap_io.py`](../../../aifred/lib/calibration/llamaswap_io.py))
 selects the `<base>-vlm-<key>` profile for the chat LLM, which leaves the reserve slot
@@ -59,7 +62,7 @@ chat LLM, `eviction_notice` announces it (reloading can take several minutes).
 **The describer list** ([`aifred/lib/describer_list.py`](../../../aifred/lib/describer_list.py), a core setting in `data/settings.json` under `describers`; "Load default settings" resets it too, like the TTS list),
 edited in the settings ("Image describers (order)") like the TTS list (arrows, switches): entries are a model of another
 machine (`<machine>/<model>`), this machine (the Vision-LLM of the main settings via its `-visiond` profile, listed with the machine's name, `lib/machine.py`;
-there is no second image model in the Vigilantia settings, they only show its name) and the main model, when it sees itself. The first entry switched on that can right now describes. The list
+there is no second image model in the Vigilantia settings, they only show its name; since 5c-2b the entry stays with the vision plugin off too, because describing the chat's images is core) and the main model, when it sees itself. The first entry switched on that can right now describes. The list
 shown and saved is always matched with what is there: new sources come switched off at the end, a model an
 answering machine no longer has drops out, the entries of a machine that does not answer stay. Without a
 stored list: this machine, then the main model. Two rules are fixed and no entries (reasons below).

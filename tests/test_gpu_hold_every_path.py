@@ -375,8 +375,8 @@ def test_a_loaded_model_of_another_machine_is_not_used_while_its_cards_are_held(
 
 @pytest.mark.parametrize("profile", [DESCRIBER, None], ids=["llama-swap profile", "ollama"])
 def test_the_prewarm_loads_nothing_while_the_cards_are_held(orc, monkeypatch, profile) -> None:
-    monkeypatch.setattr(vision_prewarm, "load_vision_settings", lambda: {"vision_mode": "live", "vlm": {"model": "Small-VL-4B"}})
-    monkeypatch.setattr("aifred.lib.plugin_registry.is_plugin_enabled", lambda *_a, **_k: True)
+    monkeypatch.setattr("aifred.lib.settings.persisted_settings", lambda: {"image_model": {"mode": "live", "reserve": True}})
+    monkeypatch.setattr(vision_routing, "settings_model", lambda role: "Small-VL-4B" if role == "vision" else "")
     monkeypatch.setattr(vision_routing, "fitting_visiond", lambda _name: (profile, None))
     loads: list[str] = []
 

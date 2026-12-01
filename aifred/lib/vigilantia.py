@@ -1,10 +1,10 @@
 """The eye of the vision and its general settings, for every interface (the vision page of Vue): armed or not with its consequence (every background watcher started or stopped),
-how the image model stays (on demand or live), the face and person detection, the image model loaded or not
+the face and person detection, the image model loaded or not
 (how long events are kept is the vision plugin's settings form, ``vision_cleanup``). Everything lives in the plugin's ``settings.json`` (``vision_settings``).
 
-The image model itself is not chosen here: it is the Vision-LLM of the main settings (``vision_prewarm.get_active_vlm_model``).
-Changes take effect as before: a mode switched to live loads the model at once, face and person detection act at a
-watcher's next start.
+The image model itself is not chosen here: it is the Vision-LLM of the main settings (``vision_prewarm.get_active_vlm_model``);
+how it stays (on demand or always loaded) is a setting of the core (``image_model``).
+Face and person detection act at a watcher's next start.
 """
 
 from __future__ import annotations
@@ -12,47 +12,29 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .user_error import Conflict, Invalid
+from .user_error import Conflict
 from .vision_settings import load_vision_settings, update_vision_settings
-
-VISION_MODES = ("on-demand", "live")
 
 
 @dataclass(frozen=True)
 class Vigilantia:
     plugin_enabled: bool      # the eye can only be armed with the vision plugin on
     armed: bool
-    mode: str                 # on-demand: the image model loads when asked; live: it stays loaded
     face_enabled: bool
     face_continuous: bool     # faces looked for all the time, not only on motion
     person_detect: bool       # persons looked for on motion
 
 
-def _mode(settings: dict) -> str:
-    mode = str(settings.get("vision_mode", VISION_MODES[0]))
-    if mode not in VISION_MODES:
-        raise ValueError(f"vision_mode must be one of {VISION_MODES}, is {mode!r}")
-    return mode
-
-
-def vision_mode() -> str:
-    """The stored mode (VISION_MODES): on-demand loads the image model when asked, live keeps it loaded. A mode the
-    settings do not know is an error (ValueError), not a default; every reader of the mode asks here."""
-    return _mode(load_vision_settings())
-
-
 def vigilantia() -> Vigilantia:
-    """The stored settings. A mode the eye does not know is an error (ValueError), not a default."""
+    """The stored settings."""
     from .plugin_registry import is_plugin_enabled
 
     settings = load_vision_settings()
-    mode = _mode(settings)
     faces = settings.get("face_recognition") or {}
     watch = settings.get("watch") or {}
     return Vigilantia(
         plugin_enabled=is_plugin_enabled("vision"),
         armed=bool(settings.get("vigilantia_armed", False)),
-        mode=mode,
         face_enabled=bool(faces.get("enabled", True)),
         face_continuous=bool(faces.get("continuous", False)),
         person_detect=bool(watch.get("run_person_detect_on_motion", False)),
@@ -86,27 +68,16 @@ async def set_armed(armed: bool) -> int:
 
 
 async def change(
-    *, mode: str | None = None, face_enabled: bool | None = None,
-    face_continuous: bool | None = None, person_detect: bool | None = None,
+    *, face_enabled: bool | None = None, face_continuous: bool | None = None, person_detect: bool | None = None,
 ) -> Vigilantia:
-    """Change some of the general settings, with their consequences (see the module). Refuses a mode the eye does
-    not know (Invalid), nothing is written then."""
-    if mode is not None and mode not in VISION_MODES:
-        raise Invalid("unknown_mode", value=mode)
-    before = vigilantia()
+    """Change some of the general settings (see the module)."""
     faces = {key: value for key, value in (("enabled", face_enabled), ("continuous", face_continuous)) if value is not None}
     update: dict[str, Any] = {}
-    if mode is not None:
-        update["vision_mode"] = mode
     if faces:
         update["face_recognition"] = faces
     if person_detect is not None:
         update["watch"] = {"run_person_detect_on_motion": person_detect}
     _write(update)
-    if mode == "live" and before.mode != "live":
-        from .vision_prewarm import prewarm_vlm
-
-        await prewarm_vlm()
     return vigilantia()
 
 
@@ -118,17 +89,16 @@ async def model_loaded() -> bool:
 
 
 async def load_model(load: bool) -> bool:
-    """Load the image model (also in on-demand mode, with the plugin's keep_alive) or unload it; returns whether it
-    is loaded afterwards, as the backend reports it, never as the call answered."""
-    from .config import VISION_VLM_KEEP_ALIVE_DEFAULT
+    """Load the image model (also in on-demand mode, with the keep-alive of the core's setting ``image_model``) or
+    unload it; returns whether it is loaded afterwards, as the backend reports it, never as the call answered."""
+    from .image_model import image_model
     from .vision_prewarm import get_active_vlm_model, prewarm_vlm, unload_vlm_model
 
     model = get_active_vlm_model()
     if not model:
         raise Conflict("no_image_model")
     if load:
-        keep_alive = str((load_vision_settings().get("vlm") or {}).get("keep_alive", VISION_VLM_KEEP_ALIVE_DEFAULT))
-        await prewarm_vlm(keep_alive_override=keep_alive)
+        await prewarm_vlm(keep_alive_override=image_model().keep_alive)
     else:
         await unload_vlm_model(model)
     return await model_loaded()

@@ -46,7 +46,7 @@ def _run(agent, settings):
     with patch("aifred.lib.settings.load_settings", return_value=settings), \
          patch("aifred.lib.calibration.parse_llamaswap_config", return_value={"Qwen3.6-27B-speed": {}}), \
          patch("aifred.lib.calibration.llamaswap_io.resolve_variant_suffix", side_effect=fake_suffix), \
-         patch("aifred.lib.vision_prewarm.is_vision_active", return_value=False):
+         patch("aifred.lib.image_model.space_held", return_value=False):
         return get_effective_model_from_settings(agent)
 
 
