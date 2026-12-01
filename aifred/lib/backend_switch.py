@@ -154,9 +154,11 @@ async def leave_backend(old: str, new: str) -> list[str]:
 # ── The server's switch ──────────────────────────────────────────────────
 
 
-async def _settle_models(view: RuntimeSettings, cloud_provider: str, *, choose_main: bool = False) -> list[str]:
-    """The backend's catalog against the view's models (with ``choose_main`` AIfred's first: a new cloud
-    provider), the vision model, the sampling and properties of the models; written to settings.json."""
+async def _settle_models(asked: RuntimeSettings, cloud_provider: str, *, choose_main: bool = False) -> list[str]:
+    """The backend's catalog against the models (with ``choose_main`` AIfred's first: a new cloud provider), the
+    vision model, the sampling and properties of the models; written to settings.json. ``asked`` names the backend
+    the catalogs are asked of; the view that is changed and written is read after the last await (a change made
+    meanwhile stays), as the PATCH of a choice does."""
     from .agent_choices import (
         chat_agents,
         reset_sampling,
@@ -164,13 +166,16 @@ async def _settle_models(view: RuntimeSettings, cloud_provider: str, *, choose_m
         save_choices,
         vision_candidates,
     )
-    from .runtime_settings import load_agent_model_params
+    from .runtime_settings import load_agent_model_params, load_runtime_settings
 
-    catalog, notes = await model_catalog(view.backend_type, cloud_provider, start_service=True)
+    catalog, notes = await model_catalog(asked.backend_type, cloud_provider, start_service=True)
+    candidates = await vision_candidates(asked, catalog, asked.backend_url)
+    # From here no await until settings.json is written: nothing interleaves.
+    view = load_runtime_settings()
     if choose_main:
         notes += choose_cloud_main_model(view, catalog)
     notes += drop_unavailable_models(view, catalog)
-    notes += choose_vision_model(view, await vision_candidates(view, catalog, view.backend_url))
+    notes += choose_vision_model(view, candidates)
     for agent, tuning in view.agent_tuning.items():
         load_agent_model_params(view, agent, tuning.model_id)
     for agent, _name, _emoji in chat_agents():

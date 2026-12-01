@@ -36,7 +36,10 @@ def _backup(path: Path) -> None:
 def migrate(dry_run: bool) -> list[dict[str, Any]] | None:
     """Move the list; returns it (``None``: the plugin's settings hold none, nothing to move)."""
     plugin_path, core_path = vision_settings.VISION_SETTINGS_PATH, settings.SETTINGS_FILE
-    core = settings.load_settings()   # raises when the file exists but cannot be read
+    try:
+        core = settings.load_settings()
+    except settings.SettingsFileError as error:
+        raise SystemExit(error.message("en")) from error
     if SETTINGS_KEY in core:
         raise SystemExit(f"{core_path} already holds '{SETTINGS_KEY}': nothing written")
     listed = vision_settings.load_vision_settings().get(SETTINGS_KEY)

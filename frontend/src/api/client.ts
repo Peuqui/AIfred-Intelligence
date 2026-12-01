@@ -11,10 +11,9 @@ const API_ROOT = new URL("../", document.baseURI);
 const BUILD_ID_HEADER = "X-Build-Id";
 export const newVersion = ref(false);
 
-// The language the page has its texts in (i18n.ts sets it), sent with every request: the server words an error in it
-// when it cannot read it from its settings (aifred/lib/api/app.py, UI_LANGUAGE_HEADER).
+// The language the page has its texts in (i18n.ts loadLanguage sets the page's lang with them), sent with every request:
+// the server words an error in it when it cannot read it from its settings (aifred/lib/api/app.py, UI_LANGUAGE_HEADER).
 const UI_LANGUAGE_HEADER = "X-UI-Language";
-export const uiLanguage = ref("de");
 // How often an open page asks whether a newer build is there, besides every answer it gets anyway: an idle page (or
 // the installed app back from the background) asked nothing, and the event streams bypass this wrapper.
 export const UPDATE_CHECK_MS = 60_000;
@@ -44,7 +43,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body !== undefined && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  headers.set(UI_LANGUAGE_HEADER, uiLanguage.value);
+  headers.set(UI_LANGUAGE_HEADER, document.documentElement.lang);
   const response = await fetch(apiUrl(path), { ...init, headers, credentials: "same-origin" });
   const serverBuild = response.headers.get(BUILD_ID_HEADER);
   // The Vite dev server's page is no installed build: nothing to compare.

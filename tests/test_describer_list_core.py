@@ -12,7 +12,7 @@ from types import ModuleType
 import pytest
 
 from aifred.lib import describer_list, settings, vision_settings
-from aifred.lib.describer_list import LOCAL, MAIN
+from aifred.lib.describer_list import LOCAL, MAIN, Entry
 
 OLD_LIST = [{"source": MAIN, "enabled": False}, {"source": LOCAL, "enabled": False}]
 
@@ -41,6 +41,26 @@ def test_the_list_is_read_and_written_in_the_core_settings_whatever_the_plugin(c
     assert describer_list.stored() == chosen
     assert json.loads(settings.SETTINGS_FILE.read_text())["describers"] == [entry.as_json() for entry in chosen]
     assert (camera_plugin.read_text() if camera_plugin.exists() else None) == before     # the plugin's file untouched
+
+
+def test_two_entries_switched_at_once_both_stay_switched(monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+    import time
+
+    real = describer_list.matched
+
+    def slow(entries: list[Entry], machines: list[object]) -> list[Entry]:
+        matched = real(entries, machines)  # type: ignore[arg-type]
+        time.sleep(0.05)   # the window between reading the list and writing it
+        return matched
+
+    monkeypatch.setattr(describer_list, "matched", slow)
+    threads = [threading.Thread(target=describer_list.enable_entry, args=(index, False)) for index in (0, 1)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert [entry.enabled for entry in describer_list.stored()] == [False, False]
 
 
 def test_saving_into_an_unreadable_settings_file_is_not_done() -> None:
@@ -111,7 +131,7 @@ def test_a_malformed_list_is_not_moved(plugin_file: Path) -> None:
 def test_the_script_stops_when_the_core_settings_cannot_be_read(plugin_file: Path) -> None:
     settings.SETTINGS_FILE.write_text("{ not json")
     plugin_before = plugin_file.read_text()
-    with pytest.raises(settings.SettingsFileError, match="cannot be read"):
+    with pytest.raises(SystemExit, match="cannot be read"):
         _script().migrate(dry_run=False)
     assert (plugin_file.read_text(), settings.SETTINGS_FILE.read_text()) == (plugin_before, "{ not json")
     assert _backups(plugin_file) == []

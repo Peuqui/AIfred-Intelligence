@@ -4,7 +4,7 @@
 import { LogOut, Menu, MessageSquare } from "lucide-vue-next";
 import { computed, onMounted, ref, watch, watchEffect } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
-import { UPDATE_CHECK_MS, api, checkForUpdate } from "./api/client";
+import { ApiError, UPDATE_CHECK_MS, api, checkForUpdate } from "./api/client";
 import PluginGate from "./components/PluginGate.vue";
 import FileViewer from "./components/FileViewer.vue";
 import HubNoticeToast from "./components/HubNoticeToast.vue";
@@ -86,15 +86,24 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("focus", pageCameBack);
 window.addEventListener("online", pageCameBack);
 
+// What the server answered when the page could not start (a settings.json that cannot be read): said on the page,
+// not only in the console.
+const startError = ref("");
+
 onMounted(async () => {
-  // AIfred's UI language, also for the login form (the shell serves it without a login).
-  await loadLanguage((await api<{ ui_language: string }>("app/ui-settings")).ui_language);
-  await auth.check();
+  try {
+    // AIfred's UI language, also for the login form (the shell serves it without a login).
+    await loadLanguage((await api<{ ui_language: string }>("app/ui-settings")).ui_language);
+    await auth.check();
+  } catch (error) {
+    startError.value = error instanceof ApiError ? error.detail : String(error);
+  }
 });
 </script>
 
 <template>
   <UpdateNotice />
+  <p v-if="startError" class="start-error" role="alert">{{ startError }}</p>
   <LoginForm v-if="auth.checked && !auth.user" />
   <div v-else-if="auth.user && settings.current" class="app" :class="{ wide }">
     <header class="top">
@@ -210,6 +219,7 @@ h1, h2, h3, input, textarea, select { color: var(--aifred-text-primary); }
 </style>
 
 <style scoped>
+.start-error { margin: 24px 16px; padding: 12px 14px; color: var(--aifred-danger); border: 1px solid var(--aifred-danger); border-radius: 8px; overflow-wrap: anywhere; }
 /* One column of at most 1200 px, as under Reflex. */
 .app { display: flex; flex-direction: column; min-height: calc(100 * var(--vh)); width: 100%; max-width: var(--page-max-width); margin: 0 auto; padding: 0 16px; box-sizing: border-box; }
 .app.wide { max-width: var(--page-max-width-with-sessions); }

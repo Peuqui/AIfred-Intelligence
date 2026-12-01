@@ -35,7 +35,7 @@ def _no_saved_settings(monkeypatch):
     and judge it by the model's template — never the real settings, model cache
     or llama-swap YAML of the machine the tests run on."""
     from aifred.lib import gguf_utils, settings
-    monkeypatch.setattr(settings, "persisted_settings", dict)
+    monkeypatch.setattr(settings, "persisted_settings", lambda: {"backend_type": "ollama"})
     monkeypatch.setattr(gguf_utils, "resolve_reasoning_info", lambda model_id, force=False: None)
 
 
@@ -244,7 +244,7 @@ class TestLlamacppDispatch:
         monkeypatch.setattr(vr, "release_side_channels_for_describer", lambda profile: None)
         choices = {thinking_model_key("GLM-X-vllm"): "high", thinking_model_key("Small-VL-4B"): "off"}
         monkeypatch.setattr(settings, "persisted_settings",
-                            lambda: {"agent_tuning": {"vision": {"thinking_by_model": choices}}})
+                            lambda: {"backend_type": "ollama", "agent_tuning": {"vision": {"thinking_by_model": choices}}})
         sent: list[dict] = []
         monkeypatch.setattr(httpx, "AsyncClient", streaming_client(sent, ["Ein Plan."]))
         run(analyze_sequence([_make_frame(0)], "Was steht da?", while_held="wait", model="GLM-X-vllm"))

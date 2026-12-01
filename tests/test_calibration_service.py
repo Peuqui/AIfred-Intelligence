@@ -127,6 +127,16 @@ def test_a_failing_step_ends_the_run_with_its_reason(steps: dict[str, Any]) -> N
     assert calibration_gate.is_calibration_active() is False
 
 
+def test_an_unreadable_settings_file_after_a_run_still_ends_it_and_says_so(steps: dict[str, Any]) -> None:
+    from aifred.lib import settings
+
+    settings.SETTINGS_FILE.write_text("{ kaputt", encoding="utf-8")
+    state = _run_to_end(_request())
+    assert state.running is False and state.outcome == "done"
+    assert "After the run" in state.lines[-1] and "settings.json" in state.lines[-1]
+    assert calibration_gate.is_calibration_active() is False
+
+
 def test_a_second_start_is_refused_while_one_runs(steps: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(calibration_gate, "_active", True)  # e.g. started through the API
     with pytest.raises(Conflict):

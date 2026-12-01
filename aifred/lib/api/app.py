@@ -53,20 +53,25 @@ def _language_of_caller(request: Request) -> str:
     """The language of the caller's header when it is one of the UI languages (those of ``/app/i18n/{lang}``). A caller
     without a UI (Agent-Orc, scripts) sends none, and an unknown one is no language: both get the default language of
     config.py."""
-    from ..config import DEFAULT_SETTINGS
+    from ..config import DEFAULT_LANGUAGE
     from ..i18n import TranslationManager
 
     sent = request.headers.get(UI_LANGUAGE_HEADER)
-    return sent if sent in TranslationManager._translations else str(DEFAULT_SETTINGS["ui_language"])
+    return sent if sent in TranslationManager._translations else DEFAULT_LANGUAGE
+
+
+def _answer(request: Request, error: UserError) -> JSONResponse:
+    """The answer to a refusal: its text in the UI language and its status. The UI language is in the file a
+    SettingsFileError says cannot be read: that one is worded in the caller's (``_language_of_caller``)."""
+    from ..settings import SettingsFileError
+
+    lang = _language_of_caller(request) if isinstance(error, SettingsFileError) else _ui_language()
+    return JSONResponse({"detail": error.message(lang)}, status_code=error.status)
 
 
 @api_app.exception_handler(UserError)
 async def _user_error(request: Request, error: UserError) -> JSONResponse:
-    from ..settings import SettingsFileError
-
-    # The UI language is in the file a SettingsFileError says cannot be read: that one is worded in the caller's.
-    lang = _language_of_caller(request) if isinstance(error, SettingsFileError) else _ui_language()
-    return JSONResponse({"detail": error.message(lang)}, status_code=error.status)
+    return _answer(request, error)
 
 
 @api_app.exception_handler(RequestValidationError)
@@ -211,6 +216,7 @@ _COOKIE_EXEMPT_PATHS = (
 @api_app.middleware("http")
 async def _require_login_cookie(request: Request, call_next):
     from ..auth import USERNAME_COOKIE_NAME, verify_signed_username
+    from ..settings import SettingsFileError
 
     # Mounted under /api (aifred/server.py) — scope path is mount-relative, but be
     # tolerant if the app ever runs unmounted (tests, standalone).
@@ -229,6 +235,10 @@ async def _require_login_cookie(request: Request, call_next):
         if verify_signed_username(cookie) is None:
             from ..i18n import t
 
-            return JSONResponse({"detail": t("error_login_required", lang=_ui_language())}, status_code=403)
+            try:
+                lang = _ui_language()
+            except SettingsFileError as error:   # a middleware is outside the exception handlers
+                return _answer(request, error)
+            return JSONResponse({"detail": t("error_login_required", lang=lang)}, status_code=403)
     return await call_next(request)
 

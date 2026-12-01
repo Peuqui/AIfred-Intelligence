@@ -244,7 +244,7 @@ def test_a_stored_row_the_service_no_longer_offers_stays_visible_and_is_never_se
     assert settings.data["tts_escalation"] == [stored("gone"), stored("xtts")]       # nothing is deleted
 
 
-def test_matched_list_is_what_a_change_by_the_user_saves(service) -> None:
+def test_the_matched_list_is_the_stored_one_merged_with_the_catalogs_new_rows(service) -> None:
     service(
         row("xtts"), row("xtts", "Box"), row("piper", needs_gpu=False), row("qwen3local", "Aragon"),
         listed=[stored("piper", enabled=False), stored("gone")],

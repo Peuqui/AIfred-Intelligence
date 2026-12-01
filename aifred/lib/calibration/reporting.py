@@ -189,6 +189,5 @@ def _hybrid_allowed_in_settings() -> bool:
     dropdown when they actually need to run a model larger than total
     GPU VRAM.
     """
-    from ..settings import load_settings
-    s = load_settings()
-    return bool(s.get("calibration_allow_hybrid", False))
+    from ..settings import persisted_settings
+    return bool(persisted_settings()["calibration_allow_hybrid"])

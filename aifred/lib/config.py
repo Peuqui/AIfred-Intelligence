@@ -1130,9 +1130,8 @@ def resolve_vlm_host(chat_backend_type: str | None = None) -> str:
     a state reference handy.
     """
     if chat_backend_type is None:
-        from .settings import load_settings
-        s = load_settings()
-        chat_backend_type = str(s.get("backend_type", "ollama"))
+        from .settings import persisted_settings
+        chat_backend_type = persisted_settings()["backend_type"]
     return (
         VISION_VLM_HOST_DEFAULT
         if chat_backend_type == "ollama"

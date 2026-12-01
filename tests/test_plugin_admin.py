@@ -167,6 +167,28 @@ def test_a_tool_plugin_switches_by_its_marker(world: dict[str, Any]) -> None:
         asyncio.run(plugin_admin.set_tool("gibt-es-nicht", True))
 
 
+def test_two_channels_switched_at_once_both_keep_their_switch(world: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+    import time
+
+    os.environ["MAIL_PASSWORD"] = "geheim"
+    real = plugin_admin._channel_settings
+
+    def slow(*args: Any) -> Any:
+        found = real(*args)
+        time.sleep(0.05)   # the window between reading the switches and writing them
+        return found
+
+    monkeypatch.setattr(plugin_admin, "_channel_settings", slow)
+    threads = [threading.Thread(target=lambda name=name: asyncio.run(plugin_admin.set_channel(name, listener=True))) for name in ("mail", "chat")]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    toggles = json.loads(settings.SETTINGS_FILE.read_text())[plugin_admin.CHANNEL_TOGGLES]
+    assert toggles == {"mail": {"listener": True}, "chat": {"listener": True}}
+
+
 def test_a_channel_listens_by_its_own_switch_or_with_its_main_switch(world: dict[str, Any]) -> None:
     with pytest.raises(Conflict):                          # not set up yet: the form first
         asyncio.run(plugin_admin.set_channel("mail", monitor=True))

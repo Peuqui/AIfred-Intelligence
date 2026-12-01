@@ -208,11 +208,8 @@ async def calibrate_llamacpp_model(
     # mix. So when AI mode is on it is TERMINAL — on AI failure we emit an
     # honest error sentinel and stop, we do NOT silently fall back to the
     # classic algorithm (CLAUDE.md: no fallbacks, no mixing).
-    from ..settings import load_settings as _load_settings
-    settings = _load_settings()
-    # `or "legacy"` so a missing OR null key both fall back cleanly
-    # (str(None) would be "None", not "legacy").
-    cal_mode = str(settings.get("calibration_mode") or "legacy")
+    from ..settings import persisted_settings
+    cal_mode = persisted_settings()["calibration_mode"]
     if cal_mode == "ai":
         async for line in _try_ai_calibration(
             model_id=model_id,
@@ -1298,8 +1295,8 @@ async def calibrate_tts_variant_from_base(
     # algorithmic _project_cell/_verify_and_refine below. The active set
     # (base_split>0) IS the hard GPU lock: calibrate_with_ai only ever sees
     # these cards, so a speed variant can't silently re-activate a slow one.
-    from ..settings import load_settings as _load_cal_settings
-    if str(_load_cal_settings().get("calibration_mode", "legacy")) == "ai":
+    from ..settings import persisted_settings
+    if persisted_settings()["calibration_mode"] == "ai":
         async for line in _ai_variant_from_base(
             model=model, gguf_path=gguf_path, full_cmd=full_cmd, gpus=gpus,
             active=active, base_split=base_split, base_ctx=base_ctx,

@@ -156,3 +156,68 @@ def test_the_unreadable_message_is_worded_in_the_language_the_caller_sends(heade
     settings.SETTINGS_FILE.write_text("{ kaputt", encoding="utf-8")
     answer = client.get("/settings", headers={UI_LANGUAGE_HEADER: header} if header else {})
     assert answer.status_code == 500 and expected in answer.json()["detail"]
+
+
+def test_a_latin1_file_is_an_unreadable_file_not_a_raw_decode_error() -> None:
+    settings.SETTINGS_FILE.write_bytes('{"user_name": "Jürgen"}'.encode("latin-1"))
+    with pytest.raises(settings.SettingsFileError, match="cannot be read"):
+        settings.load_settings()
+
+
+def test_reset_to_defaults_repairs_an_unreadable_file() -> None:
+    """The one writer that does not read first: the reset is the way out of a broken file (the user asked for the defaults)."""
+    settings.SETTINGS_FILE.write_text("{ kaputt", encoding="utf-8")
+    assert settings.reset_to_defaults()
+    assert settings.load_settings() == json.loads(json.dumps(settings.get_default_settings()))
+
+
+def test_an_import_into_an_unreadable_settings_file_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeTTSService([])
+    fake.voices_dir = str(tmp_path / "voices")
+    install_fake_service(monkeypatch, tmp_path, fake)
+    for lang in ("de", "en"):
+        (tmp_path / "prompts" / lang).mkdir(parents=True)
+    monkeypatch.setattr(prompt_loader, "PROMPTS_DIR", tmp_path / "prompts")
+    agents: dict[str, Any] = {"codine": AGENT}
+    monkeypatch.setattr(agent_bundle, "load_agents_raw", lambda: dict(agents))
+    bundle = agent_bundle.export_bundle(["codine"])
+    agents.clear()
+    written: list[dict[str, Any]] = []
+    monkeypatch.setattr(agent_bundle, "save_agents_raw", written.append)
+    settings.SETTINGS_FILE.write_text("{ kaputt", encoding="utf-8")
+    with pytest.raises(settings.SettingsFileError):
+        agent_bundle.import_bundle(bundle)
+    assert written == [] and not list((tmp_path / "prompts").rglob("*.txt"))
+
+
+def test_an_import_without_tuning_or_voices_does_not_touch_the_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeTTSService([])
+    fake.voices_dir = str(tmp_path / "voices")
+    install_fake_service(monkeypatch, tmp_path, fake)
+    for lang in ("de", "en"):
+        (tmp_path / "prompts" / lang).mkdir(parents=True)
+    monkeypatch.setattr(prompt_loader, "PROMPTS_DIR", tmp_path / "prompts")
+    agents: dict[str, Any] = {"codine": AGENT}
+    monkeypatch.setattr(agent_bundle, "load_agents_raw", lambda: dict(agents))
+    bundle = agent_bundle.export_bundle(["codine"])
+    agents.clear()
+    monkeypatch.setattr(agent_bundle, "save_agents_raw", lambda saved: None)
+    agent_bundle.import_bundle(bundle)
+    assert not settings.SETTINGS_FILE.exists()
+
+
+def test_a_request_without_login_gets_the_readable_message_too_when_the_file_is_broken() -> None:
+    from starlette.testclient import TestClient
+
+    from aifred.lib.api.app import UI_LANGUAGE_HEADER, api_app
+
+    settings.SETTINGS_FILE.write_text("{ kaputt", encoding="utf-8")
+    answer = TestClient(api_app).get("/settings", headers={UI_LANGUAGE_HEADER: "en"})   # no cookie: the login gate answers
+    assert answer.status_code == 500
+    assert "cannot be read" in answer.json()["detail"] and str(settings.SETTINGS_FILE) in answer.json()["detail"]
+
+
+def test_an_unreadable_file_is_no_runtime_or_os_error_a_handler_of_those_could_swallow() -> None:
+    """speech_synthesis (RuntimeError: the device stays silent) and the vision tool (RuntimeError: "VLM call failed")
+    must not take it for a failure of their own."""
+    assert not issubclass(settings.SettingsFileError, (RuntimeError, OSError))

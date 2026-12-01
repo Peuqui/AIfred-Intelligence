@@ -119,6 +119,7 @@ def install_fake_service(
     monkeypatch.setattr(tts_client, "_default_client", client)
     keys = listed if listed is not None else [row["engine"] for row in fake.catalog if row["host"] is None]
     settings = {
+        "backend_type": "ollama",  # read by config.get_vlm_host (the describers) when no backend is named
         "tts_list_max": TTS_LIST_MAX_DEFAULT,  # read by clean_text_for_tts; persisted_settings() has it from the defaults
         "tts_escalation": [{"engine": key, "host": None, "enabled": True} for key in keys],
         "tts_toggles_per_engine": {},

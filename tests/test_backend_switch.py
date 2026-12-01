@@ -197,6 +197,22 @@ def test_a_switch_keeps_the_new_backends_models_it_offers(client: tuple[TestClie
     assert services["calls"] == []  # within llama-swap's family nothing stops
 
 
+def test_a_choice_made_while_a_switch_asks_the_catalogs_stays(
+    client: tuple[TestClient, Path], services: dict[str, Any], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from aifred.lib import agent_choices
+
+    test_client, file = client
+
+    async def vision_candidates_while_someone_chooses(_target: object, _catalog: dict[str, str], _url: str) -> dict[str, str]:
+        assert settings.update_settings({"agent_tuning": {"sokrates": {"personality": False}}})   # a PATCH of a choice, meanwhile
+        return {EYES: "Eyes (4 GB)"}
+
+    monkeypatch.setattr(agent_choices, "vision_candidates", vision_candidates_while_someone_chooses)
+    assert test_client.put("/backend", json={"backend_type": "vllm"}).status_code == 200
+    assert json.loads(file.read_text())["agent_tuning"]["sokrates"]["personality"] is False
+
+
 def test_leaving_llama_swaps_family_stops_it(client: tuple[TestClient, Path], services: dict[str, Any]) -> None:
     test_client, file = client
     assert test_client.put("/backend", json={"backend_type": "ollama"}).status_code == 200

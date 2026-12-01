@@ -14,16 +14,19 @@ from typing import Any
 from .atomic_write import write_text_atomic
 from .config import DATA_DIR
 from .logging_utils import log_exception, log_message
-from .user_error import NotDone
+from .user_error import UserError
 
 # Settings directory is the centralized data directory
 SETTINGS_DIR = DATA_DIR
 SETTINGS_FILE = SETTINGS_DIR / "settings.json"
 
 
-class SettingsFileError(NotDone, RuntimeError):
+class SettingsFileError(UserError):
     """settings.json exists but cannot be used (the user reads where and why); nothing is read from it, nothing is
-    written over it."""
+    written over it. No ``OSError`` or ``RuntimeError`` among its bases: handlers of those must not take it for a failure
+    of their own (a device that stays silent, a failed VLM call)."""
+
+    status = 500
 
 
 # One lock for every writer: read-modify-write of the file must not interleave between threads.
@@ -45,7 +48,7 @@ def load_settings() -> dict[str, Any]:
 
     try:
         data = json.loads(SETTINGS_FILE.read_text(encoding='utf-8'))
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, ValueError) as e:   # ValueError: no JSON, or not UTF-8
         raise SettingsFileError("settings_unreadable", path=SETTINGS_FILE, reason=str(e)) from e
     if not isinstance(data, dict):
         raise SettingsFileError("settings_unreadable", path=SETTINGS_FILE, reason=f"top level is {type(data).__name__}, not an object")

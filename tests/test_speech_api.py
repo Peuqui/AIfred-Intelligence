@@ -85,6 +85,28 @@ def client_without_tts() -> TestClient:
     return test_client
 
 
+def test_two_units_changed_at_once_both_stay(world: tuple[TestClient, _Service, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+    import time
+
+    from aifred.lib import tts_settings
+
+    _client, _service, file = world
+    real = tts_service.check_stored_settings   # called between reading the list and writing it
+
+    def slow(content: Any) -> None:
+        time.sleep(0.05)
+        real(content)
+
+    monkeypatch.setattr(tts_service, "check_stored_settings", slow)
+    threads = [threading.Thread(target=tts_settings.set_engine_unit, args=(engine, "whole")) for engine in ("xtts", "qwen3")]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert _saved(file)["tts_toggles_per_engine"] == {"xtts": {"unit": "whole"}, "qwen3": {"unit": "whole"}}
+
+
 def _saved(file: Path) -> dict[str, Any]:
     data: dict[str, Any] = json.loads(file.read_text())
     return data

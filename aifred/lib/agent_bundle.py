@@ -289,6 +289,7 @@ def import_bundle(
         if unknown:
             raise BundleUnreadable("bundle_lacks", agents=", ".join(unknown))
 
+        load_settings()   # a settings.json that cannot be read stops the import before it writes anything
         agents = load_agents_raw()
         tuning_changes: dict[str, dict[str, object]] = {}
         voice_changes: dict[str, dict[str, dict[str, object]]] = {}
@@ -369,12 +370,14 @@ def import_bundle(
         def apply_to_settings(settings: dict) -> None:
             # Applied to the file's content as it is now, under the settings lock: a change made while the bundle
             # was read stays (the import adds its own agents' entries, it does not write back an old copy).
-            settings.setdefault("agent_tuning", {}).update(tuning_changes)
-            voices = settings.setdefault("tts_agent_voices_per_engine", {})
-            for engine, per_agent in voice_changes.items():
-                voices.setdefault(engine, {}).update(per_agent)
+            if tuning_changes:
+                settings.setdefault("agent_tuning", {}).update(tuning_changes)
+            if voice_changes:
+                voices = settings.setdefault("tts_agent_voices_per_engine", {})
+                for engine, per_agent in voice_changes.items():
+                    voices.setdefault(engine, {}).update(per_agent)
 
-        if not edit_settings(apply_to_settings):
+        if (tuning_changes or voice_changes) and not edit_settings(apply_to_settings):
             raise NotDone("settings_not_saved")
 
         for member in zf.namelist():

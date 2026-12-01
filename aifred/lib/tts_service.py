@@ -11,7 +11,7 @@ Nothing is added or removed in AIfred: the list is always the MATCH of the store
 order/switches with the catalog (``entries``). Rows the stored list does not
 know yet come at the end, switched off; stored rows the service no longer offers stay (shown
 as not offered, never active, never sent). The match is a pure view; every change by the user
-saves the complete matched list (``matched_list``).
+saves the complete list matched with the catalog (``merged_list``, applied to the stored list under the settings lock).
 
 AIfred writes nothing into the service and starts or stops no container there: the service
 starts and unloads its engines itself when a request reaches it. Room on the cards for a

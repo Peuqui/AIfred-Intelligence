@@ -2631,7 +2631,7 @@ def settle_speed_after_run() -> None:
     for agent in switched_off:
         view.agent_tuning[agent].speed_mode = False
     if switched_off and not save_choices(view, switched_off):
-        log_message("⚠️ Calibration: speed off not saved (settings.json unreadable)", "warning")
+        log_message("⚠️ Calibration: speed off not saved (settings.json could not be written)", "warning")
 
 
 # ── The server's run (one per process, the calibration gate keeps it so) ──
@@ -2707,8 +2707,13 @@ async def _drive(run: CalibrationRun, state: ServerRun) -> None:
     finally:
         await steps.aclose()  # the inner finally blocks restart llama-swap
         set_calibration_active(False)
-        if outcome == "cancelled":
-            run._report(cancelled_warning(run.model_id))
-        settle_speed_after_run()
-        state.running = False
-        state.outcome = outcome
+        try:
+            if outcome == "cancelled":
+                run._report(cancelled_warning(run.model_id))
+            settle_speed_after_run()
+        except Exception as error:  # noqa: BLE001 — boundary of a background run: a settings.json that cannot be read must not leave the run "running"
+            log_exception("Calibration: after the run", error)
+            run._report(f"❌ After the run: {type(error).__name__}: {error}")
+        finally:
+            state.running = False
+            state.outcome = outcome
