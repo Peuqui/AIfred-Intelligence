@@ -421,7 +421,7 @@ Voice-Channel für das FreeEcho.2-Gerät (siehe Sprachsteuerungs-Hinweis oben). 
 
 ### Vigilantia (Kamera-Überwachung)
 
-**Code:** noch in `aifred/lib/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`) — gehört zum Plugin Vigilantia und zieht in einem späteren Schritt in seinen Ordner
+**Code:** im Ordner des Plugins `aifred/plugins/tools/vigilantia/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`, seit Paket 5c-4); die Seiten der Oberfläche (`Vision*.vue`) liegen noch in `frontend/src/` und folgen in einem späteren Schritt
 
 Kontinuierliche Kamera-Überwachung — Master Eye, Background-Watcher, Casus Event-Browser, Personarium-Identitäten-Datenbank. Baut auf der FrameHub-Pipeline auf (Frame-Quellen: RTSP + V4L2 in `aifred/plugins/tools/vigilantia/frame_sources/`); die LLM-seitigen Werkzeuge stehen unter [Vigilantia (Kamera + VLM)](#vigilantia-kamera--vlm).
 
