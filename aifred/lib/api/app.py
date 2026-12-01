@@ -45,13 +45,27 @@ def _ui_language() -> str:
     return get_language()
 
 
-@api_app.exception_handler(UserError)
-async def _user_error(_request: Request, error: UserError) -> JSONResponse:
+# The language the page has its texts in, sent with every request (frontend/src/api/client.ts, UI_LANGUAGE_HEADER).
+UI_LANGUAGE_HEADER = "X-UI-Language"
+
+
+def _language_of_caller(request: Request) -> str:
+    """The language of the caller's header when it is one of the UI languages (those of ``/app/i18n/{lang}``). A caller
+    without a UI (Agent-Orc, scripts) sends none, and an unknown one is no language: both get the default language of
+    config.py."""
     from ..config import DEFAULT_SETTINGS
+    from ..i18n import TranslationManager
+
+    sent = request.headers.get(UI_LANGUAGE_HEADER)
+    return sent if sent in TranslationManager._translations else str(DEFAULT_SETTINGS["ui_language"])
+
+
+@api_app.exception_handler(UserError)
+async def _user_error(request: Request, error: UserError) -> JSONResponse:
     from ..settings import SettingsFileError
 
-    # The UI language is in the file a SettingsFileError says cannot be read: that one is worded in the default language.
-    lang = str(DEFAULT_SETTINGS["ui_language"]) if isinstance(error, SettingsFileError) else _ui_language()
+    # The UI language is in the file a SettingsFileError says cannot be read: that one is worded in the caller's.
+    lang = _language_of_caller(request) if isinstance(error, SettingsFileError) else _ui_language()
     return JSONResponse({"detail": error.message(lang)}, status_code=error.status)
 
 

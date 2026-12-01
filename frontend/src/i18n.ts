@@ -1,9 +1,10 @@
 // UI texts come from the server (aifred/lib/i18n/<lang>.json, one source for every client).
 import { computed, ref } from "vue";
-import { api } from "./api/client";
+import { api, uiLanguage } from "./api/client";
 
 const texts = ref<Record<string, string>>({});
-export const language = ref("de");
+// The ref lives in the API client, which sends it with every request.
+export const language = uiLanguage;
 // Until the texts have come, t() gives the key itself ("new_version_loaded"), which reads like English: what shows before
 // the page is logged in waits for this.
 export const textsLoaded = computed(() => Object.keys(texts.value).length > 0);

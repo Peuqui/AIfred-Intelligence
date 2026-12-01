@@ -138,3 +138,21 @@ def test_an_unreadable_file_reaches_the_ui_as_a_readable_message_with_the_path()
     assert answer.status_code == 500
     detail = answer.json()["detail"]
     assert str(settings.SETTINGS_FILE) in detail and "lässt sich nicht lesen" in detail
+
+
+@pytest.mark.parametrize(("header", "expected"), [
+    ("en", "cannot be read"), ("de", "lässt sich nicht lesen"),
+    (None, "lässt sich nicht lesen"),        # a caller without a UI: the default language of config.py
+    ("xx", "lässt sich nicht lesen"),        # not a UI language
+])
+def test_the_unreadable_message_is_worded_in_the_language_the_caller_sends(header: str | None, expected: str) -> None:
+    from starlette.testclient import TestClient
+
+    from aifred.lib.api.app import UI_LANGUAGE_HEADER, api_app
+    from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
+
+    client = TestClient(api_app)
+    client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
+    settings.SETTINGS_FILE.write_text("{ kaputt", encoding="utf-8")
+    answer = client.get("/settings", headers={UI_LANGUAGE_HEADER: header} if header else {})
+    assert answer.status_code == 500 and expected in answer.json()["detail"]
