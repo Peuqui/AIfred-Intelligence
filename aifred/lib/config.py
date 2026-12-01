@@ -905,7 +905,7 @@ VISION_EDGE_AI_BACKOFF_MAX_SEC = 60.0
 # ``VISION_PTZ_DEADMAN_SEC`` fährt der Kopf von selbst nicht mehr weiter. Eine
 # Sekunde, weil der Kopf in drei Sekunden eine Komplettdrehung schaffen kann;
 # für mehr Weg die Taste erneut drücken. Solange die Taste gehalten wird,
-# meldet die Seite im Abstand ``VISION_PTZ_HEARTBEAT_MS`` „noch gedrückt" und
+# meldet die Seite im Abstand ``VISION_PTZ_HEARTBEAT_SEC`` „noch gedrückt" und
 # verlängert die Frist; bricht die Verbindung ab, bleibt der Herzschlag aus und
 # die Abschaltung greift nach ``VISION_PTZ_DEADMAN_SEC``.
 # Geschwindigkeitsstufen (Anteil der Höchstgeschwindigkeit) und Mindestdauer: ein
@@ -925,11 +925,8 @@ VISION_PREVIEW_FACE_THROTTLE_RANGE = (0.1, 60.0)    # seconds between two face e
 VISION_PREVIEW_FPS_CHOICES = [0.0, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0]
 VISION_PREVIEW_VLM_COOLDOWN_CHOICES = [1.0, 2.0, 3.0, 5.0, 10.0, 30.0, 60.0]   # live analysis: seconds between two descriptions
 VISION_PREVIEW_FACE_THROTTLE_CHOICES = [0.1, 0.2, 0.5, 1.0, 2.0, 3.0]          # live analysis: seconds between two face events
-VISION_PREVIEW_VLM_COOLDOWN_CHOICES = [1.0, 2.0, 3.0, 5.0, 10.0, 30.0, 60.0]
-VISION_PREVIEW_FACE_THROTTLE_CHOICES = [0.1, 0.2, 0.5, 1.0, 2.0, 3.0]
 VISION_PTZ_MIN_MOVE_SEC = 0.15
 VISION_PTZ_DEADMAN_SEC = 1.0
-VISION_PTZ_HEARTBEAT_MS = 400
 
 # Ereignisquelle des Edge-AI-Triggers: ``onvif`` (Abonnement, keine Dauerlast auf
 # der Kamera) oder ``poll`` (``GetAiState``-Abfrage im Takt). Pro Installation in
