@@ -40,7 +40,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
         llm_pipeline,
         runtime_settings,
     )
-    from aifred.lib.research import context_utils
+    from aifred.lib import context_window
 
     monkeypatch.setattr(session_storage, "SESSION_DIR", tmp_path)
     session_storage._session_meta_cache.clear()
@@ -100,7 +100,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
     monkeypatch.setattr(llm_pipeline, "run_llm_stream", stream)
     monkeypatch.setattr(llm_client, "LLMClient", _Client)
     monkeypatch.setattr(session_title, "generate_session_title", title)
-    monkeypatch.setattr(context_utils, "get_agent_num_ctx", lambda *_args: (32768, "test"))
+    monkeypatch.setattr(context_window, "get_agent_num_ctx", lambda *_args: (32768, "test"))
     yield world
     session_storage._session_meta_cache.clear()
     session_events._channels.pop(SESSION, None)

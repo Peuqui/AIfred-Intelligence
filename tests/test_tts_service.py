@@ -10,7 +10,7 @@ import pytest
 
 from aifred.lib import tts_service
 from aifred.lib.config import DEFAULT_TTS_ESCALATION, TTS_SUITE_CACHE_TTL_S, VRAM_CONTEXT_RATIO_DENSE
-from aifred.lib.research import context_utils
+from aifred.lib import context_window
 from aifred.lib.runtime_settings import RuntimeSettings
 from aifred.lib.tts_client import (
     EngineInfo,
@@ -167,9 +167,9 @@ OLLAMA_CONTEXT = 100_000
 
 @pytest.fixture
 def ollama_state(monkeypatch: pytest.MonkeyPatch) -> RuntimeSettings:
-    monkeypatch.setattr(context_utils, "get_ollama_calibrated_max_context", lambda *_: OLLAMA_CONTEXT)
-    monkeypatch.setattr(context_utils, "get_rope_factor_for_model", lambda _: 1.0)
-    monkeypatch.setattr(context_utils, "is_moe_model", lambda _: False)
+    monkeypatch.setattr(context_window, "get_ollama_calibrated_max_context", lambda *_: OLLAMA_CONTEXT)
+    monkeypatch.setattr(context_window, "get_rope_factor_for_model", lambda _: 1.0)
+    monkeypatch.setattr(context_window, "is_moe_model", lambda _: False)
     return RuntimeSettings(
         backend_type="ollama", backend_url="", ui_language="de", enable_tts=True, automatik_model_id="", agent_tuning={},
         tts_autoplay=False, tts_agents={}, max_debate_rounds=3, consensus_type="majority",
@@ -178,20 +178,20 @@ def ollama_state(monkeypatch: pytest.MonkeyPatch) -> RuntimeSettings:
 
 def test_the_ollama_context_reserves_for_the_first_switched_on_local_gpu_engine(service, ollama_state) -> None:
     service(row("piper", needs_gpu=False), row("xtts", needed_mib=3936), row("qwen3local", needed_mib=6280))
-    num_ctx, source = context_utils.get_agent_num_ctx("aifred", ollama_state, "model")
+    num_ctx, source = context_window.get_agent_num_ctx("aifred", ollama_state, "model")
     assert num_ctx == OLLAMA_CONTEXT - int(3936 / VRAM_CONTEXT_RATIO_DENSE)   # piper comes first and holds no card
     assert "XTTS" in source
 
 
 def test_the_ollama_context_reserves_nothing_for_a_list_without_a_local_gpu_engine(service, ollama_state) -> None:
     service(row("piper", needs_gpu=False))
-    assert context_utils.get_agent_num_ctx("aifred", ollama_state, "model")[0] == OLLAMA_CONTEXT
+    assert context_window.get_agent_num_ctx("aifred", ollama_state, "model")[0] == OLLAMA_CONTEXT
 
 
 def test_a_service_that_does_not_answer_costs_the_ollama_chat_nothing(settings, ollama_state) -> None:
     settings.data["tts_escalation"] = [stored("xtts")]
     tts_service.reset_cache()                                     # conftest: dead service
-    assert context_utils.get_agent_num_ctx("aifred", ollama_state, "model")[0] == OLLAMA_CONTEXT
+    assert context_window.get_agent_num_ctx("aifred", ollama_state, "model")[0] == OLLAMA_CONTEXT
 
 
 # ---- The list: settings + catalog ----------------------------------------------------------

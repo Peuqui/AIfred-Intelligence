@@ -1,4 +1,4 @@
-"""Stand-ins for the chain of a web search (lib/research_tools.run_web_search): settings, model client, search
+"""Stand-ins for the chain of a web search (the research plugin's pipeline.run_web_search): settings, model client, search
 APIs and scraper. The search answers without titles, so the URL ranking is skipped; building the context runs
 for real. For the tests of the search and of the phases a turn reports."""
 
@@ -20,7 +20,8 @@ class FakeWebSearch:
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from aifred.lib import config, llm_client, settings
-        from aifred.lib.research import context_utils, query_processor, scraper_orchestrator
+        from aifred.lib import context_window
+        from aifred.plugins.tools.research import query_processor, scraper_orchestrator
 
         search_answer = {"success": True, "source": "Multi-API Search (Multi-Query)", "related_urls": self.urls}
 
@@ -41,6 +42,6 @@ class FakeWebSearch:
         monkeypatch.setattr(config, "get_effective_model_from_settings", lambda _agent="aifred": "qwen3:8b")
         monkeypatch.setattr(llm_client, "LLMClient", _Client)
         monkeypatch.setattr(query_processor, "process_query_and_search", search)
-        monkeypatch.setattr(context_utils, "get_model_native_context", lambda *_args: 32768)
-        monkeypatch.setattr(context_utils, "get_stateless_num_ctx", lambda *_args: (32768, "test"))
+        monkeypatch.setattr(context_window, "get_model_native_context", lambda *_args: 32768)
+        monkeypatch.setattr(context_window, "get_stateless_num_ctx", lambda *_args: (32768, "test"))
         monkeypatch.setattr(scraper_orchestrator, "orchestrate_scraping", scrape)

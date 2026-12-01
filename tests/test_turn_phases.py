@@ -147,7 +147,7 @@ def test_a_history_that_fits_reports_no_phase(session: None, monkeypatch: pytest
 
 
 def test_the_pages_of_a_web_search_are_counted_and_the_phase_ends(session: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.lib import research_tools
+    from aifred.plugins.tools.research import pipeline
 
     seen: list[dict[str, Any]] = []
     web = FakeWebSearch(
@@ -158,7 +158,7 @@ def test_the_pages_of_a_web_search_are_counted_and_the_phase_ends(session: None,
             next(event.data for event in session_events.replay_after(SESSION, 0) if event.kind == "turn_phase")),
     )
     web.install(monkeypatch)
-    _context, sources, _urls = _in_session(research_tools.run_web_search(["Wetter morgen"], []))
+    _context, sources, _urls = _in_session(pipeline.run_web_search(["Wetter morgen"], []))
     assert sources == 1
     assert [(p["phase"], p["current"], p["total"], p["failed"]) for p in seen] == [
         ("scraping", 0, 3, 0), ("scraping", 1, 3, 0), ("scraping", 1, 3, 1),

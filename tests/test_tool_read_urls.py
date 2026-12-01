@@ -13,7 +13,7 @@ import pytest
 from fake_web_search import FakeWebSearch
 
 from aifred.lib.function_calling import Tool, ToolKit
-from aifred.lib.tools import registry
+from aifred.plugins.tools.research import registry
 from aifred.plugins.tools.research import get_research_tools
 
 

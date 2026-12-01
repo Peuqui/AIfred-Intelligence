@@ -2,7 +2,8 @@
 
 import pytest
 
-from aifred.lib.tools.url_utils import deduplicate_urls, deduplicate_urls_with_metadata, normalize_url
+from aifred.lib.url_utils import normalize_url
+from aifred.plugins.tools.research.url_dedup import deduplicate_urls, deduplicate_urls_with_metadata
 
 SAME = "shop.test/produkt/a?id=1"
 

@@ -7,8 +7,9 @@ Kondo for Kuanda), the result text says only that and how much was read; ToolKit
 import asyncio
 
 from aifred.lib.function_calling import Tool, ToolKit
-from aifred.lib.prompt_loader import load_prompt
-from aifred.lib.research_tools import research_result_text
+from aifred.lib.plugin_base import load_plugin_prompt
+from aifred.plugins.tools.research import pipeline
+from aifred.plugins.tools.research.pipeline import research_result_text
 
 
 def test_the_research_result_text_counts_the_sources_de():
@@ -22,7 +23,7 @@ def test_the_research_result_text_counts_the_sources_en():
 def test_the_fetch_result_texts_name_no_url_and_no_bracket():
     for name in ("web_fetch_result", "web_fetch_failed_result"):
         for lang in ("de", "en"):
-            text = load_prompt(f"shared/{name}", lang=lang)
+            text = load_plugin_prompt(pipeline.__file__, f"notes/{name}", lang)
             assert "{" not in text and not text.startswith("[")
 
 

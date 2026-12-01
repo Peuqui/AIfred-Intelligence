@@ -27,7 +27,7 @@ from .task_plan import (
     PlanPart,
     TaskPlan,
 )
-from .tools.url_utils import normalize_url
+from .url_utils import normalize_url
 
 TOOL_NAME = "plan_record"
 STATUS_FOUND = "gefunden"

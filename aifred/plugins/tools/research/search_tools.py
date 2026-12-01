@@ -12,8 +12,8 @@ import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .base import BaseTool, RateLimitError, APIKeyMissingError
-from ..logging_utils import log_exception
-from .url_utils import deduplicate_urls_with_metadata
+from ....lib.logging_utils import log_exception
+from .url_dedup import deduplicate_urls_with_metadata
 
 # Logging Setup
 logger = logging.getLogger(__name__)

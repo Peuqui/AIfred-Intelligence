@@ -88,7 +88,7 @@ def resolve_run_params(agent_id: str) -> RunParams:
         DEFAULT_TEMPERATURE,
         get_effective_model_from_settings,
     )
-    from .research.context_utils import get_stateless_num_ctx
+    from .context_window import get_stateless_num_ctx
     from .settings import load_settings
     settings = load_settings()
     backend_type = settings.get("backend_type", DEFAULT_SETTINGS["backend_type"])

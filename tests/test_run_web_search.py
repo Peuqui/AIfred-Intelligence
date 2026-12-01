@@ -1,4 +1,4 @@
-"""The web search of a turn (lib/research_tools.run_web_search) gives the model the pages it read, and only
+"""The web search of a turn (the research plugin's pipeline.run_web_search) gives the model the pages it read, and only
 them: the search's own answer is no source (until 08.11.2026 it joined the context as an empty source, and with
 no page read the model got that instead of "no results"). The chain is a stand-in (fake_web_search.py), the
 context is built for real."""
@@ -10,7 +10,7 @@ import pytest
 
 from fake_web_search import FakeWebSearch
 
-from aifred.lib import research_tools
+from aifred.plugins.tools.research import pipeline
 
 URLS = ["https://a.test", "https://b.test"]
 
@@ -21,7 +21,7 @@ def _page(url: str, text: str) -> dict[str, Any]:
 
 def _search(monkeypatch: pytest.MonkeyPatch, pages: list[dict[str, Any]]) -> tuple[str, int, list[str]]:
     FakeWebSearch(urls=URLS, pages=pages).install(monkeypatch)
-    return asyncio.run(research_tools.run_web_search(["Wetter morgen"], []))
+    return asyncio.run(pipeline.run_web_search(["Wetter morgen"], []))
 
 
 def test_the_context_holds_the_pages_read_and_nothing_else(monkeypatch: pytest.MonkeyPatch) -> None:

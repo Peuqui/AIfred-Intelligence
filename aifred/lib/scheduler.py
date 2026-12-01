@@ -928,7 +928,7 @@ def _append_new_sources(notes_file: str, sources: set[str], when: datetime, lang
     from . import job_notes
     from .plan_record import web_addresses_in
     from .prompt_loader import load_prompt
-    from .tools.url_utils import normalize_url
+    from .url_utils import normalize_url
 
     if not job_notes.has_notes(notes_file):
         return

@@ -18,11 +18,11 @@ import trafilatura
 from requests.adapters import HTTPAdapter
 from trafilatura.settings import DEFAULT_CONFIG
 
-from ..config import PLAYWRIGHT_FALLBACK_THRESHOLD
-from ..logging_utils import log_message
-from ..lxml_thread import run_in_lxml_thread
-from ..security import UnsafeURLError, validate_external_url
+from ....lib.logging_utils import log_message
+from ....lib.lxml_thread import run_in_lxml_thread
+from ....lib.security import UnsafeURLError, validate_external_url
 from .base import BaseTool
+from .config import PLAYWRIGHT_FALLBACK_THRESHOLD
 
 # Logging Setup
 logger = logging.getLogger(__name__)
@@ -167,7 +167,7 @@ class WebScraperTool(BaseTool):
         within the timeout) exceeds the cap — guards against OOM from a huge or
         endless body (no reliable Content-Length required).
         """
-        from ..config import READ_MEMORY_GUARD_BYTES
+        from ....lib.config import READ_MEMORY_GUARD_BYTES
         chunks: list[bytes] = []
         total = 0
         for chunk in resp.iter_content(64 * 1024):

@@ -16,12 +16,12 @@ from typing import Any
 import pytest
 
 from aifred.lib import session_events
-from aifred.lib.config import WEB_FETCH_WATCH_PART_CHARS
+from aifred.plugins.tools.research.config import WEB_FETCH_WATCH_PART_CHARS
 from aifred.backends.base import LLMMessage
 from aifred.backends.round_pieces import TextDelta, ToolCall
 from aifred.lib.function_calling import Tool, ToolKit
 from aifred.lib.security import TIER_READONLY
-from aifred.lib.tools import registry
+from aifred.plugins.tools.research import registry
 from aifred.plugins.tools.research import carried_part, get_research_tools
 from test_tool_loop import FakeBackend, end
 

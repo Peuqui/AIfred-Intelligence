@@ -1,5 +1,4 @@
-"""Research pipeline (Search → Ranking → Scraping → Context) behind the web_search tool, whose facade lives in the
-research plugin (aifred/plugins/tools/research): ``run_web_search``.
+"""The pipeline behind the plugin's web_search tool (Search → Ranking → Scraping → Context): ``run_web_search``.
 
 Every research runs fresh — deliberately no result cache: question
 similarity says nothing about whether an answer still holds (the former
@@ -41,9 +40,9 @@ def _is_network_outage(tool_results: list[dict[str, Any]]) -> bool:
 def research_result_text(source_count: int, lang: str) -> str:
     """The result text of a web search in the llm_history: how many sources were read. The queries
     stand in the call's arguments (18.09.: the model accepted "you did not research" after searching
-    Kondo for Kuanda). Text in prompts/<lang>/shared."""
-    from .prompt_loader import load_prompt
-    return load_prompt("shared/research_result", lang=lang, source_count=source_count)
+    Kondo for Kuanda). Text in the plugin's prompts/<lang>/notes."""
+    from ....lib.plugin_base import load_plugin_prompt
+    return load_plugin_prompt(__file__, "notes/research_result", lang, source_count=source_count)
 
 
 async def run_web_search(queries: list[str], llm_history: list[dict]) -> tuple[str, int, list[str]]:
@@ -58,19 +57,19 @@ async def run_web_search(queries: list[str], llm_history: list[dict]) -> tuple[s
     Returns (context, number of sources read, addresses of the pages read); the caller builds the
     llm_history result text from the count (research_result_text) and reports the addresses as read.
     """
-    from .config import BACKEND_DEFAULT_MODELS, BACKEND_URLS, DEFAULT_SETTINGS
-    from .debug_bus import debug, report_phase
-    from .llm_client import LLMClient
-    from .research.query_processor import process_query_and_search
-    from .research.scraper_orchestrator import orchestrate_scraping
-    from .research.url_ranker import rank_urls_by_relevance
-    from .settings import load_settings
-    from .tools.context_builder import build_context
+    from ....lib.config import BACKEND_DEFAULT_MODELS, BACKEND_URLS, DEFAULT_SETTINGS
+    from ....lib.debug_bus import debug, report_phase
+    from ....lib.llm_client import LLMClient
+    from ....lib.settings import load_settings
+    from .context_builder import build_context
+    from .query_processor import process_query_and_search
+    from .scraper_orchestrator import orchestrate_scraping
+    from .url_ranker import rank_urls_by_relevance
 
     debug(f"🔍 Web search: {', '.join(queries)}")
 
     # Resolve backend config from settings
-    from .config import get_effective_model_from_settings
+    from ....lib.config import get_effective_model_from_settings
     settings = load_settings()
     backend_type = settings.get("backend_type", DEFAULT_SETTINGS["backend_type"])
     backend_url = BACKEND_URLS.get(backend_type, "")
@@ -116,7 +115,7 @@ async def run_web_search(queries: list[str], llm_history: list[dict]) -> tuple[s
             return json.dumps({"error": "No results found"}), 0, []
 
         # ── Phase 2: URL ranking ──────────────────────────────
-        from .research.context_utils import get_model_native_context
+        from ....lib.context_window import get_model_native_context
         num_ctx = get_model_native_context(automatik_model_id, backend_type)
 
         from .config import RESEARCH_SCRAPE_URLS
@@ -149,7 +148,7 @@ async def run_web_search(queries: list[str], llm_history: list[dict]) -> tuple[s
         # Verarbeitung der Scrape-Daten — die werden direkt durchgereicht.
         # Kontext wie die Hub-Inferenz (message_processor), sonst laedt
         # Ollama beim echten Aufruf neu.
-        from .research.context_utils import get_stateless_num_ctx
+        from ....lib.context_window import get_stateless_num_ctx
         preload_num_ctx, _ = get_stateless_num_ctx(aifred_model_id, backend_type)
         # The pages read with text are the sources (until 08.11.2026 the search's own answer joined them: an
         # empty source in the context, and with no page read the model got that instead of "no results").

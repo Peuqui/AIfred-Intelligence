@@ -7,9 +7,9 @@ also for a single query (the URL ranking reads them; until 08.11.2026 a single q
 
 import pytest
 
-from aifred.lib.tools import search_tools
-from aifred.lib.tools.base import BaseTool
-from aifred.lib.tools.search_tools import MultiAPISearchTool
+from aifred.plugins.tools.research import search_tools
+from aifred.plugins.tools.research.base import BaseTool
+from aifred.plugins.tools.research.search_tools import MultiAPISearchTool
 
 
 class _Api(BaseTool):

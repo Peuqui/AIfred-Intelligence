@@ -47,7 +47,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
         llm_pipeline,
         runtime_settings,
     )
-    from aifred.lib.research import context_utils
+    from aifred.lib import context_window
 
     monkeypatch.setattr(session_storage, "SESSION_DIR", tmp_path)
     session_storage._session_meta_cache.clear()
@@ -110,7 +110,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
     monkeypatch.setattr(llm_pipeline, "run_llm_stream", stream)
     monkeypatch.setattr(llm_client, "LLMClient", _Client)
     monkeypatch.setattr(session_title, "generate_session_title", title)
-    monkeypatch.setattr(context_utils, "get_agent_num_ctx", lambda *_args: (32768, "test"))
+    monkeypatch.setattr(context_window, "get_agent_num_ctx", lambda *_args: (32768, "test"))
     yield world
     session_storage._session_meta_cache.clear()
     session_events._channels.pop(SESSION, None)
@@ -901,16 +901,15 @@ def test_every_round_stands_in_the_history_in_front_of_the_message_taken_in_afte
 def test_the_notes_of_a_search_and_a_fetch_are_their_result_texts_and_no_bracket_line_stands_in_the_history(
     world: dict[str, Any], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from aifred.lib import research_tools, security
-    from aifred.lib.tools import registry
-    from aifred.plugins.tools.research import get_research_tools
+    from aifred.lib import security
+    from aifred.plugins.tools.research import get_research_tools, pipeline, registry
 
     async def search(queries: list[str], _history: list[dict[str, Any]]) -> tuple[str, int, list[str]]:
         return "Treffer", 4, []
 
     pages = {"https://example.org/a": {"success": True, "content": "Inhalt", "word_count": 1},
              "https://example.org/b": {"success": False, "error": "404"}}
-    monkeypatch.setattr(research_tools, "run_web_search", search)
+    monkeypatch.setattr(pipeline, "run_web_search", search)
     monkeypatch.setattr(registry, "scrape_webpage", lambda url: pages[url])
     monkeypatch.setattr(security, "validate_external_url", lambda url: url)
     backend = FakeBackend([

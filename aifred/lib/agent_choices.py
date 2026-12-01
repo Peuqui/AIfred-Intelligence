@@ -60,7 +60,7 @@ class AgentChoices:
     speed_available: bool    # the model has a -speed variant (llama.cpp)
     speed: bool
     sampling: dict[str, float]   # temperature, top_k, top_p, min_p, repeat_penalty (config.SAMPLING_RANGES)
-    context: int             # the context window the agent's calls get (research.context_utils.get_agent_num_ctx)
+    context: int             # the context window the agent's calls get (context_window.get_agent_num_ctx)
     context_source: str      # where it comes from: manual, the llama-swap YAML, the calibration …
     manual_context_enabled: bool   # a value set by hand applies (Ollama only; a chat agent's until the restart)
     manual_context: int
@@ -329,7 +329,7 @@ def models_in_use(view: RuntimeSettings, lang: str) -> list[tuple[str, list[str]
 
 def agent_row(view: RuntimeSettings, agent: str, display_name: str, emoji: str, lang: str) -> AgentChoices:
     from .agent_settings import get_agent_base_model_id
-    from .research.context_utils import get_agent_num_ctx
+    from .context_window import get_agent_num_ctx
 
     thinking, options = thinking_choices(view, agent, lang)
     context, context_source = get_agent_num_ctx(agent, view, get_agent_base_model_id(view, agent))

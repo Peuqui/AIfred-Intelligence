@@ -12,7 +12,7 @@ import pytest
 from aifred.backends.base import BackendModelStartError, OpenAICompatibleBackend
 from aifred.backends.llamacpp import LlamaCppBackend
 from aifred.backends.vllm import vLLMBackend
-from aifred.lib.research import scraper_orchestrator
+from aifred.plugins.tools.research import scraper_orchestrator
 
 MODEL = "DeepSeek-vllm"
 

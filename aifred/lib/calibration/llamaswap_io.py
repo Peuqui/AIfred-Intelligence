@@ -834,7 +834,7 @@ def resolve_variant_suffix(
 
     Single source of truth for "which profile do we send to llama-swap".
     Every caller (the agents' models, the Automatik and the compression-ctx
-    lookup in ``context_utils``) goes through ``runtime_settings.effective_suffix``
+    lookup in ``context_window``) goes through ``runtime_settings.effective_suffix``
     and delegates here so that the fallback rules can only
     diverge in one place.
 

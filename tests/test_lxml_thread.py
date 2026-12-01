@@ -58,7 +58,7 @@ def _assert_all_in_lxml_thread(names: list[str]) -> None:
 def test_scraper_extracts_in_lxml_thread(monkeypatch: pytest.MonkeyPatch) -> None:
     import trafilatura
 
-    from aifred.lib.tools.scraper_tool import WebScraperTool
+    from aifred.plugins.tools.research.scraper_tool import WebScraperTool
 
     page = "<html><head><title>Titel</title></head><body><article><p>" + "Ein Satz im Artikel. " * 40 + "</p></article></body></html>"
     scraper = WebScraperTool()

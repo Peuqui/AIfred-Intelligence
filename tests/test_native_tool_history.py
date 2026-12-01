@@ -197,7 +197,7 @@ class _Ranker:
 
 
 def test_the_url_ranking_context_leaves_the_rounds_out() -> None:
-    from aifred.lib.research.url_ranker import rank_urls_by_relevance
+    from aifred.plugins.tools.research.url_ranker import rank_urls_by_relevance
 
     history = [{"role": "user", "content": "Wetter?"}, *_round_with_results("aifred", "Ich suche.", 1),
                {"role": "assistant", "content": "[AIFRED]: Regen."}, {"role": "assistant", "content": None}]

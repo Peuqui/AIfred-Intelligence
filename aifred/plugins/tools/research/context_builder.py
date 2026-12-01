@@ -6,13 +6,13 @@ Extracted from agent_tools.py for better modularity.
 
 import logging
 
-from ..config import (
-    CHARS_PER_TOKEN,
+from ....lib.config import CHARS_PER_TOKEN
+from ....lib.logging_utils import log_message
+from .config import (
     MAX_RAG_CONTEXT_TOKENS,
     MAX_WORDS_PER_SOURCE,
     MAX_WORDS_SINGLE_SOURCE,
 )
-from ..logging_utils import log_message
 
 # Logging Setup
 logger = logging.getLogger(__name__)

@@ -23,7 +23,7 @@ from collections.abc import AsyncGenerator, Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .tools.url_utils import normalize_url
+from .url_utils import normalize_url
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +128,7 @@ class ToolKit:
     _source: str = ""       # Audit context (browser/email/discord/…)
     _max_tier: int = 4      # Resolved max tier for this context
     _call_count: int = 0    # Chain depth counter, one per ToolKit: in chat one ToolKit per request, in a plan one per part (run and reminder share it)
-    # Addresses the tools of this toolkit reported as read (``{"read": [...]}``), normalized (tools.url_utils).
+    # Addresses the tools of this toolkit reported as read (``{"read": [...]}``), normalized (url_utils).
     read_urls: set[str] = field(default_factory=set)
 
     def __post_init__(self) -> None:

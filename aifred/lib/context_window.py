@@ -1,27 +1,25 @@
-"""
-Context utilities for the research pipeline: native model context and the
-per-agent num_ctx (VRAM-aware, TTS reserve).
-"""
+"""The context window of a model call: the model's native context and the per-agent num_ctx (VRAM-aware, TTS
+reserve), for every inference of the core and of the plugins."""
 
 
 from typing import TYPE_CHECKING
 
-from ..config import (
+from .config import (
     LLAMASWAP_BACKENDS,
     MAIN_LLM_FALLBACK_CONTEXT,
     VRAM_CONTEXT_RATIO_DENSE,
     VRAM_CONTEXT_RATIO_MOE,
 )
-from ..formatting import format_number
-from ..gpu_utils import is_moe_model
-from ..logging_utils import log_message
-from ..model_vram_cache import (
+from .formatting import format_number
+from .gpu_utils import is_moe_model
+from .logging_utils import log_message
+from .model_vram_cache import (
     get_ollama_calibrated_max_context,
     get_rope_factor_for_model,
 )
 
 if TYPE_CHECKING:
-    from ..runtime_settings import RuntimeSettings
+    from .runtime_settings import RuntimeSettings
 
 
 _current_native_context: int = 0
@@ -50,8 +48,8 @@ def get_model_native_context(model_id: str, backend_type: str) -> int:
     # vLLM-Eintraege stehen im selben llama-swap-Katalog (current_context
     # aus --max-model-len).
     if backend_type in LLAMASWAP_BACKENDS:
-        from ..calibration import parse_llamaswap_config
-        from ..config import LLAMASWAP_CONFIG_PATH
+        from .calibration import parse_llamaswap_config
+        from .config import LLAMASWAP_CONFIG_PATH
 
         config = parse_llamaswap_config(LLAMASWAP_CONFIG_PATH)
         if model_id in config:
@@ -63,7 +61,7 @@ def get_model_native_context(model_id: str, backend_type: str) -> int:
         return 0
 
     else:
-        from ..model_vram_cache import get_model_native_context_from_cache
+        from .model_vram_cache import get_model_native_context_from_cache
         cached = get_model_native_context_from_cache(model_id)
         if cached:
             _current_native_context = cached
@@ -135,7 +133,7 @@ def get_agent_num_ctx(
     # read from the MODEL OWNER (an agent sharing AIfred's LLM shares
     # AIfred's speed toggle — otherwise this lookup and the actual load
     # resolve different llama-swap variants).
-    from ..agent_settings import get_agent_setting, model_owner, settings_agent
+    from .agent_settings import get_agent_setting, model_owner, settings_agent
     agent = settings_agent(agent)
     owner = model_owner(state, agent)
 
@@ -160,9 +158,9 @@ def get_agent_num_ctx(
         # SSOT is the State toggle (enable_tts) plus the planned engine of
         # the escalation list, not a live container probe — same rationale
         # as _effective_model_id.
-        from ..calibration import parse_llamaswap_config
-        from ..config import LLAMASWAP_CONFIG_PATH
-        from ..runtime_settings import effective_suffix
+        from .calibration import parse_llamaswap_config
+        from .config import LLAMASWAP_CONFIG_PATH
+        from .runtime_settings import effective_suffix
         config = parse_llamaswap_config(LLAMASWAP_CONFIG_PATH)
 
         # The variant the model owner's toggles load (rules: lib/runtime_settings).
@@ -183,7 +181,7 @@ def get_agent_num_ctx(
             source = "fallback"
     elif backend_type == "cloud_api":
         # Cloud APIs: models typically support 128k+ context
-        from ..config import CLOUD_API_FALLBACK_CONTEXT
+        from .config import CLOUD_API_FALLBACK_CONTEXT
         num_ctx = CLOUD_API_FALLBACK_CONTEXT
         source = "cloud default"
     else:
@@ -206,8 +204,8 @@ def get_agent_num_ctx(
         # The first enabled local GPU entry of the escalation list is the TTS
         # engine expected to share the card — reserve what the TTS-Suite says it needs.
         # A service that does not answer starts no engine: there is nothing to reserve.
-        from ..tts_client import TTSSuiteUnreachable
-        from ..tts_service import (
+        from .tts_client import TTSSuiteUnreachable
+        from .tts_service import (
             active_local_keys,
             engine_label_short,
             gpu_engine_needs,

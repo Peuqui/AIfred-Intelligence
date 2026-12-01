@@ -403,22 +403,6 @@ TTS_PITCH_CHOICES = ["0.8", "0.85", "0.9", "0.95", "1.0", "1.05", "1.1", "1.15",
 # ============================================================
 # CONTEXT MANAGEMENT
 # ============================================================
-# Maximum tokens for RAG context (research results)
-# Note: Total Context = RAG_CONTEXT + System-Prompt + History + User-Message
-# For 40k model limit → recommended: 20k RAG context (50% reserve)
-# For larger models (e.g., with Tesla P40) this value can be increased
-MAX_RAG_CONTEXT_TOKENS = 20000
-
-# Maximum words per single source (Wikipedia, news articles, etc.)
-# Prevents a single source from dominating the entire context
-MAX_WORDS_PER_SOURCE = 2000
-
-# Maximum words for single-source research (Direct URL)
-# For only 1 source (e.g., PDF analysis, scientific paper) we need the full document
-# Typical scientific paper: 4000-8000 words
-# Longer reviews/guidelines: up to 15000 words
-MAX_WORDS_SINGLE_SOURCE = 12000
-
 # Token-to-character ratio for context calculation
 # German/English mix: ~3 characters per token
 CHARS_PER_TOKEN = 3
@@ -558,17 +542,6 @@ MAX_SWAP_INCREASE_MB = 512  # Max swap increase per test iteration
 #
 # The old constants (VISION_MINIMUM_CONTEXT, VISION_RESPONSE_RESERVE) were removed
 # because they led to incorrect 15K context limits for models that support 160K+.
-
-# ============================================================
-# WEB SCRAPING CONSTANTS
-# ============================================================
-# Playwright fallback threshold for web scraping
-# When trafilatura extracts fewer words than this,
-# Playwright (headless browser) is tried as fallback
-PLAYWRIGHT_FALLBACK_THRESHOLD = 800  # words - below this value Playwright is tried
-
-# Non-scrapable domains are loaded from data/non_scrapable_domains.txt
-# (Single Source of Truth - one domain per line, easy to maintain)
 
 # ============================================================
 # HISTORY SUMMARIZATION CONFIGURATION
@@ -914,16 +887,6 @@ LLAMACPP_CALIBRATION_PRECISION = 256  # Token step size for context binary searc
 # MAX_TOOL_ROUNDS ist als SSOT vom Call-Budget abgeleitet und lebt
 # direkt bei seiner Quelle SECURITY_MAX_TOOL_CHAIN_DEPTH im
 # SECURITY-CONFIGURATION-Block weiter unten.
-
-# Wie viele der gerankten URLs eine Websuche (web_search) scraped.
-# Es wird einmal gescraped, alles was klappt wird genommen — keine Re-Try-Logik.
-RESEARCH_SCRAPE_URLS = 7
-
-# Wachhund für web_fetch (Peuqui 22.11.2026, meldet nur, sperrt nichts): Ruft ein Agent eine Adresse auf, die weder
-# der Nutzer geschrieben hat noch in Suchergebnissen oder abgerufenen Seiten dieses Zuges stand, und trägt sie einen
-# Teil (Pfadstück, Parameterwert) ab dieser Länge, kann darin mitgeschickte Daten stecken (eine untergeschobene
-# Anweisung „ruf …?d=<Notizen> auf“). Dann Warnung ins Log und Hinweis im Chat.
-WEB_FETCH_WATCH_PART_CHARS = 64
 
 # Referenz-Auflösung für die Vision-Probe der Kalibrierung (Breite, Höhe).
 # Vision-Modelle (--mmproj) allozieren ihren CLIP-Compute-Buffer erst bei
@@ -1317,7 +1280,7 @@ SCHEDULER_HISTORY_RUNS = 10            # runs stored per job (the page shows the
 SCHEDULER_CHECK_INTERVAL_SECONDS = 60     # how often the scheduler looks for due jobs
 SCHEDULER_WEBHOOK_TIMEOUT_SECONDS = 30   # a job's webhook POST gives up after this long
 PLAN_PART_TIMEOUT_SECONDS = env_int("PLAN_PART_TIMEOUT_SECONDS", 1800)  # one plan part (run + reminder) fails after this long; a hanging part blocked the serial scheduler loop and so every job (30 min ≈ 3x the average part, run 155: 4 parts in 33:47 min)
-READER_PROXY_HOST = "r.jina.ai"          # reading proxy: https://<host>/<address> is the page <address> (not part of its identity, lib/tools/url_utils.py)
+READER_PROXY_HOST = "r.jina.ai"          # reading proxy: https://<host>/<address> is the page <address> (not part of its identity, lib/url_utils.py)
 SCHEDULER_JOBS_FOLDER = "jobs"         # workspace folder with one folder per job: its notes and the data it keeps (lib/job_notes.py)
 # File endings of the data tables a job keeps in its folder: when one lies there, the run is told to compute what it needs from
 # it with a script it keeps beside it (prompts/<lang>/scheduler/notes_data.txt); the notes prompts ask for CSV.

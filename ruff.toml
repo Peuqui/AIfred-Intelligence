@@ -31,7 +31,7 @@ ignore = ["DTZ001", "DTZ005", "DTZ006", "DTZ011"]
 "aifred/lib/formatting.py" = ["I001"]
 "aifred/lib/pipeline_registry.py" = ["I001"]
 "aifred/lib/plugin_registry.py" = ["I001"]
-"aifred/lib/tools/search_tools.py" = ["I001"]
+"aifred/plugins/tools/research/search_tools.py" = ["I001"]
 # B008: FastAPI-Standard (``File(...)``/Request-Modelle als Parameter-Vorgabe).
 "aifred/lib/api/**/*.py" = ["B008"]
 # Tests: sys.path/Fake-Module werden vor den Importen vorbereitet (I001), Fixtures sind Klassen mit

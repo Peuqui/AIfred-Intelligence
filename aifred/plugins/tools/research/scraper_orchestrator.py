@@ -11,9 +11,9 @@ Handles:
 import asyncio
 from collections.abc import AsyncIterator
 
-from ..formatting import format_number
-from ..logging_utils import log_message
-from ..tools.registry import scrape_webpage
+from ....lib.formatting import format_number
+from ....lib.logging_utils import log_message
+from .registry import scrape_webpage
 
 
 async def orchestrate_scraping(
@@ -50,7 +50,7 @@ async def orchestrate_scraping(
 
     log_message(f"📋 {len(related_urls)} URLs found from search engine")
 
-    from ..config import RESEARCH_SCRAPE_URLS
+    from .config import RESEARCH_SCRAPE_URLS
     log_message(f"🔍 Scrape top {RESEARCH_SCRAPE_URLS} URLs")
     urls_to_scrape = related_urls[:RESEARCH_SCRAPE_URLS]
 

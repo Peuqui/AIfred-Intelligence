@@ -701,7 +701,7 @@ def agent_model(view: RuntimeSettings, agent: str) -> str:
 def agent_context(view: RuntimeSettings, agent: str) -> tuple[int, str]:
     """The agent's context window and where it comes from (the lookup wants the base model id)."""
     from .agent_settings import get_agent_base_model_id
-    from .research.context_utils import get_agent_num_ctx
+    from .context_window import get_agent_num_ctx
 
     return get_agent_num_ctx(agent, view, get_agent_base_model_id(view, agent))
 

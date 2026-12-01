@@ -1,11 +1,11 @@
 """Web Research plugin (web_search, web_fetch).
 
-Vollständig atomarisiert (2026-08-12): die Tool-Fassade (früher in
-``lib/research_tools.py``) lebt hier im Plugin — Descriptions kommen aus
-``prompts/tools/`` (load_tool_description-Konvention), die Anleitung aus
-den ``prompts/<de|en>/``-Fragmenten (granted_tools-gated). Die Pipeline
-(Search → Ranking → Scraping → Context) bleibt lib: ``run_web_search`` in
-``lib/research_tools.py``.
+Die Tool-Fassade hier, Descriptions aus ``prompts/tools/`` (load_tool_description-Konvention), die Anleitung aus den
+``prompts/<de|en>/``-Fragmenten (granted_tools-gated), die Ergebnis-Notizen aus ``prompts/<de|en>/notes/``. Die
+Pipeline (Search → Ranking → Scraping → Context) liegt ebenfalls im Plugin (seit Paket 6a, 01.12.2026; vorher
+``lib/research_tools.py``, ``lib/research/``, ``lib/tools/``): ``run_web_search`` in ``pipeline.py``, ihre Konstanten
+in ``config.py``. Der Kern behält nur, was er selbst braucht (``lib/url_utils.normalize_url``,
+``lib/context_window``).
 """
 
 import asyncio
@@ -16,13 +16,13 @@ from typing import Any, Optional
 from collections.abc import AsyncGenerator
 from urllib.parse import parse_qsl, urlparse
 
-from ....lib.config import WEB_FETCH_WATCH_PART_CHARS
 from ....lib.function_calling import Tool
 from ....lib.i18n import t
 from ....lib.model_input import model_input_text
 from ....lib.plugin_base import PluginContext, load_plugin_i18n, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_READONLY
-from ....lib.tools.url_utils import strip_reader_proxy
+from ....lib.url_utils import strip_reader_proxy
+from .config import WEB_FETCH_WATCH_PART_CHARS
 
 def carried_part(url: str, model_input: str) -> str:
     """The longest part of ``url`` (path piece, parameter value, fragment) that could carry data out, empty when
@@ -42,7 +42,7 @@ def get_research_tools(
     lang: str = "de", llm_history: list | None = None, session_id: str = "",
 ) -> list[Tool]:
     """web_search (search, ranking against the conversation, scraping) and web_fetch."""
-    from ....lib.research_tools import research_result_text, run_web_search
+    from .pipeline import research_result_text, run_web_search
 
     _llm_history: list = llm_history or []
 
@@ -69,15 +69,15 @@ def get_research_tools(
         llm_history (fetched or failed; the URL stands in the call's arguments), then the result.
         """
         from ....lib.logging_utils import log_message
-        from ....lib.prompt_loader import load_prompt
+        from ....lib.plugin_base import load_plugin_prompt
         from ....lib.security import UnsafeURLError, validate_external_url
-        from ....lib.tools.registry import scrape_webpage
+        from .registry import scrape_webpage
 
         try:
             validate_external_url(url)
         except UnsafeURLError as e:
             log_message(f"🛑 web_fetch blocked: {e}", "warning")
-            yield {"note": load_prompt("shared/web_fetch_failed_result", lang=lang)}
+            yield {"note": load_plugin_prompt(__file__, "notes/web_fetch_failed_result", lang)}
             yield {"result": json.dumps({"error": f"URL rejected: {e}"})}
             return
 
@@ -102,13 +102,13 @@ def get_research_tools(
             word_count = result.get("word_count", 0)
             log_message(f"✅ web_fetch: {word_count} words from {url}")
             from ....lib.security import wrap_untrusted_data
-            yield {"note": load_prompt("shared/web_fetch_result", lang=lang)}
+            yield {"note": load_plugin_prompt(__file__, "notes/web_fetch_result", lang)}
             yield {"read": [url]}
             yield {"result": wrap_untrusted_data(f"# Content from {url}\n\n{content}", url)}
         else:
             error = result.get("error", "Failed to fetch URL")
             log_message(f"❌ web_fetch failed: {error}")
-            yield {"note": load_prompt("shared/web_fetch_failed_result", lang=lang)}
+            yield {"note": load_plugin_prompt(__file__, "notes/web_fetch_failed_result", lang)}
             yield {"result": json.dumps({"error": f"Could not fetch {url}: {error}"})}
 
     return [

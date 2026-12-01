@@ -8,12 +8,12 @@ This improves scraping efficiency by prioritizing the most relevant sources.
 import logging
 import re
 
-from ..config import DEBUG_LOG_RAW_MESSAGES
-from ..context_manager import message_text, strip_thinking_blocks
-from ..formatting import format_number
-from ..history_entries import is_round
-from ..logging_utils import log_message
-from ..prompt_loader import load_prompt
+from ....lib.config import DEBUG_LOG_RAW_MESSAGES
+from ....lib.context_manager import message_text, strip_thinking_blocks
+from ....lib.formatting import format_number
+from ....lib.history_entries import is_round
+from ....lib.logging_utils import log_message
+from ....lib.plugin_base import load_plugin_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -141,9 +141,8 @@ async def rank_urls_by_relevance(
             conversation_context = "\n".join(lines) + "\n"
 
     # Load and format prompt (always EN - output is numeric indices)
-    prompt = load_prompt(
-        "automatik/url_ranking",
-        lang="en",
+    prompt = load_plugin_prompt(
+        __file__, "ranking/url_ranking", "en",
         user_question=user_question,
         url_list=url_list_formatted,
         top_n=top_n,
@@ -203,7 +202,7 @@ async def rank_urls_by_relevance(
         return ranked_urls, ranking_indices, debug_summary
 
     except Exception as e:
-        from ...backends.base import BackendConnectionError
+        from ....backends.base import BackendConnectionError
         if isinstance(e, BackendConnectionError):
             raise
         log_message(f"❌ URL ranking error: {e}")

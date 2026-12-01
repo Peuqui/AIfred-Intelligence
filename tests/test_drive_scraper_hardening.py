@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from aifred.lib.tools.scraper_tool import WebScraperTool
+from aifred.plugins.tools.research.scraper_tool import WebScraperTool
 from aifred.plugins.tools.google_suite.drive._api import escape_drive_term
 from aifred.plugins.tools.google_suite.drive.tools import _DRIVE_QUERY_OPERATOR
 
@@ -45,7 +45,7 @@ class TestScraperPin:
     def test_safe_request_connects_to_validated_ip(self, monkeypatch):
         """Der Request MUSS an die IP gehen, die die Validierung geliefert
         hat — eine zweite DNS-Auflösung wäre das Rebind-Loch."""
-        import aifred.lib.tools.scraper_tool as st
+        import aifred.plugins.tools.research.scraper_tool as st
 
         seen = {}
         monkeypatch.setattr(st, "validate_external_url", lambda url: "9.9.9.9")

@@ -12,15 +12,15 @@ import re
 from collections.abc import AsyncIterator
 from urllib.parse import urlparse
 
-from ..logging_utils import log_message
-from ..tools.registry import search_web_multi
-from ..tools.url_utils import deduplicate_urls, deduplicate_urls_with_metadata
+from ....lib.logging_utils import log_message
+from .registry import search_web_multi
+from .url_dedup import deduplicate_urls, deduplicate_urls_with_metadata
 
 
 def _query_assignment_lines(queries: list[str]) -> list[str]:
     """The debug lines of the search: which API searches which query (the search's own assignment)."""
-    from ..tools.registry import get_tool_registry
-    from ..tools.search_tools import MultiAPISearchTool
+    from .registry import get_tool_registry
+    from .search_tools import MultiAPISearchTool
 
     search_tool = get_tool_registry().get("Multi-API Search")
     assert isinstance(search_tool, MultiAPISearchTool)
@@ -232,7 +232,7 @@ async def process_query_and_search(
             return
 
         # Query Optimization for text without URLs
-        # pre_generated_queries MUST be provided by the caller (research_tools)
+        # pre_generated_queries MUST be provided by the caller (pipeline.run_web_search)
         if not pre_generated_queries:
             error_msg = "pre_generated_queries is required - the caller must supply the search queries"
             log_message(f"❌ {error_msg}")
@@ -307,7 +307,7 @@ async def process_query_and_search(
     # ============================================================
     else:  # mode == "normal"
         # 1. Query Optimization
-        # pre_generated_queries MUST be provided by the caller (research_tools)
+        # pre_generated_queries MUST be provided by the caller (pipeline.run_web_search)
         if not pre_generated_queries:
             error_msg = "pre_generated_queries is required - the caller must supply the search queries"
             log_message(f"❌ {error_msg}")

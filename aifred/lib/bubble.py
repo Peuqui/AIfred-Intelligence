@@ -88,7 +88,7 @@ class ToolBubble:
 
 def _find_source(entries: list[dict[str, Any]], url: str) -> dict[str, Any] | None:
     """The entry of a sources block for the same page (``normalize_url``: www, scheme, fragment, trailing slash)."""
-    from .tools.url_utils import normalize_url
+    from .url_utils import normalize_url
 
     def key(address: str) -> str:
         try:
