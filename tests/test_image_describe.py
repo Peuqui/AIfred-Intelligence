@@ -203,7 +203,7 @@ def test_its_bubble_is_the_one_of_an_analysed_upload_with_every_plugin_off(monke
 
 
 def _analyze(**arguments: Any) -> dict[str, Any]:
-    from aifred.plugins.tools import vigilantia
+    from aifred.plugins.tools.vigilantia import tools as vigilantia
 
     tools = {tool.name: tool for tool in vigilantia.plugin.get_tools(CTX)}
     result: dict[str, Any] = json.loads(asyncio.run(tools["vigilantia_analyze"].executor(**arguments)))
@@ -211,7 +211,7 @@ def _analyze(**arguments: Any) -> dict[str, Any]:
 
 
 def _camera_plugin_in(folders: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.plugins.tools import vigilantia
+    from aifred.plugins.tools.vigilantia import tools as vigilantia
 
     serve_camera_folders_from(monkeypatch, vigilantia, folders["camera"])
     monkeypatch.setattr(vigilantia, "_store", lambda: _NoStore())

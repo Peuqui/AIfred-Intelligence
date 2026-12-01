@@ -13,7 +13,7 @@ MEDIA_FOLDERS = ("TOOLCALL_IMAGES_DIR", "MOTION_DIR", "PHOTOS_DIR", "FILMS_DIR",
 
 
 def serve_camera_folders_from(monkeypatch: pytest.MonkeyPatch, plugin: ModuleType, root: Path) -> None:
-    """Point the plugin's media folders (``plugin``: the module ``aifred.plugins.tools.vigilantia``) into ``root``,
+    """Point the plugin's media folders (``plugin``: the module ``aifred.plugins.tools.vigilantia.tools``) into ``root``,
     each under its own name as in data/vigilantia/ (``root/toolcall``, ``root/motion`` …)."""
     for constant in MEDIA_FOLDERS:
         monkeypatch.setattr(plugin, constant, root / getattr(plugin, constant).name)
