@@ -11,7 +11,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import plugin_registry, vision_autostart, vision_cleanup, vision_settings
+from aifred.lib import plugin_registry, vision_autostart, vision_settings
+from aifred.plugins.tools.vigilantia import vision_cleanup
 from aifred.plugins.tools.audio_player import sinks
 
 
@@ -119,7 +120,7 @@ def gc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plugin_on: dict[str, boo
         calls["prune"] += 1
         return 0
 
-    monkeypatch.setattr("aifred.lib.vision_bulk.run_bulk_describe", describe)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.vision_bulk.run_bulk_describe", describe)
     monkeypatch.setattr(vision_cleanup, "_cleanup_dated_subdirs", prune)
     monkeypatch.setattr(vision_cleanup, "_cleanup_vision_db_events", lambda _cutoff: 0)
     return calls
@@ -224,11 +225,11 @@ def test_the_privacy_endpoints_of_vision_answer_while_it_is_off(
         return 4
 
     monkeypatch.setattr("aifred.lib.vision_store.VisionStore.count_events", lambda _self: 3)
-    monkeypatch.setattr("aifred.lib.personarium.persons", lambda: [{"id": 7, "name": "Rex"}])
-    monkeypatch.setattr("aifred.lib.personarium.delete", delete_face)
-    monkeypatch.setattr("aifred.lib.personarium.delete_all", delete_faces)
-    monkeypatch.setattr("aifred.lib.casus.delete_event", lambda event_id: deleted.append(f"event {event_id}"))
-    monkeypatch.setattr("aifred.lib.casus.delete_matching", delete_events)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.personarium.persons", lambda: [{"id": 7, "name": "Rex"}])
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.personarium.delete", delete_face)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.personarium.delete_all", delete_faces)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.casus.delete_event", lambda event_id: deleted.append(f"event {event_id}"))
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.casus.delete_matching", delete_events)
     plugin_on["vigilantia"] = False
     assert client.get("/vigilantia/stored").json() == {"events": 3, "persons": [{"id": "7", "label": "Rex"}]}
     assert client.delete("/vigilantia/face/7").status_code == 200
@@ -236,10 +237,10 @@ def test_the_privacy_endpoints_of_vision_answer_while_it_is_off(
     assert client.delete("/vigilantia/casus/events/5").status_code == 204
     assert client.post("/vigilantia/casus/events/delete", json={}).json() == {"deleted": 4}
     assert deleted == ["face 7", "faces", "event 5", "events"]
-    monkeypatch.setattr("aifred.lib.personarium.embeddings", lambda face_id: [
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.personarium.embeddings", lambda face_id: [
         {"id": 3, "quality": 0.9, "created_at": "2026-12-01", "crop_url": "/_upload/face_crops/a.jpg"}])
-    monkeypatch.setattr("aifred.lib.personarium.delete_embedding", lambda embedding_id: deleted.append(f"embedding {embedding_id}"))
-    monkeypatch.setattr("aifred.lib.casus.page", lambda *_args, **_kwargs: ([], 0))
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.personarium.delete_embedding", lambda embedding_id: deleted.append(f"embedding {embedding_id}"))
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.casus.page", lambda *_args, **_kwargs: ([], 0))
     assert [row["id"] for row in client.get("/vigilantia/face/7/embeddings").json()] == [3]
     assert client.delete("/vigilantia/face/embedding/3").status_code == 200
     assert client.get("/vigilantia/casus/events").json()["total"] == 0

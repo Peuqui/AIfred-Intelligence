@@ -265,7 +265,7 @@ async def vision_ptz_home(source_id: str) -> None:
 @router.post("/vigilantia/photo/{source_id:path}", response_model=PhotoTaken, tags=["Vigilantia"])
 async def vision_photo(source_id: str) -> PhotoTaken:
     """A photo in full resolution (the camera's own snapshot when it has one), kept under the vigilantia folder."""
-    from .....lib.vision_photo import take_photo
+    from ..vision_photo import take_photo
 
     url = await take_photo(source_id)
     log_message(f"📸 Photo of {source_id}: {url}")

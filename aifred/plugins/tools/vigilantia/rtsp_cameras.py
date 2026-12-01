@@ -13,8 +13,8 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from .user_error import Conflict, Invalid, Missing
-from .vision_settings import load_vision_settings, update_vision_settings
+from ....lib.user_error import Conflict, Invalid, Missing
+from ....lib.vision_settings import load_vision_settings, update_vision_settings
 
 PROFILES = ("webcam", "ai_camera")    # a plain stream, or a camera with its own detection (Reolink)
 _INT_FIELDS = {"port": (1, 65535), "api_port": (1, 65535), "onvif_port": (1, 65535),
@@ -43,8 +43,8 @@ def _entries() -> list[dict[str, Any]]:
 
 def rtsp_cameras() -> list[dict[str, Any]]:
     """Every RTSP camera with its source id and whether user and password are set, never their values."""
-    from .credential_broker import broker
-    from .frame_sources.rtsp_source import source_id_for
+    from ....lib.credential_broker import broker
+    from ....lib.frame_sources.rtsp_source import source_id_for
 
     listed = []
     for entry in _entries():
@@ -91,7 +91,7 @@ def _edit(change: Callable[[list[dict[str, Any]]], None]) -> None:
     """Change the camera list: ``change(cameras)`` sees the CURRENT list, so its checks and its change
     belong to one read (two connection changes at the same time both stay). It may refuse by raising; nothing
     is written then."""
-    from .frame_sources import rescan
+    from ....lib.frame_sources import rescan
 
     def apply(settings: dict[str, Any]) -> None:
         cameras = _entries_of(settings)
@@ -104,7 +104,7 @@ def _edit(change: Callable[[list[dict[str, Any]]], None]) -> None:
 
 def _keep_secrets(cred: str, user: str, password: str) -> None:
     """An empty field leaves a stored secret as it is (the form never shows them)."""
-    from .credential_broker import broker
+    from ....lib.credential_broker import broker
 
     if user:
         broker.persist(_credential(cred), "user", user)
@@ -160,7 +160,7 @@ def change_rtsp_camera(name: str, fields: dict[str, Any], user: str = "", passwo
 def delete_rtsp_camera(name: str) -> None:
     """Take a camera out; its user and password leave the .env when no other camera uses them. Its events stay
     (vigilantia.db keeps the camera's record). KeyError for a camera that does not exist."""
-    from .credential_broker import broker
+    from ....lib.credential_broker import broker
 
     removed: dict[str, Any] = {}
     remaining: list[dict[str, Any]] = []

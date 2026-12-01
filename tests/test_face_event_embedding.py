@@ -11,7 +11,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from aifred.lib import face_enroll, personarium, vision_cleanup, vision_store
+from aifred.plugins.tools.vigilantia import face_enroll, personarium, vision_cleanup
+from aifred.lib import vision_store
 from aifred.lib.face_crop_store import CropResult
 from aifred.lib.user_error import Invalid
 from aifred.lib.vision_filters.face_detect import FaceDetection

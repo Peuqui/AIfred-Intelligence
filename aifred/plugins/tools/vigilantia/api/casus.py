@@ -14,10 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import StreamingResponse
 
 from .....lib.api.schemas import ChoiceOption
-from .....lib.casus import EventFilter
 from .....lib.config import VISION_CASUS_PAGE_SIZE
 from .....lib.logging_utils import log_message
 from .....lib.server_shutdown import until_shutdown
+from ..casus import EventFilter
 from .routers import privacy_router, router
 
 
@@ -45,7 +45,7 @@ class CasusEvent(BaseModel):
 
 def _casus_events(events: list[dict[str, Any]]) -> list[CasusEvent]:
     """The rows as the page gets them (touches the disk and the database per row: call it in a thread)."""
-    from .....lib.casus import has_film
+    from ..casus import has_film
 
     return [
         CasusEvent(**event, has_frame=bool(event["frame_path"]),
@@ -91,7 +91,7 @@ async def casus_events(
 ) -> CasusPage:
     """The events from ``offset`` on, newest first; ``grouped``: one row per occurrence (its newest event). With
     ``limit=1`` the picture at one position of the list (the slideshow over every page). 422 for an unknown filter."""
-    from .....lib.casus import page
+    from ..casus import page
 
     events, total = await asyncio.to_thread(
         page, EventFilter(source=source, type=type, face=face), grouped=grouped, offset=offset, limit=limit,
@@ -115,7 +115,6 @@ class CasusRecent(BaseModel):
 async def casus_recent() -> CasusRecent:
     """Vigilantia's row in the chat: the eye, whether a camera is watched, how many events the last minutes brought,
     the newest ones."""
-    from .....lib.casus import recent
     from .....lib.config import (
         VISION_BADGE_EVENTS,
         VISION_BADGE_REFRESH_SEC,
@@ -123,6 +122,7 @@ async def casus_recent() -> CasusRecent:
     )
     from .....lib.vigilantia import vigilantia
     from .....lib.vision_store import VisionStore
+    from ..casus import recent
 
     events, count = await asyncio.to_thread(recent, VISION_BADGE_WINDOW_MIN, VISION_BADGE_EVENTS)
     sources = await asyncio.to_thread(VisionStore().list_sources)
@@ -137,8 +137,8 @@ async def casus_recent() -> CasusRecent:
 
 @privacy_router.get("/vigilantia/casus/choices", response_model=CasusChoices, tags=["Vigilantia"])
 async def casus_choices() -> CasusChoices:
-    from .....lib.casus import TAGGABLE_TYPES, choices
     from .....lib.prompt_loader import get_language
+    from ..casus import TAGGABLE_TYPES, choices
 
     offered = await asyncio.to_thread(choices, get_language())
     return CasusChoices(
@@ -168,7 +168,7 @@ class CasusFilm(BaseModel):
 async def casus_film(event_id: int) -> CasusFilm:
     """What the event's film button plays: the burst films of its occurrence, or without them its pictures, oldest
     first (the event alone without a cluster); 404 for no event."""
-    from .....lib.casus import film
+    from ..casus import film
 
     played = await asyncio.to_thread(film, event_id)
     return CasusFilm(
@@ -197,7 +197,7 @@ async def casus_stream() -> StreamingResponse:
 async def casus_assign_face(event_id: int, assignment: FaceAssignment) -> None:
     """Assign a person to a face event, or take the assignment back; 404 for no event, 422 for no such person or an
     event without a face."""
-    from .....lib.casus import assign_face
+    from ..casus import assign_face
 
     await asyncio.to_thread(assign_face, event_id, assignment.face_id)
     log_message(f"🗂️ Casus: event {event_id} → person {assignment.face_id}")
@@ -207,7 +207,7 @@ async def casus_assign_face(event_id: int, assignment: FaceAssignment) -> None:
 @privacy_router.delete("/vigilantia/casus/events/{event_id}", status_code=204, tags=["Vigilantia"])
 async def casus_delete_event(event_id: int) -> None:
     """Delete the event with its pictures; 404 for no event."""
-    from .....lib.casus import delete_event
+    from ..casus import delete_event
 
     await asyncio.to_thread(delete_event, event_id)
     log_message(f"🗂️ Casus: event {event_id} deleted")
@@ -217,7 +217,7 @@ async def casus_delete_event(event_id: int) -> None:
 async def casus_delete_matching(chosen: CasusFilter) -> Deleted:
     """Delete every event the filter lists (every event without a filter) with its pictures; 422 for an unknown
     filter."""
-    from .....lib.casus import delete_matching
+    from ..casus import delete_matching
 
     deleted = await asyncio.to_thread(delete_matching, EventFilter(**chosen.model_dump()))
     log_message(f"🗂️ Casus: {deleted} events deleted ({chosen.model_dump()})")
@@ -250,8 +250,8 @@ class CasusRuns(BaseModel):
 
 
 def _runs() -> CasusRuns:
-    from .....lib.casus import analysis, describe_all
     from .....lib.prompt_loader import get_language
+    from ..casus import analysis, describe_all
 
     state = describe_all()
     return CasusRuns(
@@ -273,7 +273,7 @@ async def casus_runs() -> CasusRuns:
 async def casus_analyze(event_id: int) -> CasusRuns:
     """Let the image model describe one event (it loads the model if it must); answers at once, ``runs`` follows it.
     409 while another event is analysed, 404 for no event, 422 for an event without a picture."""
-    from .....lib.casus import start_analysis
+    from ..casus import start_analysis
 
     start_analysis(event_id)
     log_message(f"🗂️ Casus: event {event_id} goes to the image model")
@@ -284,7 +284,7 @@ async def casus_analyze(event_id: int) -> CasusRuns:
 async def casus_describe_all() -> CasusRuns:
     """Describe every event without a description, once per occurrence, by the describer list (it stops when none can
     describe); answers at once, ``runs`` follows it. 409 while it runs."""
-    from .....lib.casus import start_describe_all
+    from ..casus import start_describe_all
 
     start_describe_all()
     log_message("🗂️ Casus: every event without a description goes to the image model")
@@ -294,7 +294,7 @@ async def casus_describe_all() -> CasusRuns:
 @router.delete("/vigilantia/casus/describe-all", response_model=CasusRuns, tags=["Vigilantia"])
 async def casus_describe_all_cancel() -> CasusRuns:
     """Stop the run after the occurrence it describes now (its request to the model is cut off)."""
-    from .....lib.casus import cancel_describe_all
+    from ..casus import cancel_describe_all
 
     cancel_describe_all()
     return _runs()

@@ -19,20 +19,20 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from .camera_utils import (
+from ....lib.camera_utils import (
     RECORDINGS_DIR,
     film_source_dir,
     resolve_source_alias,
     slugify_for_filename,
 )
-from .config import VISION_RECORD_MAX_DURATION_S, VISION_RECORD_MIN_INTERVAL_S
-from .formatting import format_number
-from .frame import Frame
-from .user_error import Invalid
+from ....lib.config import VISION_RECORD_MAX_DURATION_S, VISION_RECORD_MIN_INTERVAL_S
+from ....lib.formatting import format_number
+from ....lib.frame import Frame
+from ....lib.user_error import Invalid
+from ....lib.vision_film import encode_film
+from ....lib.vision_output import OutputChain
+from ....lib.vision_utils import filename_timestamp
 from .vision_capture import grab_frame, output_chain
-from .vision_film import encode_film
-from .vision_output import OutputChain
-from .vision_utils import filename_timestamp
 
 logger = logging.getLogger(__name__)
 

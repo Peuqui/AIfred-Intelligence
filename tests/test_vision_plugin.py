@@ -249,7 +249,7 @@ class TestCapture:
 
     def test_the_zone_blackout_reaches_the_photo(self, patched_plugin, ctx, monkeypatch, tmp_path: Path):
         """A photo an agent asks for goes through the output chain: a blacked-out zone is black in it (DSGVO)."""
-        import aifred.lib.vision_capture as vc
+        import aifred.plugins.tools.vigilantia.vision_capture as vc
         from aifred.lib.vision_filters.zone_mask import ZoneMask
 
         vig = tmp_path / "vigilantia"
@@ -317,7 +317,7 @@ class TestAnalyze:
         self, patched_plugin, ctx, store, monkeypatch, tmp_path: Path
     ):
         """vigilantia_capture with duration_s → film in the vigilantia tree → vigilantia_analyze on its film_url: the model gets pictures out of it."""
-        import aifred.lib.vision_recording as vr
+        import aifred.plugins.tools.vigilantia.vision_recording as vr
         from aifred.lib.config import VISION_DESCRIBE_MAX_FRAMES
 
         self._patch_dirs(monkeypatch, tmp_path)

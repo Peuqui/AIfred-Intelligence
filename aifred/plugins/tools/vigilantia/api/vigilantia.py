@@ -211,7 +211,7 @@ class NewRtspCamera(RtspConnection):
 
 
 def _rtsp() -> RtspCameras:
-    from .....lib.rtsp_cameras import PROFILES, rtsp_cameras
+    from ..rtsp_cameras import PROFILES, rtsp_cameras
 
     return RtspCameras(cameras=[RtspCamera(**camera) for camera in rtsp_cameras()], profiles=list(PROFILES))
 
@@ -224,7 +224,7 @@ async def vision_rtsp_cameras() -> RtspCameras:
 @router.post("/vigilantia/rtsp-cameras", response_model=RtspCameras, status_code=201, tags=["Vigilantia"])
 async def vision_rtsp_camera_add(camera: NewRtspCamera) -> RtspCameras:
     """A new camera; 409 for a name another camera has, 422 for a field it cannot take."""
-    from .....lib.rtsp_cameras import add_rtsp_camera
+    from ..rtsp_cameras import add_rtsp_camera
 
     fields = camera.model_dump(exclude_none=True, exclude={"name", "user", "password"})
     await asyncio.to_thread(add_rtsp_camera, camera.name, fields, camera.user, camera.password)
@@ -235,7 +235,7 @@ async def vision_rtsp_camera_add(camera: NewRtspCamera) -> RtspCameras:
 @router.put("/vigilantia/rtsp-cameras/{name}", response_model=RtspCameras, tags=["Vigilantia"])
 async def vision_rtsp_camera_change(name: str, connection: RtspConnection) -> RtspCameras:
     """Change the connection: the fields sent go into the entry, every other stays (a field sent as "" leaves it)."""
-    from .....lib.rtsp_cameras import change_rtsp_camera
+    from ..rtsp_cameras import change_rtsp_camera
 
     fields = connection.model_dump(exclude_unset=True, exclude={"user", "password"})
     await asyncio.to_thread(change_rtsp_camera, name, fields, connection.user, connection.password)
@@ -246,7 +246,7 @@ async def vision_rtsp_camera_change(name: str, connection: RtspConnection) -> Rt
 @router.delete("/vigilantia/rtsp-cameras/{name}", response_model=RtspCameras, tags=["Vigilantia"])
 async def vision_rtsp_camera_delete(name: str) -> RtspCameras:
     """Take the camera out; its credentials leave the .env when no other camera uses them, its events stay."""
-    from .....lib.rtsp_cameras import delete_rtsp_camera
+    from ..rtsp_cameras import delete_rtsp_camera
 
     await asyncio.to_thread(delete_rtsp_camera, name)
     log_message(f"📷 RTSP camera {name!r} taken out")

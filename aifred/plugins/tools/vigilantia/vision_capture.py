@@ -12,14 +12,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .camera_utils import resolve_source_resolution
-from .frame import Frame
-from .frame_hub import get_default_hub
-from .frame_sources import get as get_source
-from .user_error import Missing
-from .vision_filters.zone_mask import load_zone_mask
-from .vision_output import OutputChain
-from .vision_snap import resolve_snap_channel, snap_frames
+from ....lib.camera_utils import resolve_source_resolution
+from ....lib.frame import Frame
+from ....lib.frame_hub import get_default_hub
+from ....lib.frame_sources import get as get_source
+from ....lib.user_error import Missing
+from ....lib.vision_filters.zone_mask import load_zone_mask
+from ....lib.vision_output import OutputChain
+from ....lib.vision_snap import resolve_snap_channel, snap_frames
 
 
 async def grab_frame(source_id: str, *, prefer_face: bool = False, snap_required: bool = False) -> Frame:

@@ -12,7 +12,8 @@ from starlette.testclient import TestClient
 
 # vision_photo is imported here, not in the test: its first import binds frame_sources.get (vision_capture) for good, and
 # inside a test that is the fixture's stand-in, which the tests of the Vigilantia plugin would then find in their way.
-from aifred.lib import frame_sources, ptz_control, vision_cameras, vision_photo, vision_store
+from aifred.lib import frame_sources, ptz_control, vision_cameras, vision_store
+from aifred.plugins.tools.vigilantia import vision_photo
 from aifred.lib.frame_sources.base import SourceInfo
 from aifred.lib.user_error import Invalid
 

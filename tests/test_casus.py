@@ -16,8 +16,9 @@ import numpy as np
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import casus, vision_store
-from aifred.lib.casus import EventFilter
+from aifred.plugins.tools.vigilantia import casus
+from aifred.lib import vision_store
+from aifred.plugins.tools.vigilantia.casus import EventFilter
 from aifred.lib.vision_store import VisionStore
 from camera_folders import serve_camera_folders_from
 
@@ -296,8 +297,8 @@ def test_an_event_without_a_picture_is_not_sent(tmp_path: Path, monkeypatch: pyt
 
 
 def test_describing_every_event_reports_its_progress_and_stops_when_asked(runs: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.lib import vision_bulk
-    from aifred.lib.vision_bulk import BulkDescribeResult
+    from aifred.plugins.tools.vigilantia import vision_bulk
+    from aifred.plugins.tools.vigilantia.vision_bulk import BulkDescribeResult
 
     seen: list[str] = []
 
@@ -342,8 +343,8 @@ def test_describing_every_event_reports_its_progress_and_stops_when_asked(runs: 
      "⚠️ Angehalten nach 2 / 5 Clustern: Gerade kann kein Bildbeschreiber der Liste beschreiben (Aragon/VL: Aragon does not answer)"),
 ])
 def test_how_a_run_of_every_event_ended(runs: None, monkeypatch: pytest.MonkeyPatch, result: dict, outcome: str, message: str) -> None:
-    from aifred.lib import vision_bulk
-    from aifred.lib.vision_bulk import BulkDescribeResult
+    from aifred.plugins.tools.vigilantia import vision_bulk
+    from aifred.plugins.tools.vigilantia.vision_bulk import BulkDescribeResult
 
     async def bulk(**_kwargs: object) -> BulkDescribeResult:
         return BulkDescribeResult(**result)
@@ -423,7 +424,8 @@ def test_deleting_every_person_with_vision_off_goes_through_the_single_delete(cl
                                                                                monkeypatch: pytest.MonkeyPatch) -> None:
     """B2 (Peuqui 14.11.2026): every person at once, with its embeddings, each through the same function as the single
     delete, with the plugin off."""
-    from aifred.lib import personarium, plugin_registry
+    from aifred.plugins.tools.vigilantia import personarium
+    from aifred.lib import plugin_registry
 
     monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: name != "vigilantia")
     people = store.list_faces_with_summary()

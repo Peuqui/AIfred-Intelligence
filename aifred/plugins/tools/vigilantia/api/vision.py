@@ -318,7 +318,7 @@ class FaceRenameRequest(BaseModel):
 @privacy_router.get("/vigilantia/face/list", response_model=FaceSummaryList, tags=["Vigilantia"])
 async def vision_face_list() -> FaceSummaryList:
     """Every person with its picture (the newest crop), how many embeddings it has and when it was seen last."""
-    from .....lib.personarium import persons
+    from ..personarium import persons
 
     return FaceSummaryList(faces=[FaceSummary(**row) for row in await asyncio.to_thread(persons)])
 
@@ -354,7 +354,7 @@ async def vision_face_details(face_id: int) -> FaceDetailResponse:
 async def vision_face_rename(face_id: int, request: FaceRenameRequest) -> SystemActionResponse:
     """Rename a person (the recognition uses the new name at once); 404 for no such person, 409 for a name another
     person has."""
-    from .....lib.personarium import rename
+    from ..personarium import rename
 
     await asyncio.to_thread(rename, face_id, request.name)
     return SystemActionResponse(success=True, message=f"renamed to '{request.name.strip()}'")
@@ -369,8 +369,8 @@ class StoredVisionData(BaseModel):
 async def vision_stored() -> StoredVisionData:
     """What Vigilantia keeps (events, persons) so it can be deleted with the plugin off (data protection): this and
     the deletions below are the plugin's ``privacy`` endpoints, served while it is off too."""
-    from .....lib.personarium import persons
     from .....lib.vision_store import VisionStore
+    from ..personarium import persons
 
     events = await asyncio.to_thread(VisionStore().count_events)
     return StoredVisionData(events=events, persons=[ChoiceOption(id=str(row["id"]), label=str(row["name"]))
@@ -386,8 +386,8 @@ async def vision_face_delete(face_id: int) -> SystemActionResponse:
     """Delete a person with its embeddings (its events keep no person; the crops stay until the cleanup's
     retention). ``message`` says it in the page's language. 404 for no such person."""
     from .....lib.i18n import t
-    from .....lib.personarium import delete
     from .....lib.prompt_loader import get_language
+    from ..personarium import delete
 
     name, embeddings_deleted = await asyncio.to_thread(delete, face_id)
     log_message(f"👤 Person {face_id} ({name}) deleted with {embeddings_deleted} embeddings")
@@ -399,7 +399,7 @@ async def vision_face_delete(face_id: int) -> SystemActionResponse:
 async def vision_faces_delete_all() -> Deleted:
     """Delete every person with its embeddings, each as ``DELETE /vigilantia/face/{face_id}`` does (data protection: a
     ``privacy`` endpoint, so with the plugin off too)."""
-    from .....lib.personarium import delete_all
+    from ..personarium import delete_all
 
     deleted = await asyncio.to_thread(delete_all)
     log_message(f"👤 {deleted} persons deleted")
@@ -416,7 +416,7 @@ class FaceEmbedding(BaseModel):
 @privacy_router.get("/vigilantia/face/{face_id}/embeddings", response_model=list[FaceEmbedding], tags=["Vigilantia"])
 async def vision_face_embeddings(face_id: int) -> list[FaceEmbedding]:
     """A person's embeddings, newest first (without the vector); 404 for no such person."""
-    from .....lib.personarium import embeddings
+    from ..personarium import embeddings
 
     return [FaceEmbedding(**row) for row in await asyncio.to_thread(embeddings, face_id)]
 
@@ -428,7 +428,7 @@ async def vision_face_embeddings(face_id: int) -> list[FaceEmbedding]:
 )
 async def vision_embedding_delete(embedding_id: int) -> SystemActionResponse:
     """Delete one embedding (a poor sample: wrong pose, bad light) without the person; 404 for no such one."""
-    from .....lib.personarium import delete_embedding
+    from ..personarium import delete_embedding
 
     await asyncio.to_thread(delete_embedding, embedding_id)
     return SystemActionResponse(success=True, message="embedding deleted")
@@ -465,7 +465,7 @@ async def vision_open_faces() -> list[OpenFace]:
     """Every face no person is confirmed for and nobody dismissed, newest first, one card per crop file."""
     from dataclasses import asdict
 
-    from .....lib.personarium import open_faces
+    from ..personarium import open_faces
 
     return [OpenFace(**asdict(card)) for card in await asyncio.to_thread(open_faces)]
 
@@ -474,8 +474,8 @@ async def vision_open_faces() -> list[OpenFace]:
 async def vision_open_faces_dismiss(dismissing: OpenFacesDismiss) -> ActionDone:
     """Take cards out of the open faces (their events stay in the Casus); 404 for a card no longer open."""
     from .....lib.i18n import t
-    from .....lib.personarium import dismiss
     from .....lib.prompt_loader import get_language
+    from ..personarium import dismiss
 
     dismissed = await asyncio.to_thread(dismiss, dismissing.cards)
     return ActionDone(message=t("personarium_dismissed", lang=get_language(), count=dismissed))
@@ -486,8 +486,8 @@ async def vision_open_face_assign(card_id: int, assigning: OpenFaceAssign) -> Ac
     """Assign the card's face to a person (``face_id``, or ``name`` for an existing or a new one) and learn it from
     the picture (the face model computes the embedding). 404 for a card no longer open, 422 for neither or both of
     ``face_id`` and ``name``, no such person, an empty name, or a face the model no longer finds."""
-    from .....lib.personarium import assign
     from .....lib.prompt_loader import get_language
+    from ..personarium import assign
 
     if (assigning.face_id is None) == (assigning.name is None):
         raise Invalid("person_or_name")
@@ -502,8 +502,8 @@ class RematchState(BaseModel):
 
 
 def _rematch_state() -> RematchState:
-    from .....lib.personarium import rematch
     from .....lib.prompt_loader import get_language
+    from ..personarium import rematch
 
     state = rematch()
     return RematchState(running=state.running, message=state.message(get_language()))
@@ -518,7 +518,7 @@ async def vision_face_rematch_state() -> RematchState:
 async def vision_face_rematch() -> RematchState:
     """Recognise every open face again against the embeddings: sure matches are assigned (no new embeddings), the
     rest stays open. Answers at once, ``GET`` follows it; 409 while it runs."""
-    from .....lib.personarium import start_rematch
+    from ..personarium import start_rematch
 
     start_rematch()
     return _rematch_state()

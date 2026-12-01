@@ -47,7 +47,7 @@ from ....lib.plugin_base import (
 )
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, senders_verified
 from ....lib.upload_files import UploadFolder
-from ....lib.vision_cleanup import (
+from .vision_cleanup import (
     DEFAULT_RETENTION_DAYS,
     GC_FORM_KEYS,
     RETENTION_DAYS_RANGE,
@@ -252,7 +252,7 @@ class VigilantiaPlugin:
         the pictures and events past their retention, with the plugin off too (a privacy part; its describing step
         checks the switch itself, lib/vision_cleanup.py)."""
         from ....lib.vision_autostart import schedule_supervisor
-        from ....lib.vision_cleanup import vision_gc_task
+        from .vision_cleanup import vision_gc_task
 
         return {
             "vigilantia_supervisor": BackgroundPart(schedule_supervisor),
@@ -398,9 +398,9 @@ class VigilantiaPlugin:
     def _tool_capture(self, ctx: PluginContext) -> Tool:
         async def _exec(source_id: str, duration_s: float = 0.0, interval_s: float = 0.5) -> str:
             from ....lib.user_error import Invalid, Missing
-            from ....lib.vision_capture import grab_frame, output_chain
+            from .vision_capture import grab_frame, output_chain
             from ....lib.vision_film import FilmEncodeError
-            from ....lib.vision_recording import record_film
+            from .vision_recording import record_film
             from ....lib.camera_utils import resolve_source_id
             # LLMs übergeben gern den Anzeigenamen ("Büro") — auflösen wie in vigilantia_analyze.
             source_id = resolve_source_id(source_id)
@@ -819,7 +819,7 @@ class VigilantiaPlugin:
             # Der nächtliche vision_cleanup-Lauf bleibt das Safety-Net für alles,
             # was nie abgefragt wird.
             try:
-                from ....lib.vision_bulk import run_bulk_describe
+                from .vision_bulk import run_bulk_describe
                 describe_types = (
                     sorted(_PRESENCE) if presence
                     else ([store_event_type] if store_event_type else None)

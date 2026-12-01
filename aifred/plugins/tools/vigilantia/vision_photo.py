@@ -11,10 +11,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .camera_utils import PHOTOS_DIR
-from .user_error import UpstreamFailed
+from ....lib.camera_utils import PHOTOS_DIR
+from ....lib.user_error import UpstreamFailed
+from ....lib.vision_utils import get_image_url
 from .vision_capture import grab_frame, output_chain
-from .vision_utils import get_image_url
 
 
 class PhotoError(UpstreamFailed):

@@ -14,7 +14,8 @@ import numpy as np
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import enrollment, face_crop_store, vision_store
+from aifred.plugins.tools.vigilantia import enrollment
+from aifred.lib import face_crop_store, vision_store
 from aifred.lib.vision_filters import face_detect, face_recognize
 from aifred.lib.user_error import Missing
 from aifred.lib.vision_store import VisionStore

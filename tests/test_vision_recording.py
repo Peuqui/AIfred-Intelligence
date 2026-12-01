@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 from _vision_fakes import noise_jpeg
 
-import aifred.lib.vision_capture as vc
-import aifred.lib.vision_recording as vr
+import aifred.plugins.tools.vigilantia.vision_capture as vc
+import aifred.plugins.tools.vigilantia.vision_recording as vr
 from aifred.lib import camera_utils
 from aifred.lib.config import VISION_RECORD_MAX_DURATION_S, VISION_RECORD_MIN_INTERVAL_S
 from aifred.lib.frame import Frame

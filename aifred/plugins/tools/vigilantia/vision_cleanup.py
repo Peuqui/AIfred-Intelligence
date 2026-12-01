@@ -40,11 +40,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .camera_utils import FILMS_DIR, MOTION_DIR, RECORDINGS_DIR
-from .config import GARBAGE_COLLECTION_HOUR, VIGILANTIA_FACES_DIR, VIGILANTIA_PLUGIN
-from .logging_utils import log_exception, log_message
-from .user_error import Invalid
-from .vision_settings import load_vision_settings, update_vision_settings
+from ....lib.camera_utils import FILMS_DIR, MOTION_DIR, RECORDINGS_DIR
+from ....lib.config import (
+    GARBAGE_COLLECTION_HOUR,
+    VIGILANTIA_FACES_DIR,
+    VIGILANTIA_PLUGIN,
+)
+from ....lib.logging_utils import log_exception, log_message
+from ....lib.user_error import Invalid
+from ....lib.vision_settings import load_vision_settings, update_vision_settings
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +110,7 @@ def _cleanup_vision_db_events(cutoff: datetime) -> int:
     """Löscht face-/motion-Events aus dem vision_store, die vor dem
     Cutoff-Zeitpunkt liegen. Gibt Anzahl gelöschter Rows zurück."""
     try:
-        from .vision_store import VisionStore
+        from ....lib.vision_store import VisionStore
     except ImportError:
         return 0
     try:
@@ -170,7 +174,7 @@ def save_cleanup_form_values(values: dict[str, str]) -> None:
 async def _describe_before_pruning() -> None:
     """Every undescribed motion/face event gets a clustered VLM description while the GPU is idle, so no frame is
     ever pruned before it has been described. Belongs to the Vigilantia plugin: only with it on, and with the switch."""
-    from .plugin_registry import is_plugin_enabled
+    from ....lib.plugin_registry import is_plugin_enabled
 
     if not (is_plugin_enabled(VIGILANTIA_PLUGIN) and gc_switch("gc_describe")):
         return
@@ -220,7 +224,7 @@ async def run_vision_gc() -> None:
 async def vision_gc_task() -> None:
     """Daily worker of the garbage collection at ``GARBAGE_COLLECTION_HOUR``; the Vigilantia plugin reports it as a privacy
     part, so it runs whether the plugin is on or off (see ``run_vision_gc`` for what each step needs)."""
-    from .cleanup_utils import seconds_until_next_run
+    from ....lib.cleanup_utils import seconds_until_next_run
 
     log_message(
         f"🗑️ Vision garbage collection started "

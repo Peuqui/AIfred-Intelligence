@@ -14,8 +14,8 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from .user_error import Conflict, Invalid, Missing
-from .vision_store import VisionStore
+from ....lib.user_error import Conflict, Invalid, Missing
+from ....lib.vision_store import VisionStore
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ OPEN_FACE_TYPES = ("face_unknown", "face_unsure")
 
 
 def _recognisers_reload() -> None:
-    from .vision_filters.face_recognize import bump_enrollment_epoch
+    from ....lib.vision_filters.face_recognize import bump_enrollment_epoch
 
     bump_enrollment_epoch()
 
@@ -33,7 +33,7 @@ def persons() -> list[dict[str, Any]]:
     lists show a moment) and ``crop_url`` (its picture), by name."""
     from datetime import datetime
 
-    from .formatting import format_stamp
+    from ....lib.formatting import format_stamp
 
     return [{**row, "last_seen_display": format_stamp(datetime.fromisoformat(row["last_seen"]).timestamp()) if row["last_seen"] else ""}
             for row in VisionStore().list_faces_with_summary()]
@@ -140,8 +140,8 @@ class Assigned:
     resolved: int               # further events of the occurrence the recognition now assigns too
 
     def message(self, lang: str) -> str:
-        from .formatting import format_number
-        from .i18n import t
+        from ....lib.formatting import format_number
+        from ....lib.i18n import t
 
         if self.learned:
             text = t("personarium_learned", lang=lang, name=self.name, quality=format_number(self.quality, 2))
@@ -183,8 +183,8 @@ class Rematch:
     ran: bool = False           # it ran at least once (so there is an outcome to tell)
 
     def message(self, lang: str) -> str:
-        from .formatting import format_number
-        from .i18n import t
+        from ....lib.formatting import format_number
+        from ....lib.i18n import t
 
         if self.running:
             return t("personarium_rematch_running", lang=lang)

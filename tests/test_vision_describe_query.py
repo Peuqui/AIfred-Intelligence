@@ -78,7 +78,7 @@ class TestQueryEventsDedup:
     """The tool collapses cluster members into one happening per cluster."""
 
     def _run(self, store: VisionStore, monkeypatch) -> dict:
-        from aifred.lib import vision_bulk
+        from aifred.plugins.tools.vigilantia import vision_bulk
         from aifred.lib.plugin_base import PluginContext
         import aifred.plugins.tools.vigilantia as vision_plugin
 

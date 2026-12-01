@@ -1,4 +1,4 @@
-"""Tests für aifred.lib.vision_photo — hochauflösender Schnappschuss der Live-Ansicht."""
+"""Tests für aifred.plugins.tools.vigilantia.vision_photo — hochauflösender Schnappschuss der Live-Ansicht."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from datetime import datetime
 import pytest
 
 import aifred.plugins.tools.vigilantia as vigilantia_plugin
-from aifred.lib import vision_capture, vision_photo
+from aifred.plugins.tools.vigilantia import vision_capture, vision_photo
 from aifred.lib.frame import Frame
 from aifred.lib.user_error import Missing
 from aifred.lib.vision_output import OutputChain

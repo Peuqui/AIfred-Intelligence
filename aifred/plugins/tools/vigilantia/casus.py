@@ -13,9 +13,9 @@ import logging
 from dataclasses import dataclass, replace
 from typing import Any
 
-from .user_error import Conflict, Invalid, Missing
-from .vision_film import FilmClip, cluster_films
-from .vision_store import VisionStore
+from ....lib.user_error import Conflict, Invalid, Missing
+from ....lib.vision_film import FilmClip, cluster_films
+from ....lib.vision_store import VisionStore
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,7 @@ class Choices:
 
 
 def choices(lang: str) -> Choices:
-    from .i18n import t
+    from ....lib.i18n import t
 
     store = VisionStore()
     labels = store.source_labels()
@@ -183,8 +183,8 @@ class DescribeAll:
 
     def message(self, lang: str) -> str:
         """The state in words ("" before the first run)."""
-        from .formatting import format_number
-        from .i18n import t
+        from ....lib.formatting import format_number
+        from ....lib.i18n import t
 
         if self.running:
             key = "casus_bulk_cancelling" if self.cancelling else f"casus_bulk_{self.phase}"
@@ -236,7 +236,7 @@ def start_analysis(event_id: int) -> asyncio.Task[None]:
 
 async def _analyse(event_id: int) -> None:
     global _analysis
-    from .vision_event_analysis import analyze_event_with_vlm
+    from ....lib.vision_event_analysis import analyze_event_with_vlm
 
     error = ""
     try:
