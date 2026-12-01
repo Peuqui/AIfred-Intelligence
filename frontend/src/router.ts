@@ -12,9 +12,10 @@ import SettingsView from "./views/SettingsView.vue";
 import AudioView from "./views/AudioView.vue";
 import VisionStored from "./components/VisionStored.vue";
 import VisionView from "./views/VisionView.vue";
+import { pluginPages } from "./lib/pluginFrontends";
 
 // A route with `plugin` shows the page only while that tool plugin is on (App.vue, PluginGate); `whileOff` is what
-// it shows below the hint while the plugin is off.
+// it shows below the hint while the plugin is off. A plugin's own pages come from its folder (lib/pluginFrontends.ts).
 declare module "vue-router" {
   interface RouteMeta {
     plugin?: string;
@@ -36,5 +37,6 @@ export const router = createRouter({
     { path: "/vision", meta: { plugin: "vision", whileOff: markRaw(VisionStored) }, redirect: "/vision/live", children: [{ path: ":tab", component: VisionView }] },
     { path: "/settings", component: SettingsView },
     { path: "/auctor", component: AuctorView },
+    ...pluginPages.map(({ plugin, part: page }) => ({ path: page.path, component: page.component, meta: { plugin } })),
   ],
 });

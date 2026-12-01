@@ -10,7 +10,13 @@
     "types": ["vite/client"],
     "skipLibCheck": true,
     "isolatedModules": true,
-    "noEmit": true
+    "noEmit": true,
+    // The tool plugins' frontend parts live in their own folders outside this one (src/lib/pluginFrontends.ts): they
+    // reach the core as "@core/…" and this folder's packages, which no node_modules beside them holds.
+    "paths": { "@core/*": ["./src/*"], "*": ["./node_modules/*"] }
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
+  "include": [
+    "src/**/*.ts", "src/**/*.vue", "vite.config.ts",
+    "../aifred/plugins/tools/*/frontend/**/*.ts", "../aifred/plugins/tools/*/frontend/**/*.vue"
+  ]
 }

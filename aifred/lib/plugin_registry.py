@@ -28,6 +28,7 @@ from .plugin_base import (
     PLUGIN_DISPLAY_NAME_KEY,
     BaseChannel,
     ToolPlugin,
+    load_plugin_i18n,
     plugin_display_name,
     plugin_i18n_text,
 )
@@ -317,6 +318,19 @@ def list_all_plugins() -> list[dict[str, str]]:
 
     result.sort(key=lambda p: p["name"])
     return result
+
+
+def plugin_ui_texts(lang: str) -> dict[str, str]:
+    """Every tool plugin's own texts (its i18n.json; switched on or off) in ``lang`` for the interface, each under
+    ``<plugin>.<key>``: a plugin's keys are its own (each has e.g. ``plugin_display_name``), its name keeps them apart
+    from another plugin's. A text missing in ``lang`` is a packaging error of the plugin, as in ``plugin_i18n_text``."""
+    texts: dict[str, str] = {}
+    for plugin_dir in _plugin_dirs("tool"):
+        for key, entry in load_plugin_i18n(plugin_dir).items():
+            if not entry.get(lang):
+                raise RuntimeError(f"plugin i18n missing: {plugin_dir.name}/i18n.json → {key}[{lang}]")
+            texts[f"{plugin_dir.name}.{key}"] = entry[lang]
+    return texts
 
 
 def _plugin_dir(name: str) -> Path | None:

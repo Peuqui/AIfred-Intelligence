@@ -100,10 +100,19 @@ async def app_ui_settings() -> dict[str, str]:
 
 @api_app.get("/app/i18n/{lang}", tags=["App"])
 async def app_texts(lang: str) -> JSONResponse:
+    """The UI texts in ``lang``: the core's and every tool plugin's own as ``<plugin>.<key>`` (its frontend parts use
+    them, frontend/src/lib/pluginFrontends.ts). A plugin text under a key the core has too is an error, never one text
+    silently hiding the other."""
+    from ..plugin_registry import plugin_ui_texts
+
     texts = TranslationManager._translations.get(lang)
     if texts is None:
         raise Missing("no_ui_texts", language=lang)
-    return JSONResponse(texts)
+    plugin_texts = plugin_ui_texts(lang)
+    clashing = sorted(texts.keys() & plugin_texts.keys())
+    if clashing:
+        raise RuntimeError(f"plugin texts under keys of the core's: {', '.join(clashing)}")
+    return JSONResponse({**texts, **plugin_texts})
 
 
 def mount_app_shell(app: FastAPI) -> None:
