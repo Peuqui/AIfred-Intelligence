@@ -1,5 +1,5 @@
 """What AIfred starts once per process, with or without a browser: the debug log and the platform line, the background
-tasks (cleanups of audio state, lookup caches, vision, the audit log and the vLLM compile cache; the audio index), the
+tasks (cleanups of lookup caches, vision, the session trash, the audit log and the vLLM compile cache), the
 vision pre-warm in live mode, the GPU detection and an empty Ollama; and the lifespans of the server: the event loop's
 watchdog, the session events' loop, the check of agents.json, the Message Hub with the plugins' background parts and Vigilantia's background watchers, the service status, the local hold.
 
@@ -135,7 +135,7 @@ async def message_hub_lifespan() -> AsyncIterator[None]:
             "MESSAGE_HUB_OWNER is not set — add MESSAGE_HUB_OWNER=<your AIfred "
             "username> to .env (the account that owns Message-Hub sessions)"
         )
-    # Every plugin's background work (channel listeners, scheduler, vision supervisor, audio cleanups): those
+    # Every plugin's background work (channel listeners, scheduler, vision supervisor, a plugin's cleanups): those
     # of the plugins that are on, started from this one place.
     await sync_background_parts()
     # Vigilantia: Hintergrund-Watcher für Quellen mit auto_start=True.
