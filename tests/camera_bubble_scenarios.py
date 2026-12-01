@@ -1,6 +1,6 @@
-"""Turns with the camera tools' results, run through the whole LLM pipeline and rendered as a bubble: the record of
-what the bubble showed before the plugin read its own results (5c-2a), and the same run after. Shared by the test and
-the script that recorded the record on the old code."""
+"""Turns with the camera tools' results, run through the whole LLM pipeline and rendered as a bubble. Run once on the
+code before the plugin read its own results (5c-2a), they gave the record ``camera_bubble_before_5c2a.json``; the test
+runs them again and compares (the aliases of ``alias`` patched in for ``camera_utils.resolve_source_alias``)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import re
 from types import SimpleNamespace
 from typing import Any
 
-from aifred.lib import camera_utils
 from aifred.lib.bubble import render_bubble
 from aifred.lib.llm_pipeline import run_llm_stream
 from aifred.lib.perf_metrics import InferenceWork
@@ -134,9 +133,3 @@ def without_the_time(found: Any) -> Any:
     if isinstance(found, dict):
         return {key: without_the_time(value) for key, value in found.items()}
     return found
-
-
-def record() -> dict[str, dict[str, Any]]:
-    """The bubble of every scenario (the recording script; the test patches the alias with monkeypatch)."""
-    camera_utils.resolve_source_alias = alias
-    return {name: without_the_time(bubble_of(name)) for name in SCENARIOS}
