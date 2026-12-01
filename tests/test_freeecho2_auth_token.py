@@ -44,7 +44,7 @@ class FakeWS:
 
 
 # The firmware version a puck of today sends (required since 01.12.2026; test_freeecho2_devices covers its check).
-_FIRMWARE = '"firmware":{"commit":"e069ae6","date":"2026-12-01T17:09:36+01:00","modified":false}'
+_FIRMWARE = '"firmware":{"version":"1.0","commit":"e069ae6","date":"2026-12-01T17:09:36+01:00","modified":false}'
 
 
 def _register_msg(room: str, token: str | None = None) -> MagicMock:

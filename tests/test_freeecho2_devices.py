@@ -28,9 +28,9 @@ from aifred.plugins.channels.freeecho2_channel._shared import (
 
 SINCE = datetime.fromisoformat("2026-11-30T20:15:00+01:00")
 FIRMWARE_DATE = "2026-12-01T17:09:36+01:00"
-FIRMWARE = FirmwareVersion("e069ae6", datetime.fromisoformat(FIRMWARE_DATE), False)
+FIRMWARE = FirmwareVersion("1.0", "e069ae6", datetime.fromisoformat(FIRMWARE_DATE), False)
 # The register frame of a puck of today: with its firmware version (required since 01.12.2026).
-_FIRMWARE_JSON = f'"firmware":{{"commit":"e069ae6","date":"{FIRMWARE_DATE}","modified":false}}'
+_FIRMWARE_JSON = f'"firmware":{{"version":"1.0","commit":"e069ae6","date":"{FIRMWARE_DATE}","modified":false}}'
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def pucks(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     finished = MagicMock()
     finished.done.return_value = True
     monkeypatch.setattr(_shared, "_device_connections", {
-        "kueche": DeviceConnection("192.168.0.43", SINCE, FirmwareVersion("c9c6e2b", SINCE, True)),
+        "kueche": DeviceConnection("192.168.0.43", SINCE, FirmwareVersion("1.0+3", "c9c6e2b", SINCE, True)),
         "wohnzimmer": DeviceConnection("192.168.0.42", SINCE, FIRMWARE),
     })
     monkeypatch.setattr(_shared, "_pipeline_tasks", {"kueche": running, "wohnzimmer": finished})
@@ -53,9 +53,11 @@ def test_a_row_per_puck_with_its_address_since_when_whether_its_round_runs_and_i
 ) -> None:
     assert connected_device_rows() == [
         {"room": "kueche", "address": "192.168.0.43", "since": SINCE.isoformat(), "busy": True,
-         "firmware": "c9c6e2b", "firmware_date": SINCE.isoformat(), "firmware_modified": True},
+         "firmware_version": "1.0+3", "firmware": "c9c6e2b", "firmware_date": SINCE.isoformat(),
+         "firmware_modified": True},
         {"room": "wohnzimmer", "address": "192.168.0.42", "since": SINCE.isoformat(), "busy": False,
-         "firmware": "e069ae6", "firmware_date": FIRMWARE_DATE, "firmware_modified": False},
+         "firmware_version": "1.0", "firmware": "e069ae6", "firmware_date": FIRMWARE_DATE,
+         "firmware_modified": False},
     ]
 
 
@@ -136,14 +138,14 @@ def _register_once(frame: str) -> tuple[_FakeWS, list[str]]:
 
 def test_the_register_keeps_the_firmware_version_of_the_puck_and_logs_it() -> None:
     ws, logged = _register_once(
-        '{"type":"register","room":"buero","firmware":{"commit":"c9c6e2b","date":"2026-12-01T00:23:17+01:00",'
-        '"modified":true}}'
+        '{"type":"register","room":"buero","firmware":{"version":"1.0+2","commit":"c9c6e2b",'
+        '"date":"2026-12-01T00:23:17+01:00","modified":true}}'
     )
     (during,) = ws.seen  # type: ignore[attr-defined]
     assert during["buero"].firmware == FirmwareVersion(
-        "c9c6e2b", datetime.fromisoformat("2026-12-01T00:23:17+01:00"), True,
+        "1.0+2", "c9c6e2b", datetime.fromisoformat("2026-12-01T00:23:17+01:00"), True,
     )
-    assert any("registered: room=buero, firmware c9c6e2b 2026-12-01T00:23:17+01:00 (modified)" in line
+    assert any("registered: room=buero, firmware 1.0+2 (c9c6e2b, 2026-12-01T00:23:17+01:00) modified" in line
                for line in logged)
     ws.close.assert_not_awaited()
 
@@ -151,12 +153,19 @@ def test_the_register_keeps_the_firmware_version_of_the_puck_and_logs_it() -> No
 @pytest.mark.parametrize(("frame", "reason"), [
     ('{"type":"register","room":"buero"}', "no 'firmware'"),                     # the firmware of before 01.12.2026
     ('{"type":"register","room":"buero","firmware":"e069ae6"}', "not an object"),
-    ('{"type":"register","room":"buero","firmware":{"commit":"","date":"2026-12-01T17:09:36+01:00","modified":false}}',
+    # the firmware of the first version stamp (da5013c): no version number yet
+    ('{"type":"register","room":"buero","firmware":{"commit":"e069ae6","date":"2026-12-01T17:09:36+01:00","modified":false}}',
+     "no firmware.version"),
+    ('{"type":"register","room":"buero","firmware":{"version":"","commit":"e069ae6","date":"2026-12-01T17:09:36+01:00","modified":false}}',
+     "firmware.version is empty"),
+    ('{"type":"register","room":"buero","firmware":{"version":1.0,"commit":"e069ae6","date":"2026-12-01T17:09:36+01:00","modified":false}}',
+     "firmware.version is not a string"),
+    ('{"type":"register","room":"buero","firmware":{"version":"1.0","commit":"","date":"2026-12-01T17:09:36+01:00","modified":false}}',
      "firmware.commit"),
-    ('{"type":"register","room":"buero","firmware":{"commit":"e069ae6","date":"gestern","modified":false}}',
-     "firmware.date"),
-    (('{"type":"register","room":"buero","firmware":{"commit":"e069ae6","date":"2026-12-01T17:09:36+01:00",'
-      '"modified":"nein"}}'), "firmware.modified"),
+    (('{"type":"register","room":"buero","firmware":{"version":"1.0","commit":"e069ae6","date":"gestern",'
+      '"modified":false}}'), "firmware.date"),
+    (('{"type":"register","room":"buero","firmware":{"version":"1.0","commit":"e069ae6",'
+      '"date":"2026-12-01T17:09:36+01:00","modified":"nein"}}'), "firmware.modified"),
 ])
 def test_a_register_without_a_valid_firmware_version_is_refused_with_a_logged_reason(frame: str, reason: str) -> None:
     # 01.12.2026: the version is a required field (no legacy). Before, such a puck was registered.
@@ -421,9 +430,11 @@ def test_the_status_endpoint_lists_the_connected_pucks_for_a_logged_in_user_only
         (devices,) = client.get("/plugins/freeecho2/status").json()
         shown_in_form = client.get("/plugins/freeecho2/form").json()["status"]
     assert devices["key"] == "devices" and [column["key"] for column in devices["columns"]] == [
-        "room", "address", "since", "busy", "firmware", "firmware_date", "firmware_modified",
+        "room", "address", "since", "busy", "firmware_version", "firmware", "firmware_date", "firmware_modified",
     ]
-    assert [column["is_time"] for column in devices["columns"]] == [False, False, True, False, False, True, False]
+    assert [column["is_time"] for column in devices["columns"]] == [
+        False, False, True, False, False, False, True, False,
+    ]
     # translated headings from the plugin's i18n.json (an untranslated key would come back as the key itself)
     assert not any(column["label"].startswith("freeecho2_") for column in devices["columns"])
     assert devices["label"] and devices["hint"] and devices["empty"]

@@ -84,8 +84,8 @@
     "en": "Connected pucks"
   },
   "freeecho2_devices_hint": {
-    "de": "Die Pucks, die gerade mit AIfred verbunden sind. „Runde läuft“ heißt: Für diesen Puck wird gerade eine Äußerung verarbeitet (Spracherkennung, Antwort oder Vorlesen). „Firmware“ ist der Commit, aus dem seine Firmware gebaut ist, „Firmware vom“ dessen Datum; „Firmware geändert: ja“ heißt, sie wurde mit nicht eingecheckten Änderungen gebaut und entspricht nicht genau dem Commit.",
-    "en": "The pucks connected to AIfred right now. \"Round running\" means an utterance of this puck is being processed (speech recognition, answer or reading aloud). \"Firmware\" is the commit its firmware was built from, \"Firmware of\" that commit's date; \"Firmware modified: yes\" means it was built with uncommitted changes and is not exactly that commit."
+    "de": "Die Pucks, die gerade mit AIfred verbunden sind. „Runde läuft“ heißt: Für diesen Puck wird gerade eine Äußerung verarbeitet (Spracherkennung, Antwort oder Vorlesen). „Version“ ist die Versionsnummer seiner Firmware („1.0+3“ heißt: drei Commits nach Version 1.0), „Commit“ der Commit, aus dem sie gebaut ist, „Firmware vom“ dessen Datum; „Firmware geändert: ja“ heißt, sie wurde mit nicht eingecheckten Änderungen gebaut und entspricht nicht genau dem Commit.",
+    "en": "The pucks connected to AIfred right now. \"Round running\" means an utterance of this puck is being processed (speech recognition, answer or reading aloud). \"Version\" is its firmware's version number (\"1.0+3\" means three commits after version 1.0), \"Commit\" the commit it was built from, \"Firmware of\" that commit's date; \"Firmware modified: yes\" means it was built with uncommitted changes and is not exactly that commit."
   },
   "freeecho2_devices_empty": {
     "de": "Zurzeit ist kein Puck verbunden.",
@@ -107,9 +107,13 @@
     "de": "Runde läuft",
     "en": "Round running"
   },
+  "freeecho2_device_firmware_version": {
+    "de": "Version",
+    "en": "Version"
+  },
   "freeecho2_device_firmware": {
-    "de": "Firmware",
-    "en": "Firmware"
+    "de": "Commit",
+    "en": "Commit"
   },
   "freeecho2_device_firmware_date": {
     "de": "Firmware vom",

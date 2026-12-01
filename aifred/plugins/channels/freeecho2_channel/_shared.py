@@ -33,9 +33,11 @@ def _fmt_mib(num_bytes: int) -> str:
 _devices: dict[str, WebSocketResponse] = {}
 
 
-# The firmware version in the register frame: {"firmware": {"commit": …, "date": …, "modified": …}}. The puck's
-# build stamps it from Git (FreeEchoDot2 firmware/src/firmware_version.h holds the same names on the puck's side).
+# The firmware version in the register frame: {"firmware": {"version": …, "commit": …, "date": …, "modified": …}}.
+# The puck's build stamps it from Git (FreeEchoDot2 firmware/src/firmware_version.h holds the same names on the puck's
+# side): the version number from the newest tag v<Major>.<Minor> ("1.0", "1.0+3" three commits later).
 FIRMWARE_KEY = "firmware"
+FIRMWARE_VERSION_KEY = "version"
 FIRMWARE_COMMIT_KEY = "commit"
 FIRMWARE_DATE_KEY = "date"
 FIRMWARE_MODIFIED_KEY = "modified"
@@ -45,6 +47,7 @@ FIRMWARE_MODIFIED_KEY = "modified"
 class FirmwareVersion:
     """The firmware a puck runs, as its register frame says."""
 
+    version: str      # "1.0", or "1.0+3" three commits after the tag v1.0
     commit: str       # short Git hash of the build
     date: datetime    # commit date, with its time zone
     modified: bool    # built from a tree with uncommitted changes under firmware/
@@ -55,7 +58,8 @@ def firmware_of(frame: dict) -> FirmwareVersion:
     version stamp, so the connection refuses it.
 
     Raises:
-        ValueError: the field is missing, or the commit is empty, or the date is no ISO 8601 time stamp.
+        ValueError: the field is missing, or the version or the commit is empty, or the date is no ISO 8601 time
+            stamp.
         TypeError: the field or one of its values has the wrong JSON type.
         The message of either is the reason.
     """
@@ -64,9 +68,16 @@ def firmware_of(frame: dict) -> FirmwareVersion:
         raise ValueError(f"no {FIRMWARE_KEY!r} in the register frame")
     if not isinstance(firmware, dict):
         raise TypeError(f"{FIRMWARE_KEY!r} is not an object: {firmware!r}")
+    version = firmware.get(FIRMWARE_VERSION_KEY)
     commit = firmware.get(FIRMWARE_COMMIT_KEY)
     date = firmware.get(FIRMWARE_DATE_KEY)
     modified = firmware.get(FIRMWARE_MODIFIED_KEY)
+    if version is None:
+        raise ValueError(f"no {FIRMWARE_KEY}.{FIRMWARE_VERSION_KEY} in the register frame")
+    if not isinstance(version, str):
+        raise TypeError(f"{FIRMWARE_KEY}.{FIRMWARE_VERSION_KEY} is not a string: {version!r}")
+    if not version:
+        raise ValueError(f"{FIRMWARE_KEY}.{FIRMWARE_VERSION_KEY} is empty")
     if not isinstance(commit, str):
         raise TypeError(f"{FIRMWARE_KEY}.{FIRMWARE_COMMIT_KEY} is not a string: {commit!r}")
     if not commit:
@@ -79,7 +90,7 @@ def firmware_of(frame: dict) -> FirmwareVersion:
         parsed_date = datetime.fromisoformat(date)
     except ValueError:
         raise ValueError(f"{FIRMWARE_KEY}.{FIRMWARE_DATE_KEY} is not an ISO 8601 time stamp: {date!r}") from None
-    return FirmwareVersion(commit, parsed_date, modified)
+    return FirmwareVersion(version, commit, parsed_date, modified)
 
 
 @dataclass(frozen=True)
@@ -184,14 +195,15 @@ def announce_rooms(target: str) -> list[str]:
 
 def connected_device_rows() -> list[StatusRow]:
     """The pucks connected now for the settings form (``StatusTable``): room, address, since when (ISO time stamp),
-    whether a round of the room is running (the pipeline task of the room is not done), and its firmware (commit,
-    commit date as ISO time stamp, built with uncommitted changes)."""
+    whether a round of the room is running (the pipeline task of the room is not done), and its firmware (version
+    number, commit, commit date as ISO time stamp, built with uncommitted changes)."""
     rows: list[StatusRow] = []
     for room, connection in _device_connections.items():
         task = _pipeline_tasks.get(room)
         rows.append({
             "room": room, "address": connection.remote, "since": connection.connected_at.isoformat(),
             "busy": task is not None and not task.done(),
+            "firmware_version": connection.firmware.version,
             "firmware": connection.firmware.commit, "firmware_date": connection.firmware.date.isoformat(),
             "firmware_modified": connection.firmware.modified,
         })

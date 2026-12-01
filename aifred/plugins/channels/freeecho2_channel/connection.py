@@ -255,8 +255,8 @@ class ConnectionMixin(CommandsMixin, AudioPipelineMixin):
                             str(request.remote), datetime.now().astimezone(), firmware,
                         )
                         self.channel_log(
-                            f"FreeEcho.2 registered: room={room}, firmware {firmware.commit} "
-                            f"{firmware.date.isoformat()}{' (modified)' if firmware.modified else ''}"
+                            f"FreeEcho.2 registered: room={room}, firmware {firmware.version} ({firmware.commit}, "
+                            f"{firmware.date.isoformat()}){' modified' if firmware.modified else ''}"
                         )
                     if room is None:
                         self.channel_log(
