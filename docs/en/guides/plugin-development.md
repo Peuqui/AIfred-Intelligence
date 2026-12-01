@@ -383,7 +383,9 @@ Tool plugins use the module-level helpers from `aifred/lib/plugin_base.py` inste
 ## What a Plugin Reports to the Core
 
 The core imports no plugin and names none. What a plugin contributes to a place of the core it reports itself; the
-core only asks (plugin → core is allowed, core → plugin is not).
+core only asks (plugin → core is allowed, core → plugin is not). Atomic on purpose: a plugin that is missing or fails to
+import reports nothing, and all its reports go with it (endpoints, upload folders, GPU items, hooks), logged, while the
+core and the other plugins run on.
 
 | Hook | Where | What for |
 |------|-------|----------|

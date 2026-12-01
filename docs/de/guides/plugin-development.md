@@ -383,7 +383,9 @@ Tool-Plugins nutzen stattdessen die Hilfsfunktionen auf Modulebene aus `aifred/l
 ## Was ein Plugin dem Kern meldet
 
 Der Kern importiert kein Plugin und nennt keins beim Namen. Was ein Plugin zu einer Kernstelle beiträgt, meldet es
-selbst; der Kern fragt nur ab (Plugin → Kern ist erlaubt, Kern → Plugin nicht).
+selbst; der Kern fragt nur ab (Plugin → Kern ist erlaubt, Kern → Plugin nicht). Gewollt atomar: Ein Plugin, das fehlt
+oder sich nicht importieren lässt, meldet nichts, und mit ihm fallen alle seine Meldungen weg (Endpunkte, Upload-Ordner,
+GPU-Elemente, Hooks), geloggt, während der Kern und die anderen Plugins weiterlaufen.
 
 | Hook | Wo | Wofür |
 |------|----|-------|
