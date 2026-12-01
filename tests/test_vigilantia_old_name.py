@@ -2,7 +2,8 @@
 stays the word of the core for the image model (the Vision-LLM, the agent ``vision``, ``vision_routing`` …), so this
 check does not ban the word: it bans the old plugin's name where it meant the plugin (its folder and package, its
 switch, the producer of its alerts, its tools, its API and page paths) and its old data places. Only the one-time move
-(scripts/migrate_vision_to_vigilantia.py) still knows them; tests and the documentation are not read."""
+(scripts/migrate_vision_to_vigilantia.py) and the documentation's sections on the move still know them; tests and the
+documentation that is history are not read."""
 
 from __future__ import annotations
 
@@ -22,11 +23,28 @@ OLD_PLUGIN = {
     "the old plugin folder or package": (
         r"""plugins[/.]tools[/.]vision\b|["']tools["']\s*/\s*["']vision["']""",
         'Path(__file__).resolve().parents[1] / "plugins" / "tools" / "vision" / "settings.json"'),
-    "the plugin's switch by its old name": (r"""(is_plugin_enabled|toolOn)\(\s*["']vision["']""",
+    "the plugin's name": (r"""\bname\s*:\s*str\s*=\s*["']vision["']""", '    name: str = "vision"'),
+    "the plugin's switch by its old name": (r"""\b\w*([Pp]lugin\w*|toolO(n|ff))\(\s*["']vision["']""",
                                             'plugin_enabled=is_plugin_enabled("vision"),'),
-    "the page's plugin by its old name": (r"""plugin:\s*["']vision["']""",
+    "the plugin's switch, checked by an endpoint": (r"""\b\w*([Pp]lugin\w*|toolO(n|ff))\(\s*["']vision["']""",
+                                                    '    require_plugin_enabled("vision")'),
+    "the page's plugin by its old name": (r"""plugin:\s*["']vision["']|<\w+[^>]*\bname=["']vision["']""",
                                           '{ path: "/vision", meta: { plugin: "vision", whileOff: x } }'),
+    "the page's gate by its old name": (r"""plugin:\s*["']vision["']|<\w+[^>]*\bname=["']vision["']""",
+                                        '<PluginGate name="vision">'),
     "the producer by its old name": (r"""producer\s*(==|=|:)\s*["']vision["']""", 'producer="vision",'),
+    "the channel by its old name": (
+        r"""\bchannel\w*\s*(==|=|:)\s*["']vision["']|session_for_channel\(\s*["']vision["']""",
+        'with session_scope(session_for_channel("vision", source_id)):'),
+    "the channel compared by its old name": (
+        r"""\bchannel\w*\s*(==|=|:)\s*["']vision["']|session_for_channel\(\s*["']vision["']""",
+        '    if channel == "vision":'),
+    "an alert rule by its old name": (
+        r"""["']vision-(person|vehicle|animal|face_known|face_unsure|face_unknown|known|unsure|stranger)["']|vision-\{""",
+        '{"rule_id": "vision-person", "producer": x}'),
+    "a text key by the old name": (r"""\b(channel_label_vision|tool_vision_\w+)\b""", '  "channel_label_vision": "Vision",'),
+    "a tool's status text by the old name": (r"""\b(channel_label_vision|tool_vision_\w+)\b""",
+                                             '  "tool_vision_capture": "Aufnahme läuft …",'),
     "a tool by its old name": (
         (r"(?<![\w.])vision_(list_sources|rescan_sources|capture|analyze|enroll_face|start_watch|stop_watch"
          r"|list_active_watches|query_events)(?![\w.])"),
@@ -36,23 +54,42 @@ OLD_PLUGIN = {
         'api<CasusRecent>("vision/casus/recent")'),
 }
 
-# Where a pattern may stand although it is no old name: the core's prompt folder of the image model
-# (prompts/<lang>/vision/…, loaded as "vision/<name>") and the agent "vision" in its route.
-ALLOWED = re.compile(r"""["'`]vision/(default_question|task_|sandbox_screenshot|image_|alert_description)"""
-                     r"""|/agents/vision\b|["'`]/agents/["'`]?""")
+# What may stand in a line although a pattern would take it: the core's prompt folder of the image model
+# (prompts/<lang>/vision/…, loaded as "vision/<name>"). Only this span is taken out of the line, not the line.
+ALLOWED = re.compile(r"""["'`]vision/(default_question|task_|sandbox_screenshot|image_|alert_description)""")
+# A section of the documentation whose heading names the move (Paket 5c-3) tells where the data lay before it.
+MOVE_SECTION = "5c-3"
+# Documentation that is history, kept as it was written.
+HISTORY = ("docs/de/architecture/vue-migration/", "PLUGIN_REVIEW_", "INFRA_ENTSCHLACKUNG_", "TODO.md")
 
 
 def _files() -> list[Path]:
     globs = [("aifred", ("*.py", "*.json", "*.txt", "*.ts", "*.vue")), ("frontend/src", ("*.ts", "*.vue")),
-             ("scripts", ("*",)), ("prompts", ("*.txt", "*.md"))]
-    found = [path for folder, patterns in globs for pattern in patterns for path in (ROOT / folder).rglob(pattern)
+             ("scripts", ("*",)), ("prompts", ("*.txt", "*.md")), ("docs", ("*.md",)), (".", ("README*.md", "CLAUDE.md"))]
+    found = [path for folder, patterns in globs for pattern in patterns
+             for path in ((ROOT / folder).rglob(pattern) if folder != "." else ROOT.glob(pattern))
              if path.is_file() and "node_modules" not in path.parts and "__pycache__" not in path.parts]
-    return sorted({*found, ROOT / "data" / "agents.json"} - {MIGRATION, GENERATED})
+    files = {*found, ROOT / "data" / "agents.json"} - {MIGRATION, GENERATED}
+    return sorted(path for path in files if not any(mark in path.relative_to(ROOT).as_posix() for mark in HISTORY))
+
+
+def _without_the_move_sections(text: str) -> str:
+    """A Markdown text without its sections whose heading names the move, up to the next heading of their level."""
+    kept, skipping = [], 0
+    for line in text.splitlines():
+        level = len(line) - len(line.lstrip("#")) if line.startswith("#") else 0
+        if skipping and level and level <= skipping:
+            skipping = 0
+        if level and MOVE_SECTION in line:
+            skipping = level
+        if not skipping:
+            kept.append(line)
+    return "\n".join(kept)
 
 
 def _hits(text: str) -> list[str]:
-    return [what for what, (pattern, _example) in OLD_PLUGIN.items()
-            if any(not ALLOWED.search(line) for line in text.splitlines() if re.search(pattern, line))]
+    lines = [ALLOWED.sub("", line) for line in text.splitlines()]
+    return [what for what, (pattern, _example) in OLD_PLUGIN.items() if any(re.search(pattern, line) for line in lines)]
 
 
 def test_every_pattern_catches_its_old_line() -> None:
@@ -62,13 +99,14 @@ def test_every_pattern_catches_its_old_line() -> None:
 def test_the_core_s_image_model_words_are_no_hit() -> None:
     lines = ['load_prompt("vision/default_question")', 'PROMPTS_DIR / lang / "vision" / "vision_continuous.txt"',
              'from .vision_capture import output_chain', 'agent == "vision"', '"backend_models": {"vision": ""}',
-             'api(`agents/vision/choices`)']
+             'api(`agents/vision/choices`)', '<section class="vision-settings">', 'name="vision"',
+             'agent: "vision", agent_display_name: "Vision"', 'channel_label_scheduler', 'chat_toolbar_help_vision']
     assert {line: _hits(line) for line in lines} == {line: [] for line in lines}
 
 
 def test_nothing_names_the_old_plugin_or_its_data() -> None:
     naming = {path.relative_to(ROOT).as_posix(): hits for path in _files()
-              if (hits := _hits(path.read_text(encoding="utf-8", errors="replace")))}
+              if (hits := _hits(_without_the_move_sections(path.read_text(encoding="utf-8", errors="replace"))))}
     assert naming == {}
 
 
