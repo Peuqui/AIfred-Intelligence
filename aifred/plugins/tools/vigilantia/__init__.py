@@ -26,13 +26,8 @@ from pathlib import Path
 from typing import Any
 
 from ....lib.bubble import ToolBubble
-from .frame_sources import (
-    get as get_source,
-    list_all as list_all_sources,
-    rescan as rescan_sources,
-)
 from ....lib.function_calling import Tool
-from .config import ALERTS_CHAT_EMOJI, VIGILANTIA_PLUGIN
+from ....lib.gpu_release import GpuReleaseItem, GpuReleaseResult
 from ....lib.plugin_base import (
     BackgroundPart,
     CredentialField,
@@ -47,23 +42,15 @@ from ....lib.plugin_base import (
 )
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA, senders_verified
 from ....lib.upload_files import UploadFolder
-from .vision_cleanup import (
-    DEFAULT_RETENTION_DAYS,
-    GC_FORM_KEYS,
-    RETENTION_DAYS_RANGE,
-    RETENTION_FORM_KEY,
-    SWITCH_VALUES,
-    cleanup_form_values,
-    save_cleanup_form_values,
-)
-from .vision_film import cluster_films
-from ....lib.gpu_release import GpuReleaseItem, GpuReleaseResult
-from .vision_filters import face_detect
-from .vision_filters.face_detect import get_default_detector
-from .vision_filters.face_worker import ITEM as FACE_WORKER_ITEM
 from ....lib.vision_gpu_select import resolve_gpu_id
-from .vision_settings import VISION_SETTINGS_PATH, load_vision_settings
-from .vision_store import VisionStore
+from ....lib.vision_utils import (
+    filename_timestamp,
+    get_image_url,
+    is_video_file,
+    save_image_to_file,
+)
+from .api import PLUGIN_API
+from .bubble import tool_bubble
 from .camera_utils import (
     FILMS_DIR,
     MOTION_DIR,
@@ -78,17 +65,33 @@ from .camera_utils import (
     slugify_for_filename,
     source_overlay_label,
 )
-from ....lib.vision_utils import (
-    filename_timestamp,
-    get_image_url,
-    is_video_file,
-    save_image_to_file,
+from .config import ALERTS_CHAT_EMOJI, VIGILANTIA_PLUGIN
+from .frame_sources import (
+    get as get_source,
 )
+from .frame_sources import (
+    list_all as list_all_sources,
+)
+from .frame_sources import (
+    rescan as rescan_sources,
+)
+from .vision_cleanup import (
+    DEFAULT_RETENTION_DAYS,
+    GC_FORM_KEYS,
+    RETENTION_DAYS_RANGE,
+    RETENTION_FORM_KEY,
+    SWITCH_VALUES,
+    cleanup_form_values,
+    save_cleanup_form_values,
+)
+from .vision_film import cluster_films
+from .vision_filters import face_detect
+from .vision_filters.face_detect import get_default_detector
+from .vision_filters.face_worker import ITEM as FACE_WORKER_ITEM
+from .vision_settings import VISION_SETTINGS_PATH, load_vision_settings
+from .vision_store import VisionStore
 from .vision_watch_types import WatchConfig
 from .vision_watcher import VisionWatcher, get_default_watcher
-from .api import PLUGIN_API
-from .bubble import tool_bubble
-
 
 logger = logging.getLogger(__name__)
 
@@ -394,10 +397,10 @@ class VigilantiaPlugin:
     def _tool_capture(self, ctx: PluginContext) -> Tool:
         async def _exec(source_id: str, duration_s: float = 0.0, interval_s: float = 0.5) -> str:
             from ....lib.user_error import Invalid, Missing
+            from .camera_utils import resolve_source_id
             from .vision_capture import grab_frame, output_chain
             from .vision_film import FilmEncodeError
             from .vision_recording import record_film
-            from .camera_utils import resolve_source_id
             # LLMs übergeben gern den Anzeigenamen ("Büro") — auflösen wie in vigilantia_analyze.
             source_id = resolve_source_id(source_id)
             source = get_source(source_id)
