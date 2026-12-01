@@ -40,25 +40,47 @@ def test_ui_texts_are_the_json_files_and_the_plugins_own_without_login() -> None
     assert client.get("/app/i18n/de").json()["narrator.voice_row"] == "Vorleser"
 
 
-def test_a_plugin_text_under_a_core_key_is_an_error_not_a_silent_overwrite(monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.lib import plugin_registry
+def test_no_core_key_has_a_dot_so_no_plugin_text_can_hide_one() -> None:
+    """A plugin's texts come as "<plugin>.<key>" (plugin_registry.plugin_ui_texts): with no dot in a core key, the two
+    can never collide."""
+    for lang in ("de", "en"):
+        dotted = sorted(key for key in json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8")) if "." in key)
+        assert dotted == [], (lang, dotted)
 
-    monkeypatch.setattr(plugin_registry, "plugin_ui_texts", lambda lang: {"nav_chat": "Plaudern", "x.y": "z"})
-    with pytest.raises(RuntimeError, match="nav_chat"):
-        TestClient(api_app).get("/app/i18n/de")
+
+def _plugin(root: Path, name: str, i18n: str) -> None:
+    folder = root / "tools" / name
+    folder.mkdir(parents=True)
+    (folder / "__init__.py").write_text("")
+    (folder / "i18n.json").write_text(i18n)
 
 
-def test_a_plugin_text_missing_in_the_language_is_a_packaging_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.lib import plugin_registry
+@pytest.mark.parametrize("broken", [
+    json.dumps({"greeting": {"de": "Hallo"}}),                    # a language missing
+    json.dumps({"greeting": {"de": "Hallo", "en": ""}}),          # an empty text
+    "{ not json",                                                 # no JSON at all
+])
+def test_a_broken_plugins_texts_are_left_out_and_logged_once(
+    broken: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One broken plugin must not keep the interface (its login comes after the texts) from loading: its texts are
+    left out, the others and the core's come; the log names it, once (the texts are read once per language)."""
+    from aifred.lib import logging_utils, plugin_registry
 
-    plugin = tmp_path / "tools" / "lonely"
-    plugin.mkdir(parents=True)
-    (plugin / "__init__.py").write_text("")
-    (plugin / "i18n.json").write_text(json.dumps({"greeting": {"de": "Hallo"}}))
+    _plugin(tmp_path, "fine", json.dumps({"greeting": {"de": "Hallo", "en": "Hello"}}))
+    _plugin(tmp_path, "lonely", broken)
     monkeypatch.setattr(plugin_registry, "_plugins_root", lambda: tmp_path)
-    assert plugin_registry.plugin_ui_texts("de") == {"lonely.greeting": "Hallo"}
-    with pytest.raises(RuntimeError, match=r"lonely/i18n.json → greeting\[en\]"):
-        plugin_registry.plugin_ui_texts("en")
+    monkeypatch.setattr(plugin_registry, "_ui_texts", {})
+    logged: list[str] = []
+    monkeypatch.setattr(logging_utils, "log_exception", lambda message, error: logged.append(message))
+    client = TestClient(api_app)
+    for _ in range(2):
+        response = client.get("/app/i18n/en")
+        assert response.status_code == 200
+        assert response.json()["fine.greeting"] == "Hello"
+        assert not any(key.startswith("lonely.") for key in response.json())
+        assert response.json()["nav_chat"]
+    assert len(logged) == 1 and "lonely" in logged[0] and "i18n.json" in logged[0]
 
 
 def test_unknown_language_is_404() -> None:

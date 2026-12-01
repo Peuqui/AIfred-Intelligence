@@ -249,13 +249,24 @@ def load_plugin_i18n(plugin_dir: Path) -> dict[str, dict[str, str]]:
     return data
 
 
-def plugin_i18n_text(plugin_dir: Path, key: str, lang: str) -> str:
-    """A required plugin text. Fail-loud: a missing file, key or language is
-    a packaging error of the plugin, not something to paper over."""
-    text = load_plugin_i18n(plugin_dir).get(key, {}).get(lang, "")
+def _required_text(plugin_dir: Path, translations: dict[str, dict[str, str]], key: str, lang: str) -> str:
+    """The one rule for a plugin text: a missing key, language or an empty text is a packaging error of the plugin,
+    not something to paper over."""
+    text = translations.get(key, {}).get(lang, "")
     if not text:
         raise RuntimeError(f"plugin i18n missing: {plugin_dir.name}/i18n.json → {key}[{lang}]")
     return text
+
+
+def plugin_i18n_text(plugin_dir: Path, key: str, lang: str) -> str:
+    """A required plugin text. Fail-loud (``_required_text``), a file that cannot be read as well."""
+    return _required_text(plugin_dir, load_plugin_i18n(plugin_dir), key, lang)
+
+
+def plugin_i18n_texts(plugin_dir: Path, lang: str) -> dict[str, str]:
+    """Every text of the plugin in ``lang``, each required (``_required_text``)."""
+    translations = load_plugin_i18n(plugin_dir)
+    return {key: _required_text(plugin_dir, translations, key, lang) for key in translations}
 
 
 def plugin_display_name(plugin: object, lang: str) -> str:

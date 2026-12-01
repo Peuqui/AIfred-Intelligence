@@ -18,6 +18,7 @@ from aifred.lib.plugin_base import (
     plugin_description,
     plugin_display_name,
     plugin_i18n_text,
+    plugin_i18n_texts,
 )
 from aifred.lib.plugin_registry import all_channels, discover_tools
 
@@ -40,6 +41,14 @@ def test_package_has_valid_i18n_with_name_and_description(package: Path) -> None
     for key in (PLUGIN_DISPLAY_NAME_KEY, PLUGIN_DESCRIPTION_KEY):
         for lang in ("de", "en"):
             assert data[key][lang].strip(), f"{package.name}: {key}[{lang}] empty"
+
+
+@pytest.mark.parametrize("package", _plugin_packages(), ids=lambda p: p.name)
+def test_every_text_of_a_package_is_there_in_de_and_en(package: Path) -> None:
+    """Every key, not only name and description: the interface reads a tool plugin's texts whole
+    (plugin_registry.plugin_ui_texts) and leaves out a plugin with a gap; this finds the gap first."""
+    for lang in ("de", "en"):
+        plugin_i18n_texts(package, lang)
 
 
 def test_loaded_plugins_resolve_through_the_accessors() -> None:

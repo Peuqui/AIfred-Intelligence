@@ -28,9 +28,9 @@ from .plugin_base import (
     PLUGIN_DISPLAY_NAME_KEY,
     BaseChannel,
     ToolPlugin,
-    load_plugin_i18n,
     plugin_display_name,
     plugin_i18n_text,
+    plugin_i18n_texts,
 )
 
 if TYPE_CHECKING:
@@ -320,16 +320,29 @@ def list_all_plugins() -> list[dict[str, str]]:
     return result
 
 
+# The tool plugins' texts for the interface per language, read once (``plugin_ui_texts``).
+_ui_texts: dict[str, dict[str, str]] = {}
+
+
 def plugin_ui_texts(lang: str) -> dict[str, str]:
     """Every tool plugin's own texts (its i18n.json; switched on or off) in ``lang`` for the interface, each under
     ``<plugin>.<key>``: a plugin's keys are its own (each has e.g. ``plugin_display_name``), its name keeps them apart
-    from another plugin's. A text missing in ``lang`` is a packaging error of the plugin, as in ``plugin_i18n_text``."""
+    from another plugin's, and no core key has a dot (tests/test_app_shell.py). Read once per language. A plugin whose
+    file cannot be read or misses a text (``plugin_i18n_texts``) is logged and its texts are left out: one broken
+    plugin must not keep the interface, not even its login, from loading."""
+    if lang in _ui_texts:
+        return _ui_texts[lang]
+    from .logging_utils import log_exception
+
     texts: dict[str, str] = {}
     for plugin_dir in _plugin_dirs("tool"):
-        for key, entry in load_plugin_i18n(plugin_dir).items():
-            if not entry.get(lang):
-                raise RuntimeError(f"plugin i18n missing: {plugin_dir.name}/i18n.json → {key}[{lang}]")
-            texts[f"{plugin_dir.name}.{key}"] = entry[lang]
+        try:
+            own = plugin_i18n_texts(plugin_dir, lang)
+        except Exception as exc:  # noqa: BLE001 — one broken plugin must not stop the others (plugin atomicity)
+            log_exception(f"Plugin Registry: texts of tool '{plugin_dir.name}' left out ({plugin_dir / 'i18n.json'})", exc)
+            continue
+        texts.update({f"{plugin_dir.name}.{key}": text for key, text in own.items()})
+    _ui_texts[lang] = texts
     return texts
 
 

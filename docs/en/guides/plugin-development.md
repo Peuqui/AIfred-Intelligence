@@ -431,8 +431,10 @@ export default frontend;
   table).
 - **Pages:** the route carries the plugin in `meta.plugin`; the menu and `PluginGate` show it only while it is on.
 - **Texts:** the plugin's `i18n.json` is the only source. `GET /api/app/i18n/{lang}` hands out every text of a tool
-  plugin as `<plugin>.<key>` beside the core's texts; in the frontend `t("<name>.<key>")`. A key the core has too is
-  an error (500), never a silent overwrite; between plugins the name keeps them apart.
+  plugin as `<plugin>.<key>` beside the core's texts; in the frontend `t("<name>.<key>")`. No core key has a dot (a test
+  checks it), so no plugin text can hide a core text; between plugins the name keeps them apart. The texts are read
+  once per language. If a plugin's file is broken (no JSON, a language missing, an empty text), only that plugin's
+  texts are left out, with an error line in the log; `tests/test_plugin_i18n.py` finds it at test time already.
 - **Imports:** core modules as `@core/…` (e.g. `@core/api/client`, `@core/i18n`), packages (vue, lucide-vue-next …) as
   usual; Vite (plugin `plugin-packages`) and `tsconfig.json` (`paths`) resolve them from `frontend/`. The types of the
   plugin's own endpoints come from the generated schema (`@core/api/schema`), since its router is in the API's

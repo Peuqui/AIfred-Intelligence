@@ -25,7 +25,8 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Kern-Seiten (`<PluginSlot name="…">`, der Kern nennt nur den Platz); `frontend/src/lib/pluginFrontends.ts` sammelt
   sie beim Bauen per `import.meta.glob` ein, der Ordnername ist der Plugin-Name. Gezeigt wird alles nur, solange das
   Plugin an ist. Seine Texte stehen in seiner `i18n.json` und kommen im Frontend als `<plugin>.<key>` an
-  (`GET /app/i18n/{lang}`; ein Schlüssel, den der Kern auch hat, ist ein Fehler). Plugin-Dateien holen Kern-Module als
+  (`GET /app/i18n/{lang}`; kein Kern-Schlüssel hat einen Punkt; die Texte eines kaputten Plugins fallen weg, laut
+  im Log, statt die ganze Oberfläche samt Login zu sperren). Plugin-Dateien holen Kern-Module als
   `@core/…`; ihre Tests (`*.test.ts`) findet vitest dort. Keine Namenslisten im Kern, die Seiten ein- oder ausblenden.
   Wächter: `tests/test_core_names_no_plugin.py` (die Ausnahmeliste `STILL_NAMED` schrumpft nur). Pilot: der Vorleser.
 - **Abschalten = Markierung, nie Verschieben** (seit 06.11.2026): Der Plugin-Manager

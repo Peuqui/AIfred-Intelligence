@@ -431,8 +431,11 @@ export default frontend;
   `audio-voice-hints` (Hinweise `<p class="hint">` unter der Tabelle).
 - **Seiten:** Die Route trägt das Plugin in `meta.plugin`; Menü und `PluginGate` zeigen sie nur, solange es an ist.
 - **Texte:** Die `i18n.json` des Plugins ist die einzige Quelle. `GET /api/app/i18n/{lang}` liefert jeden Text eines
-  Tool-Plugins als `<plugin>.<key>` neben den Kern-Texten; im Frontend also `t("<name>.<key>")`. Ein Schlüssel, den
-  der Kern auch hat, ist ein Fehler (500), kein stilles Überschreiben; zwischen Plugins trennt der Name.
+  Tool-Plugins als `<plugin>.<key>` neben den Kern-Texten; im Frontend also `t("<name>.<key>")`. Kein Kern-Schlüssel
+  enthält einen Punkt (Test), daher kann kein Plugin-Text einen Kern-Text verdecken; zwischen Plugins trennt der Name.
+  Gelesen wird einmal je Sprache. Ist die Datei eines Plugins kaputt (kein JSON, eine Sprache fehlt, ein Text ist
+  leer), fehlen nur die Texte dieses Plugins, mit einer Fehlerzeile im Log; `tests/test_plugin_i18n.py` findet das
+  schon beim Testen.
 - **Importe:** Kern-Module als `@core/…` (z. B. `@core/api/client`, `@core/i18n`), Pakete (vue, lucide-vue-next …)
   wie gewohnt; Vite (Plugin `plugin-packages`) und `tsconfig.json` (`paths`) lösen sie aus `frontend/` auf. Die Typen
   der eigenen Endpunkte kommen aus dem erzeugten Schema (`@core/api/schema`), weil der Router des Plugins in der
