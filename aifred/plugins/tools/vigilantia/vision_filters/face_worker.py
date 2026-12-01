@@ -30,13 +30,10 @@ from dataclasses import dataclass, replace
 from multiprocessing.connection import Connection
 from typing import TYPE_CHECKING
 
-from .....lib.config import (
-    FACE_WORKER_END_TIMEOUT_S,
-    FACE_WORKER_PROOF_POLL_S,
-    PROJECT_ROOT,
-)
+from .....lib.config import PROJECT_ROOT
 from .....lib.gpu_release import GpuReleaseResult
 from .....lib.user_error import UserError
+from ..config import FACE_WORKER_END_TIMEOUT_S, FACE_WORKER_PROOF_POLL_S
 from .face_detect import CPU_PROVIDER, AnalyzerSettings, FaceAnalyzer, FaceDetection
 
 if TYPE_CHECKING:

@@ -32,15 +32,15 @@ import xml.etree.ElementTree as ET
 
 import requests
 
-from ....lib.config import (
+from ....lib.logging_utils import log_message
+from ....lib.user_error import Conflict
+from . import vision_snap
+from .config import (
     VISION_PTZ_DEADMAN_SEC,
     VISION_PTZ_DEFAULT_SPEED,
     VISION_PTZ_MIN_MOVE_SEC,
     VISION_PTZ_SPEEDS,
 )
-from ....lib.logging_utils import log_message
-from ....lib.user_error import Conflict
-from . import vision_snap
 from .frame_sources.rtsp_source import find_camera_config
 from .onvif_soap import (
     OnvifError,

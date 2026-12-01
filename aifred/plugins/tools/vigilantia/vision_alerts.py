@@ -20,14 +20,14 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from ....lib.config import (
+from ....lib.envelope import Attachment
+from ....lib.i18n import t
+from ....lib.user_error import Invalid
+from .config import (
     VIGILANTIA_PLUGIN,
     VISION_ALERT_ANALYZED_BY,
     VISION_QUIET_HOURS_DEFAULT,
 )
-from ....lib.envelope import Attachment
-from ....lib.i18n import t
-from ....lib.user_error import Invalid
 from .vision_autostart import in_clock_window
 from .vision_burst_media import BurstMedia, finish_burst_media
 from .vision_settings import load_vision_settings

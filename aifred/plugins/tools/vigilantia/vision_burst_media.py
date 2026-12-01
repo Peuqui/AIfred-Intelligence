@@ -15,8 +15,8 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from ....lib.config import VISION_ALERT_ANALYZED_BY
 from ....lib.vision_routing import NoVisionModelError
+from .config import VISION_ALERT_ANALYZED_BY
 from .vision_event_analysis import analyze_cluster_with_vlm
 from .vision_film import FilmEncodeError, make_cluster_films
 from .vision_store import VisionStore

@@ -19,7 +19,8 @@ from aifred.plugins.tools.vigilantia import vision_store
 import aifred.plugins.tools.vigilantia.vision_alerts as va
 import aifred.plugins.tools.vigilantia.vision_burst_media as vbm
 import aifred.plugins.tools.vigilantia.vision_film as vf
-from aifred.lib.config import DATA_DIR, VISION_ALERT_ANALYZED_BY
+from aifred.lib.config import DATA_DIR
+from aifred.plugins.tools.vigilantia.config import VISION_ALERT_ANALYZED_BY
 from aifred.lib.vision_routing import NoVisionModelError
 from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 

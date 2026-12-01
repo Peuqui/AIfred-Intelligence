@@ -127,7 +127,9 @@ def _interval_label(seconds: float, lang: str) -> str:
 
 
 def _live() -> LiveView:
-    from .....lib.config import (
+    from .....lib.i18n import t
+    from .....lib.prompt_loader import get_language
+    from ..config import (
         VISION_PREVIEW_FACE_THROTTLE_CHOICES,
         VISION_PREVIEW_FPS_CHOICES,
         VISION_PREVIEW_VLM_COOLDOWN_CHOICES,
@@ -135,8 +137,6 @@ def _live() -> LiveView:
         VISION_PTZ_HEARTBEAT_SEC,
         VISION_PTZ_SPEEDS,
     )
-    from .....lib.i18n import t
-    from .....lib.prompt_loader import get_language
     from ..vision_cameras import cameras, preview_settings, visible_cameras
     from ..vision_live_analysis import analysis
 
@@ -239,7 +239,7 @@ async def _ptz(action: str, source_id: str, *args: str) -> None:
 async def vision_ptz_press(source_id: str, press: PtzPress) -> None:
     """The head moves while the key is held: the page sends ``keepalive`` every few hundred ms and ``release``
     at the end; without a sign of life the server stops it after VISION_PTZ_DEADMAN_SEC."""
-    from .....lib.config import VISION_PTZ_SPEEDS
+    from ..config import VISION_PTZ_SPEEDS
 
     if press.speed not in VISION_PTZ_SPEEDS:
         raise Invalid("unknown_speed", speed=press.speed)

@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from ....lib.config import (
+from .config import (
     VISION_BURST_INTERVAL_SEC,
     VISION_BURST_LINGER_SEC,
     VISION_BURST_REPORT_DEADLINE_SEC,

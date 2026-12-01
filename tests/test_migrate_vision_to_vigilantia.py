@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from aifred.lib import alert_bus, config
+from aifred.plugins.tools.vigilantia import config as plugin_config
 
 
 def _script() -> ModuleType:
@@ -114,7 +115,7 @@ def _faces(folder: Path) -> dict[str, bytes]:
 def test_the_layout_of_this_install_is_the_codes() -> None:
     layout = SCRIPT.this_install()
     assert (layout.new_db, layout.new_faces, layout.new_preview) == (
-        config.VIGILANTIA_DB_PATH, config.VIGILANTIA_FACES_DIR, config.VIGILANTIA_PREVIEW_FILE)
+        plugin_config.VIGILANTIA_DB_PATH, plugin_config.VIGILANTIA_FACES_DIR, plugin_config.VIGILANTIA_PREVIEW_FILE)
     assert layout.alert_rules == alert_bus.rules_path()
     assert layout.new_plugin_dir == Path(__file__).resolve().parents[1] / "aifred/plugins/tools/vigilantia"
     assert (layout.old_dir, layout.old_plugin_dir.name) == (config.DATA_DIR / "vision", "vision")

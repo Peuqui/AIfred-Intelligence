@@ -16,8 +16,8 @@ from typing import Any
 
 import numpy as np
 
-from ....lib.config import VISION_EMBEDDING_DUPLICATE_SIM
 from ....lib.user_error import Invalid, Missing
+from .config import VISION_EMBEDDING_DUPLICATE_SIM
 
 logger = logging.getLogger(__name__)
 

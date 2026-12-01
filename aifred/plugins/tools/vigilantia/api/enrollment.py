@@ -50,9 +50,9 @@ class EnrollFinished(BaseModel):
 
 
 def _session(session: Session) -> EnrollSession:
-    from .....lib.config import VISION_ENROLL_PREVIEW_MS
     from .....lib.i18n import t
     from .....lib.prompt_loader import get_language
+    from ..config import VISION_ENROLL_PREVIEW_MS
     from ..enrollment import POSES
 
     lang = get_language()

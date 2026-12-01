@@ -24,7 +24,7 @@ import sqlite3
 from datetime import datetime
 from typing import Any
 
-from ....lib.config import (
+from .config import (
     VIGILANTIA_PLUGIN,
     VISION_BACKGROUND_WATCH_FPS,
     VISION_MIN_EVENT_INTERVAL_RANGE,

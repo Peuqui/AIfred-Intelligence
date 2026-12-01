@@ -137,7 +137,7 @@ def test_the_trigger_threshold_is_a_camera_setting_a_running_watch_takes_at_once
     from types import SimpleNamespace
 
     from aifred.plugins.tools.vigilantia import vision_watcher
-    from aifred.lib.config import VISION_MOTION_MIN_AREA_RANGE
+    from aifred.plugins.tools.vigilantia.config import VISION_MOTION_MIN_AREA_RANGE
 
     reloaded: list[tuple[str, float]] = []
     watcher = SimpleNamespace(reload_motion_min=lambda source_id, ratio: reloaded.append((source_id, ratio)))

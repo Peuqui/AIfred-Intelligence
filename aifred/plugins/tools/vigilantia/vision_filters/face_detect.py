@@ -366,14 +366,14 @@ def _detector_kwargs() -> dict[str, Any]:
     FACE_DETECT_USE_GPU. Read when the detector is made, by whoever needs it first: until 08.11.2026 only the vision
     plugin's tools applied the settings, and a watcher that came first after a start ran on the CPU until the next.
     Whether CUDA's libraries load is the face worker's question (``FaceAnalyzer.load``)."""
-    from .....lib.config import (
+    from .....lib.vision_gpu_select import resolve_gpu_id
+    from ..config import (
         FACE_DETECT_GPU_ID,
         FACE_DETECT_MIN_SCORE,
         FACE_DETECT_MIN_SIZE_PX,
         FACE_DETECT_ROI_DEDUPE_IOU,
         FACE_DETECT_USE_GPU,
     )
-    from .....lib.vision_gpu_select import resolve_gpu_id
     from ..vision_settings import load_vision_settings
 
     settings = load_vision_settings().get("face_recognition") or {}

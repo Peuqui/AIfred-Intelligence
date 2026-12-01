@@ -462,7 +462,7 @@ def test_the_person_detector_uses_the_cpu_while_the_cards_are_held_and_moves_whe
     monkeypatch.setattr(person_detect, "PersonDetector", FakeDetector)
     monkeypatch.setattr(person_detect, "_default_detector", None)
     monkeypatch.setattr(person_detect, "_default_is_stand_in", False)
-    monkeypatch.setattr("aifred.lib.config.PERSON_DETECT_USE_GPU", True)
+    monkeypatch.setattr("aifred.plugins.tools.vigilantia.config.PERSON_DETECT_USE_GPU", True)
     monkeypatch.setattr(face_detect, "_preload_cuda_runtime", lambda: True)
     orc.held = dict(HOLD)
     first = person_detect.get_default_detector()

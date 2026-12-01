@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Once, at the rename of the camera plugin from ``vision`` to ``vigilantia`` (Paket 5c-3, 01.12.2026): what it keeps
-moves to the places the code reads now (``config.VIGILANTIA_*``, the plugin's folder ``plugins/tools/vigilantia/``).
+moves to the places the code reads now (``plugin_config.VIGILANTIA_*``, the plugin's folder ``plugins/tools/vigilantia/``).
 
     data/vision/vision.db (with -wal/-shm, if there)  -> data/vigilantia/vigilantia.db
     data/vision/faces/                                -> data/vigilantia/faces/
@@ -52,6 +52,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from aifred.lib import alert_bus, config
 from aifred.lib.atomic_write import write_text_atomic
+from aifred.plugins.tools.vigilantia import config as plugin_config
 from aifred.plugins.tools.vigilantia import vision_settings
 
 # The names before the rename: this script is the one place that still knows them.
@@ -98,19 +99,19 @@ class Layout:
 
     @property
     def new_db(self) -> Path:
-        return self._in_data(config.VIGILANTIA_DB_PATH)
+        return self._in_data(plugin_config.VIGILANTIA_DB_PATH)
 
     @property
     def new_faces(self) -> Path:
-        return self._in_data(config.VIGILANTIA_FACES_DIR)
+        return self._in_data(plugin_config.VIGILANTIA_FACES_DIR)
 
     @property
     def new_preview(self) -> Path:
-        return self._in_data(config.VIGILANTIA_PREVIEW_FILE)
+        return self._in_data(plugin_config.VIGILANTIA_PREVIEW_FILE)
 
     @property
     def new_plugin_dir(self) -> Path:
-        return self.plugins_dir / config.VIGILANTIA_PLUGIN
+        return self.plugins_dir / plugin_config.VIGILANTIA_PLUGIN
 
     @property
     def alert_rules(self) -> Path:
@@ -278,8 +279,8 @@ def blockers(layout: Layout, moves: list[Move], running: Callable[[], bool]) -> 
                          f"script). Check it, then remove by hand: {', '.join(map(str, made))}")
         else:
             found += [f"{target} exists already" for target in targets if target.exists()]
-    if any(rule.get("producer") == config.VIGILANTIA_PLUGIN for rule in _rules(layout)):
-        found.append(f"{layout.alert_rules} holds rules of producer '{config.VIGILANTIA_PLUGIN}' already")
+    if any(rule.get("producer") == plugin_config.VIGILANTIA_PLUGIN for rule in _rules(layout)):
+        found.append(f"{layout.alert_rules} holds rules of producer '{plugin_config.VIGILANTIA_PLUGIN}' already")
     found += _earlier_run_differs(layout)
     return found
 
@@ -370,10 +371,10 @@ def _rename_rules(layout: Layout) -> int:
     renamed = 0
     for entry in entries:
         if isinstance(entry, dict) and entry.get("producer") == OLD_NAME:
-            entry["producer"] = config.VIGILANTIA_PLUGIN
+            entry["producer"] = plugin_config.VIGILANTIA_PLUGIN
             rule_id = str(entry.get("rule_id") or "")
             if rule_id.startswith(f"{OLD_NAME}-"):
-                entry["rule_id"] = f"{config.VIGILANTIA_PLUGIN}-{rule_id.removeprefix(f'{OLD_NAME}-')}"
+                entry["rule_id"] = f"{plugin_config.VIGILANTIA_PLUGIN}-{rule_id.removeprefix(f'{OLD_NAME}-')}"
             renamed += 1
     write_text_atomic(layout.alert_rules, json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
     return renamed
@@ -397,7 +398,7 @@ def migrate(layout: Layout, dry_run: bool, running: Callable[[], bool] = service
         files, size = _size(move.source)
         print(f"{move.source} -> {move.target}: {files} file(s), {size} bytes")
     if rules:
-        print(f"{layout.alert_rules}: {len(rules)} rule(s) of producer '{OLD_NAME}' become '{config.VIGILANTIA_PLUGIN}'")
+        print(f"{layout.alert_rules}: {len(rules)} rule(s) of producer '{OLD_NAME}' become '{plugin_config.VIGILANTIA_PLUGIN}'")
     if not moves and not rules:
         print("nothing to move")
         return None

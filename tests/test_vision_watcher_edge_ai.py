@@ -647,13 +647,13 @@ class TestObjectClasses:
         """AIfred ignoriert Fahrzeug-Meldungen standardmäßig (EDGE_AI_REACT); die
         Bestätigungs- und Unterdrückungslogik für Fahrzeuge bleibt über den Schalter
         erreichbar und wird hier mit eingeschalteter Reaktion geprüft."""
-        from aifred.lib.config import EDGE_AI_REACT
+        from aifred.plugins.tools.vigilantia.config import EDGE_AI_REACT
 
         monkeypatch.setitem(EDGE_AI_REACT, "vehicle", True)
 
     def test_confirm_policy_in_config(self):
         """Die Tests unten setzen diese Policy voraus."""
-        from aifred.lib.config import EDGE_AI_CONFIRM
+        from aifred.plugins.tools.vigilantia.config import EDGE_AI_CONFIRM
 
         assert EDGE_AI_CONFIRM["person"] is True
         assert EDGE_AI_CONFIRM["vehicle"] is True
@@ -805,7 +805,7 @@ class TestObjectClasses:
 class TestIgnoredClasses:
     def test_react_policy_in_config(self):
         """Fahrzeug-Meldungen der Kamera lösen bei AIfred nichts aus."""
-        from aifred.lib.config import EDGE_AI_REACT
+        from aifred.plugins.tools.vigilantia.config import EDGE_AI_REACT
 
         assert EDGE_AI_REACT == {"person": True, "vehicle": False, "animal": True}
 

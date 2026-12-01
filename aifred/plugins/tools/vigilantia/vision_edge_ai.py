@@ -15,13 +15,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ....lib.config import (
-    EDGE_AI_CONFIRM,
-    EDGE_AI_REACT,
-    VISION_SAME_SCENE_MAX_HAMMING,
-)
 from ....lib.i18n import t
 from . import vision_alerts
+from .config import EDGE_AI_CONFIRM, EDGE_AI_REACT, VISION_SAME_SCENE_MAX_HAMMING
 from .vision_burst import BurstRunner
 from .vision_detect import DetectionService
 from .vision_edge_source import EdgeAiEventSource

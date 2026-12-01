@@ -27,7 +27,7 @@ from typing import Literal
 
 import numpy as np
 
-from .....lib.config import VISION_FACE_THRESHOLD_KNOWN, VISION_FACE_THRESHOLD_UNSURE
+from ..config import VISION_FACE_THRESHOLD_KNOWN, VISION_FACE_THRESHOLD_UNSURE
 from ..vision_store import VisionStore
 
 logger = logging.getLogger(__name__)

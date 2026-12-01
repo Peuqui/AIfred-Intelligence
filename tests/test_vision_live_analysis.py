@@ -18,7 +18,7 @@ from starlette.testclient import TestClient
 
 from aifred.plugins.tools.vigilantia import frame_sources, ptz_control, vision_settings, vision_store
 from aifred.plugins.tools.vigilantia import vision_cameras, vision_event_bus, vision_live_analysis
-from aifred.lib.config import VISION_LIVE_ANALYSIS_MIN_FPS
+from aifred.plugins.tools.vigilantia.config import VISION_LIVE_ANALYSIS_MIN_FPS
 from aifred.plugins.tools.vigilantia.frame_sources.base import SourceInfo
 from aifred.lib.user_error import Missing, NotDone
 from aifred.plugins.tools.vigilantia.vision_live_analysis import LiveAnalysis

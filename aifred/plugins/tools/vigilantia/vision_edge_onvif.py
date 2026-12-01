@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 
 import httpx
 
-from ....lib.config import (
+from .config import (
     VISION_EDGE_AI_BACKOFF_MAX_DOUBLINGS,
     VISION_EDGE_AI_BACKOFF_MAX_SEC,
     VISION_ONVIF_LEASE_SEC,

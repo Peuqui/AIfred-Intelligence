@@ -32,7 +32,7 @@ from .frame_sources import (
     rescan as rescan_sources,
 )
 from ....lib.function_calling import Tool
-from ....lib.config import VIGILANTIA_PLUGIN
+from .config import ALERTS_CHAT_EMOJI, VIGILANTIA_PLUGIN
 from ....lib.plugin_base import (
     BackgroundPart,
     CredentialField,
@@ -91,10 +91,6 @@ from .bubble import tool_bubble
 
 
 logger = logging.getLogger(__name__)
-
-# The chat its alerts land in: their producer, the plugin's name, is the channel of their sessions (vision_alerts); the
-# session list and the bubbles show it with this emoji and the text ``channel_label`` of its i18n.json.
-ALERTS_CHAT_EMOJI = "📷"
 
 def _watch_config_from_settings(overrides: dict[str, Any] | None = None) -> WatchConfig:
     """``WatchConfig`` aus der Sektion ``watch`` der settings.json; was dort

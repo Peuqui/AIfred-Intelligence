@@ -402,7 +402,7 @@ def test_no_channel_imports_a_vigilantia_module() -> None:
 
 def test_the_alert_bus_has_no_word_of_the_camera() -> None:
     """No string of the bus is the camera's producer name or one of its alert categories (a special case for it)."""
-    from aifred.lib.config import VIGILANTIA_PLUGIN
+    from aifred.plugins.tools.vigilantia.config import VIGILANTIA_PLUGIN
     from aifred.plugins.tools.vigilantia.vision_alerts import VISION_RULE_CATEGORIES
 
     words = {VIGILANTIA_PLUGIN, *VISION_RULE_CATEGORIES}

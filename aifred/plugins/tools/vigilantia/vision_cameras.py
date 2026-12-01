@@ -15,7 +15,8 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from ....lib.atomic_write import write_text_atomic
-from ....lib.config import (
+from ....lib.user_error import Invalid, Missing
+from .config import (
     VIGILANTIA_PREVIEW_FILE,
     VISION_ALERT_TYPES,
     VISION_MIN_EVENT_INTERVAL_RANGE,
@@ -28,7 +29,6 @@ from ....lib.config import (
     VISION_QUIET_HOURS_DEFAULT,
     VISION_SCHEDULE_DEFAULT,
 )
-from ....lib.user_error import Invalid, Missing
 
 logger = logging.getLogger(__name__)
 

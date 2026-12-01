@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
-from ....lib.config import (
+from .config import (
     EDGE_AI_COCO_MAP,
     VISION_FACE_THRESHOLD_KNOWN,
     VISION_FACE_THRESHOLD_UNSURE,

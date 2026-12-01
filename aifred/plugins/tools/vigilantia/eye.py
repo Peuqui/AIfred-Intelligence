@@ -12,8 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ....lib.config import VIGILANTIA_PLUGIN
 from ....lib.user_error import Conflict
+from .config import VIGILANTIA_PLUGIN
 from .vision_settings import load_vision_settings, update_vision_settings
 
 

@@ -390,7 +390,7 @@ def test_the_badge_counts_the_last_minutes_and_lists_the_newest(tmp_path: Path, 
 
 def test_the_badge_over_the_api(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     from aifred.lib import plugin_registry
-    from aifred.lib.config import VISION_BADGE_EVENTS, VISION_BADGE_WINDOW_MIN
+    from aifred.plugins.tools.vigilantia.config import VISION_BADGE_EVENTS, VISION_BADGE_WINDOW_MIN
 
     monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: name == "vigilantia")
     badge = client.get("/vigilantia/casus/recent").json()

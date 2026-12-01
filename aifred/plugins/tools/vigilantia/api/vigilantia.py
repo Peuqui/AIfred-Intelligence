@@ -43,11 +43,11 @@ class ModelState(BaseModel):
 
 
 def _row() -> VigilantiaRow:
-    from .....lib.config import VISION_ALERT_TYPES, VISION_EVENT_INTERVAL_CHOICES
     from .....lib.formatting import format_number
     from .....lib.i18n import t
     from .....lib.prompt_loader import get_language
     from .....lib.vision_prewarm import get_active_vlm_model
+    from ..config import VISION_ALERT_TYPES, VISION_EVENT_INTERVAL_CHOICES
     from ..eye import vigilantia
 
     lang = get_language()

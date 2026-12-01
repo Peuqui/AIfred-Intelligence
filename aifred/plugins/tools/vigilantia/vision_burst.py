@@ -27,13 +27,13 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from ....lib.config import (
+from ....lib.frame import Frame
+from ....lib.logging_utils import log_message
+from .config import (
     VISION_BURST_MIN_DEADLINE_SEC,
     VISION_BURST_MIN_INTERVAL_SEC,
     VISION_BURST_NEWS_SETTLE_SEC,
 )
-from ....lib.frame import Frame
-from ....lib.logging_utils import log_message
 from .reolink_ai import ReolinkAIError
 from .vision_alerts import BurstReport
 from .vision_detect import DetectionService

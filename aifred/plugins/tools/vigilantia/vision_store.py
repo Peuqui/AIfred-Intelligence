@@ -24,9 +24,10 @@ from typing import Any
 
 import numpy as np
 
-from ....lib.config import DATA_DIR, VIGILANTIA_DB_PATH, VISION_THUMB_WIDTH
+from ....lib.config import DATA_DIR
 from ....lib.user_error import Conflict
 from .camera_utils import cluster_film_files, scale_jpeg
+from .config import VIGILANTIA_DB_PATH, VISION_THUMB_WIDTH
 
 # Default-Speicherort. Tests übergeben einen tmp-Path im Konstruktor.
 DEFAULT_DB_PATH = VIGILANTIA_DB_PATH

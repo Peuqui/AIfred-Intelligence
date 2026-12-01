@@ -12,8 +12,8 @@ import dataclasses
 import logging
 from dataclasses import dataclass
 
-from ....lib.config import VISION_LIVE_ANALYSIS_MIN_FPS
 from ....lib.user_error import Missing, NotDone
+from .config import VISION_LIVE_ANALYSIS_MIN_FPS
 from .vision_event_bus import expect_viewer
 from .vision_watch_types import WatchConfig
 

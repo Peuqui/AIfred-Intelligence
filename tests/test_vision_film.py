@@ -14,7 +14,7 @@ from PIL import Image
 from _vision_fakes import noise_jpeg
 
 import aifred.plugins.tools.vigilantia.vision_film as vf
-from aifred.lib.config import VISION_FILM_KEYFRAME_SEC
+from aifred.plugins.tools.vigilantia.config import VISION_FILM_KEYFRAME_SEC
 from aifred.plugins.tools.vigilantia.vision_store import VisionStore
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg fehlt")

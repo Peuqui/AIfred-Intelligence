@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from ....lib.config import VISION_RECORD_MAX_DURATION_S, VISION_RECORD_MIN_INTERVAL_S
 from ....lib.formatting import format_number
 from ....lib.frame import Frame
 from ....lib.user_error import Invalid
@@ -30,6 +29,7 @@ from .camera_utils import (
     resolve_source_alias,
     slugify_for_filename,
 )
+from .config import VISION_RECORD_MAX_DURATION_S, VISION_RECORD_MIN_INTERVAL_S
 from .vision_capture import grab_frame, output_chain
 from .vision_film import encode_film
 from .vision_output import OutputChain

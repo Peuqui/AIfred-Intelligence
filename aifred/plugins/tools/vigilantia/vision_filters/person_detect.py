@@ -74,7 +74,7 @@ class PersonDetector:
         nms_iou: float | None = None,
         class_id: int | None = None,
     ) -> None:
-        from .....lib.config import (
+        from ..config import (
             PERSON_DETECT_CLASS_ID,
             PERSON_DETECT_CONFIDENCE,
             PERSON_DETECT_INPUT_SIZE,
@@ -297,8 +297,8 @@ def get_default_detector() -> PersonDetector:
     with _default_lock:
         if _default_detector is not None and not _default_is_stand_in:
             return _default_detector
-        from .....lib.config import PERSON_DETECT_USE_GPU
         from .....lib.vision_routing import load_in_progress
+        from ..config import PERSON_DETECT_USE_GPU
         refusal = load_in_progress() if PERSON_DETECT_USE_GPU else None
         if _default_detector is not None and refusal is not None:
             return _default_detector

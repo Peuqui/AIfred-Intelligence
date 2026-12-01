@@ -14,10 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import StreamingResponse
 
 from .....lib.api.schemas import ChoiceOption
-from .....lib.config import VISION_CASUS_PAGE_SIZE
 from .....lib.logging_utils import log_message
 from .....lib.server_shutdown import until_shutdown
 from ..casus import EventFilter
+from ..config import VISION_CASUS_PAGE_SIZE
 from .routers import privacy_router, router
 
 
@@ -115,12 +115,12 @@ class CasusRecent(BaseModel):
 async def casus_recent() -> CasusRecent:
     """Vigilantia's row in the chat: the eye, whether a camera is watched, how many events the last minutes brought,
     the newest ones."""
-    from .....lib.config import (
+    from ..casus import recent
+    from ..config import (
         VISION_BADGE_EVENTS,
         VISION_BADGE_REFRESH_SEC,
         VISION_BADGE_WINDOW_MIN,
     )
-    from ..casus import recent
     from ..eye import vigilantia
     from ..vision_store import VisionStore
 
