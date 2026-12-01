@@ -68,26 +68,29 @@ _channels_discovered = False
 
 
 def _discover_channels() -> None:
-    """Import the channel plugins and collect their BaseChannel instances (on or off: the switch is ``channel_is_on``)."""
-    global _channels_discovered
+    """Import the channel plugins and collect their BaseChannel instances (on or off: the switch is ``channel_is_on``).
+    Collected aside and made known at once at the end: a call meanwhile (another thread) must not see half of them."""
+    global _channels, _channels_discovered
     if _channels_discovered:
         return
-    _channels_discovered = True
 
     from .logging_utils import log_exception, log_message
 
+    found: dict[str, BaseChannel] = {}
     for plugin_dir in _plugin_dirs("channel"):
         try:
             mod = importlib.import_module(f".channels.{plugin_dir.name}", package="aifred.plugins")
             # Look for a module-level instance of BaseChannel
             for attr_name in dir(mod):
                 obj = getattr(mod, attr_name)
-                if isinstance(obj, BaseChannel) and obj.name not in _channels:
-                    _channels[obj.name] = obj
+                if isinstance(obj, BaseChannel) and obj.name not in found:
+                    found[obj.name] = obj
                     obj.load_settings_to_env()
                     log_message(f"Plugin Registry: channel '{obj.name}' registered")
         except Exception as exc:  # noqa: BLE001 — one broken plugin must not stop the others (plugin atomicity)
             log_exception(f"Plugin Registry: failed to load channel '{plugin_dir.name}'", exc)
+    _channels = found
+    _channels_discovered = True
 
 
 def get_channel(name: str) -> BaseChannel | None:
@@ -180,14 +183,15 @@ def tool_plugins_on_or_off() -> list[ToolPlugin]:
 
 
 def discover_tools() -> list[ToolPlugin]:
-    """All ToolPlugin instances that are not switched off. Cached."""
+    """All ToolPlugin instances that are not switched off. Cached; the list is built aside and made known at once at
+    the end: a call meanwhile (another thread) must not see half of it."""
     global _tools
     if _tools is not None:
         return _tools
 
     from .logging_utils import log_exception, log_message
 
-    _tools = []
+    found: list[ToolPlugin] = []
     for plugin_dir in _plugin_dirs("tool"):
         if _is_switched_off(plugin_dir):
             continue
@@ -209,10 +213,11 @@ def discover_tools() -> list[ToolPlugin]:
                     f"name='{plugin.name}' — MUST match the folder name, else "
                     f"it is invisible to the Plugin-Manager UI.", "warning"
                 )
-            _tools.append(plugin)
+            found.append(plugin)
 
-    log_message(f"Plugin Registry: {len(_tools)} tool plugins: {[p.name for p in _tools]}")
-    return _tools
+    log_message(f"Plugin Registry: {len(found)} tool plugins: {[p.name for p in found]}")
+    _tools = found
+    return found
 
 
 def document_source_owners() -> dict[str, str]:

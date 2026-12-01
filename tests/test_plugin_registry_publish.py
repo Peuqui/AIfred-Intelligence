@@ -1,0 +1,77 @@
+"""The registry makes its lists known only when they are complete: while ``discover_tools`` or the channel discovery
+still imports plugins, a call from elsewhere (another thread) finds the old state, never half a list (before: the
+cache was set to an empty list first and filled afterwards)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from aifred.lib import plugin_registry
+from aifred.lib.plugin_base import BaseChannel
+
+
+def _packages(base: Path, *names: str) -> None:
+    base.mkdir(parents=True)
+    (base / "__init__.py").write_text("", encoding="utf-8")
+    for name in names:
+        (base / name).mkdir()
+        (base / name / "__init__.py").write_text("", encoding="utf-8")
+
+
+@pytest.fixture
+def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    _packages(tmp_path / "tools", "alpha", "beta")
+    _packages(tmp_path / "channels", "gamma_channel", "delta_channel")
+    monkeypatch.setattr(plugin_registry, "_plugins_root", lambda: tmp_path)
+    return tmp_path
+
+
+class _Tool:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def is_available(self) -> bool:
+        return True
+
+    def get_tools(self, ctx: Any) -> list[Any]:
+        return []
+
+    def get_prompt_instructions(self, lang: str, granted_tools: set[str]) -> str:
+        return ""
+
+    def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
+        return ""
+
+
+def test_the_tool_list_is_known_only_when_complete(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(plugin_registry, "_tools", None)
+    seen: list[object] = []
+
+    def load(name: str, package: str | None = None) -> object:
+        seen.append(plugin_registry._tools)          # what a call from elsewhere would find now
+        return SimpleNamespace(plugin=_Tool(name.rsplit(".", 1)[-1]))
+
+    monkeypatch.setattr(plugin_registry.importlib, "import_module", load)
+    found = plugin_registry.discover_tools()
+    assert seen == [None, None]
+    assert [plugin.name for plugin in found] == ["alpha", "beta"] and plugin_registry._tools is found
+
+
+def test_the_channels_are_known_only_when_complete(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    before: dict[str, BaseChannel] = {}
+    monkeypatch.setattr(plugin_registry, "_channels", before)
+    monkeypatch.setattr(plugin_registry, "_channels_discovered", False)
+    seen: list[tuple[bool, int]] = []
+
+    def load(name: str, package: str | None = None) -> object:
+        seen.append((plugin_registry._channels_discovered, len(plugin_registry._channels)))
+        return object()
+
+    monkeypatch.setattr(plugin_registry.importlib, "import_module", load)
+    plugin_registry._discover_channels()
+    assert seen == [(False, 0), (False, 0)]
+    assert plugin_registry._channels_discovered is True
