@@ -185,7 +185,7 @@ PRIVACY_ENDPOINTS = {
 }
 
 
-def test_vision_reports_exactly_its_five_privacy_endpoints() -> None:
+def test_vision_reports_exactly_its_privacy_endpoints() -> None:
     """Seeing and deleting the stored data are vision's privacy endpoints (the only ones open while it is off); none of
     them is still a route of the core's own."""
     from fastapi.routing import APIRoute
