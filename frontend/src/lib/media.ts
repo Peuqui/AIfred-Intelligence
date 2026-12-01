@@ -5,19 +5,49 @@
 // plays (every position_save_sec), when it pauses or stops, and as completed when it ends, so it resumes there next
 // time: POSTed to the path the "media" event names (position_path; the page knows no endpoint of its own for it).
 // What plays, where it stands and how loud are refs for the visible player (MediaPlayer.vue); its buttons go through
-// the server (the event's control_path, stores/chat.ts), so every tab and the agents' tools see the same.
+// the server (the event's control_path, stores/chat.ts), so every tab and the agents' tools see the same. Both paths
+// are required fields of the event (MediaEvent): an event without one is an error in the console, not played.
 import { ref, watch } from "vue";
 import { api } from "../api/client";
 import { speaking } from "./speech";
 
 type Track = { url: string; stateKey: string };
 
+// The "media" event as its sender (a plugin's browser sink) sends it.
+export interface MediaEvent {
+  url: string;
+  state_key: string;
+  start_pos_sec?: number;
+  is_stream?: boolean;
+  audio_type?: string;
+  queue?: { audio_url: string; state_key: string }[];   // the folder's tracks after this one
+  pre_roll_sec: number;
+  position_save_sec: number;
+  position_path: string;          // where the position is saved (a path under /api)
+  control_path: string;           // where the player's buttons go (a path under /api)
+}
+const REQUIRED_TEXT = ["url", "state_key", "position_path", "control_path"] as const;
+const REQUIRED_NUMBER = ["pre_roll_sec", "position_save_sec"] as const;
+
+function mediaEvent(data: Record<string, unknown>): MediaEvent | null {
+  const missing = [
+    ...REQUIRED_TEXT.filter((name) => typeof data[name] !== "string" || data[name] === ""),
+    ...REQUIRED_NUMBER.filter((name) => typeof data[name] !== "number"),
+  ];
+  if (missing.length) {
+    console.error(`media event without ${missing.join(", ")}: not played`, data);
+    return null;
+  }
+  return data as unknown as MediaEvent;
+}
+
 const player = new Audio();
 let track: Track | null = null;
 let following: Track[] = [];            // the folder's tracks after the current one
 let preRollSec = 0;
 let saveEverySec = 0;
-let positionPath = "";                  // where the sender keeps the positions ("" = nowhere)
+let positionPath = "";                  // where the sender keeps the positions
+let controlPath: string | null = null;  // where the buttons of what plays go (the sender's endpoint), null = nothing plays
 let saver: number | null = null;
 let pausedForSpeech = false;
 let queueEnded: (() => void) | null = null;
@@ -34,13 +64,22 @@ player.addEventListener("timeupdate", () => (position.value = player.currentTime
 player.addEventListener("durationchange", () => (duration.value = player.duration));
 watch(volume, (level) => (player.volume = level));
 
+// Where the player's buttons go (stores/chat.ts): the path of the track's event, null when nothing was started or the
+// buttons stopped it.
+export function controlTarget(): string | null {
+  return controlPath;
+}
+export function releaseControl(): void {
+  controlPath = null;
+}
+
 // What to do when the last track has ended (the chat store tells the server: nothing plays there any more).
 export function onQueueEnd(callback: () => void): void {
   queueEnded = callback;
 }
 
 function savePosition(completed = false): void {
-  if (!track || !positionPath) return;
+  if (!track) return;
   void api(positionPath, {
     method: "POST",
     body: JSON.stringify({
@@ -85,12 +124,14 @@ player.addEventListener("ended", () => {
 
 export function handle(kind: string, data: Record<string, unknown>): void {
   if (kind === "media") {
-    preRollSec = Number(data.pre_roll_sec ?? 0);
-    saveEverySec = Number(data.position_save_sec ?? 0);
-    positionPath = String(data.position_path ?? "");
-    following = ((data.queue as { audio_url: string; state_key: string }[] | undefined) ?? [])
-      .map((item) => ({ url: item.audio_url, stateKey: item.state_key }));
-    load({ url: String(data.url), stateKey: String(data.state_key ?? "") }, Number(data.start_pos_sec ?? 0));
+    const event = mediaEvent(data);
+    if (!event) return;
+    preRollSec = event.pre_roll_sec;
+    saveEverySec = event.position_save_sec;
+    positionPath = event.position_path;
+    controlPath = event.control_path;
+    following = (event.queue ?? []).map((item) => ({ url: item.audio_url, stateKey: item.state_key }));
+    load({ url: event.url, stateKey: event.state_key }, event.start_pos_sec ?? 0);
   } else if (kind === "pause") {
     if (!player.paused) {
       savePosition();

@@ -72,14 +72,17 @@ test("the buttons go to the path the track's event names, and nowhere without a 
   await chat.mediaControl("pause");
   expect(posted).toEqual([]);
 
-  handle("media", { url: "/x/a.mp3", state_key: "Shelf/a.mp3", control_path: "shelf/s1/buttons" });
+  handle("media", { url: "/x/a.mp3", state_key: "Shelf/a.mp3", pre_roll_sec: 0, position_save_sec: 0,
+                   position_path: "shelf/where", control_path: "shelf/s1/buttons" });
   await chat.mediaControl("pause");
   await chat.mediaControl("seek", 12);
-  expect(posted.map(({ path }) => path)).toEqual(["shelf/s1/buttons", "shelf/s1/buttons"]);
-  expect(JSON.parse(posted[1]!.body)).toEqual({ action: "seek", position_sec: 12 });
+  expect(posted.map(({ path }) => path).filter((path) => path !== "shelf/where")).toEqual(["shelf/s1/buttons", "shelf/s1/buttons"]);
+  expect(posted.filter(({ path }) => path === "shelf/s1/buttons").map(({ body }) => JSON.parse(body))).toEqual([
+    { action: "pause", position_sec: 0 }, { action: "seek", position_sec: 12 },
+  ]);
 
   await chat.mediaControl("stop");
   posted.length = 0;
   await chat.mediaControl("resume");
-  expect(posted).toEqual([]);
+  expect(posted.filter(({ path }) => path === "shelf/s1/buttons")).toEqual([]);
 });

@@ -49,18 +49,19 @@ const player = (): HTMLAudioElement => {
 };
 const flush = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
 
+// A sender's event: neutral paths of a sender the page knows nothing about.
+const PATHS = { position_path: "shelf/where", control_path: "shelf/s1/buttons" };
+const track = (name: string, extra: Record<string, unknown> = {}): Record<string, unknown> =>
+  ({ url: `/shelf/file/${name}`, state_key: name, start_pos_sec: 0, pre_roll_sec: 3, position_save_sec: 30, ...PATHS, ...extra });
+
 test("a folder plays track after track and marks each one completed", async () => {
-  media.handle("media", {
-    url: "/api/audio/file?key=Musik/a.mp3", state_key: "Musik/a.mp3", start_pos_sec: 0, pre_roll_sec: 3, position_save_sec: 30,
-    position_path: "audio/position",
-    queue: [{ audio_url: "/api/audio/file?key=Musik/b.mp3", state_key: "Musik/b.mp3" }],
-  });
+  media.handle("media", track("Musik/a.mp3", { queue: [{ audio_url: "/shelf/file/Musik/b.mp3", state_key: "Musik/b.mp3" }] }));
   await flush();
-  expect(played.at(-1)).toContain("key=Musik/a.mp3");
+  expect(played.at(-1)).toContain("/shelf/file/Musik/a.mp3");
   player().dispatchEvent(new Event("ended"));
   await flush();
   expect(saved.at(-1)).toMatchObject({ state_key: "Musik/a.mp3", completed: true });
-  expect(played.at(-1)).toContain("key=Musik/b.mp3");
+  expect(played.at(-1)).toContain("/shelf/file/Musik/b.mp3");
   player().dispatchEvent(new Event("ended"));
   await flush();
   expect(saved.at(-1)).toMatchObject({ state_key: "Musik/b.mp3", completed: true });
@@ -68,7 +69,7 @@ test("a folder plays track after track and marks each one completed", async () =
 });
 
 test("the spoken reply pauses the track, which goes on afterwards", async () => {
-  media.handle("media", { url: "/api/audio/file?key=Hörbuch/x.mp3", state_key: "Hörbuch/x.mp3", pre_roll_sec: 3, position_save_sec: 30, position_path: "audio/position" });
+  media.handle("media", track("Hörbuch/x.mp3"));
   await flush();
   played.length = 0;
   speaking.value = true;
@@ -83,7 +84,7 @@ test("the spoken reply pauses the track, which goes on afterwards", async () => 
 });
 
 test("pause keeps the place, resume goes on, stop saves and ends", async () => {
-  media.handle("media", { url: "/api/audio/file?key=Musik/c.mp3", state_key: "Musik/c.mp3", pre_roll_sec: 3, position_save_sec: 30, position_path: "audio/position" });
+  media.handle("media", track("Musik/c.mp3"));
   await flush();
   media.handle("pause", {});
   expect(player().paused).toBe(true);
@@ -101,16 +102,26 @@ test("pause keeps the place, resume goes on, stop saves and ends", async () => {
   expect(played).toHaveLength(1);
 });
 
-test("the position goes where the event says, and nowhere when it names no place", async () => {
-  media.handle("media", { url: "/x/a.mp3", state_key: "Shelf/a.mp3", pre_roll_sec: 0, position_save_sec: 0, position_path: "shelf/where" });
+test("the position goes where the event says, the buttons to the path it names", async () => {
+  media.handle("media", track("Shelf/a.mp3", { pre_roll_sec: 0, position_save_sec: 0 }));
   await flush();
+  expect(media.controlTarget()).toBe("shelf/s1/buttons");
   media.handle("pause", {});
   expect(savedTo.at(-1)).toMatch(/\/shelf\/where$/);
   media.stop();
-  savedTo.length = 0;
-  media.handle("media", { url: "/x/b.mp3", state_key: "Shelf/b.mp3", pre_roll_sec: 0, position_save_sec: 0 });
+});
+
+test.each(["position_path", "control_path", "url", "pre_roll_sec"])("an event without %s is an error, not played", async (field) => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  media.releaseControl();
+  played.length = 0;
+  const event = track("Shelf/b.mp3");
+  delete event[field];
+  media.handle("media", event);
   await flush();
-  media.handle("pause", {});
-  media.stop();
-  expect(savedTo).toEqual([]);
+  expect(played).toEqual([]);
+  expect(media.controlTarget()).toBeNull();
+  expect(errors).toHaveBeenCalledTimes(1);
+  expect(String(errors.mock.calls[0]?.[0])).toContain(field);
+  errors.mockRestore();
 });
