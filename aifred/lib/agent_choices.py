@@ -381,19 +381,21 @@ def save_choices(view: RuntimeSettings, agents: list[str]) -> bool:
     """What a choice changed into settings.json: the persisted tuning of ``agents`` (``agent_tuning``)
     and the models of the view's backend (``backend_models``: every
     agent's model and the Automatik's). Every other key stays as the file has it. False when the
-    file cannot be read or written (``settings.update_settings``)."""
-    from .settings import load_settings, update_settings
+    file cannot be written; an unreadable file raises (``settings.edit_settings``)."""
+    from .settings import edit_settings
 
-    saved = load_settings() or {}
-    tuning: dict[str, dict[str, Any]] = dict(saved.get("agent_tuning", {}))
-    for agent in agents:
-        bucket = view.agent_tuning[agent]
-        entry = {field: getattr(bucket, field) for field in PERSISTED_TUNING_FIELDS}
-        if agent == "vision":
-            entry["num_ctx_manual"] = bucket.num_ctx_manual
-            entry["num_ctx_manual_enabled"] = bucket.num_ctx_manual_enabled
-        tuning[agent] = entry
-    models = {agent: bucket.model_id for agent, bucket in view.agent_tuning.items()}
-    models["automatik"] = view.automatik_model_id
-    backend_models = {**saved.get("backend_models", {}), view.backend_type: models}
-    return update_settings({"agent_tuning": tuning, "backend_models": backend_models})
+    def apply(saved: dict[str, Any]) -> None:
+        tuning: dict[str, dict[str, Any]] = dict(saved.get("agent_tuning", {}))
+        for agent in agents:
+            bucket = view.agent_tuning[agent]
+            entry = {field: getattr(bucket, field) for field in PERSISTED_TUNING_FIELDS}
+            if agent == "vision":
+                entry["num_ctx_manual"] = bucket.num_ctx_manual
+                entry["num_ctx_manual_enabled"] = bucket.num_ctx_manual_enabled
+            tuning[agent] = entry
+        models = {agent: bucket.model_id for agent, bucket in view.agent_tuning.items()}
+        models["automatik"] = view.automatik_model_id
+        saved["agent_tuning"] = tuning
+        saved["backend_models"] = {**saved.get("backend_models", {}), view.backend_type: models}
+
+    return edit_settings(apply)

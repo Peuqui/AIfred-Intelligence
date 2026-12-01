@@ -43,7 +43,7 @@ def build_llm_options(
     )
     if state is None:
         from .settings import load_settings
-        s = load_settings() or {}
+        s = load_settings()
         backend_type = s.get("backend_type", "")
         enable_thinking, reasoning_effort = thinking_fields(persisted_thinking_mode(s, agent, model_id))
         return LLMOptions(

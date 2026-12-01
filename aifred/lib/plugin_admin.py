@@ -104,7 +104,7 @@ def tools(lang: str) -> list[ToolRow]:
 def _channel_settings() -> tuple[dict[str, Any], dict[str, Any]]:
     from .settings import load_settings
 
-    settings = load_settings() or {}
+    settings = load_settings()
     return dict(settings.get(CHANNEL_TOGGLES) or {}), dict(settings.get(CHANNEL_TIERS) or {})
 
 

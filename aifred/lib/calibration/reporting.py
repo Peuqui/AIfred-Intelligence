@@ -190,5 +190,5 @@ def _hybrid_allowed_in_settings() -> bool:
     GPU VRAM.
     """
     from ..settings import load_settings
-    s = load_settings() or {}
+    s = load_settings()
     return bool(s.get("calibration_allow_hybrid", False))

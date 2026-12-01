@@ -116,7 +116,7 @@ def resolve_tier_for_sender(
 
     # Check user-configured tier override from Plugin Manager
     from .settings import load_settings
-    settings = load_settings() or {}
+    settings = load_settings()
     configured_tiers = settings.get("channel_security_tiers", {})
     if channel in configured_tiers:
         channel_default = int(configured_tiers[channel])

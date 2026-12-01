@@ -2,37 +2,51 @@
 Settings Persistence
 
 Saves and loads user settings from data/settings.json
-Falls back to config.py defaults if no settings file exists.
+config.py defaults apply when no settings file exists; an unreadable file raises.
 """
 
 import json
+import threading
+from collections.abc import Callable
 from typing import Any
 
 from .atomic_write import write_text_atomic
 from .config import DATA_DIR
+from .logging_utils import log_exception, log_message
 
 # Settings directory is the centralized data directory
 SETTINGS_DIR = DATA_DIR
 SETTINGS_FILE = SETTINGS_DIR / "settings.json"
 
 
-def load_settings() -> dict[str, Any] | None:
+class SettingsFileError(RuntimeError):
+    """settings.json exists but cannot be used; nothing is read from it, nothing is written over it."""
+
+
+# One lock for every writer: read-modify-write of the file must not interleave between threads.
+_write_lock = threading.Lock()
+
+
+def load_settings() -> dict[str, Any]:
     """
     Load settings from file
 
     Returns:
-        Dict with settings or None if file doesn't exist
+        Dict with the file's settings; empty when the file does not exist (a fresh system).
+
+    Raises:
+        SettingsFileError: the file exists but is unreadable or no JSON object
     """
     if not SETTINGS_FILE.exists():
-        return None
+        return {}
 
     try:
-        with open(SETTINGS_FILE, 'r', encoding='utf-8') as f:
-            data: dict[str, Any] = json.load(f)
-            return data
+        data = json.loads(SETTINGS_FILE.read_text(encoding='utf-8'))
     except (OSError, json.JSONDecodeError) as e:
-        print(f"⚠️ Failed to load settings: {e}")
-        return None
+        raise SettingsFileError(f"{SETTINGS_FILE} cannot be read: {e}") from e
+    if not isinstance(data, dict):
+        raise SettingsFileError(f"{SETTINGS_FILE} cannot be read: top level is {type(data).__name__}, not an object")
+    return data
 
 
 _persisted_cache: tuple[int, dict[str, Any]] | None = None
@@ -44,30 +58,19 @@ def persisted_settings() -> dict[str, Any]:
     SSOT for every reader (prompt layers for
     browser, scheduler and hub alike). Re-read only when the file changed —
     get_language() runs on every UI translation. Callers must not mutate
-    the returned dict.
+    the returned dict. Raises SettingsFileError when the file is unusable.
     """
     global _persisted_cache
     if not SETTINGS_FILE.exists():
         return get_default_settings()
     mtime = SETTINGS_FILE.stat().st_mtime_ns
     if _persisted_cache is None or _persisted_cache[0] != mtime:
-        loaded = load_settings()
-        if loaded is None:  # unreadable file: load_settings already reported it
-            return get_default_settings()
-        _persisted_cache = (mtime, {**get_default_settings(), **loaded})
+        _persisted_cache = (mtime, {**get_default_settings(), **load_settings()})
     return _persisted_cache[1]
 
 
-def save_settings(settings: dict[str, Any]) -> bool:
-    """
-    Save settings to file
-
-    Args:
-        settings: Dict with settings to save
-
-    Returns:
-        True if successful, False otherwise
-    """
+def _write_settings(settings: dict[str, Any]) -> bool:
+    """Write the whole file; the caller holds ``_write_lock``. False (logged) when the write fails."""
     try:
         # Create directory if it doesn't exist
         SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
@@ -75,24 +78,27 @@ def save_settings(settings: dict[str, Any]) -> bool:
         # Atomic replace: persisted_settings() readers never see a half-written file
         write_text_atomic(SETTINGS_FILE, json.dumps(settings, indent=2, ensure_ascii=False))
 
-        print(f"✅ Settings saved to {SETTINGS_FILE}")
+        log_message(f"✅ Settings saved to {SETTINGS_FILE}")
         return True
 
-    except (OSError, json.JSONDecodeError) as e:
-        print(f"❌ Failed to save settings: {e}")
+    except OSError as e:
+        log_exception(f"❌ Failed to save settings to {SETTINGS_FILE}", e)
         return False
 
 
-def update_settings(changes: dict[str, Any]) -> bool:
-    """Write ``changes`` into settings.json and keep every other key as the file has it. False when
-    the file exists but cannot be read (it is never replaced by the changes alone) or the write fails."""
-    if SETTINGS_FILE.exists():
+def edit_settings(edit: Callable[[dict[str, Any]], None]) -> bool:
+    """The one way to change settings.json: ``edit`` mutates the file's current content, under the write lock,
+    and the result is written. Every other key stays as the file has it. Raises SettingsFileError when the file
+    exists but cannot be read (it is never replaced); False when the write fails. ``edit`` must be short."""
+    with _write_lock:
         settings = load_settings()
-        if settings is None:
-            return False
-    else:
-        settings = {}
-    return save_settings({**settings, **changes})
+        edit(settings)
+        return _write_settings(settings)
+
+
+def update_settings(changes: dict[str, Any]) -> bool:
+    """Write ``changes`` (top-level keys) into settings.json via :func:`edit_settings`."""
+    return edit_settings(lambda settings: settings.update(changes))
 
 
 def get_default_settings() -> dict[str, Any]:
@@ -125,4 +131,5 @@ def reset_to_defaults() -> bool:
         True if successful, False otherwise
     """
     defaults = get_default_settings()
-    return save_settings(defaults)
+    with _write_lock:
+        return _write_settings(defaults)

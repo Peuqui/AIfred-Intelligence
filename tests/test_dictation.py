@@ -250,5 +250,6 @@ def test_an_unreadable_settings_file_is_never_replaced_by_a_few_keys(tmp_path: P
     settings_file = tmp_path / "settings.json"
     settings_file.write_text("{ kaputt", encoding="utf-8")
     monkeypatch.setattr(settings, "SETTINGS_FILE", settings_file)
-    assert settings.update_settings({"dictation_engine": "browser"}) is False
+    with pytest.raises(settings.SettingsFileError):
+        settings.update_settings({"dictation_engine": "browser"})
     assert settings_file.read_text(encoding="utf-8") == "{ kaputt"

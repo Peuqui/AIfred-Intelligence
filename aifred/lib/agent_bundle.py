@@ -48,10 +48,10 @@ from .agent_config import (
 from .agent_settings import PERSISTED_TUNING_FIELDS
 from .config import SAMPLING_RANGES
 from .i18n import t
-from .settings import SETTINGS_FILE, save_settings
+from .settings import edit_settings, load_settings
 from .tts_client import get_tts_client
 from .tts_settings import VOICE_FIELDS
-from .user_error import BadRequest, Conflict, Invalid, Missing
+from .user_error import BadRequest, Conflict, Invalid, Missing, NotDone
 
 # 2: the agent's tuning travels as tuning.json (version 1 held sampling.json of <id>_* keys that settings.json no
 # longer has); an old bundle is refused by the version check, not converted.
@@ -85,14 +85,6 @@ _BUNDLE_FILE_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 # ─────────────────────────────────────────────────────────────────────────
 # Helpers
 # ─────────────────────────────────────────────────────────────────────────
-
-
-def _load_settings() -> dict:
-    if not SETTINGS_FILE.exists():
-        return {}
-    with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
-        data: dict = json.load(f)
-        return data
 
 
 def _checked_tuning(agent: str, tuning: object) -> dict[str, object]:
@@ -143,7 +135,7 @@ def export_bundle(agent_ids: Iterable[str]) -> bytes:
     Raises KeyError if any requested agent doesn't exist.
     """
     agents = load_agents_raw()
-    settings = _load_settings()
+    settings = load_settings()
 
     requested = list(agent_ids)
     if not requested:
@@ -298,8 +290,8 @@ def import_bundle(
             raise BundleUnreadable("bundle_lacks", agents=", ".join(unknown))
 
         agents = load_agents_raw()
-        settings = _load_settings()
-        tts_root = settings.setdefault("tts_agent_voices_per_engine", {})
+        tuning_changes: dict[str, dict[str, object]] = {}
+        voice_changes: dict[str, dict[str, dict[str, object]]] = {}
 
         for bundle_id in wanted:
             if not re.fullmatch(AGENT_ID_PATTERN, bundle_id):
@@ -362,10 +354,10 @@ def import_bundle(
                 target_path.write_bytes(zf.read(member))
 
             if tuning:
-                settings.setdefault("agent_tuning", {})[effective_id] = tuning
+                tuning_changes[effective_id] = tuning
 
             for engine, entry in tts_per_engine.items():
-                tts_root.setdefault(engine, {})[effective_id] = {key: entry[key] for key in VOICE_FIELDS if key in entry}
+                voice_changes.setdefault(engine, {})[effective_id] = {key: entry[key] for key in VOICE_FIELDS if key in entry}
 
             if config["tools"]:
                 warnings.append(t("bundle_tools_kept", lang=lang, agent=effective_id))
@@ -373,7 +365,17 @@ def import_bundle(
             effective_ids.append(effective_id)
 
         save_agents_raw(agents)
-        save_settings(settings)
+
+        def apply_to_settings(settings: dict) -> None:
+            # Applied to the file's content as it is now, under the settings lock: a change made while the bundle
+            # was read stays (the import adds its own agents' entries, it does not write back an old copy).
+            settings.setdefault("agent_tuning", {}).update(tuning_changes)
+            voices = settings.setdefault("tts_agent_voices_per_engine", {})
+            for engine, per_agent in voice_changes.items():
+                voices.setdefault(engine, {}).update(per_agent)
+
+        if not edit_settings(apply_to_settings):
+            raise NotDone("settings_not_saved")
 
         for member in zf.namelist():
             if not member.startswith("voices/"):

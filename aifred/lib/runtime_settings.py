@@ -47,7 +47,7 @@ def load_runtime_settings() -> RuntimeSettings:
     """settings.json as a turn reads it; a key the file lacks has its value from get_default_settings."""
     from .settings import get_default_settings, load_settings
 
-    saved = {**get_default_settings(), **(load_settings() or {})}
+    saved = {**get_default_settings(), **load_settings()}
     backend_type = saved["backend_type"]
     view = RuntimeSettings(
         backend_type=backend_type,

@@ -90,7 +90,7 @@ def resolve_run_params(agent_id: str) -> RunParams:
     )
     from .research.context_utils import get_stateless_num_ctx
     from .settings import load_settings
-    settings = load_settings() or {}
+    settings = load_settings()
     backend_type = settings.get("backend_type", DEFAULT_SETTINGS["backend_type"])
     model = get_effective_model_from_settings(agent_id)
     if not model:

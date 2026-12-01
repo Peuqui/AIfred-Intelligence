@@ -93,9 +93,9 @@ async def app_manifest() -> JSONResponse:
 @api_app.get("/app/ui-settings", tags=["App"])
 async def app_ui_settings() -> dict[str, str]:
     """What the shell needs before the login: the UI language of the settings."""
-    from ..settings import get_default_settings, load_settings
+    from ..settings import persisted_settings
 
-    return {"ui_language": (load_settings() or get_default_settings())["ui_language"]}
+    return {"ui_language": persisted_settings()["ui_language"]}
 
 
 @api_app.get("/app/i18n/{lang}", tags=["App"])

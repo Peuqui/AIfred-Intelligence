@@ -35,8 +35,8 @@ def prompts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     agents_file = tmp_path / "agents.json"
     agents_file.write_text(json.dumps({"agents": raw_test_agents()}), encoding="utf-8")
     monkeypatch.setattr(agent_config, "AGENTS_FILE", agents_file)
-    monkeypatch.setattr(agent_bundle, "_load_settings", dict)
-    monkeypatch.setattr(agent_bundle, "save_settings", lambda _settings: None)
+    monkeypatch.setattr(agent_bundle, "load_settings", dict)
+    monkeypatch.setattr(agent_bundle, "edit_settings", lambda _edit: True)
     return root
 
 

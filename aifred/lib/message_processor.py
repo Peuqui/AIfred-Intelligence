@@ -427,7 +427,7 @@ def channel_display_label(channel: str) -> str:
     from .plugin_base import plugin_dir_of, plugin_display_name, plugin_i18n_text
     from .plugin_registry import get_channel as _get_ch
     from .settings import load_settings
-    lang = (load_settings() or {}).get("ui_language", "de")
+    lang = load_settings().get("ui_language", "de")
     plugin = _get_ch(channel)
     if plugin is not None:
         return plugin_display_name(plugin, lang)

@@ -26,7 +26,7 @@ def bundle_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (tmp_path / "prompts" / lang).mkdir(parents=True)   # an install has its prompt tree
     monkeypatch.setattr(prompt_loader, "PROMPTS_DIR", tmp_path / "prompts")
     monkeypatch.setattr(agent_bundle, "load_agents_raw", lambda: {"codine": {"display_name": "Codine", "emoji": "🧑‍💻", "description": "", "role": "agent", "color": "#7d8590", "tools": []}})
-    monkeypatch.setattr(agent_bundle, "_load_settings", lambda: {
+    monkeypatch.setattr(agent_bundle, "load_settings", lambda: {
         "tts_agent_voices_per_engine": {
             "qwen3local": {"codine": {"voice": "Codine"}},
             "xtts": {"codine": {"voice": "★ Codine"}},
@@ -56,7 +56,7 @@ def test_import_writes_voice_folder_and_keeps_existing_ones(
     saved: dict[str, Any] = {}
     monkeypatch.setattr(agent_bundle, "load_agents_raw", dict)
     monkeypatch.setattr(agent_bundle, "save_agents_raw", lambda agents: saved.update(agents=agents))
-    monkeypatch.setattr(agent_bundle, "save_settings", lambda settings: saved.update(settings=settings))
+    monkeypatch.setattr(agent_bundle, "edit_settings", lambda edit: edit({}) or True)
     _ids, warnings = agent_bundle.import_bundle(buf.getvalue(), lang="de")
     assert (bundle_env / "Neu" / "Neu.wav").read_bytes() == b"neu"
     assert t("bundle_voice_exists", lang="de", voice="Codine/Codine.wav") in warnings

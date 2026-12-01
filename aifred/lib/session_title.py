@@ -64,7 +64,7 @@ async def generate_session_title(
     from .session_storage import update_session_title
     from .settings import load_settings
 
-    settings = load_settings() or {}
+    settings = load_settings()
     backend_type = settings.get("backend_type", DEFAULT_SETTINGS["backend_type"])
     backend_url = BACKEND_URLS.get(backend_type, "")
 

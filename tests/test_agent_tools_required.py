@@ -247,8 +247,14 @@ def saved(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     state: dict[str, Any] = {"agents": {"codine": _entry(display_name="Codine", tools=["read_file", "nur_hier"])}, "settings": {}}
     monkeypatch.setattr(agent_bundle, "load_agents_raw", lambda: dict(state["agents"]))
     monkeypatch.setattr(agent_bundle, "save_agents_raw", lambda agents: state.update(agents=agents))
-    monkeypatch.setattr(agent_bundle, "_load_settings", lambda: json.loads(json.dumps(state["settings"])))
-    monkeypatch.setattr(agent_bundle, "save_settings", lambda settings: state.update(settings=settings) or True)
+    def fake_edit(edit: Any) -> bool:
+        changed = json.loads(json.dumps(state["settings"]))
+        edit(changed)
+        state.update(settings=changed)
+        return True
+
+    monkeypatch.setattr(agent_bundle, "load_settings", lambda: json.loads(json.dumps(state["settings"])))
+    monkeypatch.setattr(agent_bundle, "edit_settings", fake_edit)
     return state
 
 

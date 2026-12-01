@@ -71,7 +71,7 @@ async def run_web_search(queries: list[str], llm_history: list[dict]) -> tuple[s
 
     # Resolve backend config from settings
     from .config import get_effective_model_from_settings
-    settings = load_settings() or {}
+    settings = load_settings()
     backend_type = settings.get("backend_type", DEFAULT_SETTINGS["backend_type"])
     backend_url = BACKEND_URLS.get(backend_type, "")
     # Automatik für Query-Generation und URL-Ranking (Hilfsaufgaben), aifred nur für den

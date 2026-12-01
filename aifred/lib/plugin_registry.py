@@ -109,7 +109,7 @@ def channel_switch(name: str, switch: str) -> bool:
     """One of a channel's switches in the settings (``monitor``, ``listener``, ``auto_reply``); off when never set."""
     from .settings import load_settings
 
-    toggles = (load_settings() or {}).get(CHANNEL_TOGGLES) or {}
+    toggles = load_settings().get(CHANNEL_TOGGLES) or {}
     return bool((toggles.get(name) or {}).get(switch))
 
 
