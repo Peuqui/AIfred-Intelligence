@@ -187,6 +187,27 @@ def test_the_list_of_names_still_in_the_core_code_only_shrinks() -> None:
     assert gone == [], f"no longer named by the core's code, take them off STILL_NAMED_IN_CODE: {gone}"
 
 
+# ── The core's tool prompts (01.12.2026) ─────────────────────────────────────────────────────────────────────────
+# What the core's tools tell the model (descriptions and parameters in prompts/tools/, the document tools'
+# instructions in prompts/<lang>/document_tools/) names no plugin: before, search_documents named the Bible and Judaica
+# corpora and the Nextcloud source itself; the folders now come from the plugins (separate_document_folders). Not the
+# whole prompts/ tree: the agents' and shared prompts use some names as ordinary words or as the core's own (a pastor's
+# Bible in prompts/en/pater, "well-researched" in shared/, the Horarium, which is core, in scheduler/).
+PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
+
+
+def _core_tool_prompts() -> list[Path]:
+    return sorted(path for path in [*(PROMPTS / "tools").iterdir(), *PROMPTS.glob("*/document_tools/*")] if path.is_file())
+
+
+def test_the_core_tool_prompts_name_no_plugin() -> None:
+    files = _core_tool_prompts()
+    assert {"search_documents.txt", "search_documents.params.json", "_intro.txt", "describe_image.txt"} <= {
+        path.name for path in files}
+    naming = {plugin: found for plugin, names in _tool_plugin_names().items() if (found := _naming(names, files))}
+    assert naming == {}
+
+
 # ── Plugin → Plugin: no plugin imports another ─────────────────────────────────────────────────────────────────────
 # A plugin may be off or missing; one that imports another would break with it (Peuqui 30.11.2026: what one needs of
 # another goes over a hook or an interface of the core that knows no plugin, e.g. lib/media_library.py).
@@ -255,10 +276,6 @@ def test_the_plugin_import_check_sees_both_kinds_of_imports() -> None:
 
 # Names that are also an ordinary word of a plugin's data, with the reason (they are not checked as exact strings):
 ORDINARY_WORDS = {"email": "the vCard and iCal field of the contact and calendar plugins"}
-# Plugins whose code still names others, with the reason. Like STILL_NAMED, the list only shrinks.
-STILL_NAMING_PLUGINS: dict[str, str] = {}
-
-
 def _plugin_name(folder: Path) -> str:
     return folder.name.removesuffix("_channel") if folder.parent.name == "channels" else folder.name
 
@@ -281,27 +298,16 @@ def _foreign_plugin_names(folder: Path, names: set[str]) -> list[str]:
 def test_no_plugin_names_another_plugin_in_its_code() -> None:
     folders = _plugin_folders()
     names = {_plugin_name(folder) for folder in folders}
-    naming = {folder.name: found for folder in folders if folder.name not in STILL_NAMING_PLUGINS
-              if (found := _foreign_plugin_names(folder, names))}
+    naming = {folder.name: found for folder in folders if (found := _foreign_plugin_names(folder, names))}
     assert naming == {}
-
-
-def test_the_list_of_plugins_still_naming_others_only_shrinks() -> None:
-    folders = {folder.name: folder for folder in _plugin_folders()}
-    names = {_plugin_name(folder) for folder in folders.values()}
-    assert STILL_NAMING_PLUGINS.keys() <= folders.keys()
-    gone = sorted(name for name in STILL_NAMING_PLUGINS if not _foreign_plugin_names(folders[name], names))
-    assert gone == [], f"no longer naming other plugins, take them off STILL_NAMING_PLUGINS: {gone}"
 
 
 # ── Core → a plugin's tool by name (5c-2c) ─────────────────────────────────────────────────────────────────────────
 # A string in the core's code that is the name of a plugin's tool is a special case for that plugin, as tight as its
 # name (5c-2c: the Recensio censor kept the camera plugin's analyze tool to look at screenshots; the core's own
-# ``describe_image`` does that now). A plugin's tools are the descriptions in its ``prompts/tools/``.
-
-# (core file, tool) pairs still there, with the reason. The list only shrinks. Its last pairs went on 01.12.2026: a
-# job's notes are read and written with read_file and write_file, which are core tools again (lib/document_tools.py).
-STILL_NAMING_PLUGIN_TOOLS: dict[tuple[str, str], str] = {}
+# ``describe_image`` does that now). A plugin's tools are the descriptions in its ``prompts/tools/``. The last
+# exceptions went on 01.12.2026: a job's notes (lib/job_notes.py) are read and written with read_file and write_file,
+# which are core tools again (lib/document_tools.py).
 
 
 def _plugin_tool_names() -> set[str]:
@@ -316,12 +322,7 @@ def _core_naming_plugin_tools() -> set[tuple[str, str]]:
 
 def test_the_core_code_names_no_tool_of_a_plugin() -> None:
     assert {"vigilantia_analyze", "vigilantia_capture", "web_fetch"} <= _plugin_tool_names()
-    assert _core_naming_plugin_tools() - STILL_NAMING_PLUGIN_TOOLS.keys() == set()
-
-
-def test_the_list_of_plugin_tools_the_core_still_names_only_shrinks() -> None:
-    gone = sorted(STILL_NAMING_PLUGIN_TOOLS.keys() - _core_naming_plugin_tools())
-    assert gone == [], f"no longer named by the core's code, take them off STILL_NAMING_PLUGIN_TOOLS: {gone}"
+    assert _core_naming_plugin_tools() == set()
 
 
 # ── The alert bus knows no camera (5c-2c) ────────────────────────────────────────────────────────────────────────

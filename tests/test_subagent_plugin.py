@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -117,7 +118,7 @@ class TestPluginShape:
 class TestDelegationLegend:
     def test_groups_follow_whitelist_tiers_and_plugin_texts(self, ctx, monkeypatch):
         import aifred.lib.plugin_registry as registry
-        from aifred.lib import agent_config, plugin_base
+        from aifred.lib import agent_config, document_store, plugin_base
         from aifred.lib.i18n import t
 
         channel, sandbox = (SimpleNamespace(key=k) for k in ("tg", "sb"))
@@ -137,6 +138,9 @@ class TestDelegationLegend:
         monkeypatch.setattr(registry, "collect_plugin_tools", fake_collect)
         monkeypatch.setattr(agent_config, "get_agent_config", agents.get)
         monkeypatch.setattr(plugin_base, "plugin_display_name", lambda o, lang: f"{o.key}-{lang}")
+        # The stand-in names fit only the stand-in plugins; the corpora sentence of search_documents (which asks the
+        # real plugins' names) is tested in test_document_tools_core.
+        monkeypatch.setattr(document_store, "separate_document_folder_owners", list)
         monkeypatch.setattr(plugin_base, "plugin_description", lambda o, lang: f"about {o.key}")
 
         legend = sub.delegation_legend(ctx, sub._parse_settings({}), 0, ["codine", "hal"])
@@ -152,6 +156,26 @@ class TestDelegationLegend:
         assert "- sb-de: about sb" in lines
         assert f"- {documents}: {t('tool_group_documents_description', lang='de')}" in lines
         assert not any("tg" in line for line in lines)
+
+    def test_a_document_tool_outside_the_allowed_tiers_brings_no_document_group(self, ctx, monkeypatch):
+        """chromadb_clear (tier 3) is the agent's only document tool; the allowed tiers are 0 and 2 (the default) and
+        the caller may use every tier: the legend names no group for it."""
+        import aifred.lib.plugin_registry as registry
+        from aifred.lib import agent_config
+        from aifred.lib.i18n import t
+        from aifred.lib.security import TIER_ADMIN
+
+        monkeypatch.setattr(registry, "collect_plugin_tools", lambda _ctx: [])
+        monkeypatch.setattr(agent_config, "get_agent_config", {
+            "pater": SimpleNamespace(tools=["chromadb_clear"], display_name="Pater"),
+            "hal": SimpleNamespace(tools=["chromadb_stats"], display_name="HAL 9000"),
+        }.get)
+        settings = sub._parse_settings({})
+        assert settings.allowed_tiers == frozenset({TIER_READONLY, TIER_WRITE_DATA})
+        legend = sub.delegation_legend(replace(ctx, max_tier=TIER_ADMIN), settings, 0, ["pater", "hal"])
+        lines = legend.splitlines()
+        assert "- pater (Pater): -" in lines
+        assert "- hal (HAL 9000): " + t("tool_group_documents", lang="de") in lines  # the control: tier 0 is allowed
 
     def test_candidates_are_all_main_agents_but_caller_and_system(self, ctx, monkeypatch):
         from aifred.lib import agent_config

@@ -57,17 +57,26 @@ class _Found:
         self.success, self.detail, self.metadata = True, "", metadata
 
 
-@pytest.mark.parametrize(("corpora", "note"), [
-    (["bibel", "judaica"], ", the bibel and judaica corpora are only searched with folder='bibel' or folder='judaica' — "),
-    ([], " — "),
+ONE = "The folder 'bibel' (Biblia) is a corpus of its own, searched only when named."
+TWO = "The folders 'bibel' (Biblia) and 'judaica' (Judaica) are corpora of their own, searched only when named."
+THREE = ("The folders 'a' (A), 'b' (B) and 'c' (C) are corpora of their own, searched only when named.")
+
+
+@pytest.mark.parametrize(("owners", "sentence"), [
+    ([("bibel", "Biblia")], ONE),
+    ([("bibel", "Biblia"), ("judaica", "Judaica")], TWO),
+    ([("a", "A"), ("b", "B"), ("c", "C")], THREE),
+    ([], ""),
 ])
-def test_a_search_without_hits_names_the_folders_the_plugins_report(
-    monkeypatch: pytest.MonkeyPatch, corpora: list[str], note: str,
+def test_one_sentence_names_the_folders_the_plugins_report_wherever_the_model_reads_of_them(
+    monkeypatch: pytest.MonkeyPatch, owners: list[tuple[str, str]], sentence: str,
 ) -> None:
-    """The folders left out of a search without a folder are the plugins' to report (separate_document_folders); the
-    core's text names none of its own (before: "the Bible and Judaica corpora", in the plugin)."""
+    """The folders a search without a folder leaves out are the plugins' to report (separate_document_folders, with the
+    reporting plugin's display name); one helper says it in search_documents' description, in its folder parameter and
+    in its answer without hits. Before, all three named the Bible and Judaica corpora themselves (and Nextcloud), in the
+    core. No plugin reporting one: the sentence is gone, no placeholder is left."""
     from aifred.lib import document_store, file_manager
-    from aifred.lib.document_tools import document_tools
+    from aifred.lib.document_tools import document_tools, separate_corpora_note
     from aifred.lib.plugin_base import PluginContext
 
     async def no_hits(*_args: object, **_kwargs: object) -> _Found:
@@ -75,8 +84,21 @@ def test_a_search_without_hits_names_the_folders_the_plugins_report(
 
     monkeypatch.setattr(file_manager, "search_index", no_hits)
     monkeypatch.setattr(file_manager, "list_indexed", lambda: _Found(documents=[{"folder": "x"}]))
-    monkeypatch.setattr(document_store, "separate_document_folders", lambda: corpora)
+    monkeypatch.setattr(document_store, "separate_document_folder_owners", lambda: owners)
+    assert separate_corpora_note() == sentence
     tool = next(tool for tool in document_tools(PluginContext(agent_id="a", lang="en", session_id="s"))
                 if tool.name == "search_documents")
+    after = f" {sentence}" if sentence else ""
+    folder = tool.parameters["properties"]["folder"]["description"]
+    assert f"Omitting folder searches all documents.{after} A filename like" in tool.description
+    assert folder.endswith(f"Omit to search all documents.{after}")
     message = json.loads(asyncio.run(tool.executor(query="q")))["message"]
-    assert f"The index has 1 documents{note}try different keywords" in message
+    assert f"The index has 1 documents.{after} Try different keywords" in message
+    for text in (tool.description, folder, message):
+        assert "{" not in text and "Bible" not in text and "nextcloud" not in text.lower()
+
+
+def test_the_real_plugins_report_their_corpora_by_name() -> None:
+    from aifred.lib.document_tools import separate_corpora_note
+
+    assert separate_corpora_note() == TWO

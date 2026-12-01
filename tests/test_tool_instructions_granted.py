@@ -46,6 +46,18 @@ def test_the_intro_comes_with_one_document_tool_and_not_without(lang: str) -> No
     assert document_tool_instructions(lang, set()) == ""
 
 
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_every_document_tool_has_its_own_fragment_and_no_fragment_names_another(lang: str) -> None:
+    """The intro's gate reads the tools off the fragments (document_tools.instructed_tools), not by building them."""
+    from aifred.lib.document_tools import document_tools, instructed_tools
+    from aifred.lib.plugin_base import PluginContext
+
+    single = {path.stem for path in (PROMPTS_DIR / lang / INSTRUCTIONS_AREA).glob("*.txt")
+              if path.stem != "_intro" and "+" not in path.stem}
+    tools = {tool.name for tool in document_tools(PluginContext(agent_id="a", lang=lang, session_id="s"))}
+    assert single == tools == instructed_tools() == EVERY_TOOL
+
+
 def test_the_sandbox_names_only_importable_libraries() -> None:
     import importlib.util
     import json

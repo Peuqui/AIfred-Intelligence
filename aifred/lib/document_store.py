@@ -31,15 +31,33 @@ from .logging_utils import log_message
 from .lxml_thread import run_in_lxml_thread, run_in_lxml_thread_freeing_cycles
 
 
-def separate_document_folders() -> list[str]:
-    """The folders of the documents a plugin searches with its own tools alone (``separate_document_folders`` of a
-    tool plugin, on or off): a search without a folder leaves them out, named they are searched. A folder two plugins
-    claim is an error (``plugin_registry.reported_by_tool_plugins``)."""
+def _reported_separate_folders() -> list[tuple[str, str]]:
+    """``(plugin, folder)`` for every folder a tool plugin reports in ``separate_document_folders``, on or off. A folder
+    two plugins claim is an error (``plugin_registry.reported_by_tool_plugins``)."""
     from .plugin_registry import reported_by_tool_plugins
 
-    reported = reported_by_tool_plugins("separate_document_folders", "separate document folder",
-                                        lambda folder: (folder,), verb="claimed")
-    return [folder for _plugin, folder in reported]
+    return reported_by_tool_plugins("separate_document_folders", "separate document folder",
+                                    lambda folder: (folder,), verb="claimed")
+
+
+def separate_document_folders() -> list[str]:
+    """The folders of the documents a plugin searches with its own tools alone (``separate_document_folders`` of a
+    tool plugin, on or off): a search without a folder leaves them out, named they are searched."""
+    return [folder for _plugin, folder in _reported_separate_folders()]
+
+
+def separate_document_folder_owners() -> list[tuple[str, str]]:
+    """``(folder, name)`` for each of ``separate_document_folders``, with the English display name of the plugin that
+    reports it: what the document tools tell the model (the core names no plugin of its own)."""
+    from .plugin_base import plugin_display_name
+    from .plugin_registry import get_tool_plugin_on_or_off
+
+    owners: list[tuple[str, str]] = []
+    for plugin_name, folder in _reported_separate_folders():
+        plugin = get_tool_plugin_on_or_off(plugin_name)
+        assert plugin is not None  # it has just reported the folder
+        owners.append((folder, plugin_display_name(plugin, "en")))
+    return owners
 
 
 def _read_text_file(file_path: Path) -> str:

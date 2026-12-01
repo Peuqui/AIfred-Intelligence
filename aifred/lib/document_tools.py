@@ -50,6 +50,9 @@ GROUP_NAME_KEY = "tool_group_documents"
 GROUP_DESCRIPTION_KEY = "tool_group_documents_description"
 # The instructions per granted tool: prompts/<lang>/<this>/ (prompt_loader.load_tool_instructions).
 INSTRUCTIONS_AREA = "document_tools"
+# Where search_documents' description and its folder parameter say which folders a search without a folder leaves out.
+SEPARATE_CORPORA_KEY = "SEPARATE_CORPORA"
+SEPARATE_CORPORA_PLACEHOLDER = "{" + SEPARATE_CORPORA_KEY + "}"
 
 
 def _split_parent_leaf(rel_path: str) -> tuple[str, str]:
@@ -109,6 +112,26 @@ def _read_image(file_path: Path, session_id: str) -> tuple[dict[str, Any], list[
     )
     url = get_image_url(path)
     return {"filename": file_path.name, "type": "image", "image_url": url}, [url]
+
+
+def separate_corpora_note() -> str:
+    """The sentence on the folders a search without a folder leaves out, as the plugins report them
+    (``document_store.separate_document_folder_owners``): the one source for search_documents' description, its folder
+    parameter and its answer without hits. "" when no plugin reports one; the core names none of its own."""
+    from .document_store import separate_document_folder_owners
+
+    owners = separate_document_folder_owners()
+    if not owners:
+        return ""
+    named = [f"'{folder}' ({name})" for folder, name in owners]
+    if len(named) == 1:
+        return f"The folder {named[0]} is a corpus of its own, searched only when named."
+    return f"The folders {', '.join(named[:-1])} and {named[-1]} are corpora of their own, searched only when named."
+
+
+def _with_space(sentence: str) -> str:
+    """``sentence`` to follow another one: with a space before it, nothing for none."""
+    return f" {sentence}" if sentence else ""
 
 
 def _chroma_client():
@@ -709,20 +732,11 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
                     "indexed_count": indexed_count,
                     "available_folders": folders_in_index,
                 })
-            # The folders a plugin searches with its own tools alone are left out without a folder; the plugins
-            # report them (document_store.separate_document_folders), the core names none.
-            from .document_store import separate_document_folders
-            corpora = separate_document_folders()
-            corpora_note = (
-                f", the {' and '.join(corpora)} corpora are only searched with "
-                f"{' or '.join(f'folder={corpus!r}' for corpus in corpora)}"
-                if corpora else ""
-            )
             return json.dumps({
                 "results": [],
                 "message": (
                     f"No matches for this query in the documents. The index "
-                    f"has {indexed_count} documents{corpora_note} — try different keywords or "
+                    f"has {indexed_count} documents.{_with_space(separate_corpora_note())} Try different keywords or "
                     f"list_indexed() to see what's available."
                 ),
                 "indexed_count": indexed_count,
@@ -779,13 +793,16 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
             )
         return json.dumps(payload, ensure_ascii=False)
 
+    corpora = _with_space(separate_corpora_note())
     tools.append(Tool(
         name="search_documents",
         tier=TIER_READONLY,
-        description=(
-            load_tool_description(PROJECT_ROOT, "search_documents")
+        description=load_tool_description(PROJECT_ROOT, "search_documents").replace(SEPARATE_CORPORA_PLACEHOLDER, corpora),
+        parameters=load_tool_parameters(
+            PROJECT_ROOT, "search_documents",
+            # The note goes into a JSON string of the file: escaped like one (a name could carry a quote)
+            values={SEPARATE_CORPORA_KEY: json.dumps(corpora)[1:-1]},
         ),
-        parameters=load_tool_parameters(PROJECT_ROOT, "search_documents"),
         executor=_search_documents,
     ))
 
@@ -968,13 +985,19 @@ def document_tool_status(tool_name: str, tool_args: dict[str, Any], lang: str) -
 
 
 @functools.cache
-def tool_names() -> frozenset[str]:
-    """The names of these tools, read off the tools themselves (their one source), as the owner gets them."""
-    return frozenset(tool.name for tool in document_tools(PluginContext(agent_id="", lang="en", session_id="")))
+def instructed_tools() -> frozenset[str]:
+    """The tools the instructions are about: one fragment per tool in ``prompts/<lang>/document_tools/`` (a test holds
+    them equal to the tools). Read off the files, not by building the tools: building search_documents asks every
+    plugin, switched off too, for its folders (``separate_corpora_note``), and a system prompt must not load a plugin
+    that is off."""
+    from .prompt_loader import PROMPTS_DIR, prompt_languages
+
+    return frozenset(path.stem for lang in prompt_languages() for path in (PROMPTS_DIR / lang / INSTRUCTIONS_AREA).glob("*.txt")
+                     if path.stem != "_intro" and "+" not in path.stem)
 
 
 def document_tool_instructions(lang: str | None, granted_tools: Collection[str]) -> str:
     """The instructions for the granted ones of these tools (``_intro`` once one of them is granted); "" for none."""
     from .prompt_loader import PROMPTS_DIR, load_tool_instructions
 
-    return load_tool_instructions(PROMPTS_DIR, lang, granted_tools, lambda: set(tool_names()), INSTRUCTIONS_AREA)
+    return load_tool_instructions(PROMPTS_DIR, lang, granted_tools, instructed_tools, INSTRUCTIONS_AREA)

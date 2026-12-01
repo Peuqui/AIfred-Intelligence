@@ -199,14 +199,22 @@ def test_the_delegation_legend_names_no_group_for_an_agent_with_an_empty_list(
 
 
 def test_plugin_instructions_need_the_granted_tools_there_is_no_all(monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.plugins.tools.printer import plugin
+    """A plugin with an ``_intro`` (research): it comes with one of the plugin's own tools, not with none and not with
+    a tool of someone else."""
+    from aifred.plugins.tools.research import plugin
 
+    from aifred.lib.plugin_base import plugin_dir_of
+
+    intro = (plugin_dir_of(plugin) / "prompts" / "de" / "_intro.txt").read_text(encoding="utf-8").strip()
     with pytest.raises(TypeError):
         load_plugin_instructions(plugin, "de")  # type: ignore[call-arg]
     with pytest.raises(TypeError):
         plugin.get_prompt_instructions("de")  # type: ignore[call-arg]
     assert load_plugin_instructions(plugin, "de", set()) == ""
-    assert "print_file" in load_plugin_instructions(plugin, "de", {"print_file"})
+    assert load_plugin_instructions(plugin, "de", {"read_file"}) == ""
+    assert load_plugin_instructions(plugin, "de", {"web_fetch"}).startswith(intro)
+    fragment = (plugin_dir_of(plugin) / "prompts" / "de" / "web_search.txt").read_text(encoding="utf-8").strip()
+    assert load_plugin_instructions(plugin, "de", {"web_search"}) == f"{intro}\n\n{fragment}"
     with pytest.raises(TypeError):
         document_tool_instructions("de")  # type: ignore[call-arg]
     assert document_tool_instructions("de", set()) == ""

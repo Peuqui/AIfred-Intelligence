@@ -12,7 +12,7 @@
     },
     "folder": {
       "type": "string",
-      "description": "Folder to restrict the search to. Includes all nested sub-folders automatically — pass 'bibel' to search both Schlachter and GuteNachricht, 'judaica' to search everything Jewish, 'bibel/Schlachter' to narrow to one translation. Omit to search all documents; the Bible and Judaica corpora need their folder."
+      "description": "Folder to restrict the search to. Includes all nested sub-folders automatically — pass 'reports' to search everything under reports/, 'reports/2026' to narrow to one sub-folder. Omit to search all documents.{SEPARATE_CORPORA}"
     },
     "page": {
       "type": "integer",

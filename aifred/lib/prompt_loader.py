@@ -12,6 +12,7 @@ Personality System (v2.15.3+):
 """
 
 from collections.abc import Callable, Collection
+from collections.abc import Set as AbstractSet
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
@@ -497,7 +498,7 @@ def answer_situation(source: str, lang: str) -> tuple[str, bool]:
 
 
 def load_tool_instructions(
-    prompts_dir: Path, lang: str | None, granted_tools: Collection[str], own_tools: Callable[[], set[str]],
+    prompts_dir: Path, lang: str | None, granted_tools: Collection[str], own_tools: Callable[[], AbstractSet[str]],
     area: str = "",
 ) -> str:
     """Die Anleitung zu einer Gruppe von Werkzeugen aus ATOMAREN Fragment-Dateien, nur für die freigeschalteten:
