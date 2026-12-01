@@ -540,7 +540,8 @@ class PluginApi:
 
     ``service_token``: the credential service (``<SERVICE>_API_TOKEN``) whose ``Authorization: Bearer`` token every
     endpoint of the router takes instead of the login cookie, for a caller outside the browser (e.g. Agent-Orc); the
-    core then lets its paths past the cookie gate. None: the login cookie, like every page of AIfred.
+    core then lets exactly these endpoints (path and method) past the cookie gate. None: the login cookie, like every
+    page of AIfred.
 
     ``privacy``: the endpoints that stay open while the plugin is off. Only for data protection: seeing what the
     plugin has stored about people and deleting it, so a user can always see and remove that data, whatever the

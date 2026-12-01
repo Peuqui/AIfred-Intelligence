@@ -3,6 +3,7 @@
 
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Depends, FastAPI, Header, Request
@@ -72,9 +73,22 @@ async def _unreadable_request(_request: Request, error: RequestValidationError) 
 vision_api = APIRouter()
 vision_privacy_api = APIRouter()
 
-# The paths of plugin endpoints that take their plugin's service token instead of the login cookie, as the plugins
-# report them (``PluginApi.service_token``): the cookie gate below lets them through, their token check is theirs.
-_plugin_token_paths: list[re.Pattern[str]] = []
+@dataclass(frozen=True)
+class _TokenRoute:
+    """One plugin endpoint that takes its plugin's service token instead of the login cookie: its path AND its methods.
+    The path alone would let through every other endpoint on the same path (another method, e.g. a privacy endpoint
+    of the plugin) without cookie and without token."""
+
+    path: re.Pattern[str]
+    methods: frozenset[str]
+
+    def admits(self, path: str, method: str) -> bool:
+        return method in self.methods and self.path.match(path) is not None
+
+
+# The plugin endpoints that take their plugin's service token instead of the login cookie, as the plugins report them
+# (``PluginApi.service_token``): the cookie gate below lets exactly these through, their token check is theirs.
+_plugin_token_routes: list[_TokenRoute] = []
 # The mark on an app's state that its plugins' endpoints are mounted (``mount_plugin_routers``).
 _PLUGIN_ROUTERS_MOUNTED = "plugin_routers_mounted"
 
@@ -115,7 +129,8 @@ def _mount(app: FastAPI, name: str, plugin: object, switch: Callable[[], None]) 
     checks = [Depends(switch)]
     if api.service_token is not None:
         checks.insert(0, Depends(_token_check(api.service_token)))
-        _plugin_token_paths.extend(route.path_regex for route in api.router.routes if isinstance(route, APIRoute))
+        _plugin_token_routes.extend(_TokenRoute(route.path_regex, frozenset(route.methods or ()))
+                                    for route in api.router.routes if isinstance(route, APIRoute))
     app.include_router(api.router, dependencies=checks)
 
 
@@ -163,7 +178,7 @@ def mount_plugin_routers(app: FastAPI) -> None:
 # twin) — browser calls are same-origin and carry it automatically.
 #
 # Exempt: inject + webhook + tts + gpu (enforce their own service token via require_service_token), the plugin
-# endpoints that take their plugin's service token (_plugin_token_paths), the OAuth callback (arrives as a redirect
+# endpoints that take their plugin's service token (_plugin_token_routes: path and method), the OAuth callback (arrives as a redirect
 # from the provider, cookie not guaranteed), the Vue login and registration (they set the cookie; /auth/me
 # answers null without one) and the
 # Vue app shell under /app/ (code, colours, UI texts; no user data, the login form is part of it).
@@ -186,7 +201,7 @@ async def _require_login_cookie(request: Request, call_next):
 
     exempt = (
         path in _COOKIE_EXEMPT_PATHS
-        or any(pattern.match(path) for pattern in _plugin_token_paths)
+        or any(route.admits(path, request.method) for route in _plugin_token_routes)
         or (path.startswith("/oauth/") and path.endswith("/callback"))
         or path.startswith("/app/")  # Vue app shell, loads before the login (app_shell.py)
     )

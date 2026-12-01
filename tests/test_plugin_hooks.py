@@ -132,16 +132,43 @@ def test_the_privacy_endpoints_of_a_plugin_serve_while_it_is_off(mounted) -> Non
     assert reached == ["/tool-stored"]
 
 
-def test_the_privacy_endpoints_take_the_login_cookie_not_the_plugins_token(mounted) -> None:
-    """A plugin's service token is for its callers outside the browser; its privacy endpoints are the user's, behind
-    the login cookie like every page: the cookie gate does not let them through."""
-    from aifred.lib.api import app as api_module
+def test_the_privacy_endpoints_take_the_login_cookie_not_the_plugins_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A plugin's service token is for its callers outside the browser; its privacy endpoints are the user's, behind the
+    login cookie like every page. The cookie gate lets through only the token endpoints themselves (path AND method):
+    on the same path a privacy endpoint with another method must still ask for the cookie (until the fix of 5c-2b the
+    path alone opened it, without cookie and without token)."""
+    from aifred.lib.api.app import _require_login_cookie
+    from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
 
-    client, _reached, on = mounted
-    on["guarded"] = False
-    assert client.get("/guarded-stored").status_code == 200            # no token asked (the fresh app has no cookie gate)
-    assert any(pattern.match("/guarded-only") for pattern in api_module._plugin_token_paths)
-    assert not any(pattern.match("/guarded-stored") for pattern in api_module._plugin_token_paths)
+    reached: list[str] = []
+    token_router, privacy_router = APIRouter(), APIRouter()
+
+    @token_router.get("/overlap")
+    async def by_token() -> dict[str, bool]:
+        reached.append("token")
+        return {"ok": True}
+
+    @privacy_router.delete("/overlap")
+    async def by_cookie() -> dict[str, bool]:
+        reached.append("privacy")
+        return {"ok": True}
+
+    monkeypatch.setenv("OVERLAP_API_TOKEN", TOKEN)
+    channel = _ChannelWithEndpoints(PluginApi(token_router, service_token="overlap", privacy=privacy_router))
+    monkeypatch.setattr(plugin_registry, "all_channels", lambda: {"overlap": channel})
+    monkeypatch.setattr(plugin_registry, "get_channel", lambda name: channel if name == "overlap" else None)
+    monkeypatch.setattr(plugin_registry, "channel_switch", lambda name, switch: True)
+    monkeypatch.setattr(plugin_registry, "tool_plugins_on_or_off", list)
+    app = FastAPI()
+    app.middleware("http")(_require_login_cookie)
+    mount_plugin_routers(app)
+    client = TestClient(app)
+    assert client.delete("/overlap").status_code == 403                       # no cookie: the gate refuses
+    assert client.delete("/overlap", headers=BEARER).status_code == 403       # the token does not open it either
+    assert client.get("/overlap", headers=BEARER).json() == {"ok": True}       # the token endpoint passes the gate
+    client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
+    assert client.delete("/overlap").json() == {"ok": True}
+    assert reached == ["token", "privacy"]
 
 
 def test_a_token_guarded_plugin_checks_the_caller_before_its_switch(mounted) -> None:
