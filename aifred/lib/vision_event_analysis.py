@@ -21,7 +21,7 @@ from .vision_store import VisionStore
 logger = logging.getLogger(__name__)
 
 # Prompts liegen NICHT im Code, sondern in prompts/{lang}/vision/ und werden
-# über prompt_loader geladen (vision_event_single.txt / _sequence.txt).
+# über camera_prompts geladen (vision_event_single.txt / _sequence.txt).
 
 
 def _load_frame_bytes(frame_path: str) -> bytes:

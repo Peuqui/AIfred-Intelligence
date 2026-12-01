@@ -59,7 +59,7 @@ Beide Regeln liefern einen `Describer(model, evicts_chat_model)`; verdrängt er
 das Chat-LLM, kündigt `eviction_notice` das an (das Neuladen kann bis zu
 mehreren Minuten dauern).
 
-**Die Beschreiber-Liste** ([`aifred/lib/describer_list.py`](../../../aifred/lib/describer_list.py), gespeichert in `data/settings.json` unter `describers`),
+**Die Beschreiber-Liste** ([`aifred/lib/describer_list.py`](../../../aifred/lib/describer_list.py), eine Kern-Einstellung in `data/settings.json` unter `describers`; „Grundeinstellungen laden“ setzt sie mit zurück, wie die TTS-Liste),
 in den Einstellungen („Bildbeschreiber (Reihenfolge)“) bearbeitet wie die TTS-Liste (Pfeile, Schalter): Einträge sind ein Modell
 eines anderen Rechners (`<rechner>/<modell>`), dieser Rechner (das Vision-LLM der Haupteinstellungen über
 sein `-visiond`-Profil, in der Liste mit dem Namen des Rechners, `lib/machine.py`; es gibt kein zweites Bildmodell in den Vigilantia-Einstellungen, dort steht sein Name nur zur Anzeige) und das Hauptmodell, wenn es selbst sieht. Der erste eingeschaltete Eintrag, der

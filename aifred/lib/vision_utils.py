@@ -16,7 +16,6 @@ from pathlib import Path
 # resolve_outbound_attachment, cleanup_session_images) until the camera plugin reports them itself.
 from .camera_utils import TOOLCALL_IMAGES_DIR, VIGILANTIA_DIR
 from .config import DATA_DIR, LLAMASWAP_BACKENDS
-from .logging_utils import log_message
 from .session_storage import SESSION_ID_RE
 from .user_error import Invalid
 
@@ -352,92 +351,6 @@ def check_image_file(filename: str) -> None:
         raise Invalid("image_format", allowed=", ".join(IMAGE_UPLOAD_EXTENSIONS))
 
 
-async def get_vision_model_capabilities(backend_url: str, model_name: str) -> tuple[bool, int | None]:
-    """
-    Get vision model capabilities: chat template support and context window size.
-
-    Combines two checks in a single API call for efficiency:
-    1. Chat template support (system prompts vs. simple "{{ .Prompt }}")
-    2. Context window size from model metadata
-
-    Args:
-        backend_url: Ollama backend URL
-        model_name: Model name to check
-
-    Returns:
-        Tuple of (supports_chat_template, context_window_size)
-        - supports_chat_template: True if model has proper chat template
-        - context_window_size: Context window in tokens, or None if not found
-
-    Examples:
-        >>> await get_vision_model_capabilities("http://localhost:11434", "ministral-3:8b")
-        (True, 32768)  # Full chat template, 32K context
-        >>> await get_vision_model_capabilities("http://localhost:11434", "deepseek-ocr:3b")
-        (False, 8192)  # Simple template, 8K context
-    """
-    try:
-        import httpx
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.post(
-                f"{backend_url}/api/show",
-                json={"name": model_name}
-            )
-            response.raise_for_status()
-            data = response.json()
-
-            # === Check 1: Chat Template Support ===
-            template = data.get('template', '')
-            template_normalized = template.strip()
-
-            supports_chat_template = True  # Default: assume chat support
-
-            if template_normalized == "{{ .Prompt }}":
-                log_message(f"📋 Model {model_name}: simple template (no chat support)")
-                supports_chat_template = False
-            else:
-                # Check for role-based markers
-                chat_markers = [
-                    'SYSTEM', 'INST', 'system', 'user', 'assistant',
-                    '[/INST]', '<|im_start|>', '<|start_header_id|>'
-                ]
-                if any(marker in template for marker in chat_markers):
-                    log_message(f"📋 Model {model_name}: full chat template support")
-                    supports_chat_template = True
-                else:
-                    log_message(f"📋 Model {model_name}: unknown template, assuming no chat support")
-                    supports_chat_template = False
-
-            # === Check 2: Context Window Size ===
-            num_ctx = None
-            model_info = data.get('model_info', {})
-
-            if model_info:
-                # Search for any key containing "context_length" (universal approach)
-                for key in model_info:
-                    if "context_length" in key:
-                        num_ctx = model_info[key]
-                        logger.info(f"✅ Found context window: {num_ctx} tokens (from {key})")
-                        break
-
-                # Fallback: Try generic keys if no context_length found
-                if not num_ctx:
-                    for key in ["max_position_embeddings", "max_seq_len"]:
-                        if key in model_info:
-                            num_ctx = model_info[key]
-                            logger.info(f"✅ Found context window: {num_ctx} tokens (from {key})")
-                            break
-
-            if not num_ctx:
-                logger.warning(f"⚠️ Could not detect context window for {model_name}")
-
-            return supports_chat_template, num_ctx
-
-    except (ImportError, AttributeError) as e:
-        logger.warning(f"Failed to get model capabilities for {model_name}: {e}")
-        # Fallback: Assume chat support, no context window
-        return True, None
-
-
 def resize_image_if_needed(image_bytes: bytes, max_dimension: int | None = None) -> bytes:
     """
     Resize image if larger than max_dimension (preserves aspect ratio).
@@ -589,7 +502,7 @@ def crop_and_resize_image(
 # ============================================================
 
 # Session-scoped images: {base_dir}/{session_id}/{filename}
-# where base_dir is TOOLCALL_IMAGES_DIR or UPLOAD_IMAGES_DIR (see top of file).
+# where base_dir is camera_utils.TOOLCALL_IMAGES_DIR or UPLOAD_IMAGES_DIR (top of this file).
 # The caller passes an already-unique filename; no uuid prefix is added.
 
 

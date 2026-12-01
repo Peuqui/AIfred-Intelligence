@@ -56,7 +56,7 @@ skipped and the base profile with full context wins.
 Both rules return a `Describer(model, evicts_chat_model)`; when it evicts the
 chat LLM, `eviction_notice` announces it (reloading can take several minutes).
 
-**The describer list** ([`aifred/lib/describer_list.py`](../../../aifred/lib/describer_list.py), stored in `data/settings.json` under `describers`),
+**The describer list** ([`aifred/lib/describer_list.py`](../../../aifred/lib/describer_list.py), a core setting in `data/settings.json` under `describers`; "Load default settings" resets it too, like the TTS list),
 edited in the settings ("Image describers (order)") like the TTS list (arrows, switches): entries are a model of another
 machine (`<machine>/<model>`), this machine (the Vision-LLM of the main settings via its `-visiond` profile, listed with the machine's name, `lib/machine.py`;
 there is no second image model in the Vigilantia settings, they only show its name) and the main model, when it sees itself. The first entry switched on that can right now describes. The list

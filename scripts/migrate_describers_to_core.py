@@ -48,7 +48,7 @@ def migrate(dry_run: bool) -> list[dict[str, Any]] | None:
     if listed is None:
         print(f"{plugin_path}: no '{SETTINGS_KEY}', nothing to move")
         return None
-    moved = [entry.as_json() for entry in parse(listed)]
+    moved = [entry.as_json() for entry in parse(listed, plugin_path)]
     print(f"'{SETTINGS_KEY}' ({len(moved)} entries): {plugin_path} -> {core_path}")
     if dry_run:
         return moved

@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .user_error import Conflict, Invalid, NotDone
@@ -46,25 +47,26 @@ class Entry:
 DEFAULT: tuple[Entry, ...] = (Entry(LOCAL, True), Entry(MAIN, True))
 
 
-def parse(raw: Any) -> list[Entry]:
-    """The entries of a stored list. ValueError for a malformed one or one that names a source twice."""
+def parse(raw: Any, source: Path) -> list[Entry]:
+    """The entries of a list stored in the file ``source`` (named in the error). ValueError for a malformed one or one
+    that names a source twice."""
     try:
         entries = [Entry(str(item["source"]), bool(item["enabled"])) for item in raw]
     except (KeyError, TypeError) as error:
-        raise ValueError(f"settings.json: '{SETTINGS_KEY}' is malformed: {error!r}") from error
+        raise ValueError(f"{source}: '{SETTINGS_KEY}' is malformed: {error!r}") from error
     if len({e.source for e in entries}) != len(entries):
-        raise ValueError(f"settings.json: '{SETTINGS_KEY}' names a source twice")
+        raise ValueError(f"{source}: '{SETTINGS_KEY}' names a source twice")
     return entries
 
 
 def stored() -> list[Entry]:
     """The saved list, or :data:`DEFAULT` when none is saved. A malformed list is an error."""
-    from .settings import persisted_settings
+    from . import settings
 
-    raw = persisted_settings().get(SETTINGS_KEY)
+    raw = settings.persisted_settings().get(SETTINGS_KEY)
     if raw is None:
         return list(DEFAULT)
-    return parse(raw)
+    return parse(raw, settings.SETTINGS_FILE)
 
 
 def save(entries: list[Entry]) -> None:
