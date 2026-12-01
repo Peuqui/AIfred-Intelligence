@@ -6,8 +6,8 @@ Architecture:
   source whose label is the folder/symlink name. Symlinks make NAS
   mounts transparent (e.g. ``data/media/audio/nas_music`` →
   ``/mnt/auto/vuplus/MediaServ/Musik``).
-- **HTTP-stream sources** (Internet radio) are read from the audio_player
-  plugin's ``settings.json`` ``sources`` block, only entries with
+- **HTTP-stream sources** (Internet radio) are read from the plugin's
+  ``settings.json`` ``sources`` block, only entries with
   ``type: http_stream``.
 
 The LLM never sees raw paths or URLs — only labels + relative items.
@@ -20,14 +20,10 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-# Audio extensions mpv reliably plays
-ALLOWED_EXTENSIONS = {
-    ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".opus", ".aac", ".mp4", ".webm",
-}
+from ....lib.audio_channels.base import ALLOWED_EXTENSIONS, ResolvedSource
 
 # ── audio_type Hierarchie ───────────────────────────────────────────
 #
@@ -149,50 +145,13 @@ def resolve_audio_type(
     return "music"
 
 
-def safe_subpath(root: Path, rel: str) -> Path | None:
-    """Resolve ``rel`` unter ``root`` mit Traversal-Schutz (SSOT).
-
-    Gleiches Muster wie in ``SourceResolver.resolve``: ``..``-Teile,
-    absolute Pfade und Symlink-Ausbrüche werden abgelehnt. ``None`` wenn
-    der Pfad die Wurzel verlässt — der Aufrufer formuliert die Meldung.
-    Leeres ``rel`` liefert die (resolved) Wurzel selbst.
-    """
-    root = root.resolve()
-    if not rel:
-        return root
-    p = Path(rel)
-    if p.is_absolute() or ".." in p.parts:
-        return None
-    candidate = (root / p).resolve()
-    try:
-        candidate.relative_to(root)
-    except ValueError:
-        return None
-    return candidate
-
-
-@dataclass
-class ResolvedSource:
-    uri: str            # Path or URL for mpv loadfile
-    state_key: str      # Stable key for audio_state (label/relpath, or label)
-    is_stream: bool     # True for HTTP streams (no resume sense)
-    label: str          # Source label
-    item: str           # Item path within source ("" for streams)
-    # Sink-Hint für Output-Channels: "music" (default), "speech" (Hörbücher,
-    # Podcasts, TTS), oder "alarm" (Wecker). Lebt in der Source-Config
-    # (`audio_type`-Feld in settings.json); eine Senke mit eigenem Gerät kann
-    # es dorthin weitergeben (z.B. für das VU-Muster: Stereo-VU bei music,
-    # Voice-VU bei speech).
-    audio_type: str = "music"
-
-
 def _discover_local_sources(audio_root: Path) -> dict[str, dict[str, Any]]:
     """Scan audio_root for direct children (folders + symlinks).
 
     Each becomes a local_folder source. Broken symlinks are skipped with
     a warning. Hidden entries (leading dot) are excluded.
     """
-    from .logging_utils import log_message
+    from ....lib.logging_utils import log_message
 
     sources: dict[str, dict[str, Any]] = {}
     if not audio_root.is_dir():

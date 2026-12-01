@@ -1,27 +1,29 @@
 <script setup lang="ts">
-// The audio player's sources: every folder under data/media/audio/ (mostly a symlink to a folder of the sandbox) and
-// the streams of the plugin's settings, each with how many files its index holds; a folder of the sandbox added (the
-// file requester over the area "audio", where folders and links are made too), a source read anew into the index (a
-// run of the server, followed until it ends), its index emptied, the source removed (asked first; the folder it points
-// to stays). Below, the plugin's setting: the sandbox. The whole box is there only while the plugin is on and follows
-// its switch live (stores/plugins.ts); the cut of lists in the spoken reply is the speech's own (AudioView.vue).
+// The player's sources, its part of the audio page (the place "audio-sections", plugin.ts): every folder under
+// data/media/audio/ (mostly a symlink to a folder of the sandbox) and the streams of the plugin's settings, each with
+// how many files its index holds; a folder of the sandbox added (the file requester over the plugin's area "audio",
+// where folders and links are made too), a source read anew into the index (a run of the server, followed until it
+// ends), its index emptied, the source removed (asked first; the folder it points to stays). Below, the plugin's
+// setting: the sandbox. The page shows the part only while the plugin is on and takes it away when it is switched off
+// (PluginSlot): mounted, it reads the sources; gone, a read that is still due is dropped.
+import type { components } from "@core/api/schema";
+import { ApiError, PROGRESS_POLL_MS, api } from "@core/api/client";
+import { t, tCount } from "@core/i18n";
 import { BrushCleaning, CircleCheck, Folder, Hourglass, Link, Radio, RefreshCcwDot, RefreshCw, Trash2 } from "lucide-vue-next";
-import { defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
-import { ApiError, PROGRESS_POLL_MS, api } from "../api/client";
-import type { AudioLibrary } from "../api/types";
-import { t, tCount } from "../i18n";
-import { usePlugins } from "../stores/plugins";
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue";
 
-const plugins = usePlugins();
+type AudioLibrary = components["schemas"]["AudioLibrary"];
+
 const library = ref<AudioLibrary | null>(null);
 const notice = ref("");
 const saved = ref(false);
 const choosing = ref(false);
 // Loaded when it opens: the file requester brings VueFinder and its libraries.
-const FileRequester = defineAsyncComponent(() => import("./FileRequester.vue"));
+const FileRequester = defineAsyncComponent(() => import("@core/components/FileRequester.vue"));
 const removing = ref("");
 const root = ref("");
 let polling: number | null = null;
+let gone = false;          // taken off the page (switched off): an answer still on its way changes nothing
 
 async function call<T>(work: () => Promise<T>): Promise<T | null> {
   notice.value = "";
@@ -39,6 +41,7 @@ const source = (label: string): string => `audio/sources/${encodeURIComponent(la
 
 // While a source is read the list is asked again; its end brings the counts and the outcome.
 function follow(state: AudioLibrary): void {
+  if (gone) return;
   library.value = state;
   root.value = state.picker_root;
   if (state.indexing && polling === null) {
@@ -82,60 +85,49 @@ async function save(body: object): Promise<void> {
   }
 }
 
-// The plugin on: the sources are read (again); off: the box is gone and a read that is still due is dropped.
-watch(
-  () => plugins.toolOn("audio_player"),
-  (on) => {
-    if (on) void reload();
-    else {
-      library.value = null;
-      if (polling !== null) window.clearTimeout(polling);
-      polling = null;
-    }
-  },
-  { immediate: true },
-);
+onMounted(() => void reload());
 onBeforeUnmount(() => {
+  gone = true;
   if (polling !== null) window.clearTimeout(polling);
 });
 </script>
 
 <template>
-  <section v-if="plugins.toolOn('audio_player') && library" class="sources">
+  <section v-if="library" class="sources">
     <div class="head">
-      <strong>{{ t("audio_sources_title") }}</strong>
-      <button @click="choosing = true">{{ t("audio_source_add") }}</button>
+      <strong>{{ t("audio_player.audio_sources_title") }}</strong>
+      <button @click="choosing = true">{{ t("audio_player.audio_source_add") }}</button>
     </div>
-    <p class="hint">{{ t("audio_sources_help") }}</p>
+    <p class="hint">{{ t("audio_player.audio_sources_help") }}</p>
     <p v-if="library.message" class="status">{{ library.message }}</p>
     <p v-if="notice" class="notice">{{ notice }}</p>
-    <p v-if="saved" class="saved"><CircleCheck :size="16" /> {{ t("audio_settings_saved") }}</p>
+    <p v-if="saved" class="saved"><CircleCheck :size="16" /> {{ t("audio_player.audio_settings_saved") }}</p>
 
-    <FileRequester v-if="choosing" area="audio" :title="t('audio_source_add')" pick @pick="pick" @close="choosing = false" />
+    <FileRequester v-if="choosing" area="audio" :title="t('audio_player.audio_source_add')" pick @pick="pick" @close="choosing = false" />
 
     <div v-for="entry in library.sources" :key="entry.label" class="entry">
       <span class="label"><Radio v-if="entry.type === 'http_stream'" :size="16" /><Link v-else-if="entry.is_symlink" :size="16" /><Folder v-else :size="16" /> <strong>{{ entry.label }}</strong></span>
       <span class="target">{{ entry.target }}</span>
-      <span class="count">{{ entry.type === "http_stream" ? t("audio_source_stream") : tCount("audio_source_indexed", entry.indexed) }}</span>
+      <span class="count">{{ entry.type === "http_stream" ? t("audio_player.audio_source_stream") : tCount("audio_player.audio_source_indexed", entry.indexed) }}</span>
       <span v-if="entry.type !== 'http_stream'" class="actions">
-        <button :disabled="library.indexing !== ''" @click="read(entry.label, false)"><Hourglass v-if="library.indexing === entry.label" :size="16" /><RefreshCw v-else :size="16" /> {{ t("audio_source_index") }}</button>
-        <button :disabled="library.indexing !== ''" :title="t('audio_source_index_force')" @click="read(entry.label, true)"><RefreshCcwDot :size="16" /></button>
-        <button :disabled="library.indexing !== '' || !entry.indexed" :title="t('audio_source_clear')" @click="clear(entry.label)"><BrushCleaning :size="16" /></button>
-        <button v-if="removing !== entry.label" class="danger" :title="t('audio_source_remove')" @click="removing = entry.label"><Trash2 :size="16" /></button>
+        <button :disabled="library.indexing !== ''" @click="read(entry.label, false)"><Hourglass v-if="library.indexing === entry.label" :size="16" /><RefreshCw v-else :size="16" /> {{ t("audio_player.audio_source_index") }}</button>
+        <button :disabled="library.indexing !== ''" :title="t('audio_player.audio_source_index_force')" @click="read(entry.label, true)"><RefreshCcwDot :size="16" /></button>
+        <button :disabled="library.indexing !== '' || !entry.indexed" :title="t('audio_player.audio_source_clear')" @click="clear(entry.label)"><BrushCleaning :size="16" /></button>
+        <button v-if="removing !== entry.label" class="danger" :title="t('audio_player.audio_source_remove')" @click="removing = entry.label"><Trash2 :size="16" /></button>
         <template v-else>
-          <span class="confirm">{{ t("audio_source_remove_confirm", { source: entry.label }) }}</span>
-          <button class="danger" @click="remove(entry.label)">{{ t("audio_source_remove") }}</button>
-          <button @click="removing = ''">{{ t("audio_source_cancel") }}</button>
+          <span class="confirm">{{ t("audio_player.audio_source_remove_confirm", { source: entry.label }) }}</span>
+          <button class="danger" @click="remove(entry.label)">{{ t("audio_player.audio_source_remove") }}</button>
+          <button @click="removing = ''">{{ t("audio_player.audio_source_cancel") }}</button>
         </template>
       </span>
     </div>
 
     <div class="line setting">
-      <label class="name">{{ t("audio_settings_root") }}</label>
+      <label class="name">{{ t("audio_player.audio_settings_root") }}</label>
       <input v-model="root" class="wide" />
-      <button :disabled="root === library.picker_root" @click="save({ picker_root: root })">{{ t("audio_settings_save") }}</button>
+      <button :disabled="root === library.picker_root" @click="save({ picker_root: root })">{{ t("audio_player.audio_settings_save") }}</button>
     </div>
-    <p class="hint">{{ t("audio_settings_root_help") }}</p>
+    <p class="hint">{{ t("audio_player.audio_settings_root_help") }}</p>
   </section>
 </template>
 

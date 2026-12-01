@@ -29,7 +29,7 @@ from .audio_orchestrator import AudioOrchestrator
 from .audio_stream import STREAM_ERRORS, FreeEcho2Stream
 
 if TYPE_CHECKING:
-    from ....lib.audio_sources import ResolvedSource
+    from ....lib.audio_channels.base import ResolvedSource
     from ....lib.plugin_base import PluginContext
     from . import FreeEchoChannel
 

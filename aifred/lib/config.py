@@ -504,7 +504,7 @@ LOOKUP_CACHE_MAX_BYTES = env_int("LOOKUP_CACHE_MAX_BYTES", 300 * 1024 * 1024)  #
 LOOKUP_CACHE_GLOB = str(Path.home() / ".cache" / "llama_lookup_*.bin")
 
 # Gemeinsamer Wartungsslot fuer alle Background-GC-Tasks (Lookup-Cache,
-# Vector-Cache, Audio-State). 03:00 lokale Zeit — vorhersagbar, ausserhalb
+# Vector-Cache, die nächtlichen Aufräumarbeiten der Plugins). 03:00 lokale Zeit — vorhersagbar, ausserhalb
 # der typischen Arbeitszeit, kein Cleanup waehrend der Nutzung.
 GARBAGE_COLLECTION_HOUR = 3
 
@@ -1541,28 +1541,8 @@ VLLM_CALIBRATION_WORKLOAD_CONTEXT_TOKENS = 30000
 # some layers to CPU/RAM. This "hybrid mode" requires careful RAM management
 # to avoid swapping.
 
-# Audio state cleanup configuration
-AUDIO_STATE_CLEANUP_AGE_DAYS = 7        # Completed entries older than this are removed
-
 # Debug logging — full toolkit JSON schemas (off by default; 70+ tools = log spam)
 DEBUG_LOG_TOOLKIT_DEFINITIONS = False
-
-# Audio index (SQLite/FTS5) — periodic mtime-based incremental sync
-AUDIO_INDEX_SYNC_INTERVAL_HOURS = 24
-
-# Media root — sandbox for the file-picker.
-# Audio sources live as folders or symlinks under MEDIA_AUDIO_DIR. Anything
-# outside this tree is unreachable from the picker UI, no path-traversal possible.
-MEDIA_DIR = DATA_DIR / "media"
-# Music in the browser: after the spoken reply interrupted it, it goes on this many seconds earlier (the listener finds
-# the thread again); while it plays, its position is saved this often (resumed there next time).
-AUDIO_RESUME_PRE_ROLL_SEC = 3
-AUDIO_POSITION_SAVE_SEC = 30
-# The folder a new audio source may come from (the audio player's picker.root overrides it): a source is a symlink
-# under data/media/audio/ to a folder inside it, never outside (/api/audio/file serves what the sources hold).
-AUDIO_PICKER_ROOT_DEFAULT = "/mnt"
-MEDIA_AUDIO_DIR = MEDIA_DIR / "audio"
-MEDIA_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
 # ============================================================
 # AGENT MEMORY CONFIGURATION

@@ -6,13 +6,13 @@ volume/position-query natively. Position changes are persisted to
 audio_state.json on a periodic interval, plus immediately on pause/stop.
 
 Architecture:
-    Source plugin → AudioManager.play(uri) → mpv loadfile → output sink
+    Player tool → AudioManager.play(uri) → mpv loadfile → output sink
                                             ↓
                                    audio_state.json
                                   (resume position SSOT)
 
 This module is async-first. The server runs on an event loop, so
-plugin tools can `await audio_manager.play(...)` directly.
+the tools can `await audio_manager.play(...)` directly.
 """
 
 from __future__ import annotations
@@ -21,9 +21,9 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from .config import DATA_DIR
-from .logging_utils import log_message
-from .mpv_ipc import MpvIpcClient
+from ....lib.config import DATA_DIR
+from ....lib.logging_utils import log_message
+from ....lib.mpv_ipc import MpvIpcClient
 
 # ── Constants ─────────────────────────────────────────────
 

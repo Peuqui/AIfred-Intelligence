@@ -1,6 +1,6 @@
 """Audio File Index — SQLite/FTS5-backed search across configured sources.
 
-The audio_player plugin's source folders can hold many thousands of files
+The player's source folders can hold many thousands of files
 (NAS mounts with 17k+ tracks). A naive `Path.rglob('*')` on every tool
 call is slow over NFS and floods the LLM context with too many items.
 
@@ -27,8 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .config import DATA_DIR
-from .logging_utils import log_exception, log_message
+from ....lib.config import DATA_DIR
+from ....lib.logging_utils import log_exception, log_message
 
 INDEX_DB = DATA_DIR / "audio_index.sqlite"
 
@@ -563,8 +563,9 @@ async def sync_audio_index_task() -> None:
     """
     import asyncio as _asyncio
 
+    from . import config
     from .audio_sources import build_source_map
-    from .config import AUDIO_INDEX_SYNC_INTERVAL_HOURS, MEDIA_AUDIO_DIR
+    from .config import AUDIO_INDEX_SYNC_INTERVAL_HOURS
 
     log_message(
         f"🗂️ AudioIndex sync task started "
@@ -579,7 +580,7 @@ async def sync_audio_index_task() -> None:
             # plugin settings.json only holds http_streams (not indexable).
             # Same source map the rebuild tool and the UI use.
             sources = {
-                k: v for k, v in build_source_map(MEDIA_AUDIO_DIR, {}).items()
+                k: v for k, v in build_source_map(config.MEDIA_AUDIO_DIR, {}).items()
                 if v.get("type") == "local_folder"
             }
 

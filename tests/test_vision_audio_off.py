@@ -1,4 +1,4 @@
-"""Off means off for vision and the audio player (14.11.2026): their watchers, supervisor, cleanups and endpoints
+"""Off means off for vision and the player (14.11.2026): their watchers, supervisor, cleanups and endpoints
 belong to the plugin; the daily garbage collection of vision has a core part (pruning) that runs with the plugin off."""
 
 from __future__ import annotations
@@ -11,7 +11,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import audio_channels, plugin_registry, vision_autostart, vision_cleanup, vision_settings
+from aifred.lib import plugin_registry, vision_autostart, vision_cleanup, vision_settings
+from aifred.plugins.tools.audio_player import sinks
 
 
 @pytest.fixture
@@ -171,11 +172,12 @@ def test_the_describer_list_is_not_visions(client: TestClient, plugin_on: dict[s
 def test_the_endpoints_of_the_player_refuse_while_it_is_off(client: TestClient, plugin_on: dict[str, bool]) -> None:
     plugin_on["audio_player"] = False
     for method, path in (("get", "/audio/file?key=a.mp3"), ("post", "/audio/position"),
-                         ("post", "/audio/sources"), ("delete", "/audio/sources/x")):
+                         ("post", "/audio/sources"), ("delete", "/audio/sources/x"), ("put", "/audio/settings"),
+                         ("post", "/sessions/x/media"), ("get", "/files/audio/info")):
         assert getattr(client, method)(path).status_code == 409, path
 
 
-# ── Audio player ─────────────────────────────────────────────
+# ── The player ───────────────────────────────────────────────
 
 class _Channel:
     def __init__(self, name: str, targets: list[str], failing: bool = False) -> None:
@@ -198,14 +200,15 @@ def test_switching_the_player_off_stops_what_plays_everywhere(monkeypatch: pytes
     from aifred.plugins.tools.audio_player import plugin
 
     broken, local, browser = _Channel("a", ["x"], failing=True), _Channel("local", ["local"]), _Channel("browser", ["browser:s1", "browser:s2"])
-    monkeypatch.setattr(audio_channels, "_REGISTRY", [broken, local, browser])
+    monkeypatch.setattr(sinks, "_OWN", [broken, local, browser])
+    monkeypatch.setattr(sinks, "channel_sinks", list)
     asyncio.run(plugin.on_switched_off())
     assert local.stopped == ["local"] and browser.stopped == ["browser:s1", "browser:s2"]   # one failure stops no other
 
 
 def test_the_player_names_its_cleanups() -> None:
-    from aifred.lib.audio_index import sync_audio_index_task
-    from aifred.lib.audio_state import cleanup_audio_state_task
+    from aifred.plugins.tools.audio_player.audio_index import sync_audio_index_task
+    from aifred.plugins.tools.audio_player.audio_state import cleanup_audio_state_task
     from aifred.plugins.tools.audio_player import plugin
 
     parts = plugin.background_parts()

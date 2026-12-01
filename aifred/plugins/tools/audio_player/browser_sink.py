@@ -1,9 +1,11 @@
-"""BrowserChannel — HTML5 audio in the session's browser tabs (frontend/src/lib/media.ts).
+"""BrowserChannel — HTML5 audio in the session's browser tabs (the core's frontend/src/lib/media.ts).
 
 No PCM streaming: the browser loads the file itself by HTTP range from ``/api/audio/file?key=<state_key>``. The
 channel pushes what to play and how (``media``, ``pause``, ``resume``, ``stop``, ``seek``, ``speed``) into the
-session's event stream; every open tab of the session follows. What plays in a session (started, paused) the
-channel keeps itself (``_playing``): the agents' tools and the player's buttons in the page ask it.
+session's event stream; every open tab of the session follows. A ``media`` event names where the page reports to
+(this plugin's endpoints): the track's position (``position_path``) and the page's buttons (``control_path``), so
+the core's page knows no path of the plugin. What plays in a session (started, paused) the channel keeps itself
+(``_playing``): the agents' tools and the player's buttons in the page ask it.
 
 ``target_id``: ``"browser:<session_id>"`` or ``"browser"`` (the session of ``ctx``).
 """
@@ -15,11 +17,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
-from .base import AudioFormat, AudioOutputChannel, TargetInfo
+from ....lib.audio_channels.base import AudioFormat, AudioOutputChannel, TargetInfo
 
 if TYPE_CHECKING:
-    from ..audio_sources import ResolvedSource
-    from ..plugin_base import PluginContext
+    from ....lib.audio_channels.base import ResolvedSource
+    from ....lib.plugin_base import PluginContext
 
 logger = logging.getLogger(__name__)
 
@@ -54,19 +56,28 @@ def audio_url(state_key: str) -> str:
     return f"/api/audio/file?key={quote(state_key)}"
 
 
+# Where the page reports to, as paths under /api (its api() helper): the track's position, the player's buttons.
+POSITION_PATH = "audio/position"
+
+
+def control_path(session_id: str) -> str:
+    return f"sessions/{session_id}/media"
+
+
 def _push_media(
     session_id: str, url: str, state_key: str, start_pos_sec: float, is_stream: bool, audio_type: str,
     following: list[dict[str, str]],
 ) -> None:
-    """A track to the session's tabs (lib/media.ts), with the tracks of its folder after it and how the page keeps
-    its position."""
-    from ..browser_push import browser_push
-    from ..config import AUDIO_POSITION_SAVE_SEC, AUDIO_RESUME_PRE_ROLL_SEC
+    """A track to the session's tabs (lib/media.ts), with the tracks of its folder after it, how the page keeps
+    its position and where it reports to."""
+    from ....lib.browser_push import browser_push
+    from .config import AUDIO_POSITION_SAVE_SEC, AUDIO_RESUME_PRE_ROLL_SEC
 
     browser_push(
         session_id, "media",
         url=url, state_key=state_key, start_pos_sec=start_pos_sec, is_stream=is_stream, audio_type=audio_type,
         queue=following, pre_roll_sec=AUDIO_RESUME_PRE_ROLL_SEC, position_save_sec=AUDIO_POSITION_SAVE_SEC,
+        position_path=POSITION_PATH, control_path=control_path(session_id),
     )
 
 
@@ -90,12 +101,12 @@ class BrowserChannel(AudioOutputChannel):
 
     def list_targets(self, ctx: PluginContext) -> list[TargetInfo]:
         """The session of the call: every open tab of it plays."""
-        from ..i18n import t
+        from .texts import text
 
         session_id = getattr(ctx, "session_id", "")
         if not session_id:
             return []
-        return [TargetInfo(id=f"browser:{session_id}", label=t("audio_target_browser", lang=ctx.lang), ready=True)]
+        return [TargetInfo(id=f"browser:{session_id}", label=text("audio_target_browser", ctx.lang), ready=True)]
 
     async def play(
         self,
@@ -129,7 +140,7 @@ class BrowserChannel(AudioOutputChannel):
         return self._push_to_playing(target_id, ctx, "resume", paused=False)
 
     async def stop(self, target_id: str, ctx: PluginContext | None = None) -> bool:
-        from ..browser_push import browser_push
+        from ....lib.browser_push import browser_push
 
         session_id = _session_of(target_id, ctx)
         if _playing.pop(session_id, None) is None:
@@ -162,7 +173,7 @@ class BrowserChannel(AudioOutputChannel):
     def _push_to_playing(self, target_id: str, ctx: PluginContext | None, kind: str, *,
                          paused: bool | None = None, **details: Any) -> bool:
         """``kind`` to the session's tabs, when something plays there; False otherwise."""
-        from ..browser_push import browser_push
+        from ....lib.browser_push import browser_push
 
         session_id = _session_of(target_id, ctx)
         playing = _playing.get(session_id)

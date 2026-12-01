@@ -1,13 +1,15 @@
 """Kern → Plugin ist verboten (CLAUDE.md, Plugin-Atomarität): Der Kern (``aifred/lib``, seine Texte in
 ``aifred/lib/i18n``, das Frontend in ``frontend/src``) importiert kein Plugin, kennt keinen Sonderfall für die Kennung
 eines Kanals und nennt weder in der Oberfläche noch im Text seines Codes (Kommentare eingeschlossen) ein Tool-Plugin.
-Was ein Plugin beiträgt, meldet es über einen Hook oder bringt es in seinem eigenen Ordner mit. Jede Stelle schlägt
-hier an."""
+Was ein Plugin beiträgt, meldet es über einen Hook oder bringt es in seinem eigenen Ordner mit. Plugin → Plugin ist
+ebenso verboten: Kein Plugin importiert ein anderes, weder sein Python noch seine Oberfläche; was eines vom anderen
+braucht, geht über eine Schnittstelle des Kerns. Jede Stelle schlägt hier an."""
 
 from __future__ import annotations
 
 import ast
 import json
+import re
 from pathlib import Path
 
 LIB = Path(__file__).resolve().parent.parent / "aifred" / "lib"
@@ -20,9 +22,10 @@ def _lib_modules() -> list[tuple[str, ast.Module]]:
     return [(str(path.relative_to(LIB)), ast.parse(path.read_text(encoding="utf-8"))) for path in sorted(LIB.rglob("*.py"))]
 
 
-def _imported_modules(relative: str, tree: ast.Module) -> list[str]:
-    """Every module an import in the file names, relative imports resolved to ``aifred.…``."""
-    package = ["aifred", "lib", *Path(relative).parent.parts]
+def _imported_modules(relative: str, tree: ast.Module, root: tuple[str, ...] = ("aifred", "lib")) -> list[str]:
+    """Every module an import in the file names, relative imports resolved to ``aifred.…`` (``relative``: the file's
+    path below the package ``root``)."""
+    package = [*root, *Path(relative).parent.parts]
     names: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -97,7 +100,6 @@ GENERATED = {"api/schema.d.ts"}
 # must leave it (test below), so a plugin that has moved out cannot come back unnoticed.
 STILL_NAMED = {
     # Moves out with its code in a later package (Peuqui 30.11.2026: real plugins).
-    "audio_player": "5b: the audio player's sources on the audio page (AudioSources.vue)",
     "vision": "5c: Vigilantia's page, its components and texts",
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: the jobs page and its texts",
@@ -155,7 +157,6 @@ def test_the_list_of_names_still_carried_only_shrinks() -> None:
 # (Paket 5a, 01.12.2026), the number of files. Like STILL_NAMED, the list only shrinks.
 STILL_NAMED_IN_CODE = {
     # Moves out with its code in a later package (Peuqui 30.11.2026: real plugins).
-    "audio_player": "5b: the audio player's code still in the core (audio_*.py, api/audio*.py, …), 11 files",
     "vision": "5c: Vigilantia's code still in the core; also the ordinary word for vision models, 121 files",
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, 8 files",
@@ -189,3 +190,63 @@ def test_the_list_of_names_still_in_the_core_code_only_shrinks() -> None:
     assert STILL_NAMED_IN_CODE.keys() <= plugins.keys()
     gone = sorted(plugin for plugin in STILL_NAMED_IN_CODE if not _naming(plugins[plugin], _core_code()))
     assert gone == [], f"no longer named by the core's code, take them off STILL_NAMED_IN_CODE: {gone}"
+
+
+# ── Plugin → Plugin: no plugin imports another ─────────────────────────────────────────────────────────────────────
+# A plugin may be off or missing; one that imports another would break with it (Peuqui 30.11.2026: what one needs of
+# another goes over a hook or an interface of the core that knows no plugin, e.g. lib/media_library.py).
+
+PLUGINS = Path(__file__).resolve().parent.parent / "aifred" / "plugins"
+
+
+def _plugin_folders() -> list[Path]:
+    return sorted(folder for kind in ("tools", "channels") for folder in (PLUGINS / kind).iterdir()
+                  if (folder / "__init__.py").exists() and not folder.name.startswith("_"))
+
+
+def _foreign_plugin_imports(folder: Path) -> list[str]:
+    """``file: module`` for every import in the plugin's Python that names another plugin (absolute or relative)."""
+    own = f"aifred.plugins.{folder.parent.name}.{folder.name}"
+    found: list[str] = []
+    for path in sorted(folder.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for name in _imported_modules(str(path.relative_to(PLUGINS)), tree, ("aifred", "plugins")):
+            if name.startswith("aifred.plugins") and name != own and not name.startswith(own + "."):
+                found.append(f"{path.relative_to(PLUGINS)}: {name}")
+    return found
+
+
+# An import or a dynamic import() in the plugin's frontend files: the module it names.
+_TS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)["']([^"']+)["']""", re.MULTILINE)
+
+
+def _foreign_frontend_imports(folder: Path) -> list[str]:
+    """``file: specifier`` for every import of the plugin's frontend that leads into another plugin's folder."""
+    found: list[str] = []
+    for path in sorted([*folder.rglob("*.ts"), *folder.rglob("*.vue")]):
+        for specifier in _TS_IMPORT.findall(path.read_text(encoding="utf-8")):
+            if specifier.startswith("."):
+                target = (path.parent / specifier).resolve()
+                if not target.is_relative_to(folder) and target.is_relative_to(PLUGINS):
+                    found.append(f"{path.relative_to(PLUGINS)}: {specifier}")
+            elif "plugins/" in specifier:
+                found.append(f"{path.relative_to(PLUGINS)}: {specifier}")
+    return found
+
+
+def test_no_plugin_imports_another_plugin() -> None:
+    folders = _plugin_folders()
+    assert {"audio_player", "freeecho2_channel", "narrator"} <= {folder.name for folder in folders}
+    foreign = [entry for folder in folders for entry in [*_foreign_plugin_imports(folder), *_foreign_frontend_imports(folder)]]
+    assert foreign == [], foreign
+
+
+def test_the_plugin_import_check_sees_both_kinds_of_imports(tmp_path: Path) -> None:
+    """The checks above resolve a plugin's relative import to ``aifred.plugins.…`` and see a frontend import that leaves
+    the plugin's folder; the plugin's own modules and the core (``@core``, ``....lib``) do not count."""
+    tree = ast.parse("from ...channels.freeecho2_channel import x\nfrom ....lib import config\nfrom . import api\n")
+    assert _imported_modules("tools/audio_player/__init__.py", tree, ("aifred", "plugins")) == [
+        "aifred.plugins.channels.freeecho2_channel", "aifred.lib", "aifred.plugins.tools.audio_player",
+    ]
+    source = 'import A from "./A.vue";\nimport { b } from "@core/lib/b";\nconst C = () => import("../../narrator/frontend/C.vue");\n'
+    assert _TS_IMPORT.findall(source) == ["./A.vue", "@core/lib/b", "../../narrator/frontend/C.vue"]

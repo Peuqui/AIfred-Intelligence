@@ -21,8 +21,8 @@ export interface PluginPage {
 
 // The places core pages offer (PluginSlot's `name`), one list: a place's name mistyped in a page or a manifest is a
 // type error. audio-voice-rows: rows of the voice table on the audio page (AudioView.vue says what they get);
-// audio-voice-hints: hints below that table.
-export type SlotName = "audio-voice-rows" | "audio-voice-hints";
+// audio-voice-hints: hints below that table; audio-sections: sections of their own at the end of the audio page.
+export type SlotName = "audio-voice-rows" | "audio-voice-hints" | "audio-sections";
 
 export interface PluginFrontend {
   pages?: PluginPage[];

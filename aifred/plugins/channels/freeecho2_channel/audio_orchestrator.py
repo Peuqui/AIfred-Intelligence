@@ -144,8 +144,8 @@ class AudioOrchestrator:
         ueber laufender Music. TTS ist immer eine eigenstaendige Source —
         wenn vorher Music war, wird die durch ``_reset_active_unlocked``
         sauber beendet (mpv terminiert, audio_end gesendet, Position via
-        consumed_ms vom Puck in audio_state.json gespeichert). User holt
-        Music spaeter via ``audio_resume`` zurueck (Pre-Roll greift).
+        consumed_ms vom Puck an die Medien-Bibliothek gemeldet). User holt
+        Music spaeter per Fortsetzen zurueck (Pre-Roll greift).
 
         Frame-Sequenz: audio_flag(tts) + audio_start + chunks + audio_end,
         ohne Beginn- und Ende-Ton. ``pcm_data`` ist fertiges PCM oder ein

@@ -8,7 +8,9 @@ The LLM never sees raw paths or URLs — only labels from settings.json.
 This is by design: see docs/de/architecture/audio-pipeline.md for the
 SSRF/path-traversal threat model.
 
-Output targets: local mpv, browser and FreeEcho.2 rooms (see ``_resolve_target``).
+Output targets: local mpv, browser and the rooms of a channel's sink (see ``playback.resolve_target``). What the
+plugin reports to the core: its endpoints (``api``), its library for the channels (``media_library``), the file area
+its sources are chosen in (``file_areas``), its upkeep (``background_parts``).
 """
 
 from __future__ import annotations
@@ -19,16 +21,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ....lib.audio_player_settings import (
-    build_configured_resolver,
-    build_configured_source_map,
-    load_audio_player_settings,
-)
+from ....lib.file_areas import ACTIONS, FileArea
 from ....lib.function_calling import Tool
-from ....lib.logging_utils import log_exception, log_message
-from ....lib.api.app import audio_player_api
+from ....lib.logging_utils import log_exception
 from ....lib.plugin_base import BackgroundPart, PluginApi, PluginContext, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_READONLY, TIER_WRITE_DATA
+from .api import router
+from .audio_library import picker_root
+from .library import PLAYER_LIBRARY, PlayerLibrary
+from .player_settings import build_configured_resolver, build_configured_source_map, load_player_settings
+from .playback import resolve_target, resume_saved, route_play
+from .texts import text
 
 
 
@@ -49,11 +52,6 @@ def _finite_seconds(value: Any, field_name: str) -> tuple[float, str | None]:
     return f, None
 
 
-# Settings-Lektüre und Source-Map leben als lib-SSOT in
-# lib/audio_player_settings.py (weitere Konsumenten: Audio-Bibliothek,
-# TTS-Listen-Filter, FreeEcho2-Voice-Resume).
-
-
 def _natural_key(p: str) -> list:
     """Natural-Order-Sortierschlüssel: 'CD 2' < 'CD 10' (ASCII: 10 < 2).
     Genutzt von _play_folder und dem audio_list-FS-Fallback."""
@@ -64,55 +62,25 @@ def _natural_key(p: str) -> list:
     ]
 
 
-def _resolve_target(ctx: PluginContext, requested: str | None) -> str:
-    """Determine output target.
-
-    Priority:
-      1. Explicit `requested` from the LLM ('local', 'browser:<id>', ...)
-      2. Plugin config default if not 'auto'
-      3. Auto from PluginContext.source
-    """
-    cfg = load_audio_player_settings()
-    default = str(cfg.get("targets", {}).get("default", "auto"))
-
-    if requested:
-        return requested
-
-    if default != "auto":
-        return default
-
-    # Auto-routing from request origin. session_id/metadata sind
-    # Pflichtfelder des PluginContext — keine getattr-Defensive.
-    if ctx.source == "browser":
-        return f"browser:{ctx.session_id}"
-    if ctx.source == "freeecho2":
-        # Room aus PluginContext.metadata (set by freeecho2_channel
-        # process_inbound).
-        room = str(ctx.metadata.get("room", ""))
-        if room:
-            return f"freeecho2:{room}"
-        # Sollte nicht vorkommen (Channel setzt room immer) — sichtbar
-        # machen statt still am Server-mpv zu landen.
-        log_message("audio_player: freeecho2 request without room metadata — routing to 'local'", "warning")
-        return "local"
-    if ctx.source in ("discord", "email", "telegram"):
-        # Text channels — server-side mpv is the only option
-        return "local"
-    return "local"
-
-
 @dataclass
 class AudioPlayerPlugin:
     name: str = "audio_player"
-    # Triggers a custom settings modal (vs. credential_fields-based):
-    # the Plugin-Tab gear icon dispatches this state event name.
-    settings_event_name: str = "open_audio_settings"
 
     @property
     def api(self) -> PluginApi:
-        # Its endpoints still live in the core (lib/api) until its code moves here; the core mounts them through this
-        # report like any plugin's, behind the login cookie and its switch.
-        return PluginApi(audio_player_api)
+        # Its endpoints (api.py); the core mounts the router behind the login cookie and the plugin's switch.
+        return PluginApi(router)
+
+    @property
+    def media_library(self) -> PlayerLibrary:
+        # The channels' way to the positions and to going on (library.py); the core offers it only while on.
+        return PLAYER_LIBRARY
+
+    @property
+    def file_areas(self) -> dict[str, FileArea]:
+        # The sandbox the sources are chosen in, for the file requester (the area "audio"), curated in place —
+        # folders, links to folders of the sandbox, files moved, uploaded or removed.
+        return {"audio": FileArea(picker_root, ACTIONS)}
 
     def is_available(self) -> bool:
         return True
@@ -120,8 +88,8 @@ class AudioPlayerPlugin:
     def background_parts(self) -> dict[str, BackgroundPart]:
         """The player's own upkeep, while the plugin is on: the daily clean-out of finished positions and the
         index's incremental sync."""
-        from ....lib.audio_index import sync_audio_index_task
-        from ....lib.audio_state import cleanup_audio_state_task
+        from .audio_index import sync_audio_index_task
+        from .audio_state import cleanup_audio_state_task
 
         return {
             "audio_state_cleanup": BackgroundPart(cleanup_audio_state_task),
@@ -130,9 +98,9 @@ class AudioPlayerPlugin:
 
     async def on_switched_off(self) -> None:
         """Switching the player off ends what it plays."""
-        from ....lib import audio_channels
+        from . import sinks
 
-        await audio_channels.stop_everything()
+        await sinks.stop_everything()
 
     # Quellen, die Audio STEUERN dürfen: User am Bildschirm + Voice-Puck
     # (Kern-Use-Case "spiel Musik im Wohnzimmer"). Externe Message-Kanäle
@@ -170,45 +138,9 @@ class AudioPlayerPlugin:
 
     # ── Tool factories ───────────────────────────────────
 
-    async def _route_play(
-        self,
-        ctx: PluginContext,
-        src,  # ResolvedSource
-        target: str | None,
-        start_pos_sec: float | None,
-    ) -> dict[str, Any]:
-        """Route a resolved audio source via the AudioOutputChannel registry.
-
-        Picks the channel that ``can_handle()`` the resolved target_id and
-        delegates ``play()`` to it. Single source of truth shared by
-        audio_play and audio_resume.
-        """
-        from ....lib import audio_channels
-        target_id = _resolve_target(ctx, target)
-        channel = audio_channels.resolve(target_id)
-        if channel is None:
-            return {
-                "success": False,
-                "target": target_id,
-                "error": (
-                    f"No output channel can handle target '{target_id}'. "
-                    f"Available channels: {[c.name for c in audio_channels.all_channels()]}"
-                ),
-            }
-
-        # mpv-Save-Interval beim Local-Channel synchronisieren — die anderen
-        # Channels haben keinen mpv-State.
-        if channel.name == "local":
-            from ....lib.audio_manager import audio_manager
-            settings = load_audio_player_settings()
-            interval = settings.get("resume", {}).get("position_save_interval_sec", 60)
-            audio_manager.configure_save_interval(int(interval))
-
-        return await channel.play(src, target_id, start_pos_sec, ctx)
-
     def _tool_play(self, ctx: PluginContext) -> Tool:
         async def _play(item: str, target: str | None = None, restart: bool = True) -> str:
-            from ....lib.audio_state import audio_state
+            from .audio_state import audio_state
             try:
                 resolver = build_configured_resolver()
                 src = resolver.resolve(item)
@@ -226,7 +158,7 @@ class AudioPlayerPlugin:
                 if existing and not existing.get("completed"):
                     start_pos = float(existing.get("pos_sec", 0)) or None
 
-            result = await self._route_play(ctx, src, target, start_pos)
+            result = await route_play(ctx, src, target, start_pos)
             # Audio startet — keine Sprach-Bestaetigung noetig (Smart-Speaker-
             # UX: User sagt "Spiele X" → X laeuft direkt, ohne dass der
             # Butler erklaert was er tut). send_reply respektiert das Flag
@@ -257,7 +189,7 @@ class AudioPlayerPlugin:
             target: str | None = None,
             shuffle: bool = False,
         ) -> str:
-            from ....lib.audio_sources import ALLOWED_EXTENSIONS
+            from ....lib.audio_channels import ALLOWED_EXTENSIONS
 
             # Parse "label" or "label/sub/path"
             if "/" in folder:
@@ -289,7 +221,7 @@ class AudioPlayerPlugin:
                 })
 
             # Path-traversal guard (lib-SSOT, gleiches Muster wie der Resolver)
-            from ....lib.audio_sources import safe_subpath
+            from ....lib.file_browser import safe_subpath
             target_dir = safe_subpath(root, sub)
             if target_dir is None:
                 return json.dumps({"success": False, "error": f"Path '{sub}' escapes source folder"})
@@ -325,7 +257,7 @@ class AudioPlayerPlugin:
                     "error": f"No audio files found in '{label}/{sub}'",
                 })
 
-            target_id = _resolve_target(ctx, target)
+            target_id = resolve_target(ctx, target)
 
             # Build channel-agnostic queue items. ``uri`` is the LOCAL
             # filesystem path — what mpv-based channels (FreeEcho.2, local)
@@ -346,15 +278,15 @@ class AudioPlayerPlugin:
             # "speech" laufen (richtige VU-Anzeige am Puck), Wecker-
             # Folder als "alarm" usw. Erste Datei bestimmt die Klasse —
             # ein Folder ist typisch homogen.
-            from ....lib.audio_sources import resolve_audio_type
+            from .audio_sources import resolve_audio_type
             source_default = str(cfg.get("audio_type", "music"))
             queue_audio_type = resolve_audio_type(
                 label, files[0] if files else "",
                 source_default=source_default,
             )
 
-            from ....lib import audio_channels
-            channel = audio_channels.resolve(target_id)
+            from . import sinks
+            channel = sinks.resolve(target_id)
             if channel is None:
                 return json.dumps({
                     "success": False,
@@ -407,7 +339,7 @@ class AudioPlayerPlugin:
         Target-Resolution (konsistent mit ``audio_play``):
 
         * ``None`` / ``""`` / ``"default"`` / ``"auto"`` → Auto-Target via
-          ``_resolve_target(ctx, None)``. Das ist das gleiche Target dem
+          ``resolve_target(ctx, None)``. Das ist das gleiche Target dem
           die Anfrage gilt (FreeEcho.2-Wake → freeecho2:<room>; Browser-Tippeingabe
           → browser:<session>; CLI/Cron → local).
         * ``"all"`` → iteriert **alle** Channels' aktive Targets. Für
@@ -415,7 +347,7 @@ class AudioPlayerPlugin:
         * ``"<channel>:<id>"`` (z.B. ``"freeecho2:wohnzimmer"``) → spezifisches
           Target. Channel wird per Registry resolved.
         """
-        from ....lib import audio_channels
+        from . import sinks
 
         # Normalisiere Target-Strings
         if target is not None and not isinstance(target, str):
@@ -426,7 +358,7 @@ class AudioPlayerPlugin:
         # "all" → alle Channels iterieren
         if target == "all":
             results: list[dict[str, Any]] = []
-            for ch in audio_channels.all_channels():
+            for ch in sinks.all_channels():
                 for tinfo in ch.list_targets(ctx):
                     method = getattr(ch, action)
                     try:
@@ -443,9 +375,9 @@ class AudioPlayerPlugin:
 
         # Auto-Target — None, leer, "default", "auto" → resolve aus ctx
         if target in (None, "", "default", "auto"):
-            target = _resolve_target(ctx, None)
+            target = resolve_target(ctx, None)
 
-        channel = audio_channels.resolve(target) if target else None
+        channel = sinks.resolve(target) if target else None
         if channel is None:
             return {
                 "success": False,
@@ -487,8 +419,7 @@ class AudioPlayerPlugin:
                unfinished item from audio_state, with pre-roll, routed to
                the appropriate target.
             """
-            from ....lib import audio_channels
-            from ....lib.audio_state import audio_state
+            from . import sinks
 
             # Case 2: fast path for paused stream unpause. Only when caller
             # didn't ask for a specific item. Explicit item always means
@@ -496,7 +427,7 @@ class AudioPlayerPlugin:
             # that something is to be replaced.
             if not item:
                 if target:
-                    ch = audio_channels.resolve(target)
+                    ch = sinks.resolve(target)
                     if ch is not None:
                         ok = await ch.resume(target, ctx=ctx)
                         if ok:
@@ -507,7 +438,7 @@ class AudioPlayerPlugin:
                             })
                 else:
                     # Iterate all channels, unpause the first that has a paused stream
-                    for ch in audio_channels.all_channels():
+                    for ch in sinks.all_channels():
                         for tinfo in ch.list_targets(ctx):
                             try:
                                 ok = await ch.resume(tinfo.id, ctx=ctx)
@@ -522,55 +453,9 @@ class AudioPlayerPlugin:
                                 })
 
             # Case 1 + 3: load from saved position with pre-roll, routed
-            # to the appropriate output (browser/local/freeecho2).
-            settings = load_audio_player_settings()
-            resume_cfg = settings.get("resume", {})
-            pre_roll = float(resume_cfg.get("pre_roll_sec", 7))
-            pre_roll_streams = bool(resume_cfg.get("pre_roll_for_streams", False))
-            min_dur_for_pre_roll = float(resume_cfg.get("min_audio_duration_for_pre_roll_sec", 60))
-
-            key = item or audio_state.last_played_key()
-            if not key:
-                return json.dumps({
-                    "success": False,
-                    "error": "no paused playback and no unfinished audio in state",
-                })
-
-            entry = audio_state.get(key)
-            if not entry:
-                return json.dumps({"success": False, "error": f"no saved position for '{key}'"})
-
-            saved_pos = float(entry.get("pos_sec", 0))
-            duration = entry.get("duration_sec")
-
-            # Resolve the state_key against the source registry so we get a
-            # proper ResolvedSource (with label, is_stream, uri, …) — same
-            # path audio_play takes. This is what makes browser routing work.
-            try:
-                resolver = build_configured_resolver()
-                src = resolver.resolve(key)
-            except ValueError as exc:
-                return json.dumps({"success": False, "error": f"cannot resolve '{key}': {exc}"})
-
-            apply_pre_roll = pre_roll > 0 and not (src.is_stream and not pre_roll_streams)
-            if apply_pre_roll and duration is not None and duration < min_dur_for_pre_roll:
-                apply_pre_roll = False
-            start_pos = max(0.0, saved_pos - pre_roll) if apply_pre_roll else saved_pos
-
-            result = await self._route_play(ctx, src, target, start_pos)
-            if not result.get("success"):
-                return json.dumps(result)
-
-            # Augment the play-result with resume-specific bookkeeping
-            started_pos = float(result.get("resumed_at_sec", 0.0))
-            result.update({
-                "method": "saved-position",
-                "saved_pos_sec": saved_pos,
-                "started_pos_sec": started_pos,
-                "pre_roll_applied_sec": max(0.0, saved_pos - started_pos),
-                "silent_reply": True,
-            })
-            return json.dumps(result)
+            # to the appropriate output (browser/local/a channel's room).
+            pre_roll = float(load_player_settings().get("resume", {}).get("pre_roll_sec", 7))
+            return json.dumps(await resume_saved(ctx, item, target, pre_roll))
 
         return Tool(
             name="audio_resume",
@@ -659,15 +544,15 @@ class AudioPlayerPlugin:
 
     def _tool_status(self, ctx: PluginContext) -> Tool:
         async def _status(target: str | None = None) -> str:
-            from ....lib import audio_channels
+            from . import sinks
             if target:
-                ch = audio_channels.resolve(target)
+                ch = sinks.resolve(target)
                 if ch is None:
                     return json.dumps({"error": f"unknown target: {target}"})
                 return json.dumps(await ch.status(target, ctx=ctx))
             # Sammle Status aller Channels' Targets
             statuses: list[dict[str, Any]] = []
-            for ch in audio_channels.all_channels():
+            for ch in sinks.all_channels():
                 for tinfo in ch.list_targets(ctx):
                     try:
                         st = await ch.status(tinfo.id, ctx=ctx)
@@ -700,7 +585,7 @@ class AudioPlayerPlugin:
             resolver = build_configured_resolver()
             if source is None:
                 # Top-level: just list configured sources + per-source counts
-                from ....lib.audio_index import audio_index
+                from .audio_index import audio_index
                 stats = audio_index.stats()
                 sources = resolver.list_sources()
                 for s in sources:
@@ -709,8 +594,8 @@ class AudioPlayerPlugin:
 
             # Prefer index lookup (fast, scales to 100k+ files); fall back
             # to filesystem rglob when index is empty for this source.
-            from ....lib.audio_index import audio_index
-            from ....lib.audio_sources import ALLOWED_EXTENSIONS
+            from ....lib.audio_channels import ALLOWED_EXTENSIONS
+            from .audio_index import audio_index
             stats = audio_index.stats()
             if stats["per_source"].get(source, 0) > 0:
                 rows = audio_index.list_subdir(source, subdir or "", limit=limit)
@@ -756,7 +641,7 @@ class AudioPlayerPlugin:
                         f"Use audio_play(item='{source}') to play it directly."
                     ),
                 })
-            from ....lib.audio_sources import safe_subpath
+            from ....lib.file_browser import safe_subpath
             source_root = Path(str(src_info["target"])).expanduser().resolve()
             # Traversal-Guard über die lib-SSOT (gleiches Muster wie Resolver
             # und _play_folder — dieser FS-Fallback rglob'te früher überall hin)
@@ -805,7 +690,7 @@ class AudioPlayerPlugin:
 
     def _tool_search(self) -> Tool:
         async def _search(query: str, source: str | None = None, limit: int | None = None) -> str:
-            from ....lib.audio_index import audio_index
+            from .audio_index import audio_index
             # limit=None → all matches. Token-budget cap in tool_output_cap.py
             # protects the context if a query yields very many hits.
             rows = audio_index.search(query=query, source=source, limit=limit)
@@ -844,14 +729,14 @@ class AudioPlayerPlugin:
     def _tool_index_rebuild(self) -> Tool:
         async def _rebuild(source: str | None = None, force: bool = False) -> str:
             import functools
-            from ....lib.audio_index import audio_index
-            from ....lib.audio_sources import build_source_map
-            from ....lib.config import MEDIA_AUDIO_DIR
-            # Local folders are auto-discovered from MEDIA_AUDIO_DIR — the
+            from . import config
+            from .audio_index import audio_index
+            from .audio_sources import build_source_map
+            # Local folders are auto-discovered from config.MEDIA_AUDIO_DIR — the
             # settings.json "sources" block only holds http_streams (not
             # indexable). Same source map the UI rebuild uses.
             local = {
-                k: v for k, v in build_source_map(MEDIA_AUDIO_DIR, {}).items()
+                k: v for k, v in build_source_map(config.MEDIA_AUDIO_DIR, {}).items()
                 if v.get("type") == "local_folder"
             }
             if source is not None and source not in local:
@@ -896,7 +781,7 @@ class AudioPlayerPlugin:
 
     def _tool_list_unfinished(self) -> Tool:
         async def _list_unfinished() -> str:
-            from ....lib.audio_state import audio_state
+            from .audio_state import audio_state
             return json.dumps({"items": audio_state.list_unfinished()})
 
         return Tool(
@@ -911,8 +796,8 @@ class AudioPlayerPlugin:
 
     def _tool_targets(self, ctx: PluginContext) -> Tool:
         async def _targets() -> str:
-            from ....lib import audio_channels
-            targets = audio_channels.all_targets(ctx)
+            from . import sinks
+            targets = sinks.all_targets(ctx)
             # Browser-Target unterdrücken wenn die Anfrage nicht von einem
             # Browser kommt (sonst meldet jeder Channel-Listener das mit).
             if ctx.source != "browser":
@@ -920,7 +805,7 @@ class AudioPlayerPlugin:
             available = [
                 {"id": t.id, "label": t.label, "ready": t.ready} for t in targets
             ]
-            default = _resolve_target(ctx, None)
+            default = resolve_target(ctx, None)
             return json.dumps({"available": available, "default": default})
 
         return Tool(
@@ -940,7 +825,6 @@ class AudioPlayerPlugin:
 
     def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
         from ....lib.formatting import format_number
-        from ....lib.i18n import t
 
         def _num(value: Any, decimals: int = 0) -> str:
             # LLM-Args können Nicht-Zahlen sein; Status-Rendering darf nie werfen.
@@ -950,41 +834,41 @@ class AudioPlayerPlugin:
                 return str(value)
 
         if tool_name == "audio_play":
-            return t("tool_audio_play", lang=lang, item=tool_args.get("item", "?"))
+            return text("tool_audio_play", lang, item=tool_args.get("item", "?"))
         if tool_name == "audio_play_folder":
-            return t("tool_audio_play_folder", lang=lang, folder=tool_args.get("folder", "?"))
+            return text("tool_audio_play_folder", lang, folder=tool_args.get("folder", "?"))
         if tool_name == "audio_pause":
-            return t("tool_audio_pause", lang=lang)
+            return text("tool_audio_pause", lang)
         if tool_name == "audio_resume":
             it = tool_args.get("item")
             if it:
-                return t("tool_audio_resume_item", lang=lang, item=it)
-            return t("tool_audio_resume", lang=lang)
+                return text("tool_audio_resume_item", lang, item=it)
+            return text("tool_audio_resume", lang)
         if tool_name == "audio_stop":
-            return t("tool_audio_stop", lang=lang)
+            return text("tool_audio_stop", lang)
         if tool_name == "audio_seek":
-            return t("tool_audio_seek", lang=lang, position=_num(tool_args.get("position_sec", 0)))
+            return text("tool_audio_seek", lang, position=_num(tool_args.get("position_sec", 0)))
         if tool_name == "audio_skip":
             d = tool_args.get("delta_sec", 0)
             try:
                 sign = "+" if float(d) >= 0 else ""
             except (TypeError, ValueError):
                 sign = ""
-            return t("tool_audio_skip", lang=lang, delta=f"{sign}{_num(d)}")
+            return text("tool_audio_skip", lang, delta=f"{sign}{_num(d)}")
         if tool_name == "audio_speed":
-            return t("tool_audio_speed", lang=lang, factor=_num(tool_args.get("factor", 1), 2))
+            return text("tool_audio_speed", lang, factor=_num(tool_args.get("factor", 1), 2))
         if tool_name == "audio_status":
-            return t("tool_audio_status", lang=lang)
+            return text("tool_audio_status", lang)
         if tool_name == "audio_list":
-            return t("tool_audio_list", lang=lang)
+            return text("tool_audio_list", lang)
         if tool_name == "audio_search":
-            return t("tool_audio_search", lang=lang, query=str(tool_args.get("query", ""))[:50])
+            return text("tool_audio_search", lang, query=str(tool_args.get("query", ""))[:50])
         if tool_name == "audio_list_unfinished":
-            return t("tool_audio_list_unfinished", lang=lang)
+            return text("tool_audio_list_unfinished", lang)
         if tool_name == "audio_targets":
-            return t("tool_audio_targets", lang=lang)
+            return text("tool_audio_targets", lang)
         if tool_name == "audio_index_rebuild":
-            return t("tool_audio_index_rebuild", lang=lang)
+            return text("tool_audio_index_rebuild", lang)
         return ""
 
 

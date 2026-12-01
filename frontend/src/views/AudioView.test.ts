@@ -18,7 +18,6 @@ vi.mock("../api/client", () => ({
   api: (path: string, init?: object) => (init ? api(path, init) : api(path)),
 }));
 vi.mock("../i18n", () => ({ t: (key: string) => key, tCount: (key: string) => key, formatNumber: (value: number) => String(value) }));
-vi.mock("../components/AudioSources.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("../components/TtsIcon.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("../components/FileRequester.vue", () => ({ default: { template: "<i />" } }));
 // A plugin "fake" fills both places of the page: a row that shows the engine it gets and reports through the page's

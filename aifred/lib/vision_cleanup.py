@@ -24,8 +24,7 @@ Was wird aufgeräumt:
   vor dem TTL-Cutoff (motion + face_known/unsure/unknown).
 
 Idempotent: löscht nur leere/abgelaufene Verzeichnisse, lässt
-aktuelle in Ruhe. Pattern entspricht ``cleanup_audio_state_task``
-und ``cleanup_expired_cache_task``.
+aktuelle in Ruhe. Pattern entspricht ``cleanup_expired_cache_task``.
 """
 
 from __future__ import annotations

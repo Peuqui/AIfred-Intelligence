@@ -7,9 +7,9 @@ die FIFO chunkweise und gibt die PCM-Bytes an die FreeEcho.2-Channel-Bridge,
 die sie als Binary-Frames an den FreeEcho.2-WebSocket sendet.
 
 Steuerung (pause/resume/seek/stop) läuft über einen mpv-IPC-Socket
-(Unix-Domain) — ein Socket pro Stream. Position-Save geht (wie beim
-LocalChannel) in ``audio_state.json`` über das gemeinsame ``audio_state``-
-Modul, getriggert von einem Save-Loop pro Stream.
+(Unix-Domain) — ein Socket pro Stream. Wo ein Track steht, meldet der Stream der Medien-Bibliothek, die der Kern
+anbietet (``lib/media_library.py``; getriggert von einem Save-Loop pro Stream); ist keine an, geht die Meldung
+nirgends hin.
 
 Lifecycle:
     FreeEcho2Stream(room).start(uri, state_key, start_pos_sec)
@@ -34,6 +34,7 @@ from ....lib.config import DATA_DIR
 from ....lib.debug_bus import debug as debug_event
 from ....lib.formatting import format_clock, format_number
 from ....lib.logging_utils import log_exception, log_message
+from ....lib.media_library import media_library
 from ....lib.mpv_ipc import MpvIpcClient
 from ....lib.pcm_buffer import PCM_CHUNK_BYTES
 from ....lib.task_utils import cancel_and_wait
@@ -86,6 +87,13 @@ SendEnd = Callable[..., Awaitable[bool]]
 SendHeartbeat = Callable[[str], Awaitable[bool]]
 
 HEARTBEAT_INTERVAL_SEC = 5.0
+
+
+def _report_progress(state_key: str, uri: str, pos_sec: float, duration_sec: float | None) -> None:
+    """Where the track stands, to the library that plays it (the core's ``media_library``); none on, nowhere."""
+    library = media_library()
+    if library is not None:
+        library.track_progress(state_key, uri, pos_sec, duration_sec)
 
 
 class FreeEcho2StreamError(RuntimeError):
@@ -343,19 +351,13 @@ class FreeEcho2Stream:
             )
             self._stopping = False
 
-            # audio_state SOFORT updaten damit ``last_played_key()``
-            # korrekt das aktuelle Item zeigt — nicht erst nach 60s
-            # Save-Loop oder beim Stop. Wichtig fuer Wake-Word-Pfade
-            # (consumed_ms-Override, Smart-Resume) die in der Zeit
-            # zwischen Stream-Start und erstem Save anrollen.
+            # Die Position SOFORT melden, damit die Bibliothek das aktuelle Item
+            # als zuletzt gespielt kennt — nicht erst nach 60s Save-Loop oder
+            # beim Stop. Wichtig fuer Wake-Word-Pfade (consumed_ms-Override,
+            # Smart-Resume) die in der Zeit zwischen Stream-Start und erstem
+            # Save anrollen. Die Dauer zieht der erste Save-Loop nach.
             if state_key:
-                from ....lib.audio_state import audio_state
-                audio_state.update(
-                    key=state_key,
-                    uri=uri,
-                    pos_sec=self._stream_start_offset_sec,
-                    duration_sec=None,  # wird beim ersten save-loop nachgezogen
-                )
+                _report_progress(state_key, uri, self._stream_start_offset_sec, None)
 
             # Audio-Bus-Protokoll: erst audio_flag (Type-Setting für LED+VU),
             # dann audio_start (PCM-Stream-Setup-Header) inkl. channels.
@@ -468,13 +470,8 @@ class FreeEcho2Stream:
                 pos = await self._ipc.get_property("time-pos", default=None)
                 dur = await self._ipc.get_property("duration", default=None)
                 if pos is not None:
-                    from ....lib.audio_state import audio_state
-                    audio_state.update(
-                        key=self._current_state_key,
-                        uri=self._current_uri or "",
-                        pos_sec=float(pos),
-                        duration_sec=float(dur) if dur is not None else None,
-                    )
+                    _report_progress(self._current_state_key, self._current_uri or "", float(pos),
+                                     float(dur) if dur is not None else None)
             except OSError as exc:  # the state file; the stream stops either way
                 log_message(f"⚠️ FreeEcho2Stream[{self.room}]: stop position not saved: {exc}", "warning")
         debug_event(
@@ -597,8 +594,9 @@ class FreeEcho2Stream:
 
     async def _on_eof(self) -> None:
         if self._current_state_key:
-            from ....lib.audio_state import audio_state
-            audio_state.mark_completed(self._current_state_key)
+            library = media_library()
+            if library is not None:
+                library.track_completed(self._current_state_key)
             log_message(f"FreeEcho2Stream[{self.room}]: completed {self._current_state_key}")
         # Cleanup nicht hier — der fifo_pump merkt das natürliche Ende
         # (FIFO returns 0 bytes nach mpv-Exit) und stop() wird vom
@@ -898,13 +896,8 @@ class FreeEcho2Stream:
                 if pos is None or paused:
                     continue
                 dur = await self._ipc.get_property("duration", default=None)
-                from ....lib.audio_state import audio_state
-                audio_state.update(
-                    key=self._current_state_key,
-                    uri=self._current_uri or "",
-                    pos_sec=float(pos),
-                    duration_sec=float(dur) if dur is not None else None,
-                )
+                _report_progress(self._current_state_key, self._current_uri or "", float(pos),
+                                 float(dur) if dur is not None else None)
         except asyncio.CancelledError:
             return
         except OSError as exc:  # the state file; the IPC reads give their default

@@ -65,11 +65,10 @@ async def _unreadable_request(_request: Request, error: RequestValidationError) 
 # Off means off: what only a plugin uses answers with its refusal (409, in the UI language) while it is switched off.
 # A plugin reports its endpoints itself (``api``: a ``PluginApi``, a property of every channel, an optional attribute
 # of a tool plugin); ``mount_plugin_routers`` (called by ``build_api`` in api/__init__.py, the step that makes the API
-# servable, never at an import) mounts each behind the caller's check and the check of its plugin's switch. The routers below are the endpoints of tool
-# plugins whose code still lives in the core; their plugins report them as their ``api``.
+# servable, never at an import) mounts each behind the caller's check and the check of its plugin's switch. The router below holds the endpoints of a tool
+# plugin whose code still lives in the core; the plugin reports it as its ``api``.
 
 vision_api = APIRouter()
-audio_player_api = APIRouter()
 
 # The paths of plugin endpoints that take their plugin's service token instead of the login cookie, as the plugins
 # report them (``PluginApi.service_token``): the cookie gate below lets them through, their token check is theirs.

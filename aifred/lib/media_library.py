@@ -1,0 +1,50 @@
+"""The library media are played from, as the core offers it to everyone else: where a track stands, and going on
+with the last one.
+
+The core plays nothing and keeps no positions. A tool plugin that plays media from a library reports it as its
+``media_library`` (an object of :class:`MediaLibrary`); the core finds it among the enabled plugins and never imports
+a plugin. A plugin that is off or missing offers none: ``media_library()`` is None, and whoever asks gets nothing (off
+means off). Who asks: a channel plugin whose audio sink (``BaseChannel.audio_output``) plays a track on its own
+devices reports how far it got and when it ended; the channel's own command to go on resumes the last unfinished
+track on its device. No plugin imports another for this.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Protocol
+
+if TYPE_CHECKING:
+    from .plugin_base import PluginContext
+
+
+class MediaLibrary(Protocol):
+    def track_progress(self, state_key: str, uri: str, pos_sec: float, duration_sec: float | None) -> None:
+        """Where a track stands now (``duration_sec`` None keeps the length known so far)."""
+        ...
+
+    def track_completed(self, state_key: str) -> None:
+        """The track was played to its end."""
+        ...
+
+    def set_last_position(self, pos_sec: float) -> str | None:
+        """The position of the track played last (the newest unfinished one) set to ``pos_sec``, its source and length
+        kept: a device that buffers ahead knows better where the listener is than the decoder. Its key, or None when
+        there is none."""
+        ...
+
+    async def resume_last(self, target_id: str, ctx: PluginContext, pre_roll_sec: float) -> dict[str, Any]:
+        """Play the last unfinished track on ``target_id`` from its saved position, ``pre_roll_sec`` earlier where
+        that makes sense. ``{"success": bool, …}``: on failure ``error`` says why (nothing unfinished, its source
+        gone, no sink for the target), on success ``state_key`` and ``started_pos_sec``."""
+        ...
+
+
+def media_library() -> MediaLibrary | None:
+    """The library of the enabled, available tool plugin that reports one; None when none does."""
+    from .plugin_registry import discover_tools
+
+    for plugin in discover_tools():
+        library: MediaLibrary | None = getattr(plugin, "media_library", None)
+        if library is not None and plugin.is_available():
+            return library
+    return None

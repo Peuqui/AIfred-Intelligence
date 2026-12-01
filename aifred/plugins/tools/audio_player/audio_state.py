@@ -1,8 +1,8 @@
-"""Audio Position State — SSOT for resume across audio source plugins.
+"""Audio Position State — SSOT for resume.
 
-JSON file persistence with thread-safe access. Used by audio_manager to
-save playback positions and by tools (audio_resume,
-audio_list_unfinished) to query them.
+JSON file persistence with thread-safe access. The player's sinks save playback positions here (audio_manager, the
+browser through /audio/position, a channel's sink through the core's media library: library.py), its tools
+(audio_resume, audio_list_unfinished) query them.
 
 Schema (data/audio_state.json):
     {
@@ -15,10 +15,9 @@ Schema (data/audio_state.json):
       }
     }
 
-state_key conventions chosen by the calling source plugin:
-    audio_player local file:  "hoerbuecher/Tolkien_HdR_Buch1.mp3"
-    audio_player http stream: "swr3"  (label only, resume not meaningful)
-    youtube plugin:           "youtube:dQw4w9WgXcQ"
+state_key conventions:
+    local file:  "hoerbuecher/Tolkien_HdR_Buch1.mp3"
+    http stream: "swr3"  (label only, resume not meaningful)
 """
 
 from __future__ import annotations
@@ -30,9 +29,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .atomic_write import write_text_atomic
-from .config import AUDIO_STATE_CLEANUP_AGE_DAYS, DATA_DIR
-from .logging_utils import log_exception, log_message
+from ....lib.atomic_write import write_text_atomic
+from ....lib.config import DATA_DIR
+from ....lib.logging_utils import log_exception, log_message
+from .config import AUDIO_STATE_CLEANUP_AGE_DAYS
 
 STATE_FILE = DATA_DIR / "audio_state.json"
 
@@ -169,8 +169,8 @@ async def cleanup_audio_state_task() -> None:
     Runs alongside the AIfred service. Mirrors the pattern used by
     cleanup_expired_cache_task() for the vector cache.
     """
-    from .cleanup_utils import seconds_until_next_run
-    from .config import GARBAGE_COLLECTION_HOUR
+    from ....lib.cleanup_utils import seconds_until_next_run
+    from ....lib.config import GARBAGE_COLLECTION_HOUR
 
     log_message(
         f"🗑️ AudioState cleanup task started "

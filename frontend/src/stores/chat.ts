@@ -76,8 +76,8 @@ export const useChat = defineStore("chat", () => {
   const readUntil = ref("");
   const unread = computed(() => unreadCount(history.value, readUntil.value));
   let source: EventSource | null = null;
-  // The session whose audio player plays in this page.
-  let mediaSession: string | null = null;
+  // Where the buttons of what plays in this page go: the path the "media" event that started it names (its sender's).
+  let mediaControlPath: string | null = null;
   media.onQueueEnd(() => void mediaControl("ended"));
   // A bubble read aloud by its own buttons, to its end, counts as read.
   speech.onFinished((timestamp) => void markRead(timestamp));
@@ -264,7 +264,7 @@ export const useChat = defineStore("chat", () => {
         media.stop();
         break;
       case "media":
-        mediaSession = sessionId.value;   // the buttons steer the session that started it, also from another one
+        mediaControlPath = data.control_path ? String(data.control_path) : null;   // also from another session
         media.handle(kind, data);
         break;
       case "pause":
@@ -437,13 +437,13 @@ export const useChat = defineStore("chat", () => {
 
   // The player's buttons: through the server, so every tab of the session and the agents' tools see the same.
   async function mediaControl(action: "pause" | "resume" | "stop" | "seek" | "ended", positionSec = 0): Promise<void> {
-    if (!mediaSession) return;
+    if (!mediaControlPath) return;
     try {
-      await api(`sessions/${mediaSession}/media`, { method: "POST", body: JSON.stringify({ action, position_sec: positionSec }) });
+      await api(mediaControlPath, { method: "POST", body: JSON.stringify({ action, position_sec: positionSec }) });
     } catch (error) {
       notice.value = error instanceof ApiError ? error.detail : String(error);
     }
-    if (action === "stop" || action === "ended") mediaSession = null;
+    if (action === "stop" || action === "ended") mediaControlPath = null;
   }
 
   // The chat emptied on the server; every tab of the session, this one too, follows chat_cleared.

@@ -11,6 +11,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 from ....lib.formatting import format_clock, format_number
+from ....lib.media_library import media_library
 from ....lib.plugin_base import BaseChannel
 from . import audio_channel
 from ._shared import (
@@ -21,6 +22,10 @@ from ._shared import (
     signal_pause_ack,
 )
 from .alert_queue import signal_playback_done
+
+# "Go on" at the puck starts a little before where the track stopped, less than a cold start would (the listener
+# has just said the wake word and still knows the thread).
+RESUME_PRE_ROLL_SEC = 3.0
 
 if TYPE_CHECKING:
     from aiohttp.web import WebSocketResponse
@@ -91,8 +96,8 @@ class CommandsMixin(BaseChannel):
                 if wake_agent and wake_agent.startswith("_"):
                     _pending_wake.pop(room, None)
                     self._log_command_wake(room, wake_agent, consumed_ms)
-                    # 1. Stream stoppen (cleanup schreibt mpv-time-pos in
-                    #    audio_state als Backup-Position)
+                    # 1. Stream stoppen (cleanup meldet mpv-time-pos der
+                    #    Bibliothek als Backup-Position)
                     # 2. consumed_ms+offset ueberschreibt das mit der
                     #    echten Track-Position — Reihenfolge zaehlt
                     await self._handle_command_token(wake_agent, room)
@@ -106,8 +111,8 @@ class CommandsMixin(BaseChannel):
                     return
 
                 # Normal wake (Audio-Query folgt): Music-Source wird vom Puck
-                # vermutlich preempted. consumed_ms in audio_state schreiben
-                # damit User später via audio_resume nahtlos zurueckkommt.
+                # vermutlich preempted. consumed_ms der Bibliothek melden,
+                # damit User später nahtlos zurueckkommt.
                 self._override_position_with_consumed_ms(
                     room, consumed_ms, stream_offset_sec=stream_offset,
                 )
@@ -200,7 +205,7 @@ class CommandsMixin(BaseChannel):
             # Pre-Roll auf diesen FreeEcho.2. Funktioniert in zwei Szenarien:
             #   a) gerade per _pause gestoppt → letzter Stream lädt neu
             #   b) Hörbuch lief vor Stunden, Server-Restart, etc. →
-            #      audio_state kennt den letzten Key, alles wird neu gebaut
+            #      die Bibliothek kennt den letzten Key, alles wird neu gebaut
             cancelled = self._cancel_pipeline_for_room(room)
             cancel_info = "pipeline cancelled" if cancelled else "no pipeline running"
             self.channel_log(
@@ -229,7 +234,7 @@ class CommandsMixin(BaseChannel):
         consumed_ms: Any,
         stream_offset_sec: float | None = None,
     ) -> None:
-        """Hoehrposition vom Puck in audio_state schreiben.
+        """Hoehrposition vom Puck der Medien-Bibliothek melden (``lib/media_library.py``; keine an: nirgends).
 
         Der Puck trackt ``consumed_frames_since_current_stream_start`` —
         nicht absolut. Bei einem Resume (Stream wurde mit start_pos>0
@@ -241,8 +246,8 @@ class CommandsMixin(BaseChannel):
         dann fallback auf reines consumed_ms (was bei nicht-laufenden
         Streams typisch 0 ist und keine sinnvolle Update-Quelle).
 
-        Schreibt den jüngsten unfinished audio_state-Eintrag —
-        ``last_played_key()`` ist der zuletzt aktive Stream.
+        Trifft den jüngsten unfertigen Eintrag der Bibliothek — das ist der
+        zuletzt aktive Stream.
         """
         if consumed_ms is None:
             self.channel_log(
@@ -266,8 +271,8 @@ class CommandsMixin(BaseChannel):
         # letztem audio_start) NICHT in eine absolute Track-Position
         # konvertierbar. Beispiel: Wake-Resume nach Pause — Puck schickt
         # noch den letzten consumed_ms vom alten Stream mit, aber wir
-        # haben keinen Offset mehr. Saved Position aus audio_state ist
-        # in diesem Fall authoritative — nicht ueberschreiben.
+        # haben keinen Offset mehr. Die gespeicherte Position der Bibliothek
+        # ist in diesem Fall authoritative — nicht ueberschreiben.
         if stream_offset_sec is None:
             self.channel_log(
                 f"💤 [FreeEcho.2 {room}] consumed_ms={ms} ignored "
@@ -275,22 +280,14 @@ class CommandsMixin(BaseChannel):
             )
             return
 
-        from ....lib.audio_state import audio_state
-        key = audio_state.last_played_key()
-        if not key:
-            return  # nichts zu überschreiben — kein unfinished item
-
-        entry = audio_state.get(key)
-        if not entry:
-            return
+        library = media_library()
+        if library is None:
+            return  # keine Bibliothek an — niemand hebt die Position auf
         offset = float(stream_offset_sec)
         pos_sec = offset + ms / 1000.0
-        audio_state.update(
-            key=key,
-            uri=str(entry.get("uri", "")),
-            pos_sec=pos_sec,
-            duration_sec=entry.get("duration_sec"),
-        )
+        key = library.set_last_position(pos_sec)
+        if key is None:
+            return  # nichts zu überschreiben — kein unfinished item
         offset_info = (
             f" (offset {format_number(offset, 1)} s + "
             f"consumed {format_number(ms / 1000.0, 1)} s)"
@@ -299,7 +296,7 @@ class CommandsMixin(BaseChannel):
         self.channel_log(
             f"💾 [FreeEcho.2 {room}] saved position "
             f"{self._fmt_consumed(int(pos_sec * 1000))}{offset_info} "
-            f"→ audio_state[{key}]"
+            f"→ {key}"
         )
 
     def _cancel_pipeline_for_room(self, room: str) -> bool:
@@ -349,63 +346,19 @@ class CommandsMixin(BaseChannel):
         )
 
     async def _smart_resume_on_freeecho2(self, room: str) -> None:
-        """_resume-Handler: lade das letzte unfinished Audio auf diesen FreeEcho.2.
+        """_resume-Handler: das letzte unfertige Audio auf diesem FreeEcho.2 fortsetzen.
 
-        Kein-State (Server-Restart) freundlich: greift auf audio_state.json
-        zurück, nicht auf Live-Channel-State. Wenn nichts unfinished ist,
-        wird das nur geloggt — der User hört nichts, aber das ist erwartet.
+        Über die Medien-Bibliothek, die der Kern anbietet (``lib/media_library.py``): Ist keine an (der Player
+        abgeschaltet oder nicht da), passiert nichts — aus heißt aus. Kein-State (Server-Restart) freundlich: die
+        Bibliothek hält die Positionen in ihrer Datei, nicht im Live-Zustand der Senke. Ist nichts unfertig, wird
+        das nur geloggt — der User hört nichts, aber das ist erwartet.
         """
-        from ....lib.audio_player_settings import (
-            build_configured_resolver,
-            load_audio_player_settings,
-        )
-        from ....lib.audio_state import audio_state
-
-        target_id = f"{TARGET_PREFIX}{room}"
-        key = audio_state.last_played_key()
-        if not key:
-            self.channel_log(
-                f"💤 [FreeEcho.2 {room}] _resume: no unfinished audio in state",
-            )
+        library = media_library()
+        if library is None:
+            self.channel_log(f"💤 [FreeEcho.2 {room}] _resume: no media library switched on — nothing to resume")
             return
 
-        entry = audio_state.get(key)
-        if not entry:
-            self.channel_log(
-                f"⚠️ [FreeEcho.2 {room}] _resume: no entry for key={key}",
-                "warning",
-            )
-            return
-
-        saved_pos = float(entry.get("pos_sec", 0))
-        duration = entry.get("duration_sec")
-
-        # Source-Map über die lib-SSOT (kein Tool-Context hier; und kein
-        # Plugin→Plugin-Import — audio_player könnte deaktiviert sein).
-        resolver = build_configured_resolver()
-        try:
-            src = resolver.resolve(key)
-        except (ValueError, OSError) as exc:  # unknown or missing source: nothing to resume
-            self.channel_log(
-                f"⚠️ [FreeEcho.2 {room}] _resume: cannot resolve key={key}: {exc}",
-                "warning",
-            )
-            return
-
-        # Pre-Roll bewusst kürzer als resume.pre_roll_sec (der User hat
-        # aktiv ein Wake-Wort gesagt, kein Cold-Start); die Mindestdauer
-        # kommt aus derselben Settings-SSOT wie beim audio_resume-Tool.
-        resume_cfg = load_audio_player_settings().get("resume", {})
-        pre_roll = 3.0
-        min_dur = float(resume_cfg.get("min_audio_duration_for_pre_roll_sec", 60))
-        apply_pre_roll = (
-            pre_roll > 0
-            and not src.is_stream
-            and (duration is None or duration >= min_dur)
-        )
-        start_pos = max(0.0, saved_pos - pre_roll) if apply_pre_roll else saved_pos
-
-        # Synthetischer PluginContext für den Channel — kein State,
+        # Synthetischer PluginContext für die Senke — kein State,
         # weil das nicht aus einem Browser-Tab kommt.
         from ....lib.plugin_base import PluginContext
         from ._shared import channel_language
@@ -414,13 +367,13 @@ class CommandsMixin(BaseChannel):
             session_id="", source="freeecho2",
             metadata={"room": room},
         )
-        result = await audio_channel.AUDIO_CHANNEL.play(src, target_id, start_pos, ctx)
+        result = await library.resume_last(f"{TARGET_PREFIX}{room}", ctx, RESUME_PRE_ROLL_SEC)
         if result.get("success"):
-            pre_roll_used = saved_pos - start_pos
+            started = float(result.get("started_pos_sec", 0.0))
             self.channel_log(
-                f"▶️ [FreeEcho.2 {room}] _resume: started {key} "
-                f"@ {format_number(start_pos, 1)} s "
-                f"(pre-roll {format_number(pre_roll_used, 1)} s)"
+                f"▶️ [FreeEcho.2 {room}] _resume: started {result.get('state_key')} "
+                f"@ {format_number(started, 1)} s "
+                f"(pre-roll {format_number(float(result.get('pre_roll_applied_sec', 0.0)), 1)} s)"
             )
         else:
             self.channel_log(

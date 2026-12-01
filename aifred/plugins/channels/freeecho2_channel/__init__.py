@@ -132,7 +132,7 @@ class FreeEchoChannel(ConnectionMixin):
 
     @property
     def audio_output(self) -> AudioOutputChannel:
-        # The pucks as targets of the audio player (``freeecho2:<room>``), offered by the core while the channel is on.
+        # The pucks as targets of whoever plays (``freeecho2:<room>``), offered by the core while the channel is on.
         return audio_channel.AUDIO_CHANNEL
 
     @property

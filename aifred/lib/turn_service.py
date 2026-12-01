@@ -110,7 +110,7 @@ class TurnReply:
 
     agent: str
     text: str        # without thinking (PipelineResult.text_clean)
-    silent: bool     # a tool already answered out loud (audio_player): the channel says nothing
+    silent: bool     # a tool already answered by acting (silent_reply, e.g. playback started): the channel says nothing
     bubble: str      # the timestamp of its bubble: a speaking channel keeps what it spoke there
 
 

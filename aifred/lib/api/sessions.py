@@ -8,7 +8,7 @@ queue; the turn service starts it when the running one ends, with or without an 
 import asyncio
 import json
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import Form, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
@@ -19,7 +19,7 @@ from ..config import MULTI_AGENT_MODES
 from ..server_shutdown import until_shutdown
 from ..turn_images import TurnImage
 from ..user_error import Conflict, Invalid, Missing, Refused
-from .app import api_app, audio_player_api
+from .app import api_app
 
 SSE_KEEPALIVE_S = 15.0
 
@@ -621,37 +621,6 @@ async def sessions_stop(session_id: str, request: Request) -> dict[str, bool]:
     cancelled = cancel_pipeline(session_id)
     reply_speech.stop(session_id)
     return {"cancelled": cancelled}
-
-
-class MediaControl(BaseModel):
-    action: Literal["pause", "resume", "stop", "seek", "ended"]
-    position_sec: float = Field(0.0, description="seek: where to (relative: by how much)")
-    relative: bool = False
-
-
-@audio_player_api.post("/sessions/{session_id}/media", tags=["Sessions"])
-async def sessions_media(session_id: str, control: MediaControl, request: Request) -> dict[str, bool]:
-    """The player's buttons on what the audio player plays in the session's tabs, the same way an agent's tool goes
-    (lib/audio_channels/browser.py): every tab follows. ``ended``: the page played the last track to its end.
-    ``done`` is False when nothing played."""
-    from ..audio_channels import browser
-
-    owned_session(request, session_id)
-    target = f"browser:{session_id}"
-    channel = browser.BrowserChannel()
-    match control.action:
-        case "pause":
-            done = await channel.pause(target)
-        case "resume":
-            done = await channel.resume(target)
-        case "stop":
-            done = await channel.stop(target)
-        case "seek":
-            done = await channel.seek(target, control.position_sec, relative=control.relative)
-        case "ended":
-            browser.ended(session_id)
-            done = True
-    return {"done": done}
 
 
 class SessionRemembered(BaseModel):

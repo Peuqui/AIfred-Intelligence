@@ -318,7 +318,7 @@ async def process_inbound(message: InboundMessage) -> OutboundMessage | None:
             return None
 
         reply_metadata = plugin.build_reply_metadata(message) if plugin else {}
-        # silent_reply: the audio player started playing — the channel skips its spoken
+        # silent_reply: a tool's result says it answered by acting (e.g. music started) — the channel skips its spoken
         # confirmation so the music starts without the butler talking over it.
         if any(reply.silent for reply in outcome.replies):
             reply_metadata["silent_reply"] = True

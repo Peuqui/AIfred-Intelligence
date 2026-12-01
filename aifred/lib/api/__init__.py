@@ -44,7 +44,6 @@ from . import chat
 from . import system
 from . import about
 from . import agents
-from . import audio
 from . import vision
 from . import tts
 from . import documents
@@ -60,7 +59,6 @@ from . import vigilantia
 from . import describers
 from . import casus
 from . import enrollment
-from . import audio_library
 from . import plugins
 from . import housekeeping
 from . import backend
@@ -89,7 +87,6 @@ __all__ = [
     "API_VERSION",
     "agents",
     "api_app",
-    "audio",
     "build_api",
     "chat",
     "core",

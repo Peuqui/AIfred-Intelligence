@@ -9,7 +9,6 @@ const api = vi.fn();
 // A call without options is a read; the test asserts those by their path alone.
 vi.mock("@core/api/client", () => ({ ApiError: class extends Error {}, api: (path: string, init?: object) => (init ? api(path, init) : api(path)) }));
 vi.mock("@core/i18n", () => ({ t: (key: string) => key, tCount: (key: string) => key, formatNumber: (value: number) => String(value) }));
-vi.mock("@core/components/AudioSources.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("@core/components/TtsIcon.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("@core/components/FileRequester.vue", () => ({ default: { template: "<i />" } }));
 

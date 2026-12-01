@@ -61,6 +61,24 @@ def relative(root: str, path: Path) -> str:
     return path.relative_to(root_folder(root)).as_posix()
 
 
+def safe_subpath(root: Path, rel: str) -> Path | None:
+    """``rel`` under ``root``, resolved: ``..`` parts, an absolute path and a symlink leading out are refused (None,
+    the caller words the refusal). Unlike ``resolve`` above it follows symlinks: for a place that must hold only what
+    lies under it (a prompt file, a file of a media source). An empty ``rel`` is the resolved root itself."""
+    root = root.resolve()
+    if not rel:
+        return root
+    p = Path(rel)
+    if p.is_absolute() or ".." in p.parts:
+        return None
+    candidate = (root / p).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        return None
+    return candidate
+
+
 def check_name(name: str) -> str:
     name = name.strip()
     if not name or name in (".", "..") or "/" in name or "\0" in name:

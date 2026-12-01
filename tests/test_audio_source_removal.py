@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from aifred.lib.audio_sources import remove_local_source
+from aifred.plugins.tools.audio_player.audio_sources import remove_local_source
 
 
 @pytest.fixture()

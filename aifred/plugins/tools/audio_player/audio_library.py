@@ -1,4 +1,4 @@
-"""The audio player's sources for every interface (the audio page of Vue): every source
+"""The player's sources for every interface (its part of the audio page, frontend/AudioSources.vue): every source
 (a folder under data/media/audio/, mostly a symlink, or a stream of the plugin's settings) with how many files its index
 holds; a folder of the picker's sandbox added as a source, a source taken out, its index read anew (a run of the
 server, one at a time) or emptied; the plugin's setting the page changes: the sandbox (picker.root).
@@ -15,7 +15,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from .user_error import Conflict, Invalid, Missing
+from ....lib.user_error import Conflict, Invalid, Missing
+from .texts import PLUGIN_DIR, text
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,7 @@ class Source:
 
 def sources() -> list[Source]:
     from .audio_index import audio_index
-    from .audio_player_settings import build_configured_source_map
+    from .player_settings import build_configured_source_map
 
     per_source = audio_index.stats()["per_source"]
     return sorted((Source(label, str(cfg.get("type", "")), str(cfg.get("path") or cfg.get("url") or ""),
@@ -41,41 +42,38 @@ def sources() -> list[Source]:
 
 def _local_folder(label: str) -> dict[str, Any]:
     """The source map's entry of a local folder; KeyError for a label it does not know as one."""
-    from .audio_player_settings import build_configured_source_map
+    from .player_settings import build_configured_source_map
 
     cfg = build_configured_source_map().get(label)
     if cfg is None or cfg.get("type") != "local_folder":
-        raise Missing("no_audio_source", source=label)
+        raise Missing("no_audio_source", catalog=PLUGIN_DIR, source=label)
     return dict(cfg)
 
 
 def picker_root() -> str:
-    from .audio_player_settings import load_audio_player_settings
     from .config import AUDIO_PICKER_ROOT_DEFAULT
+    from .player_settings import load_player_settings
 
-    return str((load_audio_player_settings().get("picker") or {}).get("root") or AUDIO_PICKER_ROOT_DEFAULT).strip()
+    return str((load_player_settings().get("picker") or {}).get("root") or AUDIO_PICKER_ROOT_DEFAULT).strip()
 
 
 def change_settings(*, root: str) -> None:
     """ValueError for a sandbox that is no absolute folder (nothing is written then)."""
-    from .audio_player_settings import (
-        load_audio_player_settings,
-        save_audio_player_settings,
-    )
+    from .player_settings import load_player_settings, save_player_settings
 
-    settings = load_audio_player_settings()
+    settings = load_player_settings()
     folder = Path(root.strip()).expanduser()
     if not folder.is_absolute() or not folder.is_dir():
         raise Invalid("sandbox_not_folder", path=root)
     settings.setdefault("picker", {})["root"] = str(folder)
-    save_audio_player_settings(settings)
+    save_player_settings(settings)
 
 
 def add_source(rel_path: str) -> str:
     """A folder of the sandbox as a new source: a symlink under data/media/audio/ named after it (a number added
     while the name is taken). Returns the label. ValueError for no folder or one that resolves outside the sandbox."""
+    from ....lib.file_browser import resolve
     from .config import MEDIA_AUDIO_DIR
-    from .file_browser import resolve
 
     root = picker_root()
     folder = resolve(root, rel_path)
@@ -130,16 +128,15 @@ class Indexing:
     error: str = ""
 
     def message(self, lang: str) -> str:
-        from .formatting import format_number
-        from .i18n import t
+        from ....lib.formatting import format_number
 
         if self.running:
-            return t("audio_index_running", lang=lang, source=self.running)
+            return text("audio_index_running", lang, source=self.running)
         if self.error:
             return f"⚠️ {self.error}"
         if not self.last:
             return ""
-        return t("audio_index_done", lang=lang, source=self.last, scanned=format_number(self.scanned, 0),
+        return text("audio_index_done", lang, source=self.last, scanned=format_number(self.scanned, 0),
                  inserted=format_number(self.inserted, 0), updated=format_number(self.updated, 0),
                  deleted=format_number(self.deleted, 0), seconds=format_number(self.seconds, 1))
 
@@ -161,7 +158,7 @@ def start_indexing(label: str, force: bool = False) -> asyncio.Task[None]:
     while one runs, KeyError for an unknown label."""
     global _indexing
     if _indexing.running:
-        raise IndexingRunning("indexing_running", source=_indexing.running)
+        raise IndexingRunning("indexing_running", catalog=PLUGIN_DIR, source=_indexing.running)
     folder = _local_folder(label)["path"]
     _indexing = Indexing(running=label)
     run = asyncio.create_task(_read(label, str(folder), force))

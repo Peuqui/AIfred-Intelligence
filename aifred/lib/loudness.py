@@ -466,7 +466,7 @@ class LoudnessIndex:
         """
         from concurrent.futures import ThreadPoolExecutor
 
-        from .audio_sources import ALLOWED_EXTENSIONS
+        from .audio_channels.base import ALLOWED_EXTENSIONS
 
         root = Path(root_path).expanduser().resolve()
         start = time.monotonic()

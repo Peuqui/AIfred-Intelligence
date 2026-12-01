@@ -1,7 +1,8 @@
 """The areas the file requester can open (lib/api/files.py): each a root and the actions allowed in it.
 
-The server decides both; a client names only the area, so no page can open an arbitrary root. A new place that needs
-the requester gets an entry here.
+The server decides both; a client names only the area, so no page can open an arbitrary root. A new place of the core
+that needs the requester gets an entry here; a tool plugin brings its own as ``file_areas`` (name → ``FileArea``),
+offered only while it is on (409 while off, like its endpoints).
 """
 
 from __future__ import annotations
@@ -55,16 +56,7 @@ def _documents_root() -> str:
     return str(DOCUMENTS_DIR)
 
 
-def _audio_root() -> str:
-    from .audio_library import picker_root
-
-    return picker_root()
-
-
-# The audio sources: the sandbox the audio player's sources are chosen in (audio settings), curated in place —
-# folders, links to folders of the sandbox, files moved, uploaded or removed.
 AREAS: dict[str, FileArea] = {
-    "audio": FileArea(_audio_root, ACTIONS),
     # The TTS-Suite's voices folder (its /config): a folder per voice with its samples and transcript. No links: the
     # suite reads the folder from inside its container, a link to a path of this machine would not resolve there.
     "voices": FileArea(_voices_root, ACTIONS - {"symlink"}),
@@ -90,10 +82,23 @@ def file_area(name: str, user: str) -> FileArea:
         return _session_sandbox(name.removeprefix(SANDBOX_PREFIX), user)
     if name.startswith(SOURCE_PREFIX):
         return _document_source(name.removeprefix(SOURCE_PREFIX))
-    area = AREAS.get(name)
+    area = AREAS.get(name) or _plugin_area(name)
     if area is None:
         raise Missing("no_file_area", area=name)
     return area
+
+
+def _plugin_area(name: str) -> FileArea | None:
+    """The area a tool plugin brings under this name (``file_areas``); ``Conflict`` (409) while that plugin is off."""
+    from .plugin_registry import require_plugin_enabled, tool_plugins_on_or_off
+
+    for plugin in tool_plugins_on_or_off():
+        areas: dict[str, FileArea] = getattr(plugin, "file_areas", None) or {}
+        area = areas.get(name)
+        if area is not None:
+            require_plugin_enabled(plugin.name)
+            return area
+    return None
 
 
 def _document_source(key: str) -> FileArea:

@@ -6,5 +6,193 @@
   "plugin_description": {
     "de": "Spielt Musik, Hörbücher und Internetradio aus Ordnern und Streams, die in den Plugin-Einstellungen eingetragen sind. AIfred kann Titel suchen, ganze Ordner abspielen, pausieren, spulen, die Geschwindigkeit ändern und Unfertiges an der gespeicherten Stelle fortsetzen. Die Wiedergabe läuft im Browser-Tab, an einem FreeEcho.2-Raum oder am Server.",
     "en": "Plays music, audiobooks and internet radio from folders and streams entered in the plugin settings. AIfred can search titles, play whole folders, pause, seek, change the speed and continue unfinished items from the saved position. Playback runs in the browser tab, in a FreeEcho.2 room or on the server."
+  },
+  "audio_index_running": {
+    "de": "⏳ Lese {source} ein …",
+    "en": "⏳ Reading {source} …"
+  },
+  "audio_index_done": {
+    "de": "✅ {source}: {scanned} Dateien gesehen, {inserted} neu, {updated} geändert, {deleted} entfernt ({seconds} s)",
+    "en": "✅ {source}: {scanned} files seen, {inserted} new, {updated} changed, {deleted} gone ({seconds} s)"
+  },
+  "audio_sources_title": {
+    "de": "Audio-Quellen",
+    "en": "Audio sources"
+  },
+  "audio_sources_help": {
+    "de": "Jeder Ordner unter data/media/audio/ ist eine Quelle (meist ein Symlink auf einen Ordner der Sandbox), dazu die Streams der Plugin-Einstellungen. Der Index hält die Tags für die Suche des Players.",
+    "en": "Every folder under data/media/audio/ is a source (mostly a symlink to a folder of the sandbox), plus the streams of the plugin's settings. The index holds the tags the player searches."
+  },
+  "audio_source_add": {
+    "de": "＋ Ordner als Quelle",
+    "en": "＋ Folder as a source"
+  },
+  "audio_source_index": {
+    "de": "Einlesen",
+    "en": "Read"
+  },
+  "audio_source_index_force": {
+    "de": "Alles neu einlesen",
+    "en": "Read everything anew"
+  },
+  "audio_source_clear": {
+    "de": "Index leeren",
+    "en": "Empty the index"
+  },
+  "audio_source_remove": {
+    "de": "Quelle entfernen",
+    "en": "Remove the source"
+  },
+  "audio_source_remove_confirm": {
+    "de": "„{source}“ entfernen? Der Ordner, auf den sie zeigt, bleibt.",
+    "en": "Remove “{source}”? The folder it points to stays."
+  },
+  "audio_source_stream": {
+    "de": "Stream — kein Index",
+    "en": "Stream — no index"
+  },
+  "audio_source_indexed": {
+    "de": "{count} Datei im Index",
+    "en": "{count} file in the index"
+  },
+  "audio_source_indexed_plural": {
+    "de": "{count} Dateien im Index",
+    "en": "{count} files in the index"
+  },
+  "audio_source_added": {
+    "de": "✅ Neue Quelle „{source}“. Mit „Einlesen“ kommen ihre Tags in den Index.",
+    "en": "✅ New source “{source}”. “Read” puts its tags into the index."
+  },
+  "audio_source_removed": {
+    "de": "🗑️ „{source}“ entfernt, {count} Index-Eintrag gelöscht",
+    "en": "🗑️ “{source}” removed, {count} index entry deleted"
+  },
+  "audio_source_removed_plural": {
+    "de": "🗑️ „{source}“ entfernt, {count} Index-Einträge gelöscht",
+    "en": "🗑️ “{source}” removed, {count} index entries deleted"
+  },
+  "audio_source_cleared": {
+    "de": "🗑️ {source}: {count} Index-Eintrag gelöscht",
+    "en": "🗑️ {source}: {count} index entry deleted"
+  },
+  "audio_source_cleared_plural": {
+    "de": "🗑️ {source}: {count} Index-Einträge gelöscht",
+    "en": "🗑️ {source}: {count} index entries deleted"
+  },
+  "audio_settings_root": {
+    "de": "Sandbox für neue Quellen",
+    "en": "Sandbox for new sources"
+  },
+  "audio_settings_root_help": {
+    "de": "Nur Ordner darunter können Quellen werden (auch über Symlinks führt nichts hinaus).",
+    "en": "Only folders below it can become sources (no symlink leads outside either)."
+  },
+  "audio_settings_saved": {
+    "de": "Gespeichert",
+    "en": "Saved"
+  },
+  "audio_source_cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel"
+  },
+  "audio_settings_save": {
+    "de": "Speichern",
+    "en": "Save"
+  },
+  "tool_audio_play": {
+    "de": "Spiele: {item}",
+    "en": "Playing: {item}"
+  },
+  "tool_audio_play_folder": {
+    "de": "Spiele Ordner: {folder}",
+    "en": "Playing folder: {folder}"
+  },
+  "tool_audio_pause": {
+    "de": "Pausiere...",
+    "en": "Pausing..."
+  },
+  "tool_audio_resume": {
+    "de": "Setze fort...",
+    "en": "Resuming..."
+  },
+  "tool_audio_resume_item": {
+    "de": "Setze fort: {item}",
+    "en": "Resuming: {item}"
+  },
+  "tool_audio_stop": {
+    "de": "Stoppe Audio...",
+    "en": "Stopping audio..."
+  },
+  "tool_audio_seek": {
+    "de": "Springe zu {position}s",
+    "en": "Seeking to {position}s"
+  },
+  "tool_audio_skip": {
+    "de": "Skip {delta}s",
+    "en": "Skip {delta}s"
+  },
+  "tool_audio_speed": {
+    "de": "Geschwindigkeit: {factor}×",
+    "en": "Speed: {factor}×"
+  },
+  "tool_audio_status": {
+    "de": "Prüfe Player-Status...",
+    "en": "Checking player status..."
+  },
+  "tool_audio_list": {
+    "de": "Liste Audio-Bibliothek...",
+    "en": "Listing audio library..."
+  },
+  "tool_audio_search": {
+    "de": "Suche Audio: {query}",
+    "en": "Searching audio: {query}"
+  },
+  "tool_audio_list_unfinished": {
+    "de": "Liste angefangene Titel...",
+    "en": "Listing unfinished tracks..."
+  },
+  "tool_audio_targets": {
+    "de": "Liste Ausgabeziele...",
+    "en": "Listing audio targets..."
+  },
+  "tool_audio_index_rebuild": {
+    "de": "Baue Audio-Index neu auf...",
+    "en": "Rebuilding audio index..."
+  },
+  "audio_target_browser": {
+    "de": "Die Tabs dieser Sitzung im Browser",
+    "en": "The browser tabs of this session"
+  },
+  "audio_target_local_speakers": {
+    "de": "Lokale Lautsprecher (am AIfred-Server)",
+    "en": "Local speakers (on the AIfred server)"
+  },
+  "error_no_audio_source": {
+    "de": "„{source}“ ist keine Audio-Quelle mit lokalem Ordner.",
+    "en": "“{source}” is no audio source with a local folder."
+  },
+  "error_indexing_running": {
+    "de": "Die Quelle „{source}“ wird gerade eingelesen.",
+    "en": "The source “{source}” is being indexed."
+  },
+  "error_no_audio": {
+    "de": "Diese Audio-Datei gibt es nicht: {reason}",
+    "en": "There is no such audio file: {reason}"
+  },
+  "error_audio_file_gone": {
+    "de": "Die Audio-Datei ist nicht mehr da.",
+    "en": "The audio file is gone."
+  },
+  "error_unsupported_audio_extension": {
+    "de": "Dieses Audio-Format wird nicht unterstützt: {ext}",
+    "en": "This audio format is not supported: {ext}"
+  },
+  "error_range_not_satisfiable": {
+    "de": "Der angefragte Bereich liegt außerhalb der Datei.",
+    "en": "The range asked for lies outside the file."
+  },
+  "error_invalid_range": {
+    "de": "Die Bereichsangabe der Anfrage ist ungültig.",
+    "en": "The request's range header is invalid."
   }
 }

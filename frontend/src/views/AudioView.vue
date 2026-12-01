@@ -2,18 +2,18 @@
 // The audio page, the one place for everything spoken: speech output on or off, AIfred's list of speech engines
 // (order, switch, unit; the first that can speaks), each chat agent's voice on an engine, the announcements' (a row of
 // its own, always there: every channel that speaks reads messages from outside with it), the speech input
-// (who recognizes a dictation, whether it goes into the field first, whether recognition answers), from how many entries a list in a reply is not read aloud, and the audio player's sources (AudioSources.vue; there
-// only while its plugin is on). What exists (engines, places, voices) is the TTS service's catalog; when it does not answer the
+// (who recognizes a dictation, whether it goes into the field first, whether recognition answers) and from how many entries a list in a reply is not read
+// aloud. What exists (engines, places, voices) is the TTS service's catalog; when it does not answer the
 // list shows from the settings and says why.
 // Plugins add rows of their own to the voice table and hints below it (PluginSlot "audio-voice-rows" with the engine
 // shown and `call`, which shows a refusal as the page's notice, "audio-voice-hints"); the page styles them by its classes: `who`, `apart` (a row set off
-// by a thicker line), `hint`.
+// by a thicker line), `hint`. A plugin's own section (a `<section>`, PluginSlot "audio-sections") comes last and looks
+// like the page's own.
 import { ChevronDown, ChevronUp, CircleCheck, FolderOpen, Megaphone, Mic, RefreshCw, TriangleAlert } from "lucide-vue-next";
 import { defineAsyncComponent, onMounted, ref, watch } from "vue";
 import { ApiError, api } from "../api/client";
 import type { AgentSpeech, AnnounceVoice, SpeechChoices, SpeechList, SpeechRecognition } from "../api/types";
 import { t } from "../i18n";
-import AudioSources from "../components/AudioSources.vue";
 import DictationSettings from "../components/DictationSettings.vue";
 import PluginSlot from "../components/PluginSlot.vue";
 import TtsIcon from "../components/TtsIcon.vue";
@@ -254,13 +254,13 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
       <p class="hint">{{ t("stt_suite_hint") }}</p>
     </section>
 
-    <AudioSources />
+    <PluginSlot name="audio-sections" />
   </main>
 </template>
 
 <style scoped>
 .speech { overflow-y: auto; padding: 16px 0; display: flex; flex-direction: column; gap: 14px; }
-section { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--aifred-card-bg); border: 1px solid var(--aifred-border); border-radius: 10px; }
+section, .speech > :deep(section) { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--aifred-card-bg); border: 1px solid var(--aifred-border); border-radius: 10px; }
 .head, .line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .head { justify-content: space-between; }
 .name { min-width: 170px; font-weight: 600; font-size: 0.9rem; }

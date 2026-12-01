@@ -1,6 +1,7 @@
 """A channel plugin with speakers of its own brings its audio sink itself (``BaseChannel.audio_output``); the core
-offers it only while the channel's main switch is on. Off, its targets are gone: nothing resolves them, nothing
-lists them, switching the player off does not reach them (Aus heißt aus). The core keeps no registration to undo."""
+offers it only while the channel's main switch is on (``audio_channels.channel_sinks``), and the player plays on it
+through that. Off, its targets are gone: nothing resolves them, nothing lists them, switching the player off does not
+reach them (Aus heißt aus). The core keeps no registration to undo."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from aifred.lib import audio_channels, plugin_registry
+from aifred.plugins.tools.audio_player import sinks
 from aifred.lib.plugin_base import PluginContext
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel_instance, audio_channel
 
@@ -30,27 +32,27 @@ def test_the_echo_channel_reports_its_sink() -> None:
 
 def test_on_the_pucks_are_targets(channels_on: Any, puck_connected: None) -> None:
     channels_on("freeecho2")
-    assert audio_channels.resolve(TARGET) is audio_channel.AUDIO_CHANNEL
-    assert audio_channel.AUDIO_CHANNEL in audio_channels.all_channels()
-    assert TARGET in [target.id for target in audio_channels.all_targets(CTX)]
+    assert sinks.resolve(TARGET) is audio_channel.AUDIO_CHANNEL
+    assert audio_channel.AUDIO_CHANNEL in sinks.all_channels()
+    assert TARGET in [target.id for target in sinks.all_targets(CTX)]
 
 
 def test_off_the_pucks_are_no_targets(channels_on: Any, puck_connected: None) -> None:
     channels_on()
-    assert audio_channels.resolve(TARGET) is None
-    assert audio_channel.AUDIO_CHANNEL not in audio_channels.all_channels()
-    assert TARGET not in [target.id for target in audio_channels.all_targets(CTX)]
-    assert audio_channels.resolve("local") is not None   # the core's own channels stay
+    assert sinks.resolve(TARGET) is None
+    assert audio_channel.AUDIO_CHANNEL not in sinks.all_channels()
+    assert TARGET not in [target.id for target in sinks.all_targets(CTX)]
+    assert sinks.resolve("local") is not None   # the player's own sinks stay
 
 
 def test_the_switch_counts_at_once(monkeypatch: pytest.MonkeyPatch, puck_connected: None) -> None:
     switched_on = {"freeecho2"}
     monkeypatch.setattr(plugin_registry, "channel_switch", lambda name, switch: switch == "monitor" and name in switched_on)
-    assert audio_channels.resolve(TARGET) is audio_channel.AUDIO_CHANNEL
+    assert sinks.resolve(TARGET) is audio_channel.AUDIO_CHANNEL
     switched_on.clear()
-    assert audio_channels.resolve(TARGET) is None
+    assert sinks.resolve(TARGET) is None
     switched_on.add("freeecho2")
-    assert audio_channels.resolve(TARGET) is audio_channel.AUDIO_CHANNEL
+    assert sinks.resolve(TARGET) is audio_channel.AUDIO_CHANNEL
 
 
 @pytest.mark.parametrize("on", [True, False])
@@ -61,7 +63,7 @@ def test_switching_the_player_off_reaches_the_pucks_only_while_the_channel_is_on
     stop_player = AsyncMock(return_value=True)
     monkeypatch.setattr(audio_channel.AUDIO_CHANNEL, "running_targets", lambda: [TARGET])
     monkeypatch.setattr(audio_channel.AUDIO_CHANNEL, "stop_player", stop_player)
-    asyncio.run(audio_channels.stop_everything())
+    asyncio.run(sinks.stop_everything())
     assert stop_player.await_args_list == ([((TARGET,),)] if on else [])
 
 
@@ -81,9 +83,11 @@ class _ShelfChannel:
 def test_the_core_takes_any_channel_s_sink(monkeypatch: pytest.MonkeyPatch) -> None:
     channel = _ShelfChannel()
     monkeypatch.setattr(plugin_registry, "on_channels", lambda: {"shelf": channel})
-    assert audio_channels.resolve("shelf:kitchen") is channel.audio_output
+    assert audio_channels.channel_sinks() == [channel.audio_output]
+    assert sinks.resolve("shelf:kitchen") is channel.audio_output
     monkeypatch.setattr(plugin_registry, "on_channels", dict)
-    assert audio_channels.resolve("shelf:kitchen") is None
+    assert audio_channels.channel_sinks() == []
+    assert sinks.resolve("shelf:kitchen") is None
 
 
 class _PlayingStream:
@@ -100,9 +104,9 @@ class _PlayingStream:
 
 @pytest.fixture
 def playing_on_the_puck(channels_on: Any, monkeypatch: pytest.MonkeyPatch) -> _PlayingStream:
-    """The channel is on and the player's sink (as the core resolves it) has a stream running in the room."""
+    """The channel is on and its sink (as the player resolves it) has a stream running in the room."""
     channels_on("freeecho2")
-    assert audio_channels.resolve(TARGET) is audio_channel.AUDIO_CHANNEL
+    assert sinks.resolve(TARGET) is audio_channel.AUDIO_CHANNEL
     stream = _PlayingStream()
     monkeypatch.setitem(audio_channel.AUDIO_CHANNEL._streams, ROOM, stream)
     return stream

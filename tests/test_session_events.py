@@ -11,8 +11,6 @@ from collections.abc import Iterator
 import pytest
 
 from aifred.lib import browser_push, session_events, turn_service
-from aifred.lib.audio_channels.browser import _push_media
-from aifred.lib.config import AUDIO_POSITION_SAVE_SEC, AUDIO_RESUME_PRE_ROLL_SEC
 
 SESSION = "test-session-events"
 
@@ -97,17 +95,6 @@ def test_sessions_with_subscribers_lists_only_listened_sessions() -> None:
         return listening, SESSION in session_events.sessions_with_subscribers()
 
     assert asyncio.run(scenario()) == (True, False)
-
-
-def test_a_media_event_carries_what_the_page_plays_it_with() -> None:
-    # lib/media.ts reads these fields from the session stream.
-    _push_media(SESSION, "http://x/a.mp3", "k", 3.0, True, "music", [])
-    (event,) = session_events.replay_after(SESSION, 0)
-    assert event.kind == "media" and event.data == {
-        "url": "http://x/a.mp3", "state_key": "k", "start_pos_sec": 3.0, "is_stream": True,
-        "audio_type": "music", "queue": [], "pre_roll_sec": AUDIO_RESUME_PRE_ROLL_SEC,
-        "position_save_sec": AUDIO_POSITION_SAVE_SEC,
-    }
 
 
 def test_each_kind_carries_its_own_fields() -> None:

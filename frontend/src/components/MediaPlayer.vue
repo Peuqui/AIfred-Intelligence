@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The one player of this page: the spoken reply (lib/speech.ts) and the audio player's music and audio books
-// (lib/media.ts). It shows what speaks or plays now; with nothing playing it offers the last reading again.
+// The one player of this page: the spoken reply (lib/speech.ts) and the music and audio books a plugin plays on the
+// session's tabs (lib/media.ts). It shows what speaks or plays now; with nothing playing it offers the last reading again.
 // Play, pause, stop and seek of music go through the server like an agent's tool, so every tab of the session
 // follows; a reading is this device's own, like the volume. A reading that is still arriving comes piece by piece
 // and has no length to seek in; once it is over, the kept audio (one file) can be played again and sought in.

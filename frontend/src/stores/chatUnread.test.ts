@@ -55,7 +55,7 @@ class FakeAudio {
     return Promise.resolve();
   }
   pause(): void {}
-  addEventListener(): void {} // the audio player of lib/media.ts listens on its own Audio
+  addEventListener(): void {} // the music player of lib/media.ts listens on its own Audio
 }
 vi.stubGlobal("Audio", FakeAudio);
 

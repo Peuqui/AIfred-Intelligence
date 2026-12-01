@@ -1,10 +1,11 @@
-// Music and audio books in the browser (the audio player's browser channel, lib/audio_channels/browser.py): the
-// server sends "media" (a track, or a folder: the tracks after it travel along), "pause", "resume", "seek", "speed"
-// and "stop" over the session's event stream. The spoken reply goes first: while it speaks the track pauses, after it
-// the track goes on a few seconds earlier (pre_roll_sec, the server's). Where a track stands is saved on the server
-// while it plays (every position_save_sec), when it pauses or stops, and as completed when it ends, so it resumes
-// there next time. What plays, where it stands and how loud are refs for the visible player (MediaPlayer.vue); its
-// buttons go through the server (POST /api/sessions/{id}/media), so every tab and the agents' tools see the same.
+// Music and audio books in the browser, for whoever plays on a session's tabs (a plugin's browser sink): the server
+// sends "media" (a track, or a folder: the tracks after it travel along), "pause", "resume", "seek", "speed" and "stop"
+// over the session's event stream. The spoken reply goes first: while it speaks the track pauses, after it the track
+// goes on a few seconds earlier (pre_roll_sec, the sender's). Where a track stands is saved on the server while it
+// plays (every position_save_sec), when it pauses or stops, and as completed when it ends, so it resumes there next
+// time: POSTed to the path the "media" event names (position_path; the page knows no endpoint of its own for it).
+// What plays, where it stands and how loud are refs for the visible player (MediaPlayer.vue); its buttons go through
+// the server (the event's control_path, stores/chat.ts), so every tab and the agents' tools see the same.
 import { ref, watch } from "vue";
 import { api } from "../api/client";
 import { speaking } from "./speech";
@@ -16,6 +17,7 @@ let track: Track | null = null;
 let following: Track[] = [];            // the folder's tracks after the current one
 let preRollSec = 0;
 let saveEverySec = 0;
+let positionPath = "";                  // where the sender keeps the positions ("" = nowhere)
 let saver: number | null = null;
 let pausedForSpeech = false;
 let queueEnded: (() => void) | null = null;
@@ -38,8 +40,8 @@ export function onQueueEnd(callback: () => void): void {
 }
 
 function savePosition(completed = false): void {
-  if (!track) return;
-  void api("audio/position", {
+  if (!track || !positionPath) return;
+  void api(positionPath, {
     method: "POST",
     body: JSON.stringify({
       state_key: track.stateKey,
@@ -85,6 +87,7 @@ export function handle(kind: string, data: Record<string, unknown>): void {
   if (kind === "media") {
     preRollSec = Number(data.pre_roll_sec ?? 0);
     saveEverySec = Number(data.position_save_sec ?? 0);
+    positionPath = String(data.position_path ?? "");
     following = ((data.queue as { audio_url: string; state_key: string }[] | undefined) ?? [])
       .map((item) => ({ url: item.audio_url, stateKey: item.state_key }));
     load({ url: String(data.url), stateKey: String(data.state_key ?? "") }, Number(data.start_pos_sec ?? 0));

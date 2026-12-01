@@ -198,7 +198,7 @@ def prompt_path(lang: str, relative: str) -> Path | None:
     """The file ``prompts/<lang>/<relative>``, or None: a language that is no folder under prompts/,
     an empty path, or one that leaves prompts/<lang>/. The language arrives from a client, the path
     from agents.json, which a bundle import fills; the one place both are checked."""
-    from .audio_sources import safe_subpath
+    from .file_browser import safe_subpath
 
     if lang not in prompt_languages() or not relative:
         return None

@@ -1,19 +1,20 @@
-"""The browser channel of the audio player (lib/audio_channels/browser.py, lib/browser_push.py): it sends a folder's
-tracks with the "media" event, and it knows itself what plays in a session. 08.11.2026: the tracks after the first
-and what played lived only in the Reflex state; on the Vue path a folder played its first track and stopped, and
-pause, resume, stop, seek and status never found anything playing. The event also carries how the page plays: the
-pre-roll after the spoken reply and how often it saves the position (config.py, before fixed in custom.js)."""
+"""The player's browser sink (the plugin's browser_sink.py, lib/browser_push.py): it sends a folder's tracks with the
+"media" event, and it knows itself what plays in a session. 08.11.2026: the tracks after the first and what played
+lived only in the Reflex state; on the Vue path a folder played its first track and stopped, and pause, resume, stop,
+seek and status never found anything playing. The event also carries how the page plays (the pre-roll after the
+spoken reply and how often it saves the position: the plugin's config.py, before fixed in custom.js) and where the
+page reports to: the plugin's endpoints, so the core's page names none of them (Kern → Plugin verboten)."""
 
 import asyncio
 
 import pytest
 
 from aifred.lib import session_events
-from aifred.lib.audio_channels import browser
-from aifred.lib.audio_channels.browser import BrowserChannel
-from aifred.lib.audio_sources import ResolvedSource
-from aifred.lib.config import AUDIO_POSITION_SAVE_SEC, AUDIO_RESUME_PRE_ROLL_SEC
+from aifred.lib.audio_channels import ResolvedSource
 from aifred.lib.plugin_base import PluginContext
+from aifred.plugins.tools.audio_player import browser_sink as browser
+from aifred.plugins.tools.audio_player.browser_sink import BrowserChannel, _push_media
+from aifred.plugins.tools.audio_player.config import AUDIO_POSITION_SAVE_SEC, AUDIO_RESUME_PRE_ROLL_SEC
 
 
 @pytest.fixture
@@ -34,6 +35,20 @@ def test_a_folder_sends_the_tracks_after_the_first_with_the_event(pushed: list[t
     assert data["queue"] == [{"audio_url": "/api/audio/file?key=Musik/b.mp3", "state_key": "Musik/b.mp3"},
                              {"audio_url": "/api/audio/file?key=Musik/c.mp3", "state_key": "Musik/c.mp3"}]
     assert (data["pre_roll_sec"], data["position_save_sec"]) == (AUDIO_RESUME_PRE_ROLL_SEC, AUDIO_POSITION_SAVE_SEC)
+    assert (data["position_path"], data["control_path"]) == ("audio/position", "sessions/s1/media")
+
+
+def test_a_media_event_carries_what_the_page_plays_it_with(pushed: list[tuple[str, dict]]) -> None:
+    # The core's lib/media.ts reads these fields from the session stream; it reports to the paths the event names.
+    session = "a" * 32
+    _push_media(session, "http://x/a.mp3", "k", 3.0, True, "music", [])
+    [(kind, data)] = pushed
+    assert kind == "media" and data == {
+        "url": "http://x/a.mp3", "state_key": "k", "start_pos_sec": 3.0, "is_stream": True,
+        "audio_type": "music", "queue": [], "pre_roll_sec": AUDIO_RESUME_PRE_ROLL_SEC,
+        "position_save_sec": AUDIO_POSITION_SAVE_SEC, "position_path": "audio/position",
+        "control_path": f"sessions/{session}/media",
+    }
 
 
 def test_one_track_has_no_queue(pushed: list[tuple[str, dict]]) -> None:

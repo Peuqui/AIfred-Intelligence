@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ..i18n import t
-from .base import AudioFormat, AudioOutputChannel, TargetInfo
+from ....lib.audio_channels.base import AudioFormat, AudioOutputChannel, TargetInfo
+from .texts import text
 
 if TYPE_CHECKING:
-    from ..audio_sources import ResolvedSource
-    from ..plugin_base import PluginContext
+    from ....lib.audio_channels.base import ResolvedSource
+    from ....lib.plugin_base import PluginContext
 
 
 class LocalChannel(AudioOutputChannel):
@@ -34,7 +34,7 @@ class LocalChannel(AudioOutputChannel):
         return [
             TargetInfo(
                 id="local",
-                label=t("audio_target_local_speakers"),
+                label=text("audio_target_local_speakers", ctx.lang),
                 ready=True,
             ),
         ]
@@ -46,7 +46,7 @@ class LocalChannel(AudioOutputChannel):
         start_pos_sec: float | None,
         ctx: PluginContext,
     ) -> dict[str, Any]:
-        from ..audio_manager import PLAYER_ERRORS, audio_manager
+        from .audio_manager import PLAYER_ERRORS, audio_manager
         # Streams haben keine sinnvolle Start-Position
         local_start = (
             start_pos_sec if (start_pos_sec and start_pos_sec > 0 and not src.is_stream) else None
@@ -72,15 +72,15 @@ class LocalChannel(AudioOutputChannel):
         }
 
     async def pause(self, target_id: str, ctx: PluginContext | None = None) -> bool:
-        from ..audio_manager import audio_manager
+        from .audio_manager import audio_manager
         return await audio_manager.pause()
 
     async def resume(self, target_id: str, ctx: PluginContext | None = None) -> bool:
-        from ..audio_manager import audio_manager
+        from .audio_manager import audio_manager
         return await audio_manager.resume()
 
     async def stop(self, target_id: str, ctx: PluginContext | None = None) -> bool:
-        from ..audio_manager import audio_manager
+        from .audio_manager import audio_manager
         return await audio_manager.stop()
 
     async def stop_player(self, target_id: str, ctx: PluginContext | None = None) -> bool:
@@ -94,13 +94,13 @@ class LocalChannel(AudioOutputChannel):
         relative: bool = False,
         ctx: PluginContext | None = None,
     ) -> bool:
-        from ..audio_manager import audio_manager
+        from .audio_manager import audio_manager
         return await audio_manager.seek(float(position_sec), relative=relative)
 
     async def set_speed(
         self, target_id: str, factor: float, ctx: PluginContext | None = None
     ) -> bool:
-        from ..audio_manager import audio_manager
+        from .audio_manager import audio_manager
         try:
             return await audio_manager.set_speed(float(factor))
         except ValueError:
@@ -123,5 +123,5 @@ class LocalChannel(AudioOutputChannel):
         }
 
     async def status(self, target_id: str, ctx: PluginContext | None = None) -> dict[str, Any]:
-        from ..audio_manager import audio_manager
+        from .audio_manager import audio_manager
         return await audio_manager.status()

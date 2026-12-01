@@ -1,12 +1,9 @@
 """AudioOutputChannel protocol — abstrakte Schnittstelle für Audio-Senken.
 
-Jede konkrete Senke (lokales mpv, Browser-Tab, die Lautsprecher eines Kanals, …) erfüllt
-dieses Protocol. Der Audio-Player wählt zur Aufrufzeit per Registry-Lookup
-den passenden Channel anhand der ``target_id``-Präfix-Konvention:
-
-  ``local``                → LocalChannel
-  ``browser:<session_id>`` → BrowserChannel
-  ``<kanal>:<raum>``       → die Senke, die ein Kanal-Plugin meldet (``BaseChannel.audio_output``)
+Jede konkrete Senke (die Lautsprecher eines Kanals, die eigenen Senken eines Tool-Plugins, das Medien abspielt, …)
+erfüllt dieses Protocol. Wer abspielt, wählt zur Aufrufzeit die Senke anhand der ``target_id``-Präfix-Konvention
+(``<senke>:<ziel>``, z. B. ``<kanal>:<raum>`` für die Senke, die ein Kanal-Plugin meldet: ``BaseChannel.audio_output``).
+Was gespielt wird, ist ein ``ResolvedSource``: Datei oder Stream, einer der ``ALLOWED_EXTENSIONS``.
 
 Das Protocol dehnt sich bewusst nicht auf den Lebenszyklus eines Geräts aus
 (Mikrofon stumm, Bereitschaft) und nicht auf seine Flusskontrolle — das gehört
@@ -19,8 +16,29 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from ..audio_sources import ResolvedSource
     from ..plugin_base import PluginContext
+
+# Audio extensions mpv reliably plays: what a track may be (every sink decodes them) and what the loudness index
+# measures.
+ALLOWED_EXTENSIONS = {
+    ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".opus", ".aac", ".mp4", ".webm",
+}
+
+
+@dataclass
+class ResolvedSource:
+    """A track as a sink gets it to play: where it is and the key its position is kept under."""
+
+    uri: str            # Path or URL for mpv loadfile
+    state_key: str      # Stable key for the position (label/relpath, or label)
+    is_stream: bool     # True for HTTP streams (no resume sense)
+    label: str          # Source label
+    item: str           # Item path within source ("" for streams)
+    # Sink-Hint für Output-Channels: "music" (default), "speech" (Hörbücher,
+    # Podcasts, TTS), oder "alarm" (Wecker). Eine Senke mit eigenem Gerät kann
+    # es dorthin weitergeben (z.B. für das VU-Muster: Stereo-VU bei music,
+    # Voice-VU bei speech).
+    audio_type: str = "music"
 
 
 @dataclass(frozen=True)
@@ -50,19 +68,17 @@ class TargetInfo:
 class AudioOutputChannel(Protocol):
     """Eine Senke für Audio-Streams.
 
-    Die Kern-Implementierungen leben in ``aifred/lib/audio_channels/<name>.py`` und
-    stehen fest im Register; ein Kanal-Plugin meldet seine als ``audio_output``
-    (siehe ``audio_channels/__init__.py``).
+    Ein Kanal-Plugin meldet seine als ``audio_output`` (der Kern fragt sie mit ``audio_channels.channel_sinks()``
+    ab); ein Tool-Plugin, das abspielt, bringt seine eigenen mit.
     """
 
-    name: str                       # "local", "browser", the name of a channel plugin
+    name: str                       # the sink's prefix of its targets, e.g. the name of a channel plugin
     required_format: AudioFormat    # was die Senke an Eingabe erwartet
 
     def can_handle(self, target_id: str) -> bool:
         """True wenn dieser Channel die ``target_id`` bedienen kann.
 
-        Konvention: Präfix-Match auf ``self.name``. ``"local"`` matcht exakt,
-        ``"browser:..."`` und ``"<kanal>:..."`` matchen via Präfix.
+        Konvention: Präfix-Match auf ``self.name`` (``"<kanal>:..."``); eine Senke mit nur einem Ziel matcht exakt.
         """
         ...
 
@@ -78,8 +94,7 @@ class AudioOutputChannel(Protocol):
     def list_targets(self, ctx: PluginContext) -> list[TargetInfo]:
         """Live-Discovery konkreter Targets.
 
-        Wird von ``audio_targets()``-Tool aufgerufen — Result fließt in die
-        UI/LLM-Antwort. Darf I/O machen (Browser-Sessions auflisten,
+        Wer abspielt, zeigt sie dem Modell oder der Oberfläche. Darf I/O machen (Browser-Sessions auflisten,
         verbundene Geräte prüfen etc.) sollte aber schnell sein.
         """
         ...
@@ -98,17 +113,15 @@ class AudioOutputChannel(Protocol):
         nötigen Format-Konversionen + State-Updates intern.
 
         Rückgabe: dict mit mindestens ``{"success": bool, "target": str}``
-        plus channel-spezifische Felder (audio_url für Browser, uri für
-        local, …). Der Audio-Player serialisiert das in das LLM-Tool-Result.
+        plus senkenspezifische Felder (``uri``, ``audio_url`` …); wer abspielt, gibt es dem Modell als Tool-Ergebnis.
         """
         ...
 
     async def pause(self, target_id: str, ctx: PluginContext | None = None) -> bool:
         """Pausiere den Stream am Target. False wenn nichts läuft.
 
-        ``ctx`` wird vom BrowserChannel benötigt, um die Sitzung zu finden, in
-        deren Event-Strom er pausiert (HTML5-Player wird per Push gesteuert).
-        Channels die ctx nicht brauchen (z.B. Local) ignorieren ihn.
+        ``ctx`` braucht eine Senke, die ihr Ziel aus der Anfrage ableitet (die Sitzung eines Browser-Tabs);
+        die anderen ignorieren ihn.
         """
         ...
 
@@ -156,7 +169,7 @@ class AudioOutputChannel(Protocol):
         durchgemischt. Returns ``{"success": bool, ...}``-Dict.
 
         Channel kann das mit "not implemented" returnen wenn Sequential-
-        Playback nicht unterstützt wird (Local-Channel z.B.).
+        Playback nicht unterstützt wird.
         """
         ...
 

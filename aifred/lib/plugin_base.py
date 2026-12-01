@@ -319,7 +319,7 @@ class PluginContext:
     llm_history: list = field(default_factory=list)  # Conversation history for tools
     # Channel-spezifische Metadaten (z.B. {"room": "wohnzimmer"} für einen Kanal, der in Räumen spricht,
     # {"chat_id": 123} für einen Chat-Kanal). Wird vom Channel-Plugin beim Tool-Build
-    # befüllt und z.B. von audio_player für Auto-Target-Routing genutzt.
+    # befüllt und von den Werkzeugen eines Plugins gelesen (z.B. der Raum als Ziel einer Wiedergabe).
     metadata: dict = field(default_factory=dict)
 
 
@@ -661,9 +661,9 @@ class BaseChannel(ABC):
 
     @property
     def audio_output(self) -> AudioOutputChannel | None:
-        """The audio sink this channel brings (its devices as targets of ``audio_channels.resolve``, e.g.
-        ``"<name>:<room>"``), None for none. The core offers it only while the channel's main switch is on
-        (``audio_channels``); off, its targets are gone."""
+        """The audio sink this channel brings (its devices as targets ``"<name>:<room>"`` for whoever plays), None for
+        none. The core offers it only while the channel's main switch is on (``audio_channels.channel_sinks``); off,
+        its targets are gone."""
         return None
 
     @property

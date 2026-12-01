@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from aifred.lib import audio_channels
+from aifred.plugins.tools.audio_player import sinks
 from aifred.lib.pcm_buffer import TTSBuffer
 from aifred.plugins.channels.freeecho2_channel import audio_channel
 from aifred.plugins.channels.freeecho2_channel.audio_channel import FreeEcho2Channel
@@ -73,7 +73,7 @@ def test_switching_off_stops_the_players_music(setup: tuple[FreeEcho2Channel, Ma
 
     async def scenario() -> None:
         await orchestrator.play_music(stream)
-        await audio_channels.stop_everything()
+        await sinks.stop_everything()
 
     asyncio.run(scenario())
     assert stream.stops == 1 and orchestrator.is_idle and ROOM not in channel._streams
@@ -87,7 +87,7 @@ def test_switching_off_stops_a_folder_queue_the_orchestrator_does_not_know(
     stream = _FakeStream()
     channel._streams[ROOM] = stream
     channel._queues[ROOM] = {"items": [], "idx": 0}
-    asyncio.run(audio_channels.stop_everything())
+    asyncio.run(sinks.stop_everything())
     assert stream.stops == 1 and ROOM not in channel._queues and ROOM not in channel._streams
 
 
@@ -99,7 +99,7 @@ def test_switching_off_leaves_speech_without_the_player_alone(
     async def scenario() -> None:
         speech = await _speech_running(orchestrator)
         bridge.send_audio_end.reset_mock()
-        await audio_channels.stop_everything()
+        await sinks.stop_everything()
         assert orchestrator.active_type == "tts" and not speech.done()
         bridge.send_audio_end.assert_not_awaited()
         bridge.send_done.assert_not_awaited()
@@ -118,7 +118,7 @@ def test_switching_off_stops_only_the_queue_beside_running_speech(
 
     async def scenario() -> None:
         speech = await _speech_running(orchestrator)
-        await audio_channels.stop_everything()
+        await sinks.stop_everything()
         assert stream.stops == 1 and orchestrator.active_type == "tts" and not speech.done()
         bridge.send_done.assert_not_awaited()
         await _end_speech(speech, orchestrator)
@@ -131,7 +131,7 @@ def test_a_room_without_playback_is_not_touched(setup: tuple[FreeEcho2Channel, M
     finished = _FakeStream(running=False)
     channel._streams[ROOM] = finished
     assert channel.running_targets() == []
-    asyncio.run(audio_channels.stop_everything())
+    asyncio.run(sinks.stop_everything())
     assert finished.stops == 0 and ROOM in channel._streams
     bridge.send_audio_end.assert_not_awaited()
     bridge.send_done.assert_not_awaited()
@@ -146,7 +146,7 @@ def test_stop_ends_a_folder_queue_the_orchestrator_does_not_know(
     channel._streams[ROOM] = stream
     channel._queues[ROOM] = {"items": [{"uri": "a", "state_key": "a"}], "idx": 0}
     assert orchestrator.active_type is None
-    assert audio_channels.resolve(TARGET) is channel
+    assert sinks.resolve(TARGET) is channel
 
     assert asyncio.run(channel.stop(TARGET)) is True
     assert stream.stops == 1 and ROOM not in channel._queues and ROOM not in channel._streams

@@ -90,7 +90,6 @@ export type OpenFace = Schemas["OpenFace"];
 export type RematchState = Schemas["RematchState"];
 export type EnrollSession = Schemas["EnrollSession"];
 export type CasusRecent = Schemas["CasusRecent"];
-export type AudioLibrary = Schemas["AudioLibrary"];
 export type FileAreaInfo = Schemas["FileAreaInfo"];
 export type QuickChoices = Schemas["QuickChoices"];
 export type AgentChoices = Schemas["AgentChoices"];
