@@ -46,7 +46,7 @@ def env(monkeypatch, tmp_path):
     )
     install_fake_service(monkeypatch, tmp_path, fake, listed=["browser", "piper", "edge"])
     saved: dict = {}
-    monkeypatch.setattr(settings_module, "load_settings", lambda: saved)
+    monkeypatch.setattr(settings_module, "persisted_settings", lambda: saved)
     return SimpleNamespace(fake=fake, saved=saved, tmp=tmp_path)
 
 

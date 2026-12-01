@@ -64,3 +64,21 @@ def test_the_api_description_has_the_narrators_endpoints_and_models() -> None:
     description = build_api().openapi()
     assert "/speech/narrator/{engine}" in description["paths"]
     assert {"NarratorVoice", "NarratorChange"} <= description["components"]["schemas"].keys()
+
+
+def test_page_and_tool_read_one_saved_voice_each_by_its_own_rule(client: TestClient, saved: Path) -> None:
+    """One store (saved_voice.py) for the page and the tools: a voice saved on the page keeps the other engines'
+    voices; the tool takes the saved voice as it is, the page only while the engine offers it."""
+    import asyncio
+
+    from aifred.plugins.tools.narrator import _narrator_voice
+    from aifred.plugins.tools.narrator.saved_voice import saved_voice
+
+    saved.write_text(json.dumps({"ui_language": "de", "narrator_voices": {"edge": "Katja"}}))
+    client.put("/speech/narrator/xtts", json={"voice": "Anton"})
+    assert json.loads(saved.read_text())["narrator_voices"] == {"edge": "Katja", "xtts": "Anton"}
+    assert saved_voice("xtts") == "Anton" and asyncio.run(_narrator_voice("xtts")) == "Anton"
+
+    saved.write_text(json.dumps({"ui_language": "de", "narrator_voices": {"xtts": "Gone"}}))
+    assert asyncio.run(_narrator_voice("xtts")) == "Gone"                       # the tool: as it is
+    assert client.get("/speech/narrator/xtts").json()["voice"] == "Bettina"    # the page: only while offered

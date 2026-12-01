@@ -30,6 +30,7 @@ from ....lib.plugin_base import (
 )
 from ....lib.tts_client import EngineRef, TTSSuiteError, new_run_id
 from .api import router
+from .saved_voice import saved_voice
 
 
 
@@ -49,7 +50,6 @@ async def _choose_engine_and_voice(engine: str = "", voice: str = "") -> tuple[E
         TTSSuiteError: the service is not reachable or refuses.
     """
     from .config import NARRATE_DEFAULT_VOICE, NARRATE_SPEECH_UNIT
-    from ....lib.settings import load_settings
     from ....lib.tts_client import get_tts_client
     from ....lib.tts_service import single_engine_ref
 
@@ -58,20 +58,19 @@ async def _choose_engine_and_voice(engine: str = "", voice: str = "") -> tuple[E
     ref = await asyncio.to_thread(single_engine_ref, engine, NARRATE_SPEECH_UNIT)
     names = [info.name for info in await asyncio.to_thread(client.voices, ref.engine)]
     if not voice:
-        voice = ((load_settings() or {}).get("narrator_voices") or {}).get(ref.engine, "")
+        voice = saved_voice(ref.engine)
     if not voice:
         voice = names[0] if names else ""
     return ref, voice or NARRATE_DEFAULT_VOICE, names
 
 
 async def _narrator_voice(engine_key: str) -> str:
-    """Saved narrator voice of an engine, else the engine's own first voice."""
-    from ....lib.settings import load_settings
+    """Saved narrator voice of an engine (taken as it is), else the engine's own first voice."""
     from ....lib.tts_client import get_tts_client
 
-    saved = ((load_settings() or {}).get("narrator_voices") or {}).get(engine_key, "")
+    saved = saved_voice(engine_key)
     if saved:
-        return str(saved)
+        return saved
     names = [info.name for info in await asyncio.to_thread(get_tts_client().voices, engine_key)]
     if not names:
         raise ValueError(f"engine {engine_key!r} offers no voice for the narrator")
