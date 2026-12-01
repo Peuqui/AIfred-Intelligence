@@ -415,6 +415,23 @@ A plugin reads its own texts with `plugin_text(<plugin folder>, key, lang, count
 from its `i18n.json`, not with the core's `t()`: placeholders are filled, with `count` the plural rule of `t()` holds
 (`<key>_plural` for any number but one, `i18n.plural_key`). No text helpers of their own in plugins.
 
+## Alerts to the channels (alert bus)
+
+An alert a plugin sends to the channels on its own (a camera sees someone, a device reports a fault) goes to the
+core's alert bus: `alert_bus.get_default_dispatcher().emit(AlertEvent(...))`. The rules in `data/alert_rules.json`
+decide where it goes; the core reads only the alert's neutral fields: `producer`, `category`, `source_id`,
+`severity`, `title`, `body`, `dedup_key`, `attachments` (a list of `envelope.Attachment(path, label)`: the files in
+display order, each with the label the plugin gives it), `media_gallery` (picture URLs for the session), `describe`
+(optional: an own describer `async () -> str | None`, which the bus asks only when a rule wants a description and
+whose failure costs only the description), `session_key`, `session_title`, `timestamp`. What only the plugin knows
+(which cluster, which lens, where the description is written back) goes into its attachments and its describer, not
+into the core. In detail: [Proactive alerts](../architecture/proactive-alerts.md). Example: `lib/vision_alerts.py`
+(Vigilantia).
+
+A channel gets the attachments as `outbound.attachments` in `send_reply`: it sends what its service carries (Telegram
+several as an album, Discord one picture) and shows, where it names a file, its `label`; it reads nowhere where a file
+comes from.
+
 ## A plugin's interface (`frontend/`)
 
 A tool plugin brings its parts of the interface in its own folder; the core names no plugin and shows or hides nothing

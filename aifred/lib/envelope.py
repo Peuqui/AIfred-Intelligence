@@ -41,6 +41,16 @@ class ReplyPart:
     bubble: str | None = None  # timestamp of its bubble in the session; None = it has none: nothing is kept or marked
 
 
+@dataclass(frozen=True)
+class Attachment:
+    """A file that goes with a message (a picture, a film, a document): its local path and the label a channel shows
+    for it where it names the file (a film player's title, the caption of a film's part). Whoever attaches it chooses
+    the label; a channel knows nothing of where the file came from."""
+
+    path: str
+    label: str
+
+
 @dataclass
 class OutboundMessage:
     """Normalised outgoing reply to any channel."""
@@ -49,6 +59,7 @@ class OutboundMessage:
     channel_id: str     # Same thread / conversation
     recipient: str      # Original sender
     text: str           # Reply text
-    media: str | None = None   # optional image (local path or URL) to attach
+    # Files to attach, in the order they are shown; a channel that carries only one takes the first.
+    attachments: list[Attachment] = field(default_factory=list)
     metadata: dict = field(default_factory=dict)   # Channel-specific extras
     parts: list[ReplyPart] = field(default_factory=list)   # who says what, in order (a speaking channel)

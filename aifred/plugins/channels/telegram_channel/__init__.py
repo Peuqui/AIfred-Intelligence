@@ -20,6 +20,7 @@ from ....lib.plugin_base import (
     BaseChannel, CredentialField, load_tool_description, load_tool_parameters, plugin_dir_of, plugin_i18n_text,
 )
 from ....lib.credential_broker import broker
+from ....lib.envelope import Attachment
 from ....lib.logging_utils import log_message
 from ....lib.security import TIER_COMMUNICATE
 from ....lib.text_chunking import split_message
@@ -106,14 +107,21 @@ async def _read_local(path: str) -> tuple[bytes, str]:
 
 def _message_plan(sequence: list[tuple[str, str | None]], max_bytes: int) -> list[list[tuple[str, str | None]]]:
     """The messages that carry ``sequence`` (each file with the label of a film part, ``None`` for a whole file), in
-    order: consecutive whole files go together as one album as long as their sum stays within ``max_bytes`` (Telegram
-    limits the request, not the file); a film part goes alone, its label as its caption. A whole file alone always
-    makes a message (a video is cut to the limit before)."""
+    order: consecutive whole pictures and videos go together as one album as long as their sum stays within
+    ``max_bytes`` (Telegram limits the request, not the file) and it holds at most ``_ALBUM_MAX_ITEMS``; a film part
+    goes alone, its label as its caption, and so does any other file (an album holds pictures and videos only). A
+    whole file alone always makes a message (a video is cut to the limit before)."""
+    from ....lib.vision_utils import is_image_file, is_video_file
+
+    def joinable(path: str, label: str | None) -> bool:
+        return label is None and (is_image_file(pathlib.Path(path)) or is_video_file(pathlib.Path(path)))
+
     messages: list[list[tuple[str, str | None]]] = []
     total = 0
     for path, label in sequence:
         size = os.path.getsize(path)
-        joins = label is None and messages and messages[-1][-1][1] is None and total + size <= max_bytes
+        joins = (joinable(path, label) and bool(messages) and joinable(*messages[-1][-1])
+                 and len(messages[-1]) < _ALBUM_MAX_ITEMS and total + size <= max_bytes)
         if joins:
             messages[-1].append((path, label))
             total += size
@@ -349,15 +357,11 @@ class TelegramChannel(BaseChannel):
         from ....lib.markdown_render import md_to_plain
         return {"text": md_to_plain(text)}
 
-    async def _deliver(
-        self, bot, chat_id: int, text: str, media: str | None,
-        media_context: str | None = None,
-        media_album: list[str] | None = None,
-    ) -> list[int]:
+    async def _deliver(self, bot, chat_id: int, text: str, attachments: list[Attachment]) -> list[int]:
         """Sends via :meth:`_send`; videos over the bot limit are cut into parts in a temp folder
         that is gone after the send."""
         with tempfile.TemporaryDirectory(prefix="telegram_video_parts_") as work_dir:
-            return await self._send(bot, chat_id, text, media, media_context, media_album, pathlib.Path(work_dir))
+            return await self._send(bot, chat_id, text, attachments, pathlib.Path(work_dir))
 
     async def _split_for_telegram(self, path: str, work_dir: pathlib.Path) -> list[str] | None:
         """The parts of a video to send (the file itself if it fits the bot limit; other files pass
@@ -375,95 +379,57 @@ class TelegramChannel(BaseChannel):
             return None
         return [str(part) for part in parts]
 
-    async def _sequence(self, paths: list[str], work_dir: pathlib.Path) -> list[tuple[str, str | None]]:
-        """The files that carry ``paths`` in order, each with the label of a film part (``None``: the whole file). A
-        video over the limit becomes its parts right where it stands; one that cannot be cut is left out (logged)."""
+    async def _sequence(self, attachments: list[Attachment], work_dir: pathlib.Path) -> list[tuple[str, str | None]]:
+        """The files that carry ``attachments`` in order, each with the caption of a film part (``None``: the whole
+        file). A video over the limit becomes its parts right where it stands; one that cannot be cut is left out
+        (logged)."""
         sequence: list[tuple[str, str | None]] = []
-        for path in paths:
-            parts = await self._split_for_telegram(path, work_dir)
+        for attachment in attachments:
+            parts = await self._split_for_telegram(attachment.path, work_dir)
             if parts is None:
                 continue
             if len(parts) == 1:
                 sequence.append((parts[0], None))
             else:
-                sequence.extend((part, self._part_caption(path, number, len(parts))) for number, part in enumerate(parts, start=1))
+                sequence.extend((part, self._part_caption(attachment.label, number, len(parts)))
+                                for number, part in enumerate(parts, start=1))
         return sequence
 
-    def _part_caption(self, film_path: str, number: int, total: int) -> str:
-        """Label of a follow-up part: film name (lens for burst films, else file name) and part number."""
+    def _part_caption(self, label: str, number: int, total: int) -> str:
+        """Caption of a film's part: the film's label (``Attachment.label``) and the part number."""
         from ....lib.prompt_loader import get_language
-        from ....lib.vision_film import film_label
 
         template = plugin_i18n_text(plugin_dir_of(self), "video_part_caption", get_language())
-        return template.format(film=film_label(film_path), number=number, total=total)
+        return template.format(film=label, number=number, total=total)
 
     async def _send(
-        self, bot, chat_id: int, text: str, media: str | None,
-        media_context: str | None,
-        media_album: list[str] | None,
-        work_dir: pathlib.Path,
+        self, bot, chat_id: int, text: str, attachments: list[Attachment], work_dir: pathlib.Path,
     ) -> list[int]:
-        """SSOT for the actual Telegram send: attachment+caption when ``media``
-        is set (photo for images, document otherwise), else chunked text. Used
-        by both the reply path and the telegram_send tool so attachment
-        delivery + caption overflow (TD7) + msglog tracking (TD6) live in
-        exactly one place. ``text`` is already formatted by the caller.
+        """SSOT for the actual Telegram send: the attachments with the text as caption, else chunked text. Used by
+        both the reply path and the telegram_send tool so attachment delivery + caption overflow (TD7) + msglog
+        tracking (TD6) live in exactly one place. ``text`` is already formatted by the caller.
 
-        ``media_context``: zweites Bild desselben Moments (Dual-Lens:
-        Weitwinkel-Szene zur Zoom-Nahaufnahme) — beide gehen als EIN
-        Album raus, Caption am ersten Bild.
-
-        ``media_album``: die Keyframes eines Burst-Kapitels in Zeitfolge (der
-        Mini-Film des Vorkommnisses, bis zu 10 Bilder wie das Telegram-Limit) —
-        EIN Album, Caption am ersten Bild; geht vor ``media``/``media_context``.
+        Several attachments go together as albums, the caption at the first file; a single one as its own message
+        (a photo, a video that plays in the chat, else a document).
 
         Telegram limits the request, not the file: an album over the limit goes out as several albums or single
         messages in its order (:func:`_message_plan`); only a video over the limit on its own is cut, and its parts
-        follow one another where it stands, labelled "<film> – part n/m".
+        follow one another where it stands, labelled "<label> – part n/m".
 
         Returns the ids of the sent messages."""
-        from ....lib.vision_utils import is_image_file, is_video_file
+        from ....lib.vision_utils import is_video_file, local_media_path
 
-        from ....lib.vision_utils import local_media_path
-        local = local_media_path(media)
-        url = _photo_url(media)
-        ctx_local = local_media_path(media_context) if media_context else None
-        if media_context and not ctx_local:
-            self.channel_log(
-                f"Telegram Plugin: context attachment missing — sending "
-                f"single photo ({media_context})",
-                "warning",
-            )
-        if media and not local and not url:
-            # Kein stiller Attachment-Drop: der Pfad existiert nicht (mehr) —
-            # Text wird trotzdem zugestellt, aber der Verlust steht im Log.
-            self.channel_log(
-                f"Telegram Plugin: attachment path missing — sending text only ({media})",
-                "warning",
-            )
-        album_local = [
-            path for path in (local_media_path(item) for item in (media_album or []))
-            if path and (is_image_file(pathlib.Path(path)) or is_video_file(pathlib.Path(path)))
-        ][:_ALBUM_MAX_ITEMS]
-        if media_album and len(album_local) < len(media_album[:_ALBUM_MAX_ITEMS]):
-            self.channel_log(
-                "Telegram Plugin: album file(s) missing — sending the rest",
-                "warning",
-            )
-        if len(album_local) == 1 and is_image_file(pathlib.Path(album_local[0])):
-            local, ctx_local, album_local = album_local[0], None, []
-        # The album, else a single film, as the files that go out in order: a video over the limit becomes its parts.
-        sequence = await self._sequence(album_local, work_dir)
-        if not sequence and local and is_video_file(pathlib.Path(local)):
-            sequence = await self._sequence([local], work_dir)
-            if not sequence:
-                local = None  # the film could not be cut: the text goes alone
+        present = [attachment for attachment in attachments if local_media_path(attachment.path)]
+        if len(present) < len(attachments):
+            # No silent drop: the text is delivered all the same, the loss is in the log.
+            self.channel_log("Telegram Plugin: attachment file(s) missing — sending the rest", "warning")
+        sequence = await self._sequence(present, work_dir)
         sent_ids: list[int] = []
         async with bot:
             if sequence:
                 from telegram import InputMediaPhoto, InputMediaVideo
                 caption, overflow = text[:1024], text[1024:]
-                # The caption goes with the first message; the text over 1024 characters follows the last film.
+                # The caption goes with the first message; the text over 1024 characters follows the last file.
                 for number, message in enumerate(_message_plan(sequence, _UPLOAD_MAX_BYTES)):
                     first_caption = caption if number == 0 else None
                     if len(message) == 1:
@@ -484,44 +450,6 @@ class TelegramChannel(BaseChannel):
                     for chunk in split_message(overflow, _MAX_MESSAGE_LENGTH):
                         m = await bot.send_message(chat_id=chat_id, text=chunk)
                         sent_ids.append(m.message_id)
-            elif (
-                local and ctx_local
-                and is_image_file(pathlib.Path(local))
-                and is_image_file(pathlib.Path(ctx_local))
-            ):
-                # Dual-Lens-Album: Zoom-Nahaufnahme + Weitwinkel-Szene als
-                # EINE Nachricht; Caption (1024-Cap, TD7) am ersten Bild.
-                from telegram import InputMediaPhoto
-                caption, overflow = text[:1024], text[1024:]
-                (zoom, zoom_name), (scene, scene_name) = await _read_local(local), await _read_local(ctx_local)
-                msgs = await bot.send_media_group(
-                    chat_id=chat_id,
-                    media=[
-                        InputMediaPhoto(zoom, caption=caption, filename=zoom_name),
-                        InputMediaPhoto(scene, filename=scene_name),
-                    ],
-                )
-                sent_ids.extend(m.message_id for m in msgs)
-                if overflow:
-                    for chunk in split_message(overflow, _MAX_MESSAGE_LENGTH):
-                        m = await bot.send_message(chat_id=chat_id, text=chunk)
-                        sent_ids.append(m.message_id)
-            elif local or url:
-                # Telegram hard-caps photo/document captions at 1024 chars.
-                # Send the overflow as follow-up text messages instead of
-                # silently dropping it (TD7).
-                caption, overflow = text[:1024], text[1024:]
-                if local:
-                    sent_ids.append(await _send_file(bot, chat_id, local, caption))
-                elif url:
-                    # Remote URL (reply path only) — Telegram fetches it; treat
-                    # as photo (the reply path only ever sets image URLs).
-                    m = await bot.send_photo(chat_id=chat_id, photo=url, caption=caption)
-                    sent_ids.append(m.message_id)
-                if overflow:
-                    for chunk in split_message(overflow, _MAX_MESSAGE_LENGTH):
-                        m = await bot.send_message(chat_id=chat_id, text=chunk)
-                        sent_ids.append(m.message_id)
             else:
                 for chunk in split_message(text, _MAX_MESSAGE_LENGTH):
                     m = await bot.send_message(chat_id=chat_id, text=chunk)
@@ -531,9 +459,8 @@ class TelegramChannel(BaseChannel):
         return sent_ids
 
     async def send_reply(self, outbound: OutboundMessage, original: InboundMessage) -> None:
-        """Send a reply via Telegram Bot API. If ``outbound.media`` is set
-        (local path or URL), send it as a photo with the text as caption;
-        otherwise plain text."""
+        """Send a reply via Telegram Bot API: its attachments with the text as caption (:meth:`_send`), otherwise
+        plain text."""
         from telegram import Bot
 
         token = broker.get("telegram", "bot_token")
@@ -541,11 +468,7 @@ class TelegramChannel(BaseChannel):
 
         chat_id = int(outbound.channel_id or original.channel_id)
         text = self.format_outbound(outbound.text)["text"]
-        sent_ids = await self._deliver(
-            bot, chat_id, text, outbound.media,
-            media_context=(outbound.metadata or {}).get("media_context"),
-            media_album=(outbound.metadata or {}).get("media_album"),
-        )
+        sent_ids = await self._deliver(bot, chat_id, text, outbound.attachments)
         # A reply to one of these messages returns to their session
         from ....lib.routing_table import routing_table
         routing_table.register_sent_messages("telegram", chat_id, sent_ids, outbound.metadata["session_id"])
@@ -610,25 +533,26 @@ class TelegramChannel(BaseChannel):
             # Optional attachment. Resolved via the cross-channel SSOT
             # (session-isolated, path-traversal safe, size-capped); the
             # allowlist gate above is the exfiltration guard.
-            media: str | None = None
+            files: list[Attachment] = []
             if attachment:
                 from ....lib.vision_utils import resolve_outbound_attachment
                 path, err = resolve_outbound_attachment(attachment, ctx.session_id, ctx.source, ctx.trust)
                 if err:
                     return json.dumps({"error": err})
-                media = str(path)
+                assert path is not None  # resolve_outbound_attachment gives a path or an error
+                files.append(Attachment(str(path), path.stem))
 
             bot = Bot(token)
             # Same rendering as the reply path (SSOT): strip Markdown and send
             # plain text WITHOUT parse_mode. sanitize_outbound first: redact
             # secrets / block image-exfil URLs on the tool path.
             text = self.format_outbound(sanitize_outbound(message))["text"]
-            await self._deliver(bot, target, text, media)
+            await self._deliver(bot, target, text, files)
 
             # target, nicht chat_id: beim Owner-Default ist chat_id leer —
             # Log und Tool-Result müssen das echte Ziel nennen.
             log_message(f"Telegram Plugin: message sent to chat {target}")
-            return json.dumps({"success": True, "chat_id": str(target), "attachment_sent": bool(media)})
+            return json.dumps({"success": True, "chat_id": str(target), "attachment_sent": bool(files)})
 
         return [
             Tool(
@@ -642,11 +566,6 @@ class TelegramChannel(BaseChannel):
         ]
 
 # ── Helpers ──────────────────────────────────────────────────
-
-def _photo_url(media: str | None) -> str | None:
-    """``media`` if it is an http(s) URL Telegram can fetch, else None."""
-    return media if media and media.startswith(("http://", "https://")) else None
-
 
 def _owner_chat_id() -> int | None:
     """The owner's chat id — Konvention lebt in der lib-SSOT

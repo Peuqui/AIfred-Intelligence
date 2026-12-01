@@ -34,18 +34,23 @@ Producer (vision, system, scheduler, …)
 
 Stays small forever and producer/channel-agnostic.
 
-- **`AlertEvent`** — neutral dataclass:
-  - `producer` (e.g. `"vision"`), `category` (`"face_unknown"`),
-    `source_id` (`"cam/office"`), `severity` (`"info" | "warning" | "critical"`),
+- **`AlertEvent`** — neutral dataclass, the producer interface (since 5c-2c, 01.12.2026):
+  - `producer` (the producer's name, e.g. `"vision"`; also the channel of its alerts' sessions), `category` (what
+    happened, in the producer's words; rules filter on it), `source_id` (where), `severity`
+    (`"info" | "warning" | "critical"`),
   - `title`, `body` (display text),
   - `dedup_key` (throttle axis, see below),
-  - `media` (primary image path; subject view for single-image channels),
-    `media_context` (optional second image path: the wide context view of the
-    same moment), `media_gallery` (image URLs for the browser session),
+  - `attachments` (list of `envelope.Attachment(path, label)`: the files that go out with it, in display order,
+    each with the label its producer gives it; a channel that carries several sends them together, one that carries
+    one takes the first that fits; films play in the browser session under their label),
+    `media_gallery` (image URLs for the browser session),
+  - `describe` (optional: the producer's own describer, `async () -> str | None`; the bus asks it only when a rule
+    wants a description, see below),
   - `session_key` (optional: several sources of one device share one browser
     session), `session_title` (fixed title of the routed session),
-  - `timestamp`, `metadata`.
-  - No producer-specific fields in the core.
+  - `timestamp`.
+  - No producer-specific fields in the core: the bus imports no module of the camera and names none of its words,
+    no channel reads a lens out of a file name (guards in `tests/test_core_names_no_plugin.py`).
 - **`AlertRule`** — `producer`, `sinks` (list of channel names, optionally
   `"channel:target"`), optional filters (`category`, `source_id`,
   `min_severity`), optional `quiet_hours`, `rule_id`, `compose` (text mode,
@@ -68,15 +73,16 @@ producer (vision only emits when armed) — the core stays agnostic.
 2. **Sink** — no new sending path: delivery goes through the **existing
    `send_reply` method** of the channel plugins (SSoT), wrapped in
    `message_processor.announce_to_channel(channel, recipient, text, *, sender,
-   session_id, media, metadata)` — recipient resolution (user_mapping →
+   session_id, attachments, metadata)` — recipient resolution (user_mapping →
    first mapped user → allowlist fallback) included. The **scheduler** uses
    exactly this function too (`_deliver_announce` delegates to it).
    The voice belongs to the sender: an alert from a template or an image description comes from no
    agent (`Sender(title, None)`), a speaking sink reads it in the announcement voice; worded by an agent
    (`compose` `llm` / `vlm+llm`) it is that agent's reply bubble and speaks in its voice (`Sender.of_agent`
    of the last part). The bubble keeps the voice (`voice`), the browser reads it again in it too.
-   `send_reply` sends `media` (photo) along; Telegram sends an album when
-   `metadata.media_context` is set (dual-lens: zoom + wide).
+   `send_reply` gets the attachments as `OutboundMessage.attachments`: Telegram sends several as an album (at most
+   ten per album, a document on its own), one as its own message, the parts of a film that is too large with the
+   attachment's label; Discord attaches the first picture (a film can be over its upload limit).
    A sink entry `"channel:target"` is expanded by `resolve_announce_targets`
    into concrete recipients.
 3. **Action** (later) — not every reaction is a "message": webhook,
@@ -113,8 +119,7 @@ through the same SSoT path as all other sinks (`send_reply` with a dummy
 - **Sound choice via metadata.audio_type** — `_default_deliver` maps
   `ev.severity`: `critical` and `warning` → `"alarm"`, otherwise (`info`) →
   `"notification"`. The value travels via `announce_to_channel(..., metadata=
-  {"audio_type": ..., "severity": ..., "category": ...})` and is
-  read by the channel. Other sinks (Telegram, email, …) silently ignore the
+  {"audio_type": ...})` and is read by the channel; the sink metadata carries nothing else. Other sinks (Telegram, email, …) silently ignore the
   field. Schema drift (unknown `audio_type`) falls back to
   `"notification"`, so that a caller bug doesn't swallow the push.
 - **User wake reply** stays unchanged (no chime), because `send_reply`
@@ -139,21 +144,24 @@ it:
      calls **`process_inbound`** (AIfred phrases it; it creates the
      session itself in the process — like the scheduler). Sees only title
      and body, not the image.
-   - `"vlm"` — `_describe_media_via_vlm` has the active VLM describe the
-     happening (the
-     cluster's image series, otherwise the single moment zoom + wide); the
-     description goes into the body. A burst does not describe here: its summary
-     brings the description ready-made (`AlertEvent.description`).
+   - `"vlm"` — the bus asks the producer's describer (`AlertEvent.describe`, after the throttle, so once per
+     happening); the description goes into the body. Vigilantia (`vision_alerts._describe_happening`) has the active
+     VLM describe the happening (the cluster's image series, otherwise the single moment zoom + wide) and writes the
+     description back to the vision events; a burst summary brings its description ready-made (a describer that only
+     returns it). The mode is named after the image model the first producer describes with; stored in
+     `data/alert_rules.json`.
    - `"vlm+llm"` — VLM description, then AIfred phrases the final text with
      it as context.
 
-   If the LLM or VLM fails, the template text stays. A VLM description
-   is written back to the vision events (`apply_cluster_description`), so the nightly bulk describe skips them.
+   If the LLM or the describer fails, the template text stays (a failing describer costs only the description,
+   loudly in the log). Vigilantia's description lands in the vision events (`apply_cluster_description`), so the
+   nightly bulk describe skips them.
 2. **Browser session** (control trail): `record_autonomous_turn` writes the
    turn via the same primitives as `process_inbound` (`routing_table` +
    `create_empty_session` + `update_chat_data` + `write_hub_notification`) →
    appears as a **normal session** in the browser, with `media_gallery` as
-   the images. (In LLM mode, `process_inbound` has already done this.)
+   the images and the films among the attachments as players under their label. (In LLM mode, `process_inbound` has
+   already done this.)
    `session_title` is set as long as the session has no title.
 3. **Channels**: `announce_to_channel` per sink (and per expanded recipient)
    of the rule (SSoT, see above), with the alert's `session_id`, so a reply
@@ -203,7 +211,7 @@ spanning the restart is split (rare, acceptable).
   with a face-hunt burst) append a
   running index (`…:burst-report-<n>`): there, several messages per happening
   are intended, but few. During the burst there is text only, no images and no
-  description (`AlertEvent.describe=False`, no `media`, no gallery, no album): a first report
+  description (no describer, no attachments, no gallery): a first report
   (`burst_report_deadline_sec`) with the result of the face or person recognition (names,
   unknown/unsure, number of people in the title), then only short text notes on real news (new
   name, band upgrade, more people; a note waits `VISION_BURST_NEWS_SETTLE_SEC` until the state has settled, so detections
@@ -214,17 +222,17 @@ spanning the restart is split (rare, acceptable).
   from the same images (`vision_event_summary`, no image numbers), written to all events of the set (no describer free:
   info line, real error: warning, burst without description), (3) only when all films exist, delete the still images
   and clear their paths (`drop_event_frames`; otherwise they stay). Then, only with an observation, the summary without
-  still image and gallery, with the finished description (`AlertEvent.description`, the alert bus does not describe
+  still image and gallery, with the finished description (its describer only returns it, nothing is described
   again; in the text only with "vlm" in the rule) and the films. The films, one per lens (wide,
   zoom) with at least one image, made from all burst images (including those where nothing was detected — kept as
   `edge_ai_burst_frame` film images) including the
   pre-roll (`vision_film`, MP4 under `data/vigilantia/films/` as `<occurrence>_<HHMMSS of the first image>_<lens>.mp4`, each lens at its full resolution (canvas = the largest image of the film, the pre-roll is scaled up with borders), a key frame every `VISION_FILM_KEYFRAME_SEC`,
-  `AlertEvent.media_album`; Telegram as an album of up to 10 videos/photos, the
-  browser session as links; a video over the Bot API's 50 MB limit is cut by Telegram alone, via `lib/video_split.py`, without re-encoding at key frames into parts under the limit: the parts follow one another as own messages where the film stands, "Wide angle – part 2/3"; the file on disk stays one piece. The limit is per request, not per file: an album whose files are over it together is split first, into several albums or single messages in its order, the caption at the first, the rest of a long text after the last film; only a film over the limit on its own is cut; before, on 22.11.2026, a wide and a zoom film of 44.5 + 13.0 MB failed with "413 Request Entity Too Large"). The burst is thus the small film of the occurrence
+  as `AlertEvent.attachments` labelled with their lens (`vision_film.film_label`, "Wide angle"/"Zoom"); Telegram as
+  an album of up to 10 videos/photos (more go into a further album), the browser session as players; a video over the Bot API's 50 MB limit is cut by Telegram alone, via `lib/video_split.py`, without re-encoding at key frames into parts under the limit: the parts follow one another as own messages where the film stands, "Wide angle – part 2/3"; the file on disk stays one piece. The limit is per request, not per file: an album whose files are over it together is split first, into several albums or single messages in its order, the caption at the first, the rest of a long text after the last film; only a film over the limit on its own is cut; before, on 22.11.2026, a wide and a zoom film of 44.5 + 13.0 MB failed with "413 Request Entity Too Large"). The burst is thus the small film of the occurrence
   from the first to the last detection — the images show the progress, not a text
   per intermediate state. The header line names the moment of the occurrence (its
-  start, in the summary start to end), not the time of sending. Without a burst (single alert) `media`/`media_context`
-  apply: still image, gallery and description as before. The send lock of the `BurstReport` (no second
+  start, in the summary start to end), not the time of sending. Without a burst (single alert) the attachments are
+  the still of the subject view (zoom) and the wide view of the same moment; gallery and description as before. The send lock of the `BurstReport` (no second
   send at the same time, a message that falls due meanwhile is caught up) stays, because even plain text
   can take seconds over network channels and the compose mode `llm`.
 - Other producers would supply their own keys (scheduler → task ID,
@@ -262,13 +270,12 @@ the `plugin_registry`, optionally with a target (`"freeecho2:@downstairs"`).
 `get_default_dispatcher()`; `reload_rules()` rebuilds the dispatcher live
 (the throttle state is reset in the process).
 
-**Rule UI:** the Vigilantia settings (`_alert_rules_section` in
-`aifred/ui/vision_settings.py`) show one row per vision category (`person`,
-`vehicle`, `animal`, `face_known`, `face_unsure`, `face_unknown`), one switch
-per available channel (discovered via `plugin_registry.all_channels()`) and
-an "image text" switch (`compose: "vlm"`). Changes write
-`data/alert_rules.json` (`rule_id` = `vision-<category>`) and call
-`reload_rules()` — effective without a service restart.
+**Rule UI:** the Vigilantia settings (`GET`/`PATCH /api/vision/alert-rules`, `api/vigilantia.py`) show one row per
+vision category (`person`, `vehicle`, `animal`, `face_known`, `face_unsure`, `face_unknown`;
+`vision_alerts.VISION_RULE_CATEGORIES`), one switch per channel that is on and an "image text" switch
+(`compose: "vlm"`). The view per category is the producer's (`vision_alerts.vision_rules`, `change_vision_rule`); the
+bus offers only the rule file (`alert_bus.rule_entries`, `save_rule_entries`, which calls `reload_rules()`). Changes
+write `data/alert_rules.json` (`rule_id` = `vision-<category>`) — effective without a service restart.
 
 ## Future producers (no pre-building, just plugging in)
 

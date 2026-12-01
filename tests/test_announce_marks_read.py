@@ -165,7 +165,7 @@ class TestTheBubbleOfAnOutboundMessage:
     @staticmethod
     def _outbound(bubble: str | None, session_id: str | None) -> OutboundMessage:
         return OutboundMessage(
-            channel="freeecho2", channel_id="buero", recipient="buero", text="Hallo", media=None,
+            channel="freeecho2", channel_id="buero", recipient="buero", text="Hallo",
             metadata={"session_id": session_id}, parts=[ReplyPart("aifred", "Hallo", bubble)],
         )
 

@@ -4,6 +4,9 @@ When the watcher recognises a face while Vigilantia is armed, this emits a
 neutral AlertEvent to the shared dispatcher (see alert_bus). The dispatcher's
 central rules decide whether/where it actually goes. The dedup_key is the
 event's cluster_id, so repeated frames of one happening collapse to one alert.
+What the bus knows of a camera is only what this module puts into the event: the files with their labels (a film's
+lens), the gallery, and its own describer of the happening (``_describe_happening``). The rules per category as the
+settings show them (``vision_rules``, ``change_vision_rule``) are kept here too, over the bus's rule file.
 
 Kept out of the watcher core: the watcher just calls emit_face_alert().
 """
@@ -13,10 +16,14 @@ from __future__ import annotations
 import logging
 import sqlite3
 from datetime import datetime
+from functools import partial
+from pathlib import Path
 from typing import Any
 
-from .config import VISION_QUIET_HOURS_DEFAULT
+from .config import VISION_ALERT_ANALYZED_BY, VISION_QUIET_HOURS_DEFAULT
+from .envelope import Attachment
 from .i18n import t
+from .user_error import Invalid
 from .vision_autostart import in_clock_window
 from .vision_burst_media import BurstMedia, finish_burst_media
 from .vision_settings import load_vision_settings
@@ -174,6 +181,70 @@ def _compose(
     return title, _source_line(alias, ts, ts_end)
 
 
+async def _describe_happening(
+    source_id: str, subject: str, context: str | None, timestamp: datetime, metadata: dict[str, Any],
+) -> str | None:
+    """The alert's describer (``AlertEvent.describe``): the happening described by the active VLM, ``None`` without a
+    picture to describe. Both through the shared Vigilantia describer (``vision_event_analysis``, SSoT for the prompt,
+    the choice of keyframes and the saving):
+
+    * ``metadata["cluster_id"]`` → the whole series of pictures as one temporal sequence of keyframes.
+    * else → the pictures of this one moment: ``subject`` (the zoom, the close-up) and ``context`` (the wide view of
+      the same moment); the crop is left out on purpose (the face is recognised already; the VLM describes the
+      scene, it does not identify again).
+
+    The description goes back into the cluster's events: the alert ran the VLM anyway — so the text is in the Casus
+    log at once AND the nightly bulk-describe skips these events (no second VLM run for the same happening). The
+    cluster comes from the metadata, NOT from the dedup_key: burst reports append a running index there (several
+    wanted alerts per happening), so the key would match no cluster and the description was lost."""
+    from .vision_event_analysis import analyze_frames_with_vlm, describe_cluster_by_id
+
+    identities = [str(n).strip() for n in metadata.get("identity_names") or [] if str(n).strip()]
+    headcount = int(metadata.get("person_count") or 0)
+    cluster_id = str(metadata.get("cluster_id") or "")
+    if cluster_id:
+        description = await describe_cluster_by_id(cluster_id, headcount=headcount)
+    else:
+        if not subject or not Path(subject).exists():
+            return None
+        from .camera_prompts import get_vision_event_single_prompt
+        from .frame import Frame
+
+        frames = [Frame(source_id=source_id, timestamp=timestamp, image_bytes=Path(subject).read_bytes())]
+        if context and Path(context).exists():
+            frames.append(Frame(source_id=source_id, timestamp=timestamp, image_bytes=Path(context).read_bytes()))
+        description, _ = await analyze_frames_with_vlm(
+            frames,
+            base_prompt=get_vision_event_single_prompt(),
+            source_id=source_id,
+            identity_names=identities,
+            headcount=headcount,
+            explicit=False,
+        )
+    if description and cluster_id:
+        try:
+            from .vision_store import VisionStore
+
+            n = VisionStore().apply_cluster_description(cluster_id, description, VISION_ALERT_ANALYZED_BY)
+            if n:
+                logger.info("alert: persisted VLM description to %d event(s) in cluster %s", n, cluster_id)
+        except sqlite3.Error as e:  # busy database: the alert keeps its description, the events do not get it
+            logger.warning("alert: persist VLM description failed: %s", e)
+    return description
+
+
+async def _ready(description: str) -> str:
+    """A describer that has its description already (the burst's summary)."""
+    return description
+
+
+def _attachment(path: str) -> Attachment:
+    """A file of an alert with its label: a burst film by its lens ("Weitwinkel"/"Zoom"), any other by its name."""
+    from .vision_film import film_label
+
+    return Attachment(path, film_label(path))
+
+
 async def _emit(
     *,
     source_id: str,
@@ -203,9 +274,7 @@ async def _emit(
     per person seen, as URLs for the browser session.
     """
     try:
-        from pathlib import Path as _Path
-
-        from .alert_bus import AlertEvent, get_default_dispatcher
+        from .alert_bus import AlertEvent, Describe, get_default_dispatcher
         from .vision_utils import get_image_url
 
         primary = zoom_frame_path or frame_path
@@ -218,7 +287,7 @@ async def _emit(
         gallery: list[str] = []
         for p in (frame_path, zoom_frame_path):
             if p:
-                u = get_image_url(_Path(p))
+                u = get_image_url(Path(p))
                 if u and u not in gallery:
                     gallery.append(u)
         # Ausschnitte: der des besten Gesichts zuerst, dann die der übrigen
@@ -231,6 +300,13 @@ async def _emit(
             if u and u not in gallery:
                 gallery.append(u)
         session_key, session_title = _session_routing(source_id, store)
+        # The burst's films as one album; else the subject view, then the wide context of the same moment.
+        files = list(media_album or []) or [path for path in (primary, context) if path]
+        describer: Describe | None = None
+        if description:
+            describer = partial(_ready, description)
+        elif describe:
+            describer = partial(_describe_happening, source_id, primary, context, timestamp, metadata or {})
         ev = AlertEvent(
             producer="vision",
             category=category,
@@ -239,14 +315,10 @@ async def _emit(
             title=title,
             body=body,
             dedup_key=dedup_key,
-            media=primary or None,
-            media_context=context,
-            media_album=list(media_album or []),
-            describe=describe,
-            description=description,
+            attachments=[_attachment(path) for path in files],
             media_gallery=gallery,
+            describe=describer,
             timestamp=timestamp,
-            metadata=metadata or {},
             session_key=session_key,
             session_title=session_title,
         )
@@ -689,3 +761,52 @@ class BurstReport:
         self._sent_names = sent_names
         self._sent_person_count = sent_person_count
         self._news_since = None
+
+
+# ── Regeln je Kategorie ──────────────────────────────────────────────
+# The vision's rule per category, as the settings show and change them: which channels a category goes to and
+# whether the image model describes it (compose "vlm"). The order is the order shown. Kept in the bus's rule file
+# (``alert_bus.rule_entries``), producer "vision".
+VISION_RULE_CATEGORIES = ("person", "vehicle", "animal", "face_known", "face_unsure", "face_unknown")
+
+
+def vision_rules() -> dict[str, dict[str, Any]]:
+    """Per category ``{"sinks": [...], "vlm": bool}`` (a category without a rule: no channel, no description)."""
+    from .alert_bus import rule_entries
+
+    by_category = {str(rule.get("category")): rule for rule in rule_entries()
+                   if isinstance(rule, dict) and rule.get("producer") == "vision"}
+    return {
+        category: {"sinks": [str(sink) for sink in (by_category.get(category) or {}).get("sinks") or []],
+                   "vlm": (by_category.get(category) or {}).get("compose") == "vlm"}
+        for category in VISION_RULE_CATEGORIES
+    }
+
+
+def change_vision_rule(category: str, *, sink: str | None = None, sink_on: bool | None = None, vlm: bool | None = None) -> None:
+    """Switch a channel of a category on or off, or its description by the image model; the rule is made when the
+    category has none. The dispatcher reads the rules again at once. Refuses a category the vision does not have
+    and a channel no plugin offers (Invalid)."""
+    from .alert_bus import rule_entries, save_rule_entries
+    from .plugin_registry import all_channels
+
+    if category not in VISION_RULE_CATEGORIES:
+        raise Invalid("unknown_alert_category", category=category)
+    if sink is not None and sink not in all_channels():
+        raise Invalid("unknown_channel", channel=sink)
+    rules = rule_entries()
+    rule = next((entry for entry in rules if isinstance(entry, dict) and entry.get("producer") == "vision"
+                 and entry.get("category") == category), None)
+    if rule is None:
+        rule = {"rule_id": f"vision-{category}", "producer": "vision", "category": category, "source_id": None, "sinks": []}
+        rules.append(rule)
+    if sink is not None and sink_on is not None:
+        sinks = set(rule.get("sinks") or [])
+        (sinks.add if sink_on else sinks.discard)(sink)
+        rule["sinks"] = sorted(sinks)
+    if vlm is not None:
+        if vlm:
+            rule["compose"] = "vlm"
+        else:
+            rule.pop("compose", None)
+    save_rule_entries(rules)

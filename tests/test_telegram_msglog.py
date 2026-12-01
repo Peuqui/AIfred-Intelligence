@@ -75,7 +75,7 @@ class TestMsglogOffTheEventLoop:
                 return SimpleNamespace(message_id=7)
 
         async def scenario() -> int:
-            await tg.TelegramChannel()._deliver(Bot(), 123, "hello", None)
+            await tg.TelegramChannel()._deliver(Bot(), 123, "hello", [])
             return threading.get_ident()
 
         with patch.object(tg, "_msglog_add", record):

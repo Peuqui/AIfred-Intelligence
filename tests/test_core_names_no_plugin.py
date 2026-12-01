@@ -363,3 +363,48 @@ def test_the_list_of_plugin_tools_the_core_still_names_only_shrinks() -> None:
     gone = sorted(STILL_NAMING_PLUGIN_TOOLS.keys() - _core_naming_plugin_tools())
     assert gone == [], f"no longer named by the core's code, take them off STILL_NAMING_PLUGIN_TOOLS: {gone}"
 
+
+# ── The alert bus and the channels know no camera (5c-2c) ──────────────────────────────────────────────────────────
+# A producer (Vigilantia's code, still in aifred/lib) hands the bus a neutral alert: text, attachments with their own
+# labels, a gallery, its own describer. Neither the bus nor a channel reaches into the camera's modules or speaks its
+# words (before: the bus described a cluster and wrote into the camera's store, the channels labelled films by lens).
+# The modules of Vigilantia: everything named so, except ``vision_utils``, the core's helpers of image files and upload
+# paths (URL ↔ file, what a channel may attach), which the chat uses as much.
+CORE_IMAGE_HELPERS = {"vision_utils"}
+ALERT_CORE = ("alert_bus.py", "envelope.py")
+
+
+def _vigilantia_module(name: str) -> bool:
+    module = name.removeprefix("aifred.lib.").split(".")[0]
+    return (name.startswith("aifred.lib.") and module not in CORE_IMAGE_HELPERS
+            and module.startswith(("vision_", "camera_", "face_", "frame_", "reolink", "vigilantia")))
+
+
+def test_the_alert_bus_imports_no_vigilantia_module() -> None:
+    trees = dict(_lib_modules())
+    importing = {place: found for place in ALERT_CORE
+                 if (found := sorted(name for name in _imported_modules(place, trees[place]) if _vigilantia_module(name)))}
+    assert importing == {}
+
+
+def test_no_channel_imports_a_vigilantia_module() -> None:
+    importing: list[str] = []
+    for folder in sorted((PLUGINS / "channels").iterdir()):
+        if not (folder / "__init__.py").exists():
+            continue
+        for path in sorted(folder.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            names = _imported_modules(str(path.relative_to(PLUGINS)), tree, ("aifred", "plugins"))
+            importing += [f"{path.relative_to(PLUGINS)}: {name}" for name in names if _vigilantia_module(name)]
+    assert importing == []
+
+
+def test_the_alert_bus_has_no_word_of_the_camera() -> None:
+    """No string of the bus is the camera's producer name or one of its alert categories (a special case for it)."""
+    from aifred.lib.vision_alerts import VISION_RULE_CATEGORIES
+
+    words = {"vision", *VISION_RULE_CATEGORIES}
+    tree = dict(_lib_modules())["alert_bus.py"]
+    naming = sorted({node.value for node in ast.walk(tree)
+                     if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in words})
+    assert naming == []

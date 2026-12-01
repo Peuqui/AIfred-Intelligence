@@ -244,9 +244,10 @@ def test_the_summary_carries_films_and_description_but_no_still_image(store, pic
     report, dispatcher = _report(store, monkeypatch, observed=True)
     asyncio.run(report.finish())
     (summary,) = dispatcher.events
-    assert summary.description == "Zwei Personen gehen zur Tür."
-    assert [Path(f).suffix for f in summary.media_album] == [".mp4", ".mp4"]
-    assert summary.media is None and summary.media_gallery == []
+    assert summary.describe is not None and asyncio.run(summary.describe()) == "Zwei Personen gehen zur Tür."
+    # the films with their lens as label (the channels and the session show it), no still picture
+    assert [(Path(a.path).suffix, a.label) for a in summary.attachments] == [(".mp4", "Weitwinkel"), (".mp4", "Zoom")]
+    assert summary.media_gallery == []
 
 
 def test_e_without_a_describer_the_summary_goes_out_without_description(store, pictures, monkeypatch):
@@ -255,7 +256,7 @@ def test_e_without_a_describer_the_summary_goes_out_without_description(store, p
     report, dispatcher = _report(store, monkeypatch, observed=True)
     asyncio.run(report.finish())
     (summary,) = dispatcher.events
-    assert summary.description == "" and summary.describe is False and len(summary.media_album) == 2
+    assert summary.describe is None and len(summary.attachments) == 2
 
 
 def test_a4_an_unreadable_picture_keeps_every_picture_and_path(store, pictures, monkeypatch):

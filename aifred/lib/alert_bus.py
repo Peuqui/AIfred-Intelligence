@@ -1,12 +1,14 @@
 """Generic proactive alert pipeline — producer- and channel-agnostic core.
 
-Producers (vision, system, scheduler, …) emit a neutral :class:`AlertEvent`.
-The :class:`AlertDispatcher` matches it against central :class:`AlertRule`s,
-throttles (dedup by key + quiet hours), and delivers to the rule's sinks.
+Producers (a camera plugin, the system, the scheduler, …) emit a neutral :class:`AlertEvent`: text, the files that
+go with it (:class:`~aifred.lib.envelope.Attachment`, each with its own label), the pictures its session shows, and
+optionally their own describer. The :class:`AlertDispatcher` matches it against central :class:`AlertRule`s,
+throttles (dedup by key + quiet hours), and delivers to the rule's sinks. The core reads nothing of the producer
+beyond these fields.
 
 Sinks are NOT a separate registry — the single source of truth is the
 channel plugins' existing ``send_reply`` path, wrapped by
-``message_processor.announce_to_channel(channel, recipient, text, media)``
+``message_processor.announce_to_channel(channel, recipient, text, attachments)``
 (recipient resolution included). Producers and channels stay plugins; this
 core only orchestrates. See docs/de/architecture/proactive-alerts.md.
 """
@@ -14,15 +16,14 @@ core only orchestrates. See docs/de/architecture/proactive-alerts.md.
 from __future__ import annotations
 
 import logging
-import sqlite3
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from .atomic_write import write_text_atomic
-from .config import VISION_ALERT_ANALYZED_BY
-from .user_error import Conflict, Invalid
+from .envelope import Attachment
+from .user_error import Conflict
 
 if TYPE_CHECKING:
     from .envelope import ReplyPart
@@ -33,49 +34,38 @@ logger = logging.getLogger(__name__)
 _SEVERITY_ORDER = {"info": 0, "warning": 1, "critical": 2}
 
 
+# A producer's own describer of what its alert shows: the description, or None when it has none (nothing to
+# describe, no describer free). Called only when a rule asks for it (compose "vlm" or "vlm+llm"), after the dedup.
+Describe = Callable[[], Coroutine[Any, Any, str | None]]
+
+
 @dataclass
 class AlertEvent:
     """A producer-neutral alert. The core never reads producer-specific
     fields — everything routable lives in these flat attributes."""
 
-    producer: str                 # "vision", "system", "scheduler", …
-    category: str                 # "face_unknown", "gpu_overheat", …
-    source_id: str = ""           # "cam/office", "gpu:3", task id, …
+    producer: str                 # the producer's name; also the channel of its alerts' sessions
+    category: str                 # what happened, in the producer's words; rules filter on it
+    source_id: str = ""           # where it happened (a device, a task id, …)
     severity: str = "info"        # "info" | "warning" | "critical"
     title: str = ""
     body: str = ""
-    # Throttle axis: repeated events sharing a dedup_key within a rule's
-    # cooldown collapse to one alert. Vision uses the cluster_id (one alert
-    # per happening); a scheduler would use the task id, etc.
+    # Throttle axis: repeated events sharing a dedup_key collapse to one alert (one per happening); the producer
+    # keys its events (a happening's id, a task id, …).
     dedup_key: str = ""
-    media: str | None = None      # primary image (subject; single-image channels)
-    # Optional second image FILE PATH for the VLM: the wide context view of the
-    # same moment. The VLM describes ``media`` (subject) + ``media_context``
-    # (scene) together. None when there is only one view.
-    media_context: str | None = None
-    # Fertiges Album/Film-Paket für Kanäle, die mehrere Medien können (Telegram): Dateipfade in
-    # Anzeigereihenfolge (Fotos oder MP4; die Burst-Filme). Leer = ``media``/``media_context``.
-    media_album: list[str] = field(default_factory=list)
-    # False = keine VLM-Beschreibung holen (kurzer Hinweis bei Neuigkeiten im laufenden Burst).
-    describe: bool = True
-    # Fertige Beschreibung des Vorkommnisses (Burst-Abschluss: schon beschrieben und an die Ereignisse
-    # geschrieben). Leer = der Alarmbus holt sie, soweit ``describe`` es erlaubt. Steht nur im Text, wenn die
-    # Regel "vlm" im compose-Modus hat.
-    description: str = ""
-    # Additional image URLs for the browser session (e.g. wide + zoom + crop).
-    # ``media`` is the subject view; this is the full gallery shown in chat.
+    # The files that go out with it, in the order they are shown, each with its label: a channel that carries
+    # several sends them together, one that carries one takes the first; films play in the session's bubble.
+    attachments: list[Attachment] = field(default_factory=list)
+    # Picture URLs the session's bubble shows (all views of the moment, close-ups).
     media_gallery: list[str] = field(default_factory=list)
+    # The producer's describer (see ``Describe``); None = this alert has no description.
+    describe: Describe | None = None
     timestamp: datetime | None = None
-    metadata: dict[str, Any] = field(default_factory=dict)
-    # Browser-session routing key. Sources that belong to one physical
-    # device (e.g. the wide + zoom lenses of a dual-lens camera) share a
-    # key so their alerts land in ONE session. None = own session per
-    # source_id (previous behaviour).
+    # Browser-session routing key: sources that belong together (one device with several streams) share a key so
+    # their alerts land in ONE session. None = own session per source_id.
     session_key: str | None = None
-    # Fixed title for the routed session (e.g. "Vigilantia: Hauseingang").
-    # Applied when the session is created or still untitled — autonomous
-    # turns get no LLM title generation, so without this the session
-    # shows up as an unnamed chat.
+    # Fixed title for the routed session. Applied when the session is created or still untitled — autonomous
+    # turns get no LLM title generation, so without this the session shows up as an unnamed chat.
     session_title: str | None = None
 
 
@@ -145,8 +135,7 @@ class AlertDispatcher:
         return h >= start or h < end  # window wraps midnight
 
     def _throttled(self, rule: AlertRule, ev: AlertEvent, now: datetime) -> bool:
-        # A non-empty dedup_key identifies one discrete happening (vision:
-        # the cluster_id). One alert per happening — every repeat of the SAME
+        # A non-empty dedup_key identifies one discrete happening. One alert per happening — every repeat of the SAME
         # key is suppressed for as long as we remember it (see _prune). A new
         # happening carries a new key and alerts immediately. This is "one
         # alert per cluster", independent of any wall-clock window. Keyless
@@ -202,77 +191,15 @@ def _format(ev: AlertEvent) -> str:
     return ev.title or ev.body
 
 
-async def _describe_media_via_vlm(ev: AlertEvent) -> str | None:
-    """Beschreibt das Vorkommnis des Alerts mit dem aktiven VLM und returnt die
-    Szenenbeschreibung, ``None`` bei Fehlschlag (kein Frame, Modell nicht
-    geladen, leere Antwort).
-
-    Zwei Fälle, beide über den geteilten Vigilantia-Beschreiber
-    (``vision_event_analysis`` — SSoT für Prompt-Assemblierung, Keyframe-
-    Auswahl und Persistierung):
-
-    * ``metadata["cluster_id"]`` → die ganze Bildserie als zeitliche
-      Keyframe-Sequenz (Einzel-Trigger mit Cluster).
-    * sonst → die Bilder dieses einen Moments (Zoom + Weitwinkel-Kontext).
-
-    Ein Burst beschreibt nicht hier: er bringt seine Beschreibung fertig mit
-    (``AlertEvent.description``, ``vision_burst_media``).
-    """
-    from .vision_event_analysis import (
-        analyze_frames_with_vlm,
-        describe_cluster_by_id,
-    )
-
-    identities = [str(n).strip() for n in ev.metadata.get("identity_names") or [] if str(n).strip()]
-    headcount = int(ev.metadata.get("person_count") or 0)
-
-    cluster_id = str(ev.metadata.get("cluster_id") or "")
-    if cluster_id:
-        try:
-            return await describe_cluster_by_id(cluster_id, headcount=headcount)
-        except Exception as e:  # any VLM failure: the alert goes out without a description
-            logger.warning(
-                "alert: cluster VLM describe failed for %s (%s): %s",
-                ev.source_id, cluster_id, e,
-                exc_info=True,
-            )
-            return None
-
-    if not ev.media:
-        return None
-    from pathlib import Path
-    frame_file = Path(ev.media)
-    if not frame_file.exists():
+async def _description(ev: AlertEvent) -> str | None:
+    """The producer's description of the alert (``AlertEvent.describe``), None when it has none or its describer
+    fails: the alert goes out without one."""
+    if ev.describe is None:
         return None
     try:
-        from datetime import datetime as _dt
-
-        from .camera_prompts import get_vision_event_single_prompt
-        from .frame import Frame
-
-        # Subjekt-Ansicht (Zoom) zuerst, dann die Weitwinkel-Kontext-Ansicht
-        # desselben Moments — das VLM sieht Nahaufnahme UND Szene. Der Crop
-        # entfällt bewusst (das Gesicht hat InsightFace bereits erkannt; das VLM
-        # macht Kontext-Beschreibung, keine Re-Identifikation).
-        ts_v = ev.timestamp or _dt.now()
-        frames = [Frame(source_id=ev.source_id or "", timestamp=ts_v,
-                        image_bytes=frame_file.read_bytes())]
-        if ev.media_context:
-            ctx_file = Path(ev.media_context)
-            if ctx_file.exists():
-                frames.append(Frame(source_id=ev.source_id or "", timestamp=ts_v,
-                                    image_bytes=ctx_file.read_bytes()))
-        description, _ = await analyze_frames_with_vlm(
-            frames,
-            base_prompt=get_vision_event_single_prompt(),
-            source_id=ev.source_id or "",
-            identity_names=identities,
-            headcount=headcount,
-            explicit=False,
-        )
-        return description
-    except Exception as e:  # any VLM failure: the alert goes out without a description
-        logger.warning("alert: VLM describe failed for %s: %s", ev.source_id, e, exc_info=True)
+        return await ev.describe()
+    except Exception as e:  # any failure of the producer's describer: the alert goes out without a description
+        logger.warning("alert: describing failed for %s: %s", ev.source_id, e, exc_info=True)
         return None
 
 
@@ -325,18 +252,17 @@ def _ensure_session_title(channel: str, channel_id: str, title: str) -> None:
         update_session_title(route.session_id, title)
 
 
-def _film_players(album_paths: list[str]) -> str:
-    """Eingebettete Videoplayer für die Burst-Filme (MP4) im Album — für die
+def _film_players(attachments: list[Attachment]) -> str:
+    """Eingebettete Videoplayer für die Filme unter den Anhängen, je mit seiner Beschriftung — für die
     Browser-Session: Die Bubble rendert rohes HTML (``rehype-raw``), der Film
-    spielt direkt darin ab. Leer, wenn das Album keinen Film enthält."""
+    spielt direkt darin ab. Leer, wenn kein Anhang ein Film ist."""
     from pathlib import Path
 
     from .formatting import build_film_player
-    from .vision_film import film_label
-    from .vision_utils import get_image_url
+    from .vision_utils import get_image_url, is_video_file
 
-    films = [path for path in album_paths if path.lower().endswith(".mp4")]
-    return "".join(build_film_player(get_image_url(Path(path)), film_label(path)) for path in films)
+    films = [attachment for attachment in attachments if is_video_file(Path(attachment.path))]
+    return "".join(build_film_player(get_image_url(Path(film.path)), film.label) for film in films)
 
 
 async def _default_deliver(ev: AlertEvent, rule: AlertRule) -> bool:
@@ -366,40 +292,14 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
     text = _format(ev)
     recorded = False  # browser session already written?
     bubble: str | None = None  # its bubble: what a speaking sink plays goes there and is marked read
-    # Camera and system alerts come from no agent: the announcement voice reads them, named as their bubble. Worded
+    # Alerts of a producer come from no agent: the announcement voice reads them, named as their bubble. Worded
     # by an agent (compose "llm"), the alert is that agent's reply bubble and speaks in its voice.
     sender = Sender(ev.title or ev.category, None)
 
-    # VLM-Bildbeschreibung holen, wenn der Modus sie braucht ("vlm" oder
-    # "vlm+llm"). Läuft hier — NACH dem Dedup in emit() — also genau einmal
-    # pro Vorkommnis, nicht pro Frame.
-    vlm_desc: str | None = None
-    if "vlm" in mode and ev.description:
-        vlm_desc = ev.description
-    elif "vlm" in mode and ev.describe:
-        vlm_desc = await _describe_media_via_vlm(ev)
-        # Beschreibung in die Vision-Events des Clusters zurückschreiben:
-        # der Alert hat das VLM ohnehin laufen lassen — so erscheint der
-        # Text sofort im Casus-Log UND der nächtliche bulk-describe
-        # überspringt diese Events (kein zweiter VLM-Lauf für dasselbe
-        # Vorkommnis). Der Cluster kommt aus den Metadaten, NICHT aus dem
-        # dedup_key: Burst-Bilanzen hängen dort einen Laufindex an
-        # (mehrere gewollte Meldungen pro Vorkommnis), womit der Key auf
-        # keinen Cluster mehr passt und die Beschreibung verloren ging.
-        cluster = str(ev.metadata.get("cluster_id") or "")
-        if vlm_desc and ev.producer == "vision" and cluster:
-            try:
-                from .vision_store import VisionStore
-                n = VisionStore().apply_cluster_description(
-                    cluster, vlm_desc, VISION_ALERT_ANALYZED_BY,
-                )
-                if n:
-                    logger.info(
-                        "alert: persisted VLM description to %d event(s) "
-                        "in cluster %s", n, cluster,
-                    )
-            except sqlite3.Error as e:
-                logger.warning("alert: persist VLM description failed: %s", e)
+    # The producer's description, when the mode asks for it ("vlm" or "vlm+llm": the name of the stored mode,
+    # from the image model the first producer describes with). Here — AFTER the dedup in emit() — so once per
+    # happening, not per frame.
+    vlm_desc = await _description(ev) if "vlm" in mode else None
 
     if mode in ("llm", "vlm+llm"):
         # AIfred-Pfad: formuliert den finalen Text, bei "vlm+llm" mit der
@@ -428,14 +328,14 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
         try:
             bubble = record_autonomous_turn(
                 ev.producer, ev.session_key or ev.source_id or ev.producer,
-                sender.name, text + _film_players(ev.media_album),
+                sender.name, text + _film_players(ev.attachments),
                 sender=sender, media_gallery=ev.media_gallery,
             ).timestamp
             recorded = True
         except OSError as e:  # the session file; the alert is delivered anyway
             logger.warning("alert: session record failed: %s", e)
 
-    # Fixed session title (e.g. "Vigilantia: Hauseingang") — autonomous
+    # Fixed session title — autonomous
     # turns get no LLM title generation, so untitled alert sessions showed
     # up as unnamed chats. Applied once (only while untitled); covers both
     # record paths (template/VLM above, process_inbound in _compose_via_llm).
@@ -449,24 +349,10 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
             logger.warning("alert: session title failed: %s", e)
 
     # Severity → Audio-Type (envelope.AUDIO_TYPES) für Sinks, die vor der Nachricht einen eigenen Ton spielen
-    # (ein Kanal, der in Räumen spricht). ``critical``/``warning`` (z. B. unbekannte Person) bekommen den
-    # auffälligen Alarm-Ton, ``info`` (z. B. bekannte Person) den sanften Hinweiston. Andere Sinks ignorieren
-    # das Feld.
+    # (ein Kanal, der in Räumen spricht). ``critical``/``warning`` bekommen den auffälligen Alarm-Ton, ``info``
+    # den sanften Hinweiston. Andere Sinks ignorieren das Feld.
     audio_type = "alarm" if ev.severity in ("critical", "warning") else "notification"
-    sink_metadata: dict[str, Any] = {
-        "audio_type": audio_type,
-        "severity": ev.severity,
-        "category": ev.category,
-    }
-    # Dual-Lens: Weitwinkel-Kontext desselben Moments — Kanäle, die mehrere
-    # Bilder können (Telegram-Album), hängen ihn mit an; andere ignorieren
-    # das Feld stillschweigend (gleiches Muster wie audio_type).
-    if ev.media_context:
-        sink_metadata["media_context"] = ev.media_context
-    # Burst-Zusammenfassung: die Filme als Album. Album-Kanäle (Telegram) bevorzugen es
-    # gegenüber media/media_context.
-    if ev.media_album:
-        sink_metadata["media_album"] = ev.media_album
+    sink_metadata: dict[str, Any] = {"audio_type": audio_type}
 
     # Sink-Format: "channel" oder "channel:ziel". ziel ist kanalspezifisch — für einen Kanal, der in Räumen
     # spricht, ein Raum, "@gruppe" oder "*" (alle; BaseChannel.announce_rooms). Die Expansion auf konkrete
@@ -485,7 +371,7 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
             try:
                 delivered = await announce_to_channel(
                     channel, recipient, text, sender=sender, session_id=alert_session_id, bubble=bubble,
-                    media=ev.media, metadata=sink_metadata,
+                    attachments=ev.attachments, metadata=sink_metadata,
                 )
             except Conflict as refused:     # a channel that is switched off sends nothing; the other sinks go on
                 logger.warning("alert: sink %r not delivered: %s", sink, refused)
@@ -538,54 +424,21 @@ def load_rules() -> list[AlertRule]:
     return rules
 
 
-# The vision's rule per category, as the settings show and change them: which channels a category goes to and
-# whether the image model describes it (compose "vlm"). The order is the order shown.
-VISION_RULE_CATEGORIES = ("person", "vehicle", "animal", "face_known", "face_unsure", "face_unknown")
-
-
-def vision_rules() -> dict[str, dict[str, Any]]:
-    """Per category ``{"sinks": [...], "vlm": bool}`` (a category without a rule: no channel, no description)."""
+def rule_entries() -> list[Any]:
+    """The rules as ``data/alert_rules.json`` holds them (a JSON list; none without the file), for a producer that
+    shows and changes its own rules (``save_rule_entries``)."""
     import json
 
     path = _rules_path()
-    raw = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-    by_category = {str(rule.get("category")): rule for rule in raw if isinstance(rule, dict) and rule.get("producer") == "vision"}
-    return {
-        category: {"sinks": [str(sink) for sink in (by_category.get(category) or {}).get("sinks") or []],
-                   "vlm": (by_category.get(category) or {}).get("compose") == "vlm"}
-        for category in VISION_RULE_CATEGORIES
-    }
+    entries: list[Any] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    return entries
 
 
-def change_vision_rule(category: str, *, sink: str | None = None, sink_on: bool | None = None, vlm: bool | None = None) -> None:
-    """Switch a channel of a category on or off, or its description by the image model; the rule is made when the
-    category has none. The dispatcher reads the rules again at once. Refuses a category the vision does not have
-    and a channel no plugin offers (ValueError)."""
+def save_rule_entries(entries: list[Any]) -> None:
+    """Write the rules back; the dispatcher reads them again at once."""
     import json
 
-    from .plugin_registry import all_channels
-
-    if category not in VISION_RULE_CATEGORIES:
-        raise Invalid("unknown_alert_category", category=category)
-    if sink is not None and sink not in all_channels():
-        raise Invalid("unknown_channel", channel=sink)
-    path = _rules_path()
-    rules = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-    rule = next((entry for entry in rules if isinstance(entry, dict) and entry.get("producer") == "vision"
-                 and entry.get("category") == category), None)
-    if rule is None:
-        rule = {"rule_id": f"vision-{category}", "producer": "vision", "category": category, "source_id": None, "sinks": []}
-        rules.append(rule)
-    if sink is not None and sink_on is not None:
-        sinks = set(rule.get("sinks") or [])
-        (sinks.add if sink_on else sinks.discard)(sink)
-        rule["sinks"] = sorted(sinks)
-    if vlm is not None:
-        if vlm:
-            rule["compose"] = "vlm"
-        else:
-            rule.pop("compose", None)
-    write_text_atomic(path, json.dumps(rules, indent=2, ensure_ascii=False) + "\n")
+    write_text_atomic(_rules_path(), json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
     reload_rules()
 
 

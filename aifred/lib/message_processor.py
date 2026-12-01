@@ -15,7 +15,7 @@ from typing import Any
 
 from .agent_config import BASE_AGENT
 from .config import MESSAGE_HUB_OWNER
-from .envelope import InboundMessage, OutboundMessage, ReplyPart
+from .envelope import Attachment, InboundMessage, OutboundMessage, ReplyPart
 from .formatting import build_channel_chat_entry, build_user_chat_entry
 from .logging_utils import log_exception, log_message
 from .plugin_base import BaseChannel, SideChannel
@@ -615,10 +615,10 @@ async def announce_to_channel(
     session_id: str | None,
     sender: Sender,
     bubble: str | None = None,
-    media: str | None = None, metadata: dict | None = None,
+    attachments: list[Attachment] | None = None, metadata: dict | None = None,
 ) -> bool:
     """SSoT for sending an autonomous (non-reply) message to a channel.
-    Resolves the recipient, builds an OutboundMessage (+ media) and a minimal
+    Resolves the recipient, builds an OutboundMessage (+ its attachments) and a minimal
     inbound, and calls the channel's ``send_reply`` (the one delivery path).
 
     ``session_id`` is the session the message belongs to (the scheduler job's
@@ -649,7 +649,7 @@ async def announce_to_channel(
     # The sender's voice speaks it; ``bubble`` is where what was spoken is kept.
     outbound = OutboundMessage(
         channel=channel, channel_id=target, recipient=target,
-        text=text, media=media, metadata={**(metadata or {}), "session_id": session_id},
+        text=text, attachments=list(attachments or []), metadata={**(metadata or {}), "session_id": session_id},
         parts=[ReplyPart(sender.voice, text, bubble)],
     )
     dummy = InboundMessage(

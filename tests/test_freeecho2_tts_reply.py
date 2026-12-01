@@ -65,7 +65,7 @@ def echo(monkeypatch, tmp_path):
 def reply(text="", agent="aifred", **metadata) -> OutboundMessage:
     """What process_inbound and announce_to_channel hand the channel: the text and who says it."""
     return OutboundMessage(
-        channel="freeecho2", channel_id="buero", recipient="buero", text=text, media=None, metadata=metadata,
+        channel="freeecho2", channel_id="buero", recipient="buero", text=text, metadata=metadata,
         parts=[ReplyPart(agent, text)],
     )
 
@@ -123,7 +123,7 @@ class TestEchoReply:
         fake.script = [audio_frame(b"\x01") + summary_frame()]
         orc.play_tts = AsyncMock(return_value=played_to_the_end)
         answer = OutboundMessage(
-            channel="freeecho2", channel_id="buero", recipient="buero", text="Text hier.", media=None,
+            channel="freeecho2", channel_id="buero", recipient="buero", text="Text hier.",
             metadata={"session_id": "s1"}, parts=[ReplyPart("aifred", "Text hier.", "t1")],
         )
         with patch.object(tts_reply, "mark_heard", AsyncMock()) as heard, \

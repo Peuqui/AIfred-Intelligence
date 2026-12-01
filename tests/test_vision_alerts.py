@@ -15,6 +15,21 @@ from aifred.lib.alert_bus import AlertEvent
 _TS = datetime(2026, 6, 3, 14, 5, 0)
 
 
+def _paths(ev: AlertEvent) -> list[str]:
+    """The files the alert carries to the channels, in order."""
+    return [attachment.path for attachment in ev.attachments]
+
+
+def _description(ev: AlertEvent) -> str | None:
+    """What the alert's own describer answers (None without one)."""
+    return asyncio.run(ev.describe()) if ev.describe is not None else None
+
+
+def _describes_the_happening(ev: AlertEvent) -> bool:
+    """The alert brings the VLM description of its happening (asked only when a rule wants it)."""
+    return getattr(ev.describe, "func", None) is va._describe_happening
+
+
 class _FakeDispatcher:
     def __init__(self) -> None:
         self.events: list[AlertEvent] = []
@@ -53,7 +68,7 @@ def test_armed_face_unknown_emits(monkeypatch):
     assert ev.source_id == "cam/office"
     assert ev.severity == "warning"
     assert ev.dedup_key == "cluster-1"
-    assert ev.media == "/x/f.jpg"
+    assert _paths(ev) == ["/x/f.jpg"]
     assert "Unbekannte Person" in ev.title
 
 
@@ -134,8 +149,8 @@ def test_a_face_alert_without_burst_keeps_its_still_image_and_description(monkey
         Frame(source_id="cam/door", timestamp=_TS, image_bytes=b"jpeg"), trigger="motion", frame_path="/x/wide.jpg", zoom_frame_path="/x/zoom.jpg",
     ))
     (ev,) = disp.events
-    assert ev.describe is True
-    assert ev.media == "/x/zoom.jpg" and ev.media_context == "/x/wide.jpg"
+    assert _describes_the_happening(ev)
+    assert _paths(ev) == ["/x/zoom.jpg", "/x/wide.jpg"]   # the subject first, then the wide context of the moment
     assert ev.media_gallery == ["/_upload/wide.jpg", "/_upload/zoom.jpg"]
 
 
@@ -149,7 +164,7 @@ def test_a_non_burst_alert_with_crops_shows_every_crop(monkeypatch):
     assert disp.events[0].media_gallery == [
         "/_upload/wide.jpg", "/_upload/face_crops/p1.jpg", "/_upload/face_crops/p2.jpg",
     ]
-    assert disp.events[0].describe is True
+    assert _describes_the_happening(disp.events[0])
 
 
 # ── Burst-Meldungen: Erstmeldung und Hinweis als Text, Zusammenfassung mit Film ──
@@ -196,8 +211,8 @@ def test_burst_news_is_a_short_text_without_images_or_vlm(monkeypatch):
     assert report.has_news()
     asyncio.run(report.send())
     news = disp.events[1]
-    assert news.describe is False
-    assert news.media is None and news.media_gallery == []
+    assert news.describe is None
+    assert news.attachments == [] and news.media_gallery == []
     assert "3 Personen" in news.title
 
 
@@ -220,14 +235,14 @@ def test_burst_final_summary_carries_the_films(monkeypatch):
     asyncio.run(report.send())
     asyncio.run(report.finish())
     final = disp.events[-1]
-    assert final.media_album == ["/f/wide.mp4", "/f/zoom.mp4"]
+    assert _paths(final) == ["/f/wide.mp4", "/f/zoom.mp4"]
 
 
 def test_burst_final_without_films_still_reports(monkeypatch):
     report, disp = _burst_report(monkeypatch, films=[])
     asyncio.run(report.finish())  # kurzer Burst: nur die Zusammenfassung
     assert len(disp.events) == 1
-    assert disp.events[0].media_album == []
+    assert disp.events[0].attachments == []
 
 
 def test_burst_header_names_the_occurrence_not_the_send_time(monkeypatch):
@@ -246,11 +261,10 @@ def test_the_final_report_brings_its_description_and_no_still_image(monkeypatch)
     asyncio.run(report.send())
     asyncio.run(report.finish())
     first, final = disp.events
-    assert first.description == "" and first.describe is False and first.media is None
-    assert final.description == "Zwei Personen am Tor."
-    assert final.describe is False  # nothing to fetch: the description is there (or there is none)
-    assert final.media is None and final.media_context is None and final.media_gallery == []
-    assert final.media_album == ["/f/wide.mp4"]
+    assert first.describe is None and first.attachments == []
+    assert _description(final) == "Zwei Personen am Tor."   # ready: nothing to fetch
+    assert final.media_gallery == []
+    assert _paths(final) == ["/f/wide.mp4"]
 
 
 @pytest.mark.parametrize("failure", [
@@ -267,7 +281,7 @@ def test_a_failing_media_finish_keeps_the_pictures_but_the_summary_still_goes_ou
     monkeypatch.setattr(va, "finish_burst_media", failing)
     asyncio.run(report.finish())
     (final,) = disp.events
-    assert final.media_album == [] and final.description == ""
+    assert final.attachments == [] and final.describe is None
 
 
 def test_finish_without_observation_sends_nothing_but_still_finishes_the_media(monkeypatch):
@@ -313,9 +327,8 @@ def test_the_first_burst_report_is_plain_text_with_the_recognition_result(monkey
     report.observe_headcount(3)
     asyncio.run(report.send())
     (first,) = disp.events
-    assert first.describe is False and first.description == ""
-    assert first.media is None and first.media_context is None
-    assert first.media_gallery == [] and first.media_album == []
+    assert first.describe is None
+    assert first.attachments == [] and first.media_gallery == []
     assert "Anna" in first.title and "2 weitere" in first.title
 
 
@@ -325,4 +338,4 @@ def test_the_first_burst_report_of_a_person_without_face_names_the_count(monkeyp
     asyncio.run(report.send())
     (first,) = disp.events
     assert first.category == "person" and "2 Personen" in first.title
-    assert first.describe is False and first.media is None and first.media_gallery == []
+    assert first.describe is None and first.attachments == [] and first.media_gallery == []

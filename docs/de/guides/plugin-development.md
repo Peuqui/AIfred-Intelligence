@@ -416,6 +416,24 @@ Eigene Texte liest ein Plugin mit `plugin_text(<Plugin-Ordner>, key, lang, count
 Plural-Regel von `t()` (`<key>_plural` für jede Zahl außer eins, `i18n.plural_key`). Keine eigenen Text-Helfer in
 Plugins.
 
+## Meldungen an die Kanäle (Alarmbus)
+
+Eine Meldung, die ein Plugin von sich aus an die Kanäle schickt (eine Kamera sieht jemanden, ein Gerät meldet einen
+Fehler), gibt es dem Alarmbus des Kerns: `alert_bus.get_default_dispatcher().emit(AlertEvent(...))`. Die Regeln in
+`data/alert_rules.json` entscheiden, wohin sie geht; der Kern liest nur die neutralen Felder der Meldung:
+`producer`, `category`, `source_id`, `severity`, `title`, `body`, `dedup_key`, `attachments` (Liste
+`envelope.Attachment(path, label)`: die Dateien in Anzeigereihenfolge, jede mit der Beschriftung, die das Plugin ihr
+gibt), `media_gallery` (Bild-URLs für die Sitzung), `describe` (optional: ein eigener Beschreiber
+`async () -> str | None`, den der Bus nur fragt, wenn eine Regel eine Beschreibung will, und dessen Fehler nur die
+Beschreibung kostet), `session_key`, `session_title`, `timestamp`. Was nur das Plugin weiß (welcher Cluster, welche
+Linse, wohin die Beschreibung zurückgeschrieben wird), steckt es in seine Anhänge und seinen Beschreiber, nicht in
+den Kern. Ausführlich: [Proaktive Alarme](../architecture/proactive-alerts.md). Beispiel: `lib/vision_alerts.py`
+(Vigilantia).
+
+Ein Kanal bekommt die Anhänge als `outbound.attachments` in `send_reply`: Er schickt, was sein Dienst trägt (Telegram
+mehrere als Album, Discord ein Bild), und zeigt, wo er eine Datei benennt, ihr `label`; woher eine Datei kommt, liest
+er nirgends heraus.
+
 ## Oberfläche eines Plugins (`frontend/`)
 
 Ein Tool-Plugin bringt seine Teile der Oberfläche in seinem eigenen Ordner mit; der Kern nennt kein Plugin und blendet

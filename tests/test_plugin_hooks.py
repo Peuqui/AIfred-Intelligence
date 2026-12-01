@@ -410,7 +410,7 @@ def test_the_echo_answers_the_calibration_refusal_with_its_tone_and_speaks_nothi
     speech = AsyncMock()
     monkeypatch.setattr(tts_reply, "start_speech_stream", speech)
     refusal = OutboundMessage(
-        channel="freeecho2", channel_id="buero", recipient="buero", text="AIfred is calibrating", media=None,
+        channel="freeecho2", channel_id="buero", recipient="buero", text="AIfred is calibrating",
         metadata={"calibration_gate": True, "session_id": None}, parts=[ReplyPart("aifred", "AIfred is calibrating")],
     )
     original = InboundMessage(channel="freeecho2", channel_id="buero", sender="buero", text="", timestamp=datetime.now())

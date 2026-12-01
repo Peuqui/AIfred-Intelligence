@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from aifred.lib.alert_bus import AlertDispatcher, AlertEvent, AlertRule
+from aifred.lib.envelope import Attachment
 from aifred.lib.read_mark import BubbleRef
 from aifred.lib.tts_voices import ANNOUNCE_VOICE
 
@@ -187,7 +188,8 @@ class TestLoadRules:
 
 
 class TestSinkMedia:
-    """Welche Medien an die Kanäle (Telegram) gehen: Bild samt Kontext, bei Burst-Meldungen nur die Filme."""
+    """What goes to the channels: the producer's attachments as they are, in order and with their labels; the sink
+    metadata carries only the core's own field (``audio_type``), nothing of the producer."""
 
     def _deliver_once(self, monkeypatch, ev: AlertEvent, compose: str = "") -> dict[str, Any]:
         import aifred.lib.message_processor as mp
@@ -196,8 +198,8 @@ class TestSinkMedia:
 
         sent: dict[str, Any] = {}
 
-        async def fake_announce(channel, recipient, text, *, sender, session_id=None, bubble=None, media=None, metadata=None):
-            sent.update(channel=channel, media=media, metadata=metadata or {}, sender=sender)
+        async def fake_announce(channel, recipient, text, *, sender, session_id=None, bubble=None, attachments=None, metadata=None):
+            sent.update(channel=channel, attachments=attachments, metadata=metadata or {}, sender=sender)
             return True
 
         monkeypatch.setattr(mp, "announce_to_channel", fake_announce)
@@ -205,7 +207,7 @@ class TestSinkMedia:
         monkeypatch.setattr(mp, "record_autonomous_turn", lambda *a, **k: BubbleRef("sess", "t1"))
         monkeypatch.setattr(mp, "session_for_channel", lambda *a, **k: "sess")
         monkeypatch.setattr(routing_table, "get_route", lambda *a, **k: None)
-        rule = AlertRule(producer="vision", sinks=["telegram:1"], rule_id="r", compose=compose)
+        rule = AlertRule(producer=ev.producer, sinks=["telegram:1"], rule_id="r", compose=compose)
         asyncio.run(_default_deliver(ev, rule))
         return sent
 
@@ -219,13 +221,13 @@ class TestSinkMedia:
 
         seen: dict[str, Any] = {}
 
-        async def fake_announce(channel, recipient, text, *, sender, session_id=None, bubble=None, media=None, metadata=None):
+        async def fake_announce(channel, recipient, text, *, sender, session_id=None, bubble=None, attachments=None, metadata=None):
             seen.update(bubble=bubble, sender=sender)
             return True
 
         async def fake_process_inbound(message):
             parts = [ReplyPart(agent, f"Antwort {n}", stamp) for n, (agent, stamp) in enumerate(reply_bubbles)]
-            return OutboundMessage(channel="vision", channel_id="x", recipient="x", text="Antworten", media=None,
+            return OutboundMessage(channel="vision", channel_id="x", recipient="x", text="Antworten",
                                    metadata={}, parts=parts)
 
         monkeypatch.setattr(mp, "announce_to_channel", fake_announce)
@@ -248,24 +250,22 @@ class TestSinkMedia:
         sender = self._announced(monkeypatch, "llm", [("aifred", "t1"), ("hal", "t2")])["sender"]
         assert (sender.agent, sender.voice) == ("hal", "hal")
 
-    def test_new_media_goes_to_the_channel_with_its_context(self, monkeypatch):
-        ev = _ev(media="/x/zoom.jpg", media_context="/x/wide.jpg")
-        sent = self._deliver_once(monkeypatch, ev)
-        assert sent["media"] == "/x/zoom.jpg"
-        assert sent["metadata"]["media_context"] == "/x/wide.jpg"
+    def test_the_attachments_go_to_the_channel_as_the_producer_gave_them(self, monkeypatch):
+        """Any producer: its files in its order with its labels; the core reads nothing out of them."""
+        files = [Attachment("/x/klingel.jpg", "Klingel"), Attachment("/x/hof.mp4", "Hof")]
+        sent = self._deliver_once(monkeypatch, _ev(producer="doorbell", category="ring", attachments=files))
+        assert sent["attachments"] == files
+
+    def test_the_sink_metadata_carries_nothing_of_the_producer(self, monkeypatch):
+        """Before 5c-2c the bus put the camera's views (media_context, media_album), severity and category into it."""
+        sent = self._deliver_once(monkeypatch, _ev(attachments=[Attachment("/x/a.jpg", "a"), Attachment("/x/b.mp4", "b")]))
+        assert sent["metadata"] == {"audio_type": "alarm"}
 
     def test_an_alert_is_spoken_in_the_announcement_voice(self, monkeypatch):
         """From camera or system, no agent is the sender: the voice of the row "Ansagen" reads it, named as its bubble."""
         sender = self._deliver_once(monkeypatch, _ev())["sender"]
         assert sender.agent is None and sender.voice == ANNOUNCE_VOICE
         assert sender.name == _ev().title
-
-    def test_burst_films_travel_as_album(self, monkeypatch):
-        """Die Filme der Burst-Zusammenfassung gehen als Album mit."""
-        sent = self._deliver_once(
-            monkeypatch, _ev(media_album=["/f/wide.mp4", "/f/zoom.mp4"]), compose="template",
-        )
-        assert sent["metadata"]["media_album"] == ["/f/wide.mp4", "/f/zoom.mp4"]
 
     def test_the_first_burst_report_reaches_telegram_without_album_or_image(self, monkeypatch):
         import aifred.lib.alert_bus as ab
@@ -285,32 +285,22 @@ class TestSinkMedia:
         asyncio.run(report.send())
         (first,) = captured
         sent = self._deliver_once(monkeypatch, first, compose="vlm")
-        assert sent["media"] is None
-        assert "media_album" not in sent["metadata"] and "media_context" not in sent["metadata"]
-
-    def test_no_album_without_films(self, monkeypatch):
-        sent = self._deliver_once(monkeypatch, _ev(media="/x/zoom.jpg"))
-        assert "media_album" not in sent["metadata"]
+        assert sent["attachments"] == []
 
 
-class TestReadyDescription:
-    """Eine fertige Beschreibung (Burst-Abschluss) wird nicht neu geholt; sie steht nur bei "vlm" im Text."""
+class TestProducersDescription:
+    """The producer's own describer (``AlertEvent.describe``): asked only when the rule wants a description, its text
+    then in the alert; without one, or when it fails, the alert goes out without a description."""
 
-    def _deliver(self, monkeypatch, compose: str, **event: Any) -> tuple[str, list[str]]:
+    def _deliver(self, monkeypatch, compose: str, describe: Any = None) -> str:
         import aifred.lib.alert_bus as ab
         import aifred.lib.message_processor as mp
 
-        asked: list[str] = []
         recorded: list[str] = []
-
-        async def describe(ev):
-            asked.append("vlm")
-            return "geholt"
 
         async def announce(channel, recipient, text, **kw):
             return True
 
-        monkeypatch.setattr(ab, "_describe_media_via_vlm", describe)
         monkeypatch.setattr(mp, "announce_to_channel", announce)
 
         def record(*a, **kw):
@@ -319,42 +309,55 @@ class TestReadyDescription:
 
         monkeypatch.setattr(mp, "record_autonomous_turn", record)
         monkeypatch.setattr(mp, "resolve_announce_targets", lambda channel, target: [target])
-        rule = AlertRule(producer="vision", sinks=["telegram"], compose=compose, rule_id="r")
-        assert asyncio.run(ab._deliver_in_session(_ev(**event), rule))
-        return recorded[0], asked
+        rule = AlertRule(producer="doorbell", sinks=["telegram"], compose=compose, rule_id="r")
+        event = _ev(producer="doorbell", category="ring", describe=describe)
+        assert asyncio.run(ab._deliver_in_session(event, rule))
+        return recorded[0]
 
-    def test_a_rule_with_vlm_uses_it_without_asking_the_describer(self, monkeypatch):
-        text, asked = self._deliver(monkeypatch, "vlm", description="Fertig beschrieben.", describe=False)
-        assert "Fertig beschrieben." in text and asked == []
+    @staticmethod
+    def _describer(asked: list[str], answer: str | None = "Ein Bote mit Paket."):
+        async def describe() -> str | None:
+            asked.append("asked")
+            return answer
+        return describe
 
-    def test_a_ready_description_wins_over_describe(self, monkeypatch):
-        text, asked = self._deliver(monkeypatch, "vlm", description="Fertig beschrieben.", describe=True)
-        assert "Fertig beschrieben." in text and "geholt" not in text and asked == []
+    def test_a_rule_with_vlm_asks_the_producer_and_shows_its_text(self, monkeypatch):
+        asked: list[str] = []
+        text = self._deliver(monkeypatch, "vlm", self._describer(asked))
+        assert "Ein Bote mit Paket." in text and asked == ["asked"]
 
-    def test_a_rule_without_vlm_keeps_it_out_of_the_text(self, monkeypatch):
-        text, asked = self._deliver(monkeypatch, "template", description="Fertig beschrieben.", describe=False)
-        assert "Fertig beschrieben." not in text and asked == []
+    def test_a_rule_without_vlm_never_asks(self, monkeypatch):
+        asked: list[str] = []
+        text = self._deliver(monkeypatch, "template", self._describer(asked))
+        assert "Ein Bote mit Paket." not in text and asked == []
 
-    def test_without_a_ready_description_the_describer_is_asked(self, monkeypatch):
-        text, asked = self._deliver(monkeypatch, "vlm")
-        assert "geholt" in text and asked == ["vlm"]
+    def test_an_alert_without_a_describer_goes_out_without_description(self, monkeypatch):
+        assert self._deliver(monkeypatch, "vlm") == f"{_ev().body}\n\n{_ev().title}"
+
+    def test_a_failing_describer_costs_only_the_description(self, monkeypatch):
+        async def broken() -> str | None:
+            raise RuntimeError("no describer free")
+
+        assert self._deliver(monkeypatch, "vlm", broken) == f"{_ev().body}\n\n{_ev().title}"
 
 
 class TestFilmPlayers:
-    def test_films_become_inline_players_for_the_browser_session(self):
+    def test_films_become_inline_players_for_the_browser_session_with_their_own_labels(self):
+        """The label comes with the attachment (before 5c-2c the bus read a camera lens out of the file name)."""
         from aifred.lib.alert_bus import _film_players
 
         html = _film_players([
-            "/x/c-1_170000_wide.mp4", "/x/c-1_170000_zoom.mp4", "/x/crop.jpg",
+            Attachment("/x/c-1_170000_wide.mp4", "Einfahrt"), Attachment("/x/hof.mp4", "Hof"),
+            Attachment("/x/crop.jpg", "Ausschnitt"),
         ])
         assert html.count("<video controls") == 2
-        assert "Weitwinkel" in html and "Zoom" in html
-        assert "crop.jpg" not in html  # Fotos des Albums sind kein Film
+        assert "Einfahrt" in html and "Hof" in html and "Weitwinkel" not in html
+        assert "crop.jpg" not in html  # a picture is no film
 
     def test_no_players_without_films(self):
         from aifred.lib.alert_bus import _film_players
 
-        assert _film_players(["/x/1.jpg"]) == ""
+        assert _film_players([Attachment("/x/1.jpg", "1")]) == ""
 
 
 class TestDeliveryInTheAlertsSession:

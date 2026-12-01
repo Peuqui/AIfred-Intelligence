@@ -1,6 +1,6 @@
 """The vision page's settings: the eye (armed or not), which image model it is, face and person
-detection, the image model loaded or not (``lib/vigilantia.py``); the alert rules
-(``alert_bus``), the RTSP cameras (``lib/rtsp_cameras.py``) and the describer list (``lib/describer_list.py``). The
+detection, the image model loaded or not (``lib/vigilantia.py``); the alert rules per category
+(``vision_alerts``, in the rule file of ``alert_bus``), the RTSP cameras (``lib/rtsp_cameras.py``) and the describer list (``lib/describer_list.py``). The
 cameras' own settings are ``PATCH /vision/cameras/{id}`` (``api/cameras.py``)."""
 
 import asyncio
@@ -131,11 +131,11 @@ class AlertRuleChange(BaseModel):
 
 
 def _rules() -> AlertRules:
-    from ..alert_bus import vision_rules
     from ..i18n import t
     from ..plugin_base import plugin_display_name
     from ..plugin_registry import on_channels
     from ..prompt_loader import get_language
+    from ..vision_alerts import vision_rules
 
     lang = get_language()
     return AlertRules(
@@ -154,7 +154,7 @@ async def vision_alert_rules() -> AlertRules:
 async def vision_alert_rule_change(category: str, change: AlertRuleChange) -> AlertRules:
     """A channel of a category on or off (``sink`` with ``sink_on``), or its description by the image model; the
     alert dispatcher reads the rules again at once. 422 for an unknown category or channel."""
-    from ..alert_bus import change_vision_rule
+    from ..vision_alerts import change_vision_rule
 
     if (change.sink is None) != (change.sink_on is None):
         raise Invalid("sink_needs_switch")

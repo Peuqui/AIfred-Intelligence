@@ -94,7 +94,6 @@ def _make_outbound(text: str = "Test", **metadata) -> OutboundMessage:
         channel_id="wohnzimmer",
         recipient="wohnzimmer",
         text=text,
-        media=None,
         metadata=metadata or {},
     )
 
@@ -295,7 +294,7 @@ class TestAlertBusSeverityMapping:
 
         captured: dict = {}
 
-        async def fake_announce(channel, recipient, text, *, sender, session_id, bubble=None, media=None, metadata=None):
+        async def fake_announce(channel, recipient, text, *, sender, session_id, bubble=None, attachments=None, metadata=None):
             captured["channel"] = channel
             captured["metadata"] = metadata or {}
             return True
@@ -312,7 +311,6 @@ class TestAlertBusSeverityMapping:
         assert ok is True
         assert captured["channel"] == "freeecho2"
         assert captured["metadata"].get("audio_type") == "alarm"
-        assert captured["metadata"].get("severity") == "critical"
 
     def test_warning_maps_to_alarm(self):
         # warning (z.B. unbekannte Person an der Tür) → auffälliger
@@ -328,7 +326,7 @@ class TestAlertBusSeverityMapping:
 
         captured: dict = {}
 
-        async def fake_announce(channel, recipient, text, *, sender, session_id, bubble=None, media=None, metadata=None):
+        async def fake_announce(channel, recipient, text, *, sender, session_id, bubble=None, attachments=None, metadata=None):
             captured["metadata"] = metadata or {}
             return True
 
@@ -340,7 +338,6 @@ class TestAlertBusSeverityMapping:
             run(_default_deliver(ev, rule))
 
         assert captured["metadata"].get("audio_type") == "alarm"
-        assert captured["metadata"].get("severity") == "warning"
 
     def test_info_maps_to_notification(self):
         from aifred.lib.alert_bus import AlertEvent, AlertRule, _default_deliver
@@ -353,7 +350,7 @@ class TestAlertBusSeverityMapping:
 
         captured: dict = {}
 
-        async def fake_announce(channel, recipient, text, *, sender, session_id, bubble=None, media=None, metadata=None):
+        async def fake_announce(channel, recipient, text, *, sender, session_id, bubble=None, attachments=None, metadata=None):
             captured["metadata"] = metadata or {}
             return True
 

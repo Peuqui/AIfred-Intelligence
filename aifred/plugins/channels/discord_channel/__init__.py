@@ -7,6 +7,7 @@ Connects as a Discord bot and listens for messages in configured channels.
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import discord
@@ -340,10 +341,12 @@ class DiscordChannel(BaseChannel):
         # Discord renders Markdown natively (bold/italic/code/links) —
         # the default format_outbound() passthrough is exactly right.
         text = self.format_outbound(outbound.text)["text"]
-        # Discord attacht via discord.File und braucht einen LOKALEN Pfad
-        # (kann keine Remote-URL fetchen wie Telegrams send_photo).
-        from ....lib.vision_utils import local_media_path
-        sent_ids = await self._deliver(channel, text, local_media_path(outbound.media))
+        # One file per reply: the first picture among the attachments (a film can be over Discord's upload limit and
+        # would cost the text). discord.File needs a LOCAL path.
+        from ....lib.vision_utils import is_image_file, local_media_path
+        picture = next((attachment.path for attachment in outbound.attachments
+                        if is_image_file(Path(attachment.path))), None)
+        sent_ids = await self._deliver(channel, text, local_media_path(picture))
         # A reply to one of these messages returns to their session
         from ....lib.routing_table import routing_table
         routing_table.register_sent_messages("discord", channel_id, sent_ids, outbound.metadata["session_id"])
