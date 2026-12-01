@@ -18,6 +18,7 @@ from .....lib.user_error import BadRequest, Invalid, Missing, UpstreamFailed
 # plugin tools so popup-UI resolution and tool-call resolution match.
 from ..camera_utils import resolve_source_resolution as _resolve_resolution
 from ..camera_utils import scale_jpeg
+from ..config import PLUGIN_DIR
 from ..vision_settings import load_vision_settings, update_vision_settings
 from .casus import Deleted
 from .routers import privacy_router, router
@@ -39,13 +40,13 @@ async def vision_snapshot_endpoint(
 
     src = get_source(source_id)
     if src is None:
-        raise Missing("unknown_camera", camera=source_id)
+        raise Missing("unknown_camera", catalog=PLUGIN_DIR, camera=source_id)
     w, h = _resolve_resolution(source_id, width, height)
     hub = get_default_hub()
     try:
         frame = await hub.snapshot(src, width=w, height=h)
     except (TimeoutError, RuntimeError) as e:  # no frame in time, or the stream ended without one
-        raise UpstreamFailed("photo_failed", camera=source_id) from e
+        raise UpstreamFailed("photo_failed", catalog=PLUGIN_DIR, camera=source_id) from e
     return Response(
         content=frame.image_bytes,
         media_type=f"image/{frame.format}",
@@ -203,7 +204,7 @@ async def vision_stream_endpoint(
 
     src = get_source(source_id)
     if src is None:
-        raise Missing("unknown_camera", camera=source_id)
+        raise Missing("unknown_camera", catalog=PLUGIN_DIR, camera=source_id)
     # NOTE: deliberately NOT calling src.is_available() here. That
     # method opens cv2.VideoCapture to probe, which races against the
     # previous stream's release() during a stream-switch — the probe
@@ -334,7 +335,7 @@ async def vision_face_details(face_id: int) -> FaceDetailResponse:
     store = VisionStore()
     face = store.get_face_by_id(face_id)
     if not face:
-        raise Missing("no_person", person=face_id)
+        raise Missing("no_person", catalog=PLUGIN_DIR, person=face_id)
     events = store.list_face_events(face_id, limit=50)
     emb_count = len(store.list_embeddings(face_id))
     return FaceDetailResponse(
@@ -385,14 +386,14 @@ async def vision_stored() -> StoredVisionData:
 async def vision_face_delete(face_id: int) -> SystemActionResponse:
     """Delete a person with its embeddings (its events keep no person; the crops stay until the cleanup's
     retention). ``message`` says it in the page's language. 404 for no such person."""
-    from .....lib.i18n import t
+    from .....lib.i18n import TranslationManager
+    from .....lib.plugin_base import plugin_text
     from .....lib.prompt_loader import get_language
     from ..personarium import delete
 
     name, embeddings_deleted = await asyncio.to_thread(delete, face_id)
     log_message(f"👤 Person {face_id} ({name}) deleted with {embeddings_deleted} embeddings")
-    return SystemActionResponse(success=True, message=t("personarium_deleted", lang=get_language(), name=name,
-                                                         count=embeddings_deleted))
+    return SystemActionResponse(success=True, message=plugin_text(PLUGIN_DIR, "personarium_deleted", TranslationManager.resolve_lang(get_language()), name=name, count=embeddings_deleted))
 
 
 @privacy_router.post("/vigilantia/face/delete", response_model=Deleted, tags=["Vigilantia"])
@@ -473,12 +474,13 @@ async def vision_open_faces() -> list[OpenFace]:
 @router.post("/vigilantia/face/open/dismiss", response_model=ActionDone, tags=["Vigilantia"])
 async def vision_open_faces_dismiss(dismissing: OpenFacesDismiss) -> ActionDone:
     """Take cards out of the open faces (their events stay in the Casus); 404 for a card no longer open."""
-    from .....lib.i18n import t
+    from .....lib.i18n import TranslationManager
+    from .....lib.plugin_base import plugin_text
     from .....lib.prompt_loader import get_language
     from ..personarium import dismiss
 
     dismissed = await asyncio.to_thread(dismiss, dismissing.cards)
-    return ActionDone(message=t("personarium_dismissed", lang=get_language(), count=dismissed))
+    return ActionDone(message=plugin_text(PLUGIN_DIR, "personarium_dismissed", TranslationManager.resolve_lang(get_language()), count=dismissed))
 
 
 @router.post("/vigilantia/face/open/{card_id}/assign", response_model=ActionDone, tags=["Vigilantia"])
@@ -490,7 +492,7 @@ async def vision_open_face_assign(card_id: int, assigning: OpenFaceAssign) -> Ac
     from ..personarium import assign
 
     if (assigning.face_id is None) == (assigning.name is None):
-        raise Invalid("person_or_name")
+        raise Invalid("person_or_name", catalog=PLUGIN_DIR)
     done = await assign(card_id, face_id=assigning.face_id, name=assigning.name)
     log_message(f"👤 Open face {card_id} → {done.name} ({'learned' if done.learned else 'assigned'})")
     return ActionDone(message=done.message(get_language()))
@@ -541,10 +543,10 @@ async def vision_frame(id: int, w: int = 0, zoom: int = 0, thumb: int = 0) -> Re
     from ..vision_store import VisionStore
     path_str = VisionStore().get_event_frame_path(id, zoom=bool(zoom), thumb=bool(thumb))
     if not path_str:
-        raise Missing("event_without_picture", event=id)
+        raise Missing("event_without_picture", catalog=PLUGIN_DIR, event=id)
     frame_file = Path(path_str)
     if not frame_file.is_file():
-        raise Missing("event_picture_gone", event=id)
+        raise Missing("event_picture_gone", catalog=PLUGIN_DIR, event=id)
     data = frame_file.read_bytes()
     if w > 0:
         data = scale_jpeg(data, w)
@@ -599,7 +601,7 @@ async def save_zone_mask(payload: ZoneMaskPayload) -> SystemActionResponse:
         or len(payload.cells) != payload.cols * payload.rows
         or any(ch not in "0123" for ch in payload.cells)
     ):
-        raise BadRequest("zone_grid")
+        raise BadRequest("zone_grid", catalog=PLUGIN_DIR)
 
     def apply(data: dict[str, Any]) -> None:
         # Only this camera's entry changes; the other cameras' masks stay as the file holds them right now.

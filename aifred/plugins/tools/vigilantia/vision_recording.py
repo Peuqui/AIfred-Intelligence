@@ -29,7 +29,11 @@ from .camera_utils import (
     resolve_source_alias,
     slugify_for_filename,
 )
-from .config import VISION_RECORD_MAX_DURATION_S, VISION_RECORD_MIN_INTERVAL_S
+from .config import (
+    PLUGIN_DIR,
+    VISION_RECORD_MAX_DURATION_S,
+    VISION_RECORD_MIN_INTERVAL_S,
+)
 from .vision_capture import grab_frame, output_chain
 from .vision_film import encode_film
 from .vision_output import OutputChain
@@ -48,9 +52,9 @@ class Recording:
 def check_request(duration_s: float, interval_s: float) -> None:
     """Wirft :class:`Invalid`, wenn Dauer oder Bildabstand außerhalb der Grenzen aus ``config.py`` liegen."""
     if not 0 < duration_s <= VISION_RECORD_MAX_DURATION_S:
-        raise Invalid("record_duration_out_of_range", max_s=format_number(VISION_RECORD_MAX_DURATION_S))
+        raise Invalid("record_duration_out_of_range", catalog=PLUGIN_DIR, max_s=format_number(VISION_RECORD_MAX_DURATION_S))
     if interval_s < VISION_RECORD_MIN_INTERVAL_S:
-        raise Invalid("record_interval_too_short", min_s=format_number(VISION_RECORD_MIN_INTERVAL_S, 1))
+        raise Invalid("record_interval_too_short", catalog=PLUGIN_DIR, min_s=format_number(VISION_RECORD_MIN_INTERVAL_S, 1))
 
 
 async def _stamp_and_store(chain: OutputChain, frame: Frame, folder: Path, index: int) -> Path:

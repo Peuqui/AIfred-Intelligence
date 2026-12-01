@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ....lib.user_error import Conflict
-from .config import VIGILANTIA_PLUGIN
+from .config import PLUGIN_DIR, VIGILANTIA_PLUGIN
 from .vision_settings import load_vision_settings, update_vision_settings
 
 
@@ -63,7 +63,7 @@ async def set_armed(armed: bool) -> int:
     )
 
     if armed and not vigilantia().plugin_enabled:
-        raise Conflict("eye_needs_plugin")
+        raise Conflict("eye_needs_plugin", catalog=PLUGIN_DIR)
     _write({"vigilantia_armed": armed})
     return await (start_all_background_watchers() if armed else stop_all_background_watchers())
 
@@ -101,7 +101,7 @@ async def load_model(load: bool) -> bool:
 
     model = get_active_vlm_model()
     if not model:
-        raise Conflict("no_image_model")
+        raise Conflict("no_image_model", catalog=PLUGIN_DIR)
     if load:
         await prewarm_vlm(keep_alive_override=image_model().keep_alive)
     else:

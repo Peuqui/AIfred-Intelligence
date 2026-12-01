@@ -17,6 +17,7 @@ from typing import Any
 from ....lib.atomic_write import write_text_atomic
 from ....lib.user_error import Invalid, Missing
 from .config import (
+    PLUGIN_DIR,
     VIGILANTIA_PREVIEW_FILE,
     VISION_ALERT_TYPES,
     VISION_MIN_EVENT_INTERVAL_RANGE,
@@ -132,7 +133,7 @@ def resolutions(source_id: str) -> list[tuple[str, str]]:
 
     source = get(source_id)
     if source is None:
-        raise Missing("unknown_camera", camera=source_id)
+        raise Missing("unknown_camera", catalog=PLUGIN_DIR, camera=source_id)
     offered: list[tuple[str, str]] = [(DEFAULT_RESOLUTION, "")]
     detect = getattr(source, "detect_resolutions", None)
     if not callable(detect) or not source.info().available:
@@ -160,7 +161,7 @@ def change_camera(source_id: str, **change: Any) -> bool:
 
     source = get(source_id)
     if source is None:
-        raise Missing("unknown_camera", camera=source_id)
+        raise Missing("unknown_camera", catalog=PLUGIN_DIR, camera=source_id)
     # A camera the store does not know yet gets its own name and kind, not its id as its name.
     first_time = {"fallback_display_name": source.display_name, "fallback_kind": source.kind}
     unknown = set(change) - {"alias", "resolution", "prompt_context", "auto_start", "alerts_enabled", "alert_types",
@@ -176,7 +177,7 @@ def change_camera(source_id: str, **change: Any) -> bool:
         settings["alias"] = str(change["alias"]).strip()
     if "resolution" in change:
         if change["resolution"] not in {value for value, _ in resolutions(source_id)}:
-            raise Invalid("no_such_resolution", camera=source_id, resolution=change["resolution"])
+            raise Invalid("no_such_resolution", catalog=PLUGIN_DIR, camera=source_id, resolution=change["resolution"])
         settings["resolution"] = change["resolution"]
     if "alert_types" in change:
         kinds = list(change["alert_types"])
@@ -188,7 +189,7 @@ def change_camera(source_id: str, **change: Any) -> bool:
             try:
                 clock_minutes(change[key])
             except ValueError:
-                raise Invalid("time_format", value=change[key]) from None
+                raise Invalid("time_format", catalog=PLUGIN_DIR, value=change[key]) from None
             settings[key] = change[key]
     if "min_event_interval_sec" in change:
         interval = float(change["min_event_interval_sec"])

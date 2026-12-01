@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ....lib.user_error import Conflict, Invalid, Missing
+from .config import PLUGIN_DIR
 from .vision_film import FilmClip, cluster_films
 from .vision_store import VisionStore
 
@@ -47,11 +48,11 @@ class EventFilter:
     def query(self) -> dict[str, Any]:
         """The filter as ``VisionStore`` takes it. ValueError for a type or person filter it does not know."""
         if self.type not in TYPE_FILTERS:
-            raise Invalid("unknown_filter", value=self.type)
+            raise Invalid("unknown_filter", catalog=PLUGIN_DIR, value=self.type)
         face_id: int | None = None
         if self.face not in (FACE_ALL, FACE_UNCONFIRMED):
             if not self.face.isdigit():
-                raise Invalid("unknown_filter", value=self.face)
+                raise Invalid("unknown_filter", catalog=PLUGIN_DIR, value=self.face)
             face_id = int(self.face)
         return {
             "source_id": self.source or None,
@@ -88,7 +89,8 @@ class Choices:
 
 
 def choices(lang: str) -> Choices:
-    from ....lib.i18n import t
+    from ....lib.i18n import TranslationManager
+    from ....lib.plugin_base import plugin_text
 
     store = VisionStore()
     labels = store.source_labels()
@@ -96,7 +98,7 @@ def choices(lang: str) -> Choices:
     sources = [source for source in store.list_event_source_ids() if source.strip()]
     return Choices(
         sources=[(source, labels.get(source, source)) for source in sources],
-        types=[(key, t(f"casus_type_{key}", lang=lang)) for key in TYPE_FILTERS],
+        types=[(key, plugin_text(PLUGIN_DIR, f"casus_type_{key}", TranslationManager.resolve_lang(lang))) for key in TYPE_FILTERS],
         faces=[(int(face["id"]), str(face["name"])) for face in store.list_faces()],
     )
 
@@ -121,7 +123,7 @@ def film(event_id: int) -> Film:
     store = VisionStore()
     event = store.get_event(event_id)
     if event is None:
-        raise Missing("no_event", event=event_id)
+        raise Missing("no_event", catalog=PLUGIN_DIR, event=event_id)
     cluster_id = str(event.get("cluster_id") or "")
     clips = cluster_films(str(event["source_id"]), cluster_id)
     if clips:
@@ -136,18 +138,18 @@ def assign_face(event_id: int, face_id: int | None) -> None:
     store = VisionStore()
     event = store.get_event(event_id)
     if event is None:
-        raise Missing("no_event", event=event_id)
+        raise Missing("no_event", catalog=PLUGIN_DIR, event=event_id)
     if event["event_type"] not in TAGGABLE_TYPES:
-        raise Invalid("event_without_face", event=event_id)
+        raise Invalid("event_without_face", catalog=PLUGIN_DIR, event=event_id)
     if face_id is not None and store.get_face_by_id(face_id) is None:
-        raise Invalid("no_person", person=face_id)
+        raise Invalid("no_person", catalog=PLUGIN_DIR, person=face_id)
     store.set_event_face_id(event_id, face_id)
 
 
 def delete_event(event_id: int) -> None:
     """Delete an event with its pictures. KeyError for an event that does not exist."""
     if not VisionStore().delete_event(event_id):
-        raise Missing("no_event", event=event_id)
+        raise Missing("no_event", catalog=PLUGIN_DIR, event=event_id)
 
 
 def delete_matching(events_filter: EventFilter) -> int:
@@ -184,7 +186,8 @@ class DescribeAll:
     def message(self, lang: str) -> str:
         """The state in words ("" before the first run)."""
         from ....lib.formatting import format_number
-        from ....lib.i18n import t
+        from ....lib.i18n import TranslationManager
+        from ....lib.plugin_base import plugin_text
 
         if self.running:
             key = "casus_bulk_cancelling" if self.cancelling else f"casus_bulk_{self.phase}"
@@ -194,9 +197,7 @@ class DescribeAll:
             key = f"casus_bulk_{self.outcome}"
         else:
             return ""
-        return t(key, lang=lang, detail=self.detail, events=format_number(self.events, 0),
-                 clusters=format_number(self.clusters, 0), processed=format_number(self.processed, 0),
-                 failed=format_number(self.failed, 0))
+        return plugin_text(PLUGIN_DIR, key, TranslationManager.resolve_lang(lang), detail=self.detail, events=format_number(self.events, 0), clusters=format_number(self.clusters, 0), processed=format_number(self.processed, 0), failed=format_number(self.failed, 0))
 
 
 _analysis = Analysis()
@@ -224,12 +225,12 @@ def start_analysis(event_id: int) -> asyncio.Task[None]:
     for an event without a picture."""
     global _analysis
     if _analysis.running:
-        raise RunInProgress("analysis_running", event=_analysis.running)
+        raise RunInProgress("analysis_running", catalog=PLUGIN_DIR, event=_analysis.running)
     event = VisionStore().get_event(event_id)
     if event is None:
-        raise Missing("no_event", event=event_id)
+        raise Missing("no_event", catalog=PLUGIN_DIR, event=event_id)
     if not event.get("frame_path"):
-        raise Invalid("event_without_picture", event=event_id)
+        raise Invalid("event_without_picture", catalog=PLUGIN_DIR, event=event_id)
     _analysis = Analysis(running=event_id, last=_analysis.last, error=_analysis.error)
     return _keep(asyncio.create_task(_analyse(event_id)))
 
@@ -253,7 +254,7 @@ def start_describe_all() -> asyncio.Task[None]:
     when no describer of the list can describe). :class:`RunInProgress` while one runs."""
     global _describe_all
     if _describe_all.running:
-        raise RunInProgress("describe_all_running")
+        raise RunInProgress("describe_all_running", catalog=PLUGIN_DIR)
     _describe_all = DescribeAll(running=True, phase="searching")
     return _keep(asyncio.create_task(_describe_every_event()))
 

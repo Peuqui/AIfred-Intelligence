@@ -78,5 +78,485 @@
   "tool_vigilantia_query_events": {
     "de": "Ereignisse werden abgefragt …",
     "en": "Querying events …"
+  },
+  "alert_cat_animal": {
+    "de": "Tier",
+    "en": "Animal"
+  },
+  "alert_cat_face_known": {
+    "de": "Gesicht: bekannt",
+    "en": "Face: known"
+  },
+  "alert_cat_face_unknown": {
+    "de": "Gesicht: fremd",
+    "en": "Face: stranger"
+  },
+  "alert_cat_face_unsure": {
+    "de": "Gesicht: unsicher",
+    "en": "Face: unsure"
+  },
+  "alert_cat_person": {
+    "de": "Person",
+    "en": "Person"
+  },
+  "alert_cat_vehicle": {
+    "de": "Fahrzeug",
+    "en": "Vehicle"
+  },
+  "casus_bulk_busy": {
+    "de": "Läuft bereits (Nachtlauf oder Chat) — bitte warten",
+    "en": "Already running (nightly run or chat) — please wait"
+  },
+  "casus_bulk_cancelled": {
+    "de": "Abgebrochen — {processed} / {clusters} Cluster analysiert ({failed} Fehler)",
+    "en": "Cancelled — {processed} / {clusters} clusters analysed ({failed} failed)"
+  },
+  "casus_bulk_cancelling": {
+    "de": "Wird abgebrochen …",
+    "en": "Cancelling …"
+  },
+  "casus_bulk_describing": {
+    "de": "Analysiere {processed} / {clusters} Cluster (aus {events} Ereignissen)",
+    "en": "Analysing {processed} / {clusters} clusters (from {events} events)"
+  },
+  "casus_bulk_done": {
+    "de": "Fertig — {clusters} Cluster analysiert",
+    "en": "Done — {clusters} clusters analysed"
+  },
+  "casus_bulk_done_failed": {
+    "de": "Fertig — {clusters} Cluster analysiert, {failed} Fehler",
+    "en": "Done — {clusters} clusters analysed, {failed} failed"
+  },
+  "casus_bulk_error": {
+    "de": "⚠️ Fehler: {detail}",
+    "en": "⚠️ Error: {detail}"
+  },
+  "casus_bulk_grouping": {
+    "de": "Gruppiere {events} Ereignisse ohne Beschreibung …",
+    "en": "Grouping {events} events without a description …"
+  },
+  "casus_bulk_no_describer": {
+    "de": "⚠️ Angehalten nach {processed} / {clusters} Clustern: Gerade kann kein Bildbeschreiber der Liste beschreiben ({detail})",
+    "en": "⚠️ Stopped after {processed} / {clusters} clusters: no image describer of the list can describe right now ({detail})"
+  },
+  "casus_bulk_nothing": {
+    "de": "Keine Ereignisse ohne Beschreibung",
+    "en": "No events without a description"
+  },
+  "casus_bulk_searching": {
+    "de": "Suche Ereignisse ohne Beschreibung …",
+    "en": "Looking for events without a description …"
+  },
+  "casus_type_all": {
+    "de": "Alle Typen",
+    "en": "All types"
+  },
+  "casus_type_animal": {
+    "de": "Tier",
+    "en": "Animal"
+  },
+  "casus_type_face": {
+    "de": "Gesicht (alle)",
+    "en": "Face (any)"
+  },
+  "casus_type_face_known": {
+    "de": "Gesicht (bekannt)",
+    "en": "Face (known)"
+  },
+  "casus_type_face_unknown": {
+    "de": "Gesicht (unbekannt)",
+    "en": "Face (unknown)"
+  },
+  "casus_type_face_unsure": {
+    "de": "Gesicht (unsicher)",
+    "en": "Face (unsure)"
+  },
+  "casus_type_motion": {
+    "de": "Bewegung",
+    "en": "Motion"
+  },
+  "casus_type_person": {
+    "de": "Person",
+    "en": "Person"
+  },
+  "casus_type_vehicle": {
+    "de": "Fahrzeug",
+    "en": "Vehicle"
+  },
+  "casus_type_vlm": {
+    "de": "Bildanalyse",
+    "en": "Image analysis"
+  },
+  "multipose_pose_down": {
+    "de": "Kopf leicht nach unten — Kinn senken.",
+    "en": "Tilt your chin slightly down."
+  },
+  "multipose_pose_frontal": {
+    "de": "Schaue gerade in die Kamera.",
+    "en": "Look straight into the camera."
+  },
+  "multipose_pose_left": {
+    "de": "Drehe den Kopf etwa 30° nach links.",
+    "en": "Turn your head about 30° to the left."
+  },
+  "multipose_pose_right": {
+    "de": "Drehe den Kopf etwa 30° nach rechts.",
+    "en": "Turn your head about 30° to the right."
+  },
+  "multipose_pose_up": {
+    "de": "Kopf leicht nach oben — Kinn anheben.",
+    "en": "Tilt your chin slightly up."
+  },
+  "multipose_saved": {
+    "de": "✓ {count} Pose für „{name}“ gespeichert",
+    "en": "✓ {count} pose of “{name}” saved"
+  },
+  "personarium_deleted": {
+    "de": "✓ „{name}“ gelöscht ({count} Embedding)",
+    "en": "✓ “{name}” deleted ({count} embedding)"
+  },
+  "personarium_dismissed": {
+    "de": "✓ {count} Aufnahme verworfen",
+    "en": "✓ {count} capture dismissed"
+  },
+  "personarium_known_already": {
+    "de": "ℹ️ „{name}“ hat schon ein fast gleiches Embedding (Ähnlichkeit {similarity} %) — Aufnahme zugeordnet, nicht erneut gelernt",
+    "en": "ℹ️ “{name}” has an almost identical embedding already (similarity {similarity} %) — capture assigned, not learned again"
+  },
+  "personarium_learned": {
+    "de": "✓ Gesicht als „{name}“ gelernt (Qualität {quality})",
+    "en": "✓ Face learned as “{name}” (quality {quality})"
+  },
+  "personarium_rematch_done": {
+    "de": "✓ {resolved} von {checked} Aufnahmen erkannt und zugeordnet",
+    "en": "✓ {resolved} of {checked} captures recognised and assigned"
+  },
+  "personarium_rematch_rest": {
+    "de": " — {count} bleibt unzugeordnet",
+    "en": " — {count} stays unassigned"
+  },
+  "personarium_rematch_running": {
+    "de": "Erkenne die offenen Gesichter neu …",
+    "en": "Recognising the open faces again …"
+  },
+  "personarium_resolved_too": {
+    "de": " — {count} weitere Aufnahme des Vorkommnisses mit zugeordnet",
+    "en": " — {count} more capture of the occurrence assigned too"
+  },
+  "vision_alert_face_known": {
+    "de": "👤 Bekannte Person erkannt",
+    "en": "👤 Known person recognized"
+  },
+  "vision_alert_face_named": {
+    "de": "👤 {names} erkannt{others}",
+    "en": "👤 {names} recognized{others}"
+  },
+  "vision_alert_face_possible": {
+    "de": "👤 Mögliche Person(en): {names}{others}",
+    "en": "👤 Possible person(s): {names}{others}"
+  },
+  "vision_alert_face_unknown": {
+    "de": "🚨 Unbekannte Person erkannt",
+    "en": "🚨 Unknown person recognized"
+  },
+  "vision_alert_face_unsure": {
+    "de": "👤 Unsichere Erkennung",
+    "en": "👤 Uncertain recognition"
+  },
+  "vision_alert_others": {
+    "de": " + {count} weitere Person",
+    "en": " + {count} more person"
+  },
+  "vision_alert_person": {
+    "de": "🚶 Person erkannt",
+    "en": "🚶 Person detected"
+  },
+  "vision_alert_yolo_unconfirmed": {
+    "de": "⚠️ Von der Kamera gemeldet, vom Bilderkenner (YOLO) nicht bestätigt.",
+    "en": "⚠️ Reported by the camera, not confirmed by the object detector (YOLO)."
+  },
+  "vision_film_lens_wide": {
+    "de": "Weitwinkel",
+    "en": "Wide angle"
+  },
+  "vision_film_lens_zoom": {
+    "de": "Zoom",
+    "en": "Zoom"
+  },
+  "vision_fps": {
+    "de": "{fps} fps",
+    "en": "{fps} fps"
+  },
+  "vision_fps_slow": {
+    "de": "{fps} fps · 1 Bild / {seconds} s",
+    "en": "{fps} fps · 1 image / {seconds} s"
+  },
+  "vision_fps_still": {
+    "de": "Einzelbild (von Hand)",
+    "en": "Still image (by hand)"
+  },
+  "vision_interval": {
+    "de": "{seconds} s",
+    "en": "{seconds} s"
+  },
+  "vision_interval_rate": {
+    "de": "{seconds} s · {rate}/s",
+    "en": "{seconds} s · {rate}/s"
+  },
+  "vision_overlay_preroll": {
+    "de": " · Vorlauf",
+    "en": " · Pre-roll"
+  },
+  "vision_overlay_zoom": {
+    "de": " · Zoom",
+    "en": " · Zoom"
+  },
+  "vision_preview_ptz_speed_fast": {
+    "de": "Schnell",
+    "en": "Fast"
+  },
+  "vision_preview_ptz_speed_fine": {
+    "de": "Fein",
+    "en": "Fine"
+  },
+  "vision_preview_ptz_speed_medium": {
+    "de": "Mittel",
+    "en": "Medium"
+  },
+  "vision_resolution_default": {
+    "de": "Treiber-Standard",
+    "en": "Driver default"
+  },
+  "vision_settings_alert_type_animal": {
+    "de": "Tier",
+    "en": "Animal"
+  },
+  "vision_settings_alert_type_face": {
+    "de": "Gesicht",
+    "en": "Face"
+  },
+  "vision_settings_alert_type_person": {
+    "de": "Person",
+    "en": "Person"
+  },
+  "vision_settings_alert_type_vehicle": {
+    "de": "Fahrzeug",
+    "en": "Vehicle"
+  },
+  "multipose_saved_plural": {
+    "de": "✓ {count} Posen für „{name}“ gespeichert",
+    "en": "✓ {count} poses of “{name}” saved"
+  },
+  "personarium_deleted_plural": {
+    "de": "✓ „{name}“ gelöscht ({count} Embeddings)",
+    "en": "✓ “{name}” deleted ({count} embeddings)"
+  },
+  "personarium_dismissed_plural": {
+    "de": "✓ {count} Aufnahmen verworfen",
+    "en": "✓ {count} captures dismissed"
+  },
+  "personarium_rematch_rest_plural": {
+    "de": " — {count} bleiben unzugeordnet",
+    "en": " — {count} stay unassigned"
+  },
+  "personarium_resolved_too_plural": {
+    "de": " — {count} weitere Aufnahmen des Vorkommnisses mit zugeordnet",
+    "en": " — {count} more captures of the occurrence assigned too"
+  },
+  "vision_alert_face_known_plural": {
+    "de": "👤 {count} bekannte Personen erkannt",
+    "en": "👤 {count} known persons recognized"
+  },
+  "vision_alert_face_unknown_plural": {
+    "de": "🚨 {count} unbekannte Personen erkannt",
+    "en": "🚨 {count} unknown persons recognized"
+  },
+  "vision_alert_face_unsure_plural": {
+    "de": "👤 {count} unsichere Erkennungen",
+    "en": "👤 {count} uncertain recognitions"
+  },
+  "vision_alert_others_plural": {
+    "de": " + {count} weitere Personen",
+    "en": " + {count} more persons"
+  },
+  "vision_alert_person_plural": {
+    "de": "🚶 {count} Personen erkannt",
+    "en": "🚶 {count} persons detected"
+  },
+  "error_analysis_running": {
+    "de": "Das Ereignis {event} wird gerade analysiert.",
+    "en": "Event {event} is being analysed right now."
+  },
+  "error_camera_name_taken": {
+    "de": "Eine Kamera „{name}“ gibt es schon. Bestehende bearbeitest du über das Stecker-Symbol an ihrer Karte.",
+    "en": "A camera “{name}” exists already. Edit an existing one with the plug icon on its card."
+  },
+  "error_camera_needs_host": {
+    "de": "Eine Kamera braucht ihren Host.",
+    "en": "A camera needs its host."
+  },
+  "error_camera_needs_name": {
+    "de": "Eine Kamera braucht einen Namen.",
+    "en": "A camera needs a name."
+  },
+  "error_credential_name": {
+    "de": "Der Name der Zugangsdaten darf nur kleine Buchstaben, Ziffern und _ enthalten.",
+    "en": "A credential name has only small letters, digits and _."
+  },
+  "error_describe_all_running": {
+    "de": "Die Ereignisse werden schon beschrieben.",
+    "en": "The events are being described already."
+  },
+  "error_enroll_session_gone": {
+    "de": "Die Aufnahme ist abgelaufen oder wurde von einer neuen abgelöst — bitte neu beginnen.",
+    "en": "The capture has ended or a new one took its place — please start again."
+  },
+  "error_event_picture_gone": {
+    "de": "Das Bild zum Ereignis {event} ist nicht mehr da.",
+    "en": "The picture of event {event} is gone."
+  },
+  "error_event_without_face": {
+    "de": "Das Ereignis {event} zeigt kein Gesicht.",
+    "en": "Event {event} shows no face."
+  },
+  "error_event_without_picture": {
+    "de": "Zum Ereignis {event} ist kein Bild gespeichert.",
+    "en": "Event {event} kept no picture."
+  },
+  "error_eye_needs_plugin": {
+    "de": "Ohne eingeschaltetes Plugin Vigilantia lässt sich das Auge nicht scharf schalten.",
+    "en": "The eye cannot be armed while the Vigilantia plugin is off."
+  },
+  "error_face_embedding_missing": {
+    "de": "Zum Ereignis {event} ist kein Gesichtsmerkmal gespeichert.",
+    "en": "Event {event} has no face embedding on record."
+  },
+  "error_live_analysis_not_started": {
+    "de": "Die Live-Analyse von {camera} ließ sich nicht starten: {reason}",
+    "en": "The live analysis of {camera} did not start: {reason}"
+  },
+  "error_no_capture": {
+    "de": "Diese Aufnahme gibt es nicht mehr.",
+    "en": "This capture is gone."
+  },
+  "error_no_embedding": {
+    "de": "Das Embedding {embedding} gibt es nicht (mehr).",
+    "en": "There is no embedding {embedding} (any more)."
+  },
+  "error_no_event": {
+    "de": "Das Ereignis {event} gibt es nicht (mehr).",
+    "en": "There is no event {event} (any more)."
+  },
+  "error_no_face": {
+    "de": "Kein Gesicht erkannt — bitte mittig vor die Kamera.",
+    "en": "No face found — please face the camera, in the middle."
+  },
+  "error_no_image_model": {
+    "de": "Es ist kein Bildmodell gewählt.",
+    "en": "No image model is chosen."
+  },
+  "error_no_person": {
+    "de": "Die Person {person} gibt es nicht (mehr).",
+    "en": "There is no person {person} (any more)."
+  },
+  "error_no_pose_captured": {
+    "de": "Es ist noch keine Pose aufgenommen.",
+    "en": "No pose has been captured yet."
+  },
+  "error_no_ptz": {
+    "de": "Die Kamera {camera} lässt sich nicht schwenken (kein PTZ).",
+    "en": "Camera {camera} cannot pan or tilt (no PTZ)."
+  },
+  "error_no_ptz_credentials": {
+    "de": "Für die Kamera {camera} fehlen die Zugangsdaten für PTZ.",
+    "en": "Camera {camera} has no credentials for PTZ."
+  },
+  "error_no_rtsp_camera": {
+    "de": "Die RTSP-Kamera „{name}“ gibt es nicht.",
+    "en": "There is no RTSP camera “{name}”."
+  },
+  "error_no_such_resolution": {
+    "de": "Die Kamera {camera} kennt die Auflösung {resolution} nicht.",
+    "en": "Camera {camera} has no resolution {resolution}."
+  },
+  "error_open_face_gone": {
+    "de": "Ein gewähltes Gesicht ist nicht mehr offen — bitte neu laden.",
+    "en": "A chosen face is no longer open — please reload."
+  },
+  "error_person_name_taken": {
+    "de": "Eine Person „{name}“ gibt es schon.",
+    "en": "A person “{name}” exists already."
+  },
+  "error_person_needs_name": {
+    "de": "Eine Person braucht einen Namen.",
+    "en": "A person needs a name."
+  },
+  "error_person_or_name": {
+    "de": "Entweder eine bestehende Person oder einen Namen angeben, nicht beides.",
+    "en": "Give either an existing person or a name, not both."
+  },
+  "error_photo_failed": {
+    "de": "Die Kamera {camera} hat kein Bild geliefert.",
+    "en": "Camera {camera} delivered no picture."
+  },
+  "error_photo_not_saved": {
+    "de": "Das Foto der Kamera {camera} ließ sich nicht speichern.",
+    "en": "The photo of camera {camera} could not be saved."
+  },
+  "error_ptz_failed": {
+    "de": "Die Kamera {camera} hat den PTZ-Befehl nicht ausgeführt: {reason}",
+    "en": "Camera {camera} did not carry out the PTZ command: {reason}"
+  },
+  "error_ptz_no_profile": {
+    "de": "Die Kamera {camera} meldet kein Medienprofil für PTZ.",
+    "en": "Camera {camera} reports no media profile for PTZ."
+  },
+  "error_record_duration_out_of_range": {
+    "de": "Die Aufnahmedauer muss über 0 und höchstens {max_s} Sekunden liegen.",
+    "en": "The recording duration must be above 0 and at most {max_s} seconds."
+  },
+  "error_record_interval_too_short": {
+    "de": "Der Bildabstand muss mindestens {min_s} Sekunden betragen.",
+    "en": "The frame interval must be at least {min_s} seconds."
+  },
+  "error_rematch_running": {
+    "de": "Die offenen Gesichter werden schon neu erkannt.",
+    "en": "The open faces are being recognised again already."
+  },
+  "error_sink_needs_switch": {
+    "de": "Kanal und Schalter gehören zusammen.",
+    "en": "A channel and its switch come together."
+  },
+  "error_time_format": {
+    "de": "„{value}“ ist keine Uhrzeit im Format HH:MM.",
+    "en": "“{value}” is not a time as HH:MM."
+  },
+  "error_unknown_alert_category": {
+    "de": "Unbekannte Kategorie: {category}",
+    "en": "Unknown category: {category}"
+  },
+  "error_unknown_camera": {
+    "de": "Die Kamera „{camera}“ gibt es nicht.",
+    "en": "There is no camera “{camera}”."
+  },
+  "error_unknown_channel": {
+    "de": "Diesen Kanal gibt es nicht: {channel}",
+    "en": "There is no channel {channel}."
+  },
+  "error_unknown_filter": {
+    "de": "Unbekannter Filter: {value}",
+    "en": "Unknown filter: {value}"
+  },
+  "error_unknown_profile": {
+    "de": "Unbekanntes Profil: {value}",
+    "en": "Unknown profile: {value}"
+  },
+  "error_unknown_speed": {
+    "de": "Unbekannte Geschwindigkeit: {speed}",
+    "en": "Unknown speed: {speed}"
+  },
+  "error_zone_grid": {
+    "de": "Das Zonenraster passt nicht zu seinen Spalten und Zeilen.",
+    "en": "The zone grid does not match its columns and rows."
   }
 }

@@ -14,6 +14,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ....lib.user_error import Conflict, Invalid, Missing
+from .config import PLUGIN_DIR
 from .vision_settings import load_vision_settings, update_vision_settings
 
 PROFILES = ("webcam", "ai_camera")    # a plain stream, or a camera with its own detection (Reolink)
@@ -77,13 +78,13 @@ def _checked(fields: dict[str, Any]) -> dict[str, Any]:
         else:
             checked[key] = str(value).strip()
     if "host" in checked and not checked["host"]:
-        raise Invalid("camera_needs_host")
+        raise Invalid("camera_needs_host", catalog=PLUGIN_DIR)
     if "path" in checked:
         checked["path"] = checked["path"].lstrip("/")
     if checked.get("cred") and not _CRED.fullmatch(checked["cred"]):
-        raise Invalid("credential_name")
+        raise Invalid("credential_name", catalog=PLUGIN_DIR)
     if "profile" in checked and checked["profile"] not in PROFILES:
-        raise Invalid("unknown_profile", value=checked["profile"])
+        raise Invalid("unknown_profile", catalog=PLUGIN_DIR, value=checked["profile"])
     return checked
 
 
@@ -117,15 +118,15 @@ def add_rtsp_camera(name: str, fields: dict[str, Any], user: str = "", password:
     nothing is written then)."""
     name = name.strip()
     if not name:
-        raise Invalid("camera_needs_name")
+        raise Invalid("camera_needs_name", catalog=PLUGIN_DIR)
     checked = _checked({"profile": PROFILES[0], "port": 554, **fields})
     if "host" not in checked:
-        raise Invalid("camera_needs_host")
+        raise Invalid("camera_needs_host", catalog=PLUGIN_DIR)
     entry = {"name": name, **{key: value for key, value in checked.items() if value not in (None, "")}}
 
     def add(cameras: list[dict[str, Any]]) -> None:
         if any(str(camera.get("name")) == name for camera in cameras):
-            raise NameTaken("camera_name_taken", name=name)
+            raise NameTaken("camera_name_taken", catalog=PLUGIN_DIR, name=name)
         cameras.append(entry)
 
     _edit(add)
@@ -142,14 +143,14 @@ def change_rtsp_camera(name: str, fields: dict[str, Any], user: str = "", passwo
     def change(cameras: list[dict[str, Any]]) -> None:
         entry = next((camera for camera in cameras if str(camera.get("name")) == name), None)
         if entry is None:
-            raise Missing("no_rtsp_camera", name=name)
+            raise Missing("no_rtsp_camera", catalog=PLUGIN_DIR, name=name)
         for key, value in checked.items():
             if value in (None, ""):
                 entry.pop(key, None)
             else:
                 entry[key] = value
         if "host" not in entry:
-            raise Invalid("camera_needs_host")
+            raise Invalid("camera_needs_host", catalog=PLUGIN_DIR)
         changed.update(entry)
 
     _edit(change)
@@ -168,7 +169,7 @@ def delete_rtsp_camera(name: str) -> None:
     def remove(cameras: list[dict[str, Any]]) -> None:
         entry = next((camera for camera in cameras if str(camera.get("name")) == name), None)
         if entry is None:
-            raise Missing("no_rtsp_camera", name=name)
+            raise Missing("no_rtsp_camera", catalog=PLUGIN_DIR, name=name)
         removed.update(entry)
         cameras.remove(entry)
         remaining.extend(cameras)

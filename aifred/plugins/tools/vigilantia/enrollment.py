@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 
 from ....lib.user_error import Conflict, Invalid, Missing
+from .config import PLUGIN_DIR
 
 POSES = ("frontal", "left", "right", "up", "down")   # the order the session asks for them; i18n multipose_pose_<key>
 
@@ -61,7 +62,7 @@ def start(face_id: int = 0) -> Session:
 
         face = VisionStore().get_face_by_id(face_id)
         if face is None:
-            raise Missing("no_person", person=face_id)
+            raise Missing("no_person", catalog=PLUGIN_DIR, person=face_id)
         name = str(face["name"])
     _session = Session(token=secrets.token_urlsafe(12), face_id=face_id, name=name)
     return _session
@@ -69,7 +70,7 @@ def start(face_id: int = 0) -> Session:
 
 def current(token: str) -> Session:
     if _session is None or _session.token != token:
-        raise SessionGone("enroll_session_gone")
+        raise SessionGone("enroll_session_gone", catalog=PLUGIN_DIR)
     return _session
 
 
@@ -91,7 +92,7 @@ async def capture(token: str, source_id: str) -> Session:
     frame = await fresh_face_frame(source_id)
     faces = await asyncio.to_thread(get_default_detector().detect, frame)
     if not faces:
-        raise NoFace("no_face")
+        raise NoFace("no_face", catalog=PLUGIN_DIR)
     # The largest face: with several people in front of the camera, the one who stepped up for it.
     face = max(faces, key=lambda found: found.bbox[2] * found.bbox[3])
     picture = bytes(frame.image_bytes)
@@ -124,7 +125,7 @@ def crop(token: str, index: int) -> bytes:
     """The crop of one capture (JPEG). :class:`SessionGone`, Missing for no such capture."""
     captures = current(token).captures
     if not 0 <= index < len(captures):
-        raise Missing("no_capture")
+        raise Missing("no_capture", catalog=PLUGIN_DIR)
     return captures[index].crop
 
 
@@ -139,13 +140,13 @@ def finish(token: str, name: str = "") -> tuple[int, str, int]:
 
     session = current(token)
     if not session.captures:
-        raise Invalid("no_pose_captured")
+        raise Invalid("no_pose_captured", catalog=PLUGIN_DIR)
     store = VisionStore()
     face_id, person = session.face_id, session.name
     if not face_id:
         person = name.strip()
         if not person:
-            raise Invalid("person_needs_name")
+            raise Invalid("person_needs_name", catalog=PLUGIN_DIR)
         face_id = store.get_or_create_face(person, enrolled_by="multipose")
     crops = get_default_store()
     for taken in session.captures:

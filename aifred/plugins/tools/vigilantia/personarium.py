@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ....lib.user_error import Conflict, Invalid, Missing
+from .config import PLUGIN_DIR
 from .vision_store import VisionStore
 
 logger = logging.getLogger(__name__)
@@ -44,9 +45,9 @@ def rename(face_id: int, name: str) -> None:
     check, in the same transaction as the change)."""
     clean = name.strip()
     if not clean:
-        raise Invalid("person_needs_name")
+        raise Invalid("person_needs_name", catalog=PLUGIN_DIR)
     if not VisionStore().rename_face(face_id, clean):
-        raise Missing("no_person", person=face_id)
+        raise Missing("no_person", catalog=PLUGIN_DIR, person=face_id)
     _recognisers_reload()
 
 
@@ -56,7 +57,7 @@ def delete(face_id: int) -> tuple[str, int]:
     store = VisionStore()
     face = store.get_face_by_id(face_id)
     if face is None:
-        raise Missing("no_person", person=face_id)
+        raise Missing("no_person", catalog=PLUGIN_DIR, person=face_id)
     deleted = store.delete_face_with_assets(face_id)
     _recognisers_reload()
     return str(face["name"]), int(deleted["embeddings_deleted"])
@@ -75,7 +76,7 @@ def embeddings(face_id: int) -> list[dict[str, Any]]:
     such person."""
     store = VisionStore()
     if store.get_face_by_id(face_id) is None:
-        raise Missing("no_person", person=face_id)
+        raise Missing("no_person", catalog=PLUGIN_DIR, person=face_id)
     rows = sorted(store.list_embeddings(face_id), key=lambda row: int(row.get("id") or 0), reverse=True)
     return [{"id": int(row["id"]), "quality": float(row.get("quality_score") or 0.0),
              "created_at": str(row.get("created_at") or "")[:19].replace("T", " "),
@@ -85,7 +86,7 @@ def embeddings(face_id: int) -> list[dict[str, Any]]:
 def delete_embedding(embedding_id: int) -> None:
     """KeyError for no such embedding."""
     if not VisionStore().delete_embedding(embedding_id):
-        raise Missing("no_embedding", embedding=embedding_id)
+        raise Missing("no_embedding", catalog=PLUGIN_DIR, embedding=embedding_id)
     _recognisers_reload()
 
 
@@ -119,7 +120,7 @@ def _members(card_ids: list[int]) -> dict[int, list[int]]:
     """The events behind the cards ``card_ids`` (a card that is no longer open: KeyError)."""
     cards = {card.id: card.member_ids for card in open_faces()}
     if any(card_id not in cards for card_id in card_ids):
-        raise Missing("open_face_gone")
+        raise Missing("open_face_gone", catalog=PLUGIN_DIR)
     return {card_id: cards[card_id] for card_id in card_ids}
 
 
@@ -141,14 +142,15 @@ class Assigned:
 
     def message(self, lang: str) -> str:
         from ....lib.formatting import format_number
-        from ....lib.i18n import t
+        from ....lib.i18n import TranslationManager
+        from ....lib.plugin_base import plugin_text
 
         if self.learned:
-            text = t("personarium_learned", lang=lang, name=self.name, quality=format_number(self.quality, 2))
+            text = plugin_text(PLUGIN_DIR, "personarium_learned", TranslationManager.resolve_lang(lang), name=self.name, quality=format_number(self.quality, 2))
         else:
-            text = t("personarium_known_already", lang=lang, name=self.name, similarity=format_number(self.similarity * 100, 0))
+            text = plugin_text(PLUGIN_DIR, "personarium_known_already", TranslationManager.resolve_lang(lang), name=self.name, similarity=format_number(self.similarity * 100, 0))
         if self.resolved:
-            text += t("personarium_resolved_too", lang=lang, count=self.resolved)
+            text += plugin_text(PLUGIN_DIR, "personarium_resolved_too", TranslationManager.resolve_lang(lang), count=self.resolved)
         return text
 
 
@@ -184,21 +186,21 @@ class Rematch:
 
     def message(self, lang: str) -> str:
         from ....lib.formatting import format_number
-        from ....lib.i18n import t
+        from ....lib.i18n import TranslationManager
+        from ....lib.plugin_base import plugin_text
 
         if self.running:
-            return t("personarium_rematch_running", lang=lang)
+            return plugin_text(PLUGIN_DIR, "personarium_rematch_running", TranslationManager.resolve_lang(lang))
         if self.error:
             return f"⚠️ {self.error}"
         if not self.ran:
             return ""
-        text = t("personarium_rematch_done", lang=lang, resolved=format_number(self.resolved, 0),
-                 checked=format_number(self.checked, 0))
+        text = plugin_text(PLUGIN_DIR, "personarium_rematch_done", TranslationManager.resolve_lang(lang), resolved=format_number(self.resolved, 0), checked=format_number(self.checked, 0))
         if self.by_name:
             text += f" ({', '.join(f'{name}: {format_number(count, 0)}' for name, count in sorted(self.by_name.items()))})"
         rest = self.checked - self.resolved
         if rest:
-            text += t("personarium_rematch_rest", lang=lang, count=rest)
+            text += plugin_text(PLUGIN_DIR, "personarium_rematch_rest", TranslationManager.resolve_lang(lang), count=rest)
         return text
 
 
@@ -219,7 +221,7 @@ def start_rematch() -> asyncio.Task[None]:
     rest stays open. :class:`RematchRunning` while it runs."""
     global _rematch
     if _rematch.running:
-        raise RematchRunning("rematch_running")
+        raise RematchRunning("rematch_running", catalog=PLUGIN_DIR)
     _rematch = Rematch(running=True)
     run = asyncio.create_task(_recognise_again())
     _runs.add(run)

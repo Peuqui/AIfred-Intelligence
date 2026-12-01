@@ -17,7 +17,7 @@ from typing import Any
 import numpy as np
 
 from ....lib.user_error import Invalid, Missing
-from .config import VISION_EMBEDDING_DUPLICATE_SIM
+from .config import PLUGIN_DIR, VISION_EMBEDDING_DUPLICATE_SIM
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ def _stored_embedding(store: Any, event_id: int) -> np.ndarray:
     (Ereignis aus der Zeit davor) gibt es nichts zu lernen."""
     embedding: np.ndarray | None = store.get_event_embedding(event_id)
     if embedding is None:
-        raise Invalid("face_embedding_missing", event=event_id)
+        raise Invalid("face_embedding_missing", catalog=PLUGIN_DIR, event=event_id)
     return embedding
 
 
@@ -163,7 +163,7 @@ def enroll_face_from_event(
     store = VisionStore()
     event = store.get_event(int(event_id))
     if not event:
-        raise Missing("no_event", event=event_id)
+        raise Missing("no_event", catalog=PLUGIN_DIR, event=event_id)
     cls = dict(event.get("classification") or {})
 
     embedding = _stored_embedding(store, int(event_id))
@@ -173,14 +173,14 @@ def enroll_face_from_event(
         assert name is not None
         clean = name.strip()
         if not clean:
-            raise Invalid("person_needs_name")
+            raise Invalid("person_needs_name", catalog=PLUGIN_DIR)
         is_new = store.get_face_by_name(clean) is None
         face_id = store.get_or_create_face(clean, enrolled_by="personarium")
         resolved_name = clean
     else:
         rec = store.get_face_by_id(int(face_id))
         if not rec:
-            raise Invalid("no_person", person=face_id)
+            raise Invalid("no_person", catalog=PLUGIN_DIR, person=face_id)
         resolved_name = str(rec.get("name") or "")
 
     # Ein fast gleiches Embedding bringt nichts Neues und gewichtet nur diese

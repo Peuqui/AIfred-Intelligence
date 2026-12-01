@@ -14,6 +14,7 @@ from pathlib import Path
 from ....lib.user_error import UpstreamFailed
 from ....lib.vision_utils import get_image_url
 from .camera_utils import PHOTOS_DIR
+from .config import PLUGIN_DIR
 from .vision_capture import grab_frame, output_chain
 
 
@@ -27,8 +28,8 @@ async def take_photo(source_id: str) -> str:
     try:
         frame = await grab_frame(source_id, snap_required=True)
     except (TimeoutError, RuntimeError) as error:  # no frame in time, or the stream ended without one
-        raise PhotoError("photo_failed", camera=source_id) from error
+        raise PhotoError("photo_failed", catalog=PLUGIN_DIR, camera=source_id) from error
     finalized = await output_chain(source_id, PHOTOS_DIR).finalize(frame, save=True)
     if not finalized.path:
-        raise PhotoError("photo_not_saved", camera=source_id)
+        raise PhotoError("photo_not_saved", catalog=PLUGIN_DIR, camera=source_id)
     return get_image_url(Path(finalized.path))

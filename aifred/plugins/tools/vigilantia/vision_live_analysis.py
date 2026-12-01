@@ -13,7 +13,7 @@ import logging
 from dataclasses import dataclass
 
 from ....lib.user_error import Missing, NotDone
-from .config import VISION_LIVE_ANALYSIS_MIN_FPS
+from .config import PLUGIN_DIR, VISION_LIVE_ANALYSIS_MIN_FPS
 from .vision_event_bus import expect_viewer
 from .vision_watch_types import WatchConfig
 
@@ -75,7 +75,7 @@ async def set_analysis(source_id: str, wanted: LiveAnalysis) -> LiveAnalysis:
     from .vision_watcher import get_default_watcher
 
     if frame_sources.get(source_id) is None:
-        raise Missing("unknown_camera", camera=source_id)
+        raise Missing("unknown_camera", catalog=PLUGIN_DIR, camera=source_id)
     if not wanted.on:
         await end_analysis(source_id)
         return LiveAnalysis()
@@ -89,7 +89,7 @@ async def set_analysis(source_id: str, wanted: LiveAnalysis) -> LiveAnalysis:
         logger.warning("live analysis of %s did not start: %s", source_id, error, exc_info=True)
         _running.pop(source_id, None)
         await apply_background_watch(source_id)
-        raise NotDone("live_analysis_not_started", camera=source_id, reason=str(error)) from error
+        raise NotDone("live_analysis_not_started", catalog=PLUGIN_DIR, camera=source_id, reason=str(error)) from error
     expect_viewer(source_id)
     logger.info("live analysis of %s: %s", source_id, wanted)
     return wanted

@@ -36,6 +36,7 @@ from ....lib.logging_utils import log_message
 from ....lib.user_error import Conflict
 from . import vision_snap
 from .config import (
+    PLUGIN_DIR,
     VISION_PTZ_DEADMAN_SEC,
     VISION_PTZ_DEFAULT_SPEED,
     VISION_PTZ_MIN_MOVE_SEC,
@@ -103,11 +104,11 @@ class PTZController:
                 timeout=_HTTP_TIMEOUT_S,
             )
         except requests.RequestException as e:
-            raise PTZError("ptz_failed", camera=self.host, reason=str(e)) from e
+            raise PTZError("ptz_failed", catalog=PLUGIN_DIR, camera=self.host, reason=str(e)) from e
         try:
             return parse_response(resp.content, resp.status_code, self.host)
         except OnvifError as e:
-            raise PTZError("ptz_failed", camera=self.host, reason=str(e)) from e
+            raise PTZError("ptz_failed", catalog=PLUGIN_DIR, camera=self.host, reason=str(e)) from e
 
     def profile_token(self) -> str:
         """Erstes Media-Profile-Token holen (gecacht)."""
@@ -124,7 +125,7 @@ class PTZController:
             None,
         )
         if not token:
-            raise PTZError("ptz_no_profile", camera=self.host)
+            raise PTZError("ptz_no_profile", catalog=PLUGIN_DIR, camera=self.host)
         self._token = token
         return token
 
@@ -276,7 +277,7 @@ class PtzDriver:
         factor = VISION_PTZ_SPEEDS[speed]
         controller = get_controller(source_id)
         if controller is None:
-            raise PTZError("no_ptz", camera=source_id)
+            raise PTZError("no_ptz", catalog=PLUGIN_DIR, camera=source_id)
         await asyncio.to_thread(
             controller.continuous_move,
             *(v * factor for v in vector),
@@ -334,14 +335,14 @@ class PtzDriver:
             timer.cancel()
         cam = find_camera_config(source_id)
         if not cam or not cam.get("ptz"):
-            raise PTZError("no_ptz", camera=source_id)
+            raise PTZError("no_ptz", catalog=PLUGIN_DIR, camera=source_id)
         client = vision_snap.get_client(source_id)
         if client is None:
-            raise PTZError("no_ptz_credentials", camera=source_id)
+            raise PTZError("no_ptz_credentials", catalog=PLUGIN_DIR, camera=source_id)
         try:
             await client.ptz_goto_guard(int(cam.get("channel", 0)))
         except ReolinkAIError as e:
-            raise PTZError("ptz_failed", camera=source_id, reason=str(e)) from e
+            raise PTZError("ptz_failed", catalog=PLUGIN_DIR, camera=source_id, reason=str(e)) from e
         log_message(f"PTZ home (guard position) {source_id}")
 
     async def stop(self, source_id: str) -> None:

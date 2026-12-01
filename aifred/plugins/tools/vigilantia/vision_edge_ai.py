@@ -15,9 +15,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ....lib.i18n import t
+from ....lib.i18n import TranslationManager
+from ....lib.plugin_base import plugin_text
 from . import vision_alerts
-from .config import EDGE_AI_CONFIRM, EDGE_AI_REACT, VISION_SAME_SCENE_MAX_HAMMING
+from .config import (
+    EDGE_AI_CONFIRM,
+    EDGE_AI_REACT,
+    PLUGIN_DIR,
+    VISION_SAME_SCENE_MAX_HAMMING,
+)
 from .vision_burst import BurstRunner
 from .vision_detect import DetectionService
 from .vision_edge_source import EdgeAiEventSource
@@ -261,7 +267,7 @@ class EdgeAiHandler:
                 continue
             self._preroll_saved_until[frame.source_id] = frame.timestamp
             finalized = await self._output.finalize(
-                frame, label_suffix=t("vision_overlay_preroll"),
+                frame, label_suffix=plugin_text(PLUGIN_DIR, "vision_overlay_preroll", TranslationManager.resolve_lang(None)),
                 save=config.save_event_frames,
             )
             self._store.add_event(

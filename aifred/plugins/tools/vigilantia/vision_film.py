@@ -21,10 +21,16 @@ from typing import Any
 
 from PIL import Image
 
-from ....lib.i18n import t
+from ....lib.i18n import TranslationManager
+from ....lib.plugin_base import plugin_text
 from ....lib.vision_utils import get_image_url
 from .camera_utils import FILMS_DIR, cluster_film_files, film_source_dir
-from .config import VISION_FILM_CRF, VISION_FILM_FPS, VISION_FILM_KEYFRAME_SEC
+from .config import (
+    PLUGIN_DIR,
+    VISION_FILM_CRF,
+    VISION_FILM_FPS,
+    VISION_FILM_KEYFRAME_SEC,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +57,7 @@ def film_label(path: str) -> str:
     """Beschriftung eines Film-Dateipfads in der Sprache der Oberfläche („Weitwinkel"/„Zoom"), aus dem
     Dateinamen; ein Film ohne Linse im Namen heißt wie seine Datei."""
     lens = film_lens(path)
-    return t(f"vision_film_lens_{lens}") if lens in LENSES else Path(path).stem
+    return plugin_text(PLUGIN_DIR, f"vision_film_lens_{lens}", TranslationManager.resolve_lang(None)) if lens in LENSES else Path(path).stem
 
 
 @dataclass(frozen=True)

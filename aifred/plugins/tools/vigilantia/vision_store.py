@@ -27,7 +27,7 @@ import numpy as np
 from ....lib.config import DATA_DIR
 from ....lib.user_error import Conflict
 from .camera_utils import cluster_film_files, scale_jpeg
-from .config import VIGILANTIA_DB_PATH, VISION_THUMB_WIDTH
+from .config import PLUGIN_DIR, VIGILANTIA_DB_PATH, VISION_THUMB_WIDTH
 
 # Default-Speicherort. Tests übergeben einen tmp-Path im Konstruktor.
 DEFAULT_DB_PATH = VIGILANTIA_DB_PATH
@@ -438,7 +438,7 @@ class VisionStore:
                 (new_name, face_id),
             ).fetchone()
             if existing:
-                raise Conflict("person_name_taken", name=new_name)
+                raise Conflict("person_name_taken", catalog=PLUGIN_DIR, name=new_name)
             cur = conn.execute(
                 "UPDATE faces SET name = ?, updated_at = ? WHERE id = ?",
                 (new_name, now, face_id),

@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .....lib.api.schemas import ChoiceOption
 from .....lib.logging_utils import log_message
 from .....lib.user_error import Invalid
+from ..config import PLUGIN_DIR
 from .routers import router
 
 
@@ -44,7 +45,8 @@ class ModelState(BaseModel):
 
 def _row() -> VigilantiaRow:
     from .....lib.formatting import format_number
-    from .....lib.i18n import t
+    from .....lib.i18n import TranslationManager
+    from .....lib.plugin_base import plugin_text
     from .....lib.prompt_loader import get_language
     from .....lib.vision_prewarm import get_active_vlm_model
     from ..config import VISION_ALERT_TYPES, VISION_EVENT_INTERVAL_CHOICES
@@ -56,7 +58,7 @@ def _row() -> VigilantiaRow:
     fields["model"] = get_active_vlm_model() or ""
     return VigilantiaRow(
         **fields,
-        alert_types=[ChoiceOption(id=kind, label=t(f"vision_settings_alert_type_{kind}", lang=lang)) for kind in VISION_ALERT_TYPES],
+        alert_types=[ChoiceOption(id=kind, label=plugin_text(PLUGIN_DIR, f"vision_settings_alert_type_{kind}", TranslationManager.resolve_lang(lang))) for kind in VISION_ALERT_TYPES],
         event_intervals=[ChoiceOption(id=f"{seconds:g}", label=f"{format_number(seconds, 0)} s") for seconds in VISION_EVENT_INTERVAL_CHOICES],
     )
 
@@ -131,8 +133,8 @@ class AlertRuleChange(BaseModel):
 
 
 def _rules() -> AlertRules:
-    from .....lib.i18n import t
-    from .....lib.plugin_base import plugin_display_name
+    from .....lib.i18n import TranslationManager
+    from .....lib.plugin_base import plugin_display_name, plugin_text
     from .....lib.plugin_registry import on_channels
     from .....lib.prompt_loader import get_language
     from ..vision_alerts import vision_rules
@@ -140,7 +142,7 @@ def _rules() -> AlertRules:
     lang = get_language()
     return AlertRules(
         channels=[ChoiceOption(id=name, label=plugin_display_name(channel, lang)) for name, channel in sorted(on_channels().items())],
-        rules=[AlertRuleRow(category=category, label=t(f"alert_cat_{category}", lang=lang), **rule)
+        rules=[AlertRuleRow(category=category, label=plugin_text(PLUGIN_DIR, f"alert_cat_{category}", TranslationManager.resolve_lang(lang)), **rule)
                for category, rule in vision_rules().items()],
     )
 
@@ -157,7 +159,7 @@ async def vision_alert_rule_change(category: str, change: AlertRuleChange) -> Al
     from ..vision_alerts import change_vision_rule
 
     if (change.sink is None) != (change.sink_on is None):
-        raise Invalid("sink_needs_switch")
+        raise Invalid("sink_needs_switch", catalog=PLUGIN_DIR)
     await asyncio.to_thread(change_vision_rule, category, sink=change.sink, sink_on=change.sink_on, vlm=change.vlm)
     log_message(f"🔔 Alert rule {category}: {change.model_dump(exclude_none=True)}")
     return await asyncio.to_thread(_rules)

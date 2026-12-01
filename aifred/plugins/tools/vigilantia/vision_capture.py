@@ -15,6 +15,7 @@ from pathlib import Path
 from ....lib.frame import Frame
 from ....lib.user_error import Missing
 from .camera_utils import resolve_source_resolution
+from .config import PLUGIN_DIR
 from .frame_hub import get_default_hub
 from .frame_sources import get as get_source
 from .vision_filters.zone_mask import load_zone_mask
@@ -37,7 +38,7 @@ async def grab_frame(source_id: str, *, prefer_face: bool = False, snap_required
             raise RuntimeError(f"the snapshot API of {source_id} gave no picture")
     source = get_source(source_id)
     if source is None:
-        raise Missing("unknown_camera", camera=source_id)
+        raise Missing("unknown_camera", catalog=PLUGIN_DIR, camera=source_id)
     width, height = resolve_source_resolution(source_id)
     # Über den Hub, nicht ``source.snapshot()``: ein laufender Watcher hält die Quelle für den ganzen Strom.
     return await get_default_hub().snapshot(source, width=width, height=height)
