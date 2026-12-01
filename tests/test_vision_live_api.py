@@ -10,7 +10,9 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import frame_sources, ptz_control, vision_cameras, vision_store
+# vision_photo is imported here, not in the test: its first import binds frame_sources.get (vision_capture) for good, and
+# inside a test that is the fixture's stand-in, which the tests of the vision plugin would then find in their way.
+from aifred.lib import frame_sources, ptz_control, vision_cameras, vision_photo, vision_store
 from aifred.lib.frame_sources.base import SourceInfo
 from aifred.lib.user_error import Invalid
 
@@ -117,8 +119,6 @@ def test_the_head_moves_only_where_it_can_and_with_a_known_speed(client: TestCli
 
 
 def test_a_photo_answers_with_its_url_or_says_why_not(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    from aifred.lib import vision_photo
-
     async def taken(source_id: str) -> str:
         if source_id == "cam/v4l2_0":
             raise vision_photo.PhotoError("Schnappschuss fehlgeschlagen")
