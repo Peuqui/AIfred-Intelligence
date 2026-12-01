@@ -72,7 +72,30 @@ def test_the_system_prompt_and_the_status_line_read_the_list(only_the_fake_group
 
 
 def test_the_groups_of_the_core() -> None:
-    """The groups the places listed themselves before, in the editor's order."""
+    """The groups the places listed themselves before, in the editor's order, and the Horarium (Paket 7: its chat tools
+    were the plugin horarium)."""
     assert [group.name_key for group in core_tool_groups.CORE_TOOL_GROUPS] == [
-        "tool_group_images", "tool_group_documents"]
-    assert [group.instructions_area for group in core_tool_groups.CORE_TOOL_GROUPS] == ["", "document_tools"]
+        "tool_group_images", "tool_group_documents", "tool_group_horarium"]
+    assert [group.instructions_area for group in core_tool_groups.CORE_TOOL_GROUPS] == [
+        "", "document_tools", "horarium_tools"]
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_each_core_tool_with_instructions_has_its_fragment(lang: str) -> None:
+    """The intro's gate reads a group's tools off its fragments (instructed_tools): they are the group's tools."""
+    ctx = PluginContext(agent_id="aifred", lang=lang, session_id="s", source="browser", trust="owner")
+    for group in core_tool_groups.CORE_TOOL_GROUPS:
+        if group.instructions_area:
+            assert core_tool_groups.instructed_tools(group.instructions_area) == {tool.name for tool in group.tools(ctx)}
+
+
+def test_the_horarium_gets_its_instructions_and_status_lines_from_the_core() -> None:
+    from aifred.lib.prompt_loader import PROMPTS_DIR
+
+    intro = (PROMPTS_DIR / "de" / "horarium_tools" / "_intro.txt").read_text(encoding="utf-8").strip()
+    assert core_tool_groups.HORARIUM.instructions("de", {"horarium_list"}).startswith(intro)
+    # horarium_update has no fragment of its own, only the workflow with horarium_list: alone it still brings the intro,
+    # as it did in the plugin (whose own tools were the tools it built).
+    assert core_tool_groups.HORARIUM.instructions("de", {"horarium_update"}) == intro
+    assert core_tool_groups.HORARIUM.instructions("de", {"read_file"}) == ""
+    assert core_tool_groups.core_tool_status("horarium_delete", {"job_id": 3}, "en") == "Deleting job 3"

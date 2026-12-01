@@ -9,9 +9,10 @@ window.matchMedia = ((query: string) => ({ matches: false, media: query, addEven
 
 const { pluginRoutes, router } = await import("./router");
 
-test("the jobs page names its plugin, other pages none", () => {
-  expect(router.resolve("/jobs").meta.plugin).toBe("horarium");
-  expect(router.resolve("/agents").meta.plugin).toBeUndefined();
+test("no core page names a plugin: the jobs page is the core's (Paket 7), always shown", () => {
+  for (const path of ["/", "/agents", "/documents", "/memory", "/jobs", "/audio", "/maintenance", "/settings", "/auctor"]) {
+    expect(router.resolve(path).meta.plugin).toBeUndefined();
+  }
 });
 
 const page = (plugin: string, path: string) => ({ plugin, part: { path, component: { template: "<i />" }, menu: { icon: { template: "<i />" }, label: "x" } } });

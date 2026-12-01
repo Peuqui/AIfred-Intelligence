@@ -41,7 +41,7 @@ const coreRoutes: RouteRecordRaw[] = [
   { path: "/agents", component: AgentsView },
   { path: "/documents", component: DocumentsView },
   { path: "/memory", component: MemoryView },
-  { path: "/jobs", component: JobsView, meta: { plugin: "horarium" } },
+  { path: "/jobs", component: JobsView },
   { path: "/audio", component: AudioView },
   { path: "/maintenance", component: MaintenanceView },
   { path: "/settings", component: SettingsView },

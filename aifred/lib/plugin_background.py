@@ -1,6 +1,7 @@
-"""What runs in the background runs exactly while the plugin it belongs to is on.
+"""What runs in the background runs exactly while the plugin it belongs to is on; the core's own parts always run.
 
-Every tool plugin names its background work itself (``ToolPlugin.background_parts``); a channel's is its listener,
+The core's own part is the Horarium's loop (``scheduler.scheduler_loop``): it runs whatever plugin is on or off and,
+while the Horarium pauses (the jobs page), starts no job. Every tool plugin names its background work itself (``ToolPlugin.background_parts``); a channel's is its listener,
 which runs while the channel is configured, its main switch (``monitor``) is on and, for a channel that does not
 always answer, its listener switch too. ``sync_background_parts`` compares that with what runs and starts or stops the
 difference. It is called once at the server's start and after every switch (``plugin_admin``), so a switch takes effect
@@ -30,12 +31,19 @@ from .plugin_registry import (
 _server_tasks: dict[str, asyncio.Task[None]] = {}
 
 
+def _core_parts() -> dict[str, BackgroundPart]:
+    """The core's own parts: always there (the Horarium's loop, in the hub's thread like before as a plugin's part)."""
+    from .scheduler import scheduler_loop
+
+    return {"scheduler": BackgroundPart(scheduler_loop, in_hub=True)}
+
+
 def wanted_parts() -> dict[str, BackgroundPart]:
-    """Every part that should run now: those of the tool plugins that are on, the ``privacy`` parts (deleting stored
-    data past its retention) of those that are off too, the listeners of the channels that are on."""
+    """Every part that should run now: the core's own, those of the tool plugins that are on, the ``privacy`` parts
+    (deleting stored data past its retention) of those that are off too, the listeners of the channels that are on."""
     from .logging_utils import log_exception
 
-    parts: dict[str, BackgroundPart] = {}
+    parts = _core_parts()
     on = {plugin.name for plugin in discover_tools()}
     for plugin in tool_plugins_on_or_off():
         provider = getattr(plugin, "background_parts", None)

@@ -1069,6 +1069,8 @@
   "tool_group_images_description": "Beschreibt die Bilder der Unterhaltung mit dem Bildmodell: Hochgeladenes, was ein Dateiwerkzeug als Bild vorbereitet, Bildschirmfotos und Diagramme, die ein Werkzeug erzeugt hat.",
   "tool_group_documents": "Scriptorium",
   "tool_group_documents_description": "Dateiarbeit im Dokumentenordner: auflisten, lesen (auch PDF-Seiten und Office-Dokumente), schreiben, gezielt ändern, kopieren, verschieben, umbenennen und löschen. Dazu die Dokumentensuche, die indexierte Dokumente nach Bedeutung und genauen Wörtern zugleich durchsucht. Hochgeladene Dateien werden von selbst indexiert, von Agenten geschriebene nur auf Anweisung.",
+  "tool_group_horarium": "Horarium",
+  "tool_group_horarium_description": "Plant Aufgaben und Erinnerungen: einmalig zu einem Zeitpunkt, in festem Abstand oder nach Cron-Ausdruck, auf Wunsch mit Enddatum. Zum Termin führt AIfred den Auftrag aus und zeigt das Ergebnis an, sendet es an einen Kanal (auf einem Kanal, der in Räumen spricht, vorgelesen) oder an einen Webhook. Für genaue Zeiten wie einen Wecker gibt es feste Ansagen ohne Modelllauf.",
   "doc_page_hint": "Die Seite läuft hier eingebettet. Zum Speichern oder Weitergeben bitte „Herunterladen“ im Menü der Datei benutzen: nur damit werden alle Bibliotheken, Modelle und Schriften in die Datei geschrieben, sodass sie überall funktioniert. „Speichern unter“ im Browser lässt sie weg, die Seite läuft dann nur mit AIfred.",
   "doc_source_label": "Quelle",
   "doc_preview_none": "Datei anklicken, um sie hier anzusehen.",

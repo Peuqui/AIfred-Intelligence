@@ -23,6 +23,7 @@ from typing import Any
 
 from .document_tools import document_tool_status, document_tools
 from .function_calling import Tool
+from .horarium_tools import horarium_tool_status, horarium_tools
 from .image_describe import describe_image_tools
 from .plugin_base import PluginContext
 
@@ -65,22 +66,27 @@ DOCUMENTS = CoreToolGroup(
     "tool_group_documents", "tool_group_documents_description", document_tools,
     instructions_area="document_tools", status=document_tool_status,
 )
+HORARIUM = CoreToolGroup(
+    "tool_group_horarium", "tool_group_horarium_description", horarium_tools,
+    instructions_area="horarium_tools", status=horarium_tool_status,
+)
 
 # In this order in the editor (after the memory), in the toolkit, in the legend and in the system prompt (after the
 # plugins' there).
-CORE_TOOL_GROUPS: tuple[CoreToolGroup, ...] = (IMAGES, DOCUMENTS)
+CORE_TOOL_GROUPS: tuple[CoreToolGroup, ...] = (IMAGES, DOCUMENTS, HORARIUM)
 
 
 @functools.cache
 def instructed_tools(area: str) -> frozenset[str]:
-    """The tools the instructions of ``area`` are about: one fragment per tool in ``prompts/<lang>/<area>/`` (a test
-    holds them equal to the group's tools). Read off the files, not by building the tools: building search_documents
-    asks every plugin, switched off too, for its folders (``document_tools.separate_corpora_note``), and a system
-    prompt must not load a plugin that is off."""
+    """The tools the instructions of ``area`` are about: every tool a fragment of ``prompts/<lang>/<area>/`` names, alone
+    or in a workflow (``a+b``; horarium_update has only its workflow with horarium_list). A test holds them equal to the
+    group's tools. Read off the files, not by building the tools: building search_documents asks every plugin, switched
+    off too, for its folders (``document_tools.separate_corpora_note``), and a system prompt must not load a plugin
+    that is off."""
     from .prompt_loader import PROMPTS_DIR, prompt_languages
 
-    return frozenset(path.stem for lang in prompt_languages() for path in (PROMPTS_DIR / lang / area).glob("*.txt")
-                     if path.stem != "_intro" and "+" not in path.stem)
+    return frozenset(tool for lang in prompt_languages() for path in (PROMPTS_DIR / lang / area).glob("*.txt")
+                     if path.stem != "_intro" for tool in path.stem.split("+"))
 
 
 def core_tool_status(tool_name: str, arguments: dict[str, Any], lang: str) -> str:

@@ -1,5 +1,5 @@
-"""The tools an agent can be granted (plugin_registry.tool_groups_on_offer): memory first, the core's image
-describer and document tools, one group per plugin, the channels together at the end."""
+"""The tools an agent can be granted (plugin_registry.tool_groups_on_offer): memory first, the core's groups (image
+describer, document tools, Horarium; core_tool_groups), one group per plugin, the channels together at the end."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -33,10 +33,10 @@ def test_memory_first_one_group_per_plugin_channels_together_at_the_end(plugins:
     channel = Mock(spec=BaseChannel)
     plugins.extend([(channel, _tools("mail_send")), (_plugin("Nextcloud"), _tools("a", "b")), (channel, _tools("chat_send"))])
     groups = plugin_registry.tool_groups_on_offer(CTX)
-    assert [group["name_de"] for group in groups] == ["Memory", "Bilder", "Scriptorium", "Nextcloud de", "Channels"]
-    assert groups[3] == {"name_de": "Nextcloud de", "name_en": "Nextcloud en", "names": ["a", "b"],
+    assert [group["name_de"] for group in groups] == ["Memory", "Bilder", "Scriptorium", "Horarium", "Nextcloud de", "Channels"]
+    assert groups[4] == {"name_de": "Nextcloud de", "name_en": "Nextcloud en", "names": ["a", "b"],
                          "tools": [{"name": "a", "tier": 2}, {"name": "b", "tier": 2}]}
-    assert groups[4]["names"] == ["mail_send", "chat_send"]
+    assert groups[5]["names"] == ["mail_send", "chat_send"]
 
 
 def test_the_cores_image_describer_is_on_offer_with_every_plugin_off(plugins: list) -> None:
@@ -68,4 +68,17 @@ def test_the_cores_document_tools_are_on_offer_with_every_plugin_off(plugins: li
 def test_the_document_tools_are_not_on_offer_to_a_stranger(plugins: list) -> None:
     """The documents folder is the owner's (security.in_owner_context): a webhook's context offers no group of it."""
     groups = plugin_registry.tool_groups_on_offer(PluginContext(agent_id="hal", lang="de", session_id="", source="webhook"))
-    assert [group["name_de"] for group in groups] == ["Memory", "Bilder"]
+    assert [group["name_de"] for group in groups] == ["Memory", "Bilder", "Horarium"]
+
+
+def test_the_horarium_is_on_offer_with_every_plugin_off(plugins: list) -> None:
+    """The Horarium's chat tools are core since Paket 7 (before, the plugin horarium): the group is there without any
+    plugin, after the document tools, with the tiers the plugin gave them."""
+    from aifred.lib.security import TIER_READONLY, TIER_WRITE_DATA
+
+    groups = plugin_registry.tool_groups_on_offer(CTX)
+    assert (groups[3]["name_de"], groups[3]["name_en"]) == ("Horarium", "Horarium")
+    assert groups[3]["tools"] == [
+        {"name": "horarium_create", "tier": TIER_WRITE_DATA}, {"name": "horarium_list", "tier": TIER_READONLY},
+        {"name": "horarium_update", "tier": TIER_WRITE_DATA}, {"name": "horarium_delete", "tier": TIER_WRITE_DATA},
+    ]

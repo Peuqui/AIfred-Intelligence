@@ -454,20 +454,20 @@ def test_the_tools_offer_the_cores_audio_types(monkeypatch: pytest.MonkeyPatch) 
     """The tone before an announcement is the core's word (``envelope.AUDIO_TYPES``): the Echo's tool and the Horarium
     offer exactly those, no list of their own."""
     import aifred.plugins.channels.freeecho2_channel as echo
-    from aifred.plugins.tools import horarium
+    from aifred.lib import horarium_tools as horarium
     from aifred.lib.plugin_base import PluginContext
 
     monkeypatch.setattr(echo, "AUDIO_TYPES", ("soft",), raising=False)
-    monkeypatch.setattr(horarium, "AUDIO_TYPES", ("soft",), raising=False)
+    monkeypatch.setattr(horarium, "AUDIO_TYPES", ("soft",))
     [announce] = FreeEchoChannel_instance.get_tools(PluginContext(agent_id="aifred", lang="en", session_id="s"))
     assert announce.parameters["properties"]["audio_type"]["enum"] == ["soft"]
     for tool in ("horarium_create", "horarium_update"):
-        assert horarium.HorariumPlugin._parameters(tool)["properties"]["audio_type"]["enum"] == ["soft"]
+        assert horarium._parameters(tool)["properties"]["audio_type"]["enum"] == ["soft"]
 
 
 def test_the_horarium_offers_the_channels_switched_on_by_what_they_report(monkeypatch: pytest.MonkeyPatch) -> None:
     """The Horarium names no channel: the field lists the channels switched on, those that speak in rooms marked."""
-    from aifred.plugins.tools import horarium
+    from aifred.lib import horarium_tools as horarium
     from aifred.lib import scheduler
 
     class _Rooms:
@@ -478,11 +478,10 @@ def test_the_horarium_offers_the_channels_switched_on_by_what_they_report(monkey
 
     channels = {"halls": _Rooms(), "post": _Mail()}
     monkeypatch.setattr(scheduler, "delivery_channels", lambda: sorted(channels.items()))
-    monkeypatch.setattr(horarium, "delivery_channels", lambda: sorted(channels.items()), raising=False)
+    monkeypatch.setattr(horarium, "delivery_channels", lambda: sorted(channels.items()))
     monkeypatch.setattr(plugin_registry, "get_channel", channels.get)
-    monkeypatch.setattr(horarium, "plugin_display_name", lambda channel, lang: type(channel).__name__.strip("_"),
-                        raising=False)
+    monkeypatch.setattr(horarium, "plugin_display_name", lambda channel, lang: type(channel).__name__.strip("_"))
     for tool in ("horarium_create", "horarium_update"):
-        description = horarium.HorariumPlugin._parameters(tool)["properties"]["channel"]["description"]
+        description = horarium._parameters(tool)["properties"]["channel"]["description"]
         assert description.endswith(": halls (Rooms, spoken in rooms), post (Mail)")
-        assert "freeecho2" not in json.dumps(horarium.HorariumPlugin._parameters(tool))
+        assert "freeecho2" not in json.dumps(horarium._parameters(tool))

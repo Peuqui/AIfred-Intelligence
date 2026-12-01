@@ -19,12 +19,12 @@ from typing import Any
 import pytest
 
 from aifred.lib import address_books, plugin_registry
+from aifred.lib.horarium_tools import _not_chosen_by_owner
 from aifred.lib.plugin_base import PluginContext
 from aifred.lib.security import named_by_owner
 from aifred.plugins.channels import email_channel
 from aifred.plugins.channels.email_channel import client as email_client
 from aifred.plugins.channels.email_channel import tools as email_tools
-from aifred.plugins.tools.horarium import _not_chosen_by_owner
 
 FOREIGN = "drop@attacker.example"
 NAMED = "mueller@beispiel.de"

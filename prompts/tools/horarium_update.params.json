@@ -37,7 +37,7 @@
     },
     "recipient": {
       "type": "string",
-      "description": "Recipient for 'announce' delivery: an email address or user name. On a channel spoken in rooms: a room, '@group' for a group or '*' for all rooms (default)"
+      "description": "Recipient for 'announce' delivery: an e-mail address or user name. On a channel spoken in rooms: a room, '@group' for a group or '*' for all rooms (default)"
     },
     "webhook_url": {
       "type": "string",

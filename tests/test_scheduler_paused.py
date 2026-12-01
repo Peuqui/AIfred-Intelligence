@@ -1,5 +1,5 @@
-"""Off means off for the scheduler (14.11.2026): while the plugin is off no job starts, a job that is running finishes,
-and the appointments of the time off lapse — nothing is made up when it is switched on again."""
+"""The Horarium's loop (14.11.2026, core since Paket 7): it is a background part of the core, a job that is running
+finishes when the loop ends, and missed appointments lapse without a run."""
 
 from __future__ import annotations
 
@@ -53,19 +53,14 @@ def test_missed_appointments_lapse_without_a_run(store: JobStore) -> None:
     assert store.get_due_jobs(_now_iso()) == []
 
 
-def test_the_plugin_lets_missed_appointments_lapse_when_switched_on(store: JobStore) -> None:
-    from aifred.plugins.tools.horarium import plugin
+def test_the_scheduler_is_a_background_part_of_the_core(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Paket 7: the loop is the core's, there with every plugin off (before, a part of the plugin horarium)."""
+    from aifred.lib import plugin_background
 
-    job = store.add("morning", "cron", "0 7 * * *", {"message": "x"}, keeps_notes=True)
-    _due(store, job.job_id)
-    plugin.on_switched_on()
-    assert store.get_due_jobs(_now_iso()) == []
-
-
-def test_the_scheduler_is_a_background_part_of_its_plugin() -> None:
-    from aifred.plugins.tools.horarium import plugin
-
-    parts = plugin.background_parts()
+    monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", list)
+    monkeypatch.setattr(plugin_background, "discover_tools", list)
+    monkeypatch.setattr(plugin_background, "all_channels", dict)
+    parts = plugin_background.wanted_parts()
     assert list(parts) == ["scheduler"] and parts["scheduler"].in_hub and parts["scheduler"].factory is sched.scheduler_loop
 
 

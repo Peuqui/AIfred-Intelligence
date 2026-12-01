@@ -1069,6 +1069,8 @@
   "tool_group_images_description": "Has the pictures of the conversation described by the image model: uploads, what a file tool prepared as a picture, screenshots and charts a tool made.",
   "tool_group_documents": "Scriptorium",
   "tool_group_documents_description": "File work in the documents folder: list, read (including PDF pages and Office documents), write, edit precisely, copy, move, rename and delete. Plus the document search, which searches indexed documents by meaning and by exact words at once. Uploaded files are indexed automatically, files written by agents only on instruction.",
+  "tool_group_horarium": "Horarium",
+  "tool_group_horarium_description": "Schedules tasks and reminders: once at a given time, at a fixed interval or by cron expression, with an end date if wanted. At the due time AIfred runs the job and shows the result, sends it to a channel (read aloud on a channel that speaks in rooms) or to a webhook. For exact times such as an alarm there are fixed announcements without a model run.",
   "doc_page_hint": "The page runs embedded here. To save or pass it on, please use \"Download\" in the file's menu: only it writes all libraries, models and fonts into the file, so it works anywhere. The browser's \"Save as\" leaves them out, and the page then only works with AIfred.",
   "doc_source_label": "Source",
   "doc_preview_none": "Click a file to see it here.",

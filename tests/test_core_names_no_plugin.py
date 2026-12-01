@@ -96,19 +96,14 @@ TOOL_PLUGINS = Path(__file__).resolve().parent.parent / "aifred" / "plugins" / "
 # Generated from the API's description (npm run api-types), which carries every plugin's endpoints and models.
 GENERATED = {"api/schema.d.ts"}
 
-# Names the core's interface still carries, each with its reason. The list only shrinks: a name that no longer occurs
-# must leave it (test below), so a plugin that has moved out cannot come back unnoticed. Paket 6b (01.12.2026) took
-# sandbox, research, subagent, nextcloud and calculator off: the chats' output folder is chat_output, the texts of a task
-# run are task_run_*, the rest were ordinary words or test data, now said neutrally.
-STILL_NAMED = {
-    # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
-    "horarium": "Horarium is core: the jobs page and its texts",
-}
-
+# No exceptions: the core's interface names no plugin. The list of names it still carried shrank to nothing (Paket 6b took
+# sandbox, research, subagent, nextcloud and calculator off; Paket 7, 01.12.2026, horarium: its chat tools are core,
+# lib/horarium_tools.py, its folder is gone).
+#
 # A plugin's name is taken from its folder (``_tool_plugin_names``), so a core name is no plugin name: the document
-# tools were the plugin "workspace" until 01.12.2026 and are core now (lib/document_tools.py); with its folder gone the
-# word (the workspace of the agents, CUDA's workspace) is not checked and needs no exception. Should a plugin of that
-# name come back, every place would show up. Horarium is listed above because its folder is still a plugin folder.
+# tools were the plugin "workspace" and the chat tools of the jobs the plugin "horarium" until 01.12.2026; with their
+# folders gone the words (the workspace of the agents, CUDA's workspace; the Horarium, the core's jobs) are not checked
+# and need no exception. Should a plugin of such a name come back, every place would show up.
 
 # Foreign words: a phrase that spells a plugin's name but is another thing, each with the reason. It is taken out of a
 # file's text before the search, in its narrowest form (the word with what makes it the foreign thing), never the bare
@@ -164,29 +159,17 @@ def test_a_foreign_phrase_hides_only_itself() -> None:
 def test_the_core_interface_names_no_plugin() -> None:
     plugins = _tool_plugin_names()
     assert {"narrator", "audio_player", "vigilantia"} <= plugins.keys()
-    naming = {plugin: _naming(names) for plugin, names in plugins.items() if plugin not in STILL_NAMED}
+    naming = {plugin: _naming(names) for plugin, names in plugins.items()}
     assert {plugin: files for plugin, files in naming.items() if files} == {}
 
 
-def test_the_list_of_names_still_carried_only_shrinks() -> None:
-    plugins = _tool_plugin_names()
-    assert STILL_NAMED.keys() <= plugins.keys()
-    gone = sorted(plugin for plugin in STILL_NAMED if not _naming(plugins[plugin]))
-    assert gone == [], f"no longer named by the core's interface, take them off STILL_NAMED: {gone}"
-
-
-
 # ── The core's code: its text, comments and docstrings included ──────────────────────────────────────────────────
-# Names the core's Python code (aifred/lib/**/*.py) still carries, each with its reason and the number of files. Like
-# STILL_NAMED, the list only shrinks. Paket 6a (01.12.2026) took research, bible, judaica, epim, nextcloud, google_suite
-# and calculator off (moved into their plugins, a hook, neutral comments), Paket 6b sandbox (the session's output folder
-# is lib/chat_output.py, data/chat_output; the file browser's keys area_not_folder and leads_outside_area; the CSP
+# The core's Python code (aifred/lib/**/*.py) names no plugin, without exceptions. The list of names it still carried
+# shrank to nothing: Paket 6a (01.12.2026) took research, bible, judaica, epim, nextcloud, google_suite and calculator
+# off (moved into their plugins, a hook, neutral comments), Paket 6b sandbox (the session's output folder is
+# lib/chat_output.py, data/chat_output; the file browser's keys area_not_folder and leads_outside_area; the CSP
 # directive and the iframe attribute are foreign phrases above) and subagent (task_run_transcript_*,
-# shared/task_run_frame and task_run_task).
-STILL_NAMED_IN_CODE = {
-    # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
-    "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, task plans, 9 files",
-}
+# shared/task_run_frame and task_run_task), Paket 7 horarium (its chat tools are core, lib/horarium_tools.py).
 
 
 def _core_code() -> list[Path]:
@@ -195,34 +178,32 @@ def _core_code() -> list[Path]:
 
 def test_the_core_code_names_no_plugin() -> None:
     plugins = _tool_plugin_names()
-    naming = {plugin: _naming(names, _core_code()) for plugin, names in plugins.items() if plugin not in STILL_NAMED_IN_CODE}
+    assert {"narrator", "audio_player", "vigilantia"} <= plugins.keys()
+    naming = {plugin: _naming(names, _core_code()) for plugin, names in plugins.items()}
     assert {plugin: files for plugin, files in naming.items() if files} == {}
 
 
-def test_the_list_of_names_still_in_the_core_code_only_shrinks() -> None:
-    plugins = _tool_plugin_names()
-    assert STILL_NAMED_IN_CODE.keys() <= plugins.keys()
-    gone = sorted(plugin for plugin in STILL_NAMED_IN_CODE if not _naming(plugins[plugin], _core_code()))
-    assert gone == [], f"no longer named by the core's code, take them off STILL_NAMED_IN_CODE: {gone}"
-
-
 # ── The core's tool prompts (01.12.2026) ─────────────────────────────────────────────────────────────────────────
-# What the core's tools tell the model (descriptions and parameters in prompts/tools/, the document tools'
-# instructions in prompts/<lang>/document_tools/) names no plugin: before, search_documents named the Bible and Judaica
-# corpora and the Nextcloud source itself; the folders now come from the plugins (separate_document_folders). Not the
-# whole prompts/ tree: the agents' and shared prompts use some names as ordinary words or as the core's own (a pastor's
-# Bible in prompts/en/pater, "well-researched" in shared/, the Horarium, which is core, in scheduler/).
+# What the core's tools tell the model (descriptions and parameters in prompts/tools/, the instructions of the core's
+# groups in prompts/<lang>/<area>/, core_tool_groups) names no plugin: before, search_documents named the Bible and
+# Judaica corpora and the Nextcloud source itself; the folders now come from the plugins (separate_document_folders).
+# Not the whole prompts/ tree: the agents' and shared prompts use some names as ordinary words (a pastor's Bible in
+# prompts/en/pater, "well-researched" in shared/).
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
 
 
 def _core_tool_prompts() -> list[Path]:
-    return sorted(path for path in [*(PROMPTS / "tools").iterdir(), *PROMPTS.glob("*/document_tools/*")] if path.is_file())
+    from aifred.lib.core_tool_groups import CORE_TOOL_GROUPS
+
+    areas = [path for group in CORE_TOOL_GROUPS if group.instructions_area
+             for path in PROMPTS.glob(f"*/{group.instructions_area}/*")]
+    return sorted(path for path in [*(PROMPTS / "tools").iterdir(), *areas] if path.is_file())
 
 
 def test_the_core_tool_prompts_name_no_plugin() -> None:
     files = _core_tool_prompts()
-    assert {"search_documents.txt", "search_documents.params.json", "_intro.txt", "describe_image.txt"} <= {
-        path.name for path in files}
+    assert {"search_documents.txt", "search_documents.params.json", "_intro.txt", "describe_image.txt",
+            "horarium_create.txt", "horarium_list+horarium_update.txt"} <= {path.name for path in files}
     naming = {plugin: found for plugin, names in _tool_plugin_names().items() if (found := _naming(names, files))}
     assert naming == {}
 

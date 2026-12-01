@@ -79,6 +79,8 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", lambda: [plugin])
     monkeypatch.setattr(plugin_background, "all_channels", lambda: dict(state["channels"]))
     monkeypatch.setattr(plugin_background, "_server_tasks", {})
+    # The core's own parts (the Horarium's loop) run always; test_scheduler_paused has them.
+    monkeypatch.setattr(plugin_background, "_core_parts", dict)
     # The switches of plugin_admin without the real plugin folders.
     monkeypatch.setattr(plugin_registry, "get_channel", lambda name: state["channels"].get(name))
     monkeypatch.setattr(plugin_registry, "list_all_plugins", lambda: [{"name": "alpha", "type": "tool"}])
@@ -175,9 +177,9 @@ def test_vision_off_keeps_only_its_garbage_collection(monkeypatch: pytest.Monkey
     monkeypatch.setattr(plugin_background, "discover_tools", list)               # every tool plugin off
     monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", lambda: [vision])
     monkeypatch.setattr(plugin_background, "all_channels", dict)
-    assert list(plugin_background.wanted_parts()) == ["vigilantia_gc"]
+    assert list(plugin_background.wanted_parts()) == ["scheduler", "vigilantia_gc"]       # the core's loop runs always
     monkeypatch.setattr(plugin_background, "discover_tools", lambda: [vision])
-    assert list(plugin_background.wanted_parts()) == ["vigilantia_supervisor", "vigilantia_gc"]
+    assert list(plugin_background.wanted_parts()) == ["scheduler", "vigilantia_supervisor", "vigilantia_gc"]
 
 
 def test_switching_a_tool_runs_its_hooks_and_the_sync(world: dict[str, Any]) -> None:

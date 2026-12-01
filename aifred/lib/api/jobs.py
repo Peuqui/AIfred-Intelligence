@@ -255,12 +255,10 @@ async def jobs_run_now(job_id: int, background_tasks: BackgroundTasks) -> JobSta
     (run_job_now, no second logic), but the plan keeps its times and its on/off state — no
     mark_executed / mark_failed, so a recurring job's next appointment stays where it is and a
     one-shot job is not consumed by the trial run. The run continues in the background; the
-    answer comes at once (202). 409 when Horarium is off or the job is already running, 404 for
-    an unknown job. A switched-off job still runs: the button is the explicit wish."""
-    from ..plugin_registry import require_plugin_enabled
+    answer comes at once (202). 409 when the job is already running, 404 for an unknown job. A
+    switched-off job still runs: the button is the explicit wish."""
     from ..scheduler import claim_job, run_job_now
 
-    require_plugin_enabled("horarium")
     job = _job(job_id)
     if not claim_job(job.job_id):
         raise Conflict("job_already_running", job=job.name)

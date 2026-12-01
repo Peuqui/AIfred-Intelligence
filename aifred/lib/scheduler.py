@@ -612,10 +612,11 @@ async def run_job_now(job: Job) -> None:
 
 
 async def scheduler_loop() -> None:
-    """Main scheduler loop — runs as a Message Hub worker, while the scheduler plugin is on.
+    """Main scheduler loop — runs as a Message Hub worker, always: a background part of the core
+    (``plugin_background``).
 
-    Checks for due jobs every minute and executes them. Cancelling the loop (the plugin is switched off) does
-    not cancel the job that is running: it runs to its end and marks itself; the loop only stops starting new ones.
+    Checks for due jobs every minute and executes them. Cancelling the loop (the server stops) does not cancel the
+    job that is running: it runs to its end and marks itself; the loop only stops starting new ones.
     """
     store = get_job_store()
     log_message("Horarium: started")

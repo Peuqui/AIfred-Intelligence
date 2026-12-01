@@ -33,6 +33,8 @@ print(json.dumps({
     "tools": names,
     "instructions": "read_file" in prompt and "write_file" in prompt,
     "status": turn_service._tool_call_status("read_file", {"filename": "jobs/akte.md"}, "de"),
+    "horarium_instructions": "horarium_create" in prompt and "horarium_list" in prompt,
+    "horarium_status": turn_service._tool_call_status("horarium_delete", {"job_id": 3}, "en"),
 }))
 """
 
@@ -48,6 +50,10 @@ def test_with_every_tool_plugin_off_the_document_tools_are_there(tmp_path: Path)
     assert {"read_file", "write_file", "search_documents"} <= set(seen["tools"])
     assert seen["instructions"] is True
     assert seen["status"] == "📄 jobs/akte.md"
+    # The Horarium's chat tools are core too (Paket 7): aifred's list grants all four.
+    assert {"horarium_create", "horarium_list", "horarium_update", "horarium_delete"} <= set(seen["tools"])
+    assert seen["horarium_instructions"] is True
+    assert seen["horarium_status"] == "Deleting job 3"
 
 
 class _Found:

@@ -117,6 +117,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
     channels = {"mail": _Mail(tmp_path), "chat": _Chat(tmp_path)}
     monkeypatch.setattr(plugin_background, "message_hub", hub)
     monkeypatch.setattr(plugin_background, "discover_tools", list)       # no real plugin's background part starts here
+    monkeypatch.setattr(plugin_background, "_core_parts", dict)          # nor the core's loop (test_scheduler_paused)
     monkeypatch.setattr(plugin_background, "all_channels", lambda: dict(channels))
     monkeypatch.setattr(plugin_registry, "get_tool_plugin", lambda name: None)
     # The stand-ins have no folder with an i18n.json: their names come from here.

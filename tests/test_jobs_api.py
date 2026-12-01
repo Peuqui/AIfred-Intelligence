@@ -215,22 +215,6 @@ def test_run_now_executes_outside_its_schedule(
     assert scheduler._running_job_ids == {}     # the claim is given back when the run is over
 
 
-def test_run_now_rejected_when_horarium_is_off(
-    client: TestClient, store: scheduler.JobStore, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from aifred.lib import plugin_registry
-    from aifred.lib.prompt_loader import get_language
-
-    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: False)
-    job_id = client.post("/jobs", json=CRON).json()["job_id"]
-    path = plugin_registry._plugin_dir("horarium")
-    assert path is not None
-    name = plugin_registry.plugin_i18n_text(path, plugin_registry.PLUGIN_DISPLAY_NAME_KEY, get_language())
-    refused = client.post(f"/jobs/{job_id}/run")
-    assert refused.status_code == 409
-    assert refused.json()["detail"] == t("error_plugin_off").format(plugin=name)
-
-
 def test_run_now_unknown_job_returns_404(client: TestClient) -> None:
     refused = client.post("/jobs/9999/run")
     assert refused.status_code == 404 and refused.json()["detail"] == t("error_no_job").format(job=9999)
