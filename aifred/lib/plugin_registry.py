@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import importlib
 import logging
-import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -334,7 +333,13 @@ def tool_groups_on_offer(ctx: PluginContext) -> list[dict[str, Any]]:
 # ============================================================
 
 def _reload_tools() -> None:
-    """Forget the loaded tool plugins and discover them again.
+    """Forget the lists of tool plugins and discover them again: who is on now follows the markers.
+
+    The plugins' modules stay loaded (a plugin is imported on or off anyway, ``tool_plugins_on_or_off``). Until
+    01.12.2026 every switch of any tool plugin removed all of them from ``sys.modules``: the next import built a
+    second copy of each plugin's module state (a camera's watcher and frame hub, the face worker, the player) beside
+    the one the mounted endpoints and the running parts still held. What a plugin switched off must stop, it stops
+    itself (``on_switched_off``, its background parts); new code of a plugin takes effect after a restart.
 
     Tool plugins only: the channels stay as they are, their listeners keep running. Until
     06.11.2026 this reloaded the channels too and cancelled their hub workers, which nothing
@@ -342,8 +347,6 @@ def _reload_tools() -> None:
     the speaking ones, AI-Connect) off the air until the next restart. Channels go on and off through their own
     toggles (``channel_toggles``), which start and stop their workers.
     """
-    for name in [k for k in sys.modules if k.startswith("aifred.plugins.tools.")]:
-        del sys.modules[name]
     _forget_tool_lists()
     discover_tools()
 

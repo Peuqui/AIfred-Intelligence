@@ -48,7 +48,10 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Rechner); die Registry lädt es dann nicht. Der Code bleibt unter `plugins/tools/`
   bzw. `plugins/channels/`, seine Tests laufen immer. Vorher wurde das Verzeichnis
   nach `plugins/disabled/` verschoben: Git sah die Dateien als gelöscht, und die
-  Tests des Plugins fanden es nicht.
+  Tests des Plugins fanden es nicht. Die Module eines Plugins bleiben beim Umschalten geladen (seit 01.12.2026; vorher
+  entfernte jedes Umschalten alle Module unter `aifred.plugins.tools` und der nächste Import baute einen zweiten
+  Watcher, FrameHub, Gesichts-Arbeitsprozess, Player daneben): Was beim Ausschalten enden muss, beendet das Plugin
+  selbst in `on_switched_off` und über seine Hintergrundteile; neuer Code eines Plugins wirkt erst nach einem Neustart.
 - **Aus heißt aus** (Peuqui 14.11.2026): Ist ein Plugin abgeschaltet, ist alles aus, was nur ihm gehört,
   sofort beim Umschalten und ebenso beim Dienststart. Jedes Tool-Plugin nennt seine Hintergrundteile selbst
   (`background_parts()` → `BackgroundPart`, optional `on_switched_off()` / `on_switched_on()`, beim Start und Ende des Servers
