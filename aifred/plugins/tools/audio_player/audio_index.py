@@ -137,7 +137,6 @@ class AudioIndex:
         if "genre" in cols:
             return
 
-        from .logging_utils import log_message
         log_message("🔧 audio_index: Migrating FTS5 schema — adding 'genre' column")
 
         conn.executescript("""
