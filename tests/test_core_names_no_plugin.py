@@ -157,7 +157,7 @@ def test_the_list_of_names_still_carried_only_shrinks() -> None:
 # (Paket 5a, 01.12.2026), the number of files. Like STILL_NAMED, the list only shrinks.
 STILL_NAMED_IN_CODE = {
     # Moves out with its code in a later package (Peuqui 30.11.2026: real plugins).
-    "vision": "5c: Vigilantia's code still in the core; also the ordinary word for vision models, 121 files",
+    "vision": "5c: Vigilantia's code still in the core; also the ordinary word for vision models, 123 files",
     # Core by decision (Peuqui 30.11.2026), although its code is a plugin folder.
     "horarium": "Horarium is core: scheduler, cron, jobs API, plan records, 8 files",
     # Found when the check was built (5a), not yet judged. An ordinary word or a core package of the same name:

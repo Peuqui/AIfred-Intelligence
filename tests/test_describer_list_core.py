@@ -5,22 +5,23 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
-from aifred.lib import describer_list, plugin_registry, settings, vision_settings
+from aifred.lib import describer_list, settings, vision_settings
 from aifred.lib.describer_list import LOCAL, MAIN, Entry
+from aifred.lib.user_error import NotDone
 
 OLD_LIST = [{"source": MAIN, "enabled": False}, {"source": LOCAL, "enabled": False}]
 
 
 @pytest.fixture(params=["off", "missing"])
 def camera_plugin(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """The camera plugin switched off with a list in its own settings (where it was kept before), or missing
-    altogether (its folder is not there). Returns the path of its settings file."""
-    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: False)
+    """The camera plugin's settings holding a list (where it was kept before), or the plugin missing altogether (its
+    folder is not there). The list never asks whether the plugin is on. Returns the path of its settings file."""
     if request.param == "missing":
         path = tmp_path / "gone" / "settings.json"
     else:
@@ -40,6 +41,13 @@ def test_the_list_is_read_and_written_in_the_core_settings_whatever_the_plugin(c
     assert describer_list.stored() == chosen
     assert json.loads(settings.SETTINGS_FILE.read_text())["describers"] == [entry.as_json() for entry in chosen]
     assert (camera_plugin.read_text() if camera_plugin.exists() else None) == before     # the plugin's file untouched
+
+
+def test_saving_into_an_unreadable_settings_file_is_not_done() -> None:
+    settings.SETTINGS_FILE.write_text("{ not json")
+    with pytest.raises(NotDone):
+        describer_list.save([Entry(LOCAL, True)])
+    assert settings.SETTINGS_FILE.read_text() == "{ not json"                            # never replaced
 
 
 # ── scripts/migrate_describers_to_core.py ────────────────────────────────
@@ -63,11 +71,16 @@ def plugin_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
+def _backups(plugin_file: Path) -> list[str]:
+    return sorted(path.name for folder in {plugin_file.parent, settings.SETTINGS_FILE.parent}
+                  for path in folder.iterdir() if "bak" in path.name)
+
+
 def test_the_script_moves_the_list_and_keeps_everything_else(plugin_file: Path) -> None:
     assert _script().migrate(dry_run=False) == OLD_LIST
     assert json.loads(settings.SETTINGS_FILE.read_text()) == {"ui_language": "de", "describers": OLD_LIST}
     assert json.loads(plugin_file.read_text()) == {"vision_mode": "on-demand"}
-    assert describer_list.stored() == describer_list.parse(OLD_LIST)
+    assert describer_list.stored() == describer_list.parse(OLD_LIST, settings.SETTINGS_FILE)
     assert "describers" in json.loads((plugin_file.parent / "plugin_settings.json.bak-describers").read_text())
 
 
@@ -75,7 +88,7 @@ def test_a_dry_run_writes_nothing(plugin_file: Path) -> None:
     plugin_before, core_before = plugin_file.read_text(), settings.SETTINGS_FILE.read_text()
     assert _script().migrate(dry_run=True) == OLD_LIST
     assert (plugin_file.read_text(), settings.SETTINGS_FILE.read_text()) == (plugin_before, core_before)
-    assert sorted(path.name for path in plugin_file.parent.iterdir() if "bak" in path.name) == []
+    assert _backups(plugin_file) == []
 
 
 def test_the_script_stops_when_the_core_already_holds_a_list(plugin_file: Path) -> None:
@@ -88,9 +101,28 @@ def test_the_script_stops_when_the_core_already_holds_a_list(plugin_file: Path) 
 
 def test_a_malformed_list_is_not_moved(plugin_file: Path) -> None:
     plugin_file.write_text(json.dumps({"describers": [{"source": LOCAL}]}))
-    with pytest.raises(ValueError, match="malformed"):
+    plugin_before = plugin_file.read_text()
+    with pytest.raises(ValueError, match=re.escape(f"{plugin_file}: 'describers' is malformed")):   # names the file it read
         _script().migrate(dry_run=False)
     assert "describers" not in json.loads(settings.SETTINGS_FILE.read_text())
+    assert plugin_file.read_text() == plugin_before and _backups(plugin_file) == []
+
+
+def test_the_script_stops_when_the_core_settings_cannot_be_read(plugin_file: Path) -> None:
+    settings.SETTINGS_FILE.write_text("{ not json")
+    plugin_before = plugin_file.read_text()
+    with pytest.raises(SystemExit, match="cannot be read"):
+        _script().migrate(dry_run=False)
+    assert (plugin_file.read_text(), settings.SETTINGS_FILE.read_text()) == (plugin_before, "{ not json")
+    assert _backups(plugin_file) == []
+
+
+def test_without_core_settings_the_script_starts_them_with_the_list(plugin_file: Path) -> None:
+    settings.SETTINGS_FILE.unlink()
+    assert _script().migrate(dry_run=False) == OLD_LIST
+    assert json.loads(settings.SETTINGS_FILE.read_text()) == {"describers": OLD_LIST}
+    assert json.loads(plugin_file.read_text()) == {"vision_mode": "on-demand"}
+    assert _backups(plugin_file) == ["plugin_settings.json.bak-describers"]            # no core file to back up
 
 
 def test_without_a_list_there_is_nothing_to_move(plugin_file: Path) -> None:
