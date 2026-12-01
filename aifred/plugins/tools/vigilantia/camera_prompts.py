@@ -5,14 +5,13 @@ The files lie in the plugin's ``prompts/<lang>/camera/`` (apart from the tool fr
 ``load_plugin_instructions`` reads); the image agent's prompts of the core stay in ``prompts/<lang>/vision/``.
 """
 
-from ....lib.prompt_loader import prompt_language
-from .config import PLUGIN_DIR
+from ....lib.plugin_base import load_plugin_prompt
 
 
-def _camera_prompt(name: str, lang: str | None) -> str:
-    """``prompts/<lang>/camera/<name>.txt`` of the plugin, stripped; ``lang`` None: the turn's prompt language."""
-    path = PLUGIN_DIR / "prompts" / (lang or prompt_language()) / "camera" / f"{name}.txt"
-    return path.read_text(encoding="utf-8").strip()
+def _camera_prompt(name: str, lang: str | None, **placeholders: str) -> str:
+    """``prompts/<lang>/camera/<name>.txt`` of the plugin through the core's loader (``lang`` None: the turn's prompt
+    language), stripped: the blocks are joined with the caller's own spacing."""
+    return load_plugin_prompt(__file__, f"camera/{name}", lang, **placeholders).strip()
 
 
 def get_vision_stamp_context_prompt(lang: str | None = None) -> str:
@@ -36,7 +35,7 @@ def get_vision_identity_context_prompt(
     Personen als Fakt voranstellen, damit das VLM sie beim Namen nennt.
     SSoT für Alert-Beschreibung UND Live-Teleprompter. In
     ``camera/vision_identity_context.txt`` ({names})."""
-    return _camera_prompt("vision_identity_context", lang).replace("{names}", ", ".join(names))
+    return _camera_prompt("vision_identity_context", lang, names=", ".join(names))
 
 
 def get_vision_headcount_context_prompt(
@@ -46,7 +45,7 @@ def get_vision_headcount_context_prompt(
     Personen als Fakt mitgeben, damit das VLM auch verdeckte/abgewandte
     Personen im Hintergrund beschreibt statt nur die vorderste. In
     ``camera/vision_headcount_context.txt`` ({count})."""
-    return _camera_prompt("vision_headcount_context", lang).replace("{count}", str(count))
+    return _camera_prompt("vision_headcount_context", lang, count=str(count))
 
 
 def get_vision_continuous_prompt(lang: str | None = None) -> str:
