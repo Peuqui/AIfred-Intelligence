@@ -28,6 +28,11 @@ class TranslationManager:
     _translations: dict[str, dict[str, str]] = _load_translations()
 
     @staticmethod
+    def languages() -> list[str]:
+        """The UI languages (one JSON file each), sorted."""
+        return sorted(TranslationManager._translations)
+
+    @staticmethod
     def texts_of(lang: str) -> dict[str, str] | None:
         """The core's texts in ``lang``; None when it is no UI language."""
         return TranslationManager._translations.get(lang)

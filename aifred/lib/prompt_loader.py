@@ -190,8 +190,11 @@ def load_personality_reminder(agent: str, lang: str | None = None) -> str:
 
 
 def prompt_languages() -> list[str]:
-    """The languages there are prompts in: the folders under prompts/ (de, en)."""
-    return sorted(entry.name for entry in PROMPTS_DIR.iterdir() if entry.is_dir() and not entry.name.startswith("."))
+    """The languages there are prompts in: the UI languages with a folder under prompts/ (de, en). Not every folder
+    there is a language: prompts/tools holds the tool descriptions, which the agent editor offered as one."""
+    from .i18n import TranslationManager  # i18n imports this module (get_language)
+
+    return [lang for lang in TranslationManager.languages() if (PROMPTS_DIR / lang).is_dir()]
 
 
 def prompt_path(lang: str, relative: str) -> Path | None:
