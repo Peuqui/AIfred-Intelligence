@@ -19,7 +19,7 @@ Zum Delegieren abgegrenzter Aufgaben an einen frischen Modellaufruf siehe das
 | 🎩 **AIfred** | Hauptagent — Butler & Gelehrter, beantwortet Fragen (britischer Butler-Stil) |
 | 🏛️ **Sokrates** | Kritiker — hinterfragt und fordert heraus mit der sokratischen Methode |
 | 👑 **Salomo** | Richter — wägt Argumente ab, synthetisiert, fällt das Urteil |
-| 📷 **Vision** | Bildanalyst — OCR und visuelle Q&A; Systemagent ohne Persona, seine Prompts sind die Dateien unter `prompts/<lang>/vision/` |
+| 📷 **Vision** | Bildanalyst — OCR und visuelle Q&A; Systemagent ohne Persona, seine Prompts sind die Dateien unter `prompts/<lang>/vision/` (die der Kamerabilder gehören dem Plugin Vigilantia, `prompts/<lang>/camera/` in seinem Ordner) |
 | 🔥 **Pater Tuck**, 🤖 **Codine**, 🔴 **HAL 9000**, 🕎 **Rabbi Shmuel** | Eigene Agenten, als Beispiele in `data/agents.json` mitgeliefert (Codine: Code- + Sandbox-Arbeit) |
 | ➕ **Deine eigenen** | Im Agenten-Editor angelegt — Name, Emoji, Rolle, zweisprachige Prompts, eigenes Gedächtnis |
 

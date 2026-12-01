@@ -74,14 +74,6 @@ def raw_test_agents() -> dict[str, dict]:
             "tools": [],           # it runs without a tool loop
             # What the image model reads (it never speaks as an agent): the prompt editor shows these.
             "prompts": {
-                "event_single": "vision/vision_event_single.txt",
-                "event_sequence": "vision/vision_event_sequence.txt",
-                "event_summary": "vision/vision_event_summary.txt",
-                "continuous": "vision/vision_continuous.txt",
-                "ir_context": "vision/vision_ir_context.txt",
-                "stamp_context": "vision/vision_stamp_context.txt",
-                "identity_context": "vision/vision_identity_context.txt",
-                "headcount_context": "vision/vision_headcount_context.txt",
                 "default_question": "vision/default_question.txt",
                 "task_adaptive": "vision/task_adaptive.txt",
                 "task_instruction_default": "vision/task_instruction_default.txt",

@@ -92,6 +92,29 @@ def test_the_agents_file_of_the_repository_passes_the_check(monkeypatch: pytest.
     agent_config.check_required_agents()
 
 
+@pytest.mark.parametrize("agents", [
+    pytest.param(Path(__file__).resolve().parents[1] / "data" / "agents.json", id="data/agents.json"),
+    pytest.param(None, id="the test agents"),
+])
+def test_every_prompt_of_every_agent_exists_in_every_language(agents: Path | None) -> None:
+    """The prompt editor opens each layer of an agent's ``prompts`` as ``prompts/<lang>/<path>`` (``prompt_path``); a
+    path to nowhere makes the layer unreadable and unsavable there (finding 2 of the review of 5c-4: the agent Vision
+    listed the eight camera prompts that moved into the Vigilantia plugin). Both languages, except the calibration
+    agent: it reads its prompts in one language only (``CALIBRATION_LANGUAGE``)."""
+    from aifred.lib.agent_config import CALIBRATION_AGENT
+    from aifred.lib.calibration.ai_agent import CALIBRATION_LANGUAGE
+    from aifred.lib.prompt_loader import prompt_path
+
+    def languages(agent: str) -> tuple[str, ...]:
+        return (CALIBRATION_LANGUAGE,) if agent == CALIBRATION_AGENT else ("de", "en")
+
+    entries = json.loads(agents.read_text(encoding="utf-8"))["agents"] if agents else raw_test_agents()
+    missing = sorted(f"{agent}.{key}: {lang}/{relative}" for agent, entry in entries.items()
+                     for key, relative in entry.get("prompts", {}).items() for lang in languages(agent)
+                     if (path := prompt_path(lang, relative)) is None or not path.is_file())
+    assert missing == []
+
+
 def test_the_server_does_not_start_without_the_required_agents(agents_file: Path) -> None:
     async def enter() -> None:
         async with server_startup.agents_check_lifespan():

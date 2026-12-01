@@ -19,7 +19,7 @@ For delegating self-contained tasks to a fresh model run, see the
 | 🎩 **AIfred** | Main agent — butler & scholar, answers questions (British butler style) |
 | 🏛️ **Sokrates** | Critic — questions and challenges with the Socratic method |
 | 👑 **Salomo** | Judge — weighs arguments, synthesises, delivers the verdict |
-| 📷 **Vision** | Image analyst — OCR and visual Q&A; system agent without a persona, its prompts are the files under `prompts/<lang>/vision/` |
+| 📷 **Vision** | Image analyst — OCR and visual Q&A; system agent without a persona, its prompts are the files under `prompts/<lang>/vision/` (those of the camera images belong to the Vigilantia plugin, `prompts/<lang>/camera/` in its folder) |
 | 🔥 **Pater Tuck**, 🤖 **Codine**, 🔴 **HAL 9000**, 🕎 **Rabbi Shmuel** | Custom agents shipped as examples in `data/agents.json` (Codine: code + sandbox work) |
 | ➕ **Your own** | Created in the Agent Editor — name, emoji, role, bilingual prompts, own memory |
 
