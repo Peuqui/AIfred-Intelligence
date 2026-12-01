@@ -1,22 +1,15 @@
 """One format for the times of day of a camera: "HH:MM" for the quiet hours and the active window alike
-(lib/vision_autostart.clock_minutes / in_clock_window). A whole hour is refused (the data is migrated once by
-scripts/migrate_vision_clock_times.py), a window over midnight works to the minute."""
+(lib/vision_autostart.clock_minutes / in_clock_window). A whole hour is refused, a window over midnight works to the
+minute."""
 
 from __future__ import annotations
 
-import importlib.util
-import json
-import sqlite3
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
 
 from aifred.lib import vision_alerts, vision_autostart
-
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "migrate_vision_clock_times.py"
-
 
 def _at(hour: int, minute: int) -> datetime:
     return datetime(2026, 11, 18, hour, minute)
@@ -64,55 +57,3 @@ def test_the_alert_filter_uses_the_quiet_window_to_the_minute(monkeypatch: pytes
 def test_an_old_whole_hour_in_a_camera_is_an_error_not_a_guess() -> None:
     with pytest.raises(ValueError):
         vision_autostart._schedule_active_now({"schedule_enabled": True, "schedule_start": 22, "schedule_end": "05:30"})
-
-
-def _script() -> Any:
-    spec = importlib.util.spec_from_file_location("migrate_vision_clock_times", SCRIPT)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _database(path: Path, sources: dict[str, dict[str, Any]]) -> None:
-    connection = sqlite3.connect(path)
-    connection.execute("CREATE TABLE sources (source_id TEXT PRIMARY KEY, settings_json TEXT NOT NULL)")
-    connection.executemany("INSERT INTO sources VALUES (?, ?)", [(key, json.dumps(value)) for key, value in sources.items()])
-    connection.commit()
-    connection.close()
-
-
-def _stored(path: Path) -> dict[str, dict[str, Any]]:
-    connection = sqlite3.connect(path)
-    try:
-        return {source: json.loads(settings) for source, settings in connection.execute("SELECT * FROM sources")}
-    finally:
-        connection.close()
-
-
-def test_the_script_turns_whole_hours_into_hh_00_keeps_a_copy_and_runs_idempotently(tmp_path: Path) -> None:
-    path = tmp_path / "vision.db"
-    _database(path, {
-        "cam/a": {"schedule_start": 22, "schedule_end": "7", "quiet_start": 23, "quiet_end": "05:30", "alias": "Tür"},
-        "cam/b": {"schedule_start": "22:00", "quiet_enabled": False},
-    })
-    script = _script()
-    changed = script.migrate(path)
-    assert len(changed) == 3
-    assert _stored(path) == {
-        "cam/a": {"schedule_start": "22:00", "schedule_end": "07:00", "quiet_start": "23:00", "quiet_end": "05:30", "alias": "Tür"},
-        "cam/b": {"schedule_start": "22:00", "quiet_enabled": False},
-    }
-    backups = list(tmp_path.glob("vision.db.bak-*"))
-    assert len(backups) == 1 and _stored(backups[0])["cam/a"]["schedule_start"] == 22
-    assert script.migrate(path) == []                              # nothing left: no second copy, no change
-    assert len(list(tmp_path.glob("vision.db.bak-*"))) == 1
-
-
-def test_the_script_refuses_an_unknown_value_and_changes_nothing(tmp_path: Path) -> None:
-    path = tmp_path / "vision.db"
-    _database(path, {"cam/a": {"schedule_start": 22}, "cam/b": {"quiet_start": "abends"}})
-    with pytest.raises(SystemExit):
-        _script().migrate(path)
-    assert _stored(path)["cam/a"] == {"schedule_start": 22}
-    assert not list(tmp_path.glob("vision.db.bak-*"))
