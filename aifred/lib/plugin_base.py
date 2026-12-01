@@ -401,6 +401,10 @@ class ToolPlugin(Protocol):
     **Optional** ``document_source`` / ``document_source_key``: a source of the documents page
     (``lib/document_sources``).
 
+    **Optional** ``side_channels: list[SideChannel]``: chats the plugin keeps under a channel name of its own, e.g. the
+    chat its alerts land in (``AlertEvent.producer`` is the channel of their session); the session list and the bubbles
+    show their emoji and name, on or off (``message_processor.channel_emoji``, ``channel_display_label``).
+
     **Optional class attribute** ``oauth_provider: str = "<provider_name>"``
     (e.g. ``"google"``) — when set on the plugin instance, the plugin manager
     auto-triggers the OAuth flow via the Connect-Button in the credentials
@@ -556,9 +560,11 @@ class PluginApi:
 
 @dataclass(frozen=True)
 class SideChannel:
-    """A chat a channel plugin keeps under a channel name of its own that is no channel of its own (no listener, no
-    replies; e.g. one chat for the messages between all rooms). The plugin lists it in its ``side_channels``; the
-    session list and the bubbles show it with ``emoji`` and the text of ``label_key`` (plugin's own i18n.json)."""
+    """A chat a plugin keeps under a channel name of its own that is no channel of its own (no listener, no replies;
+    e.g. one chat for the messages between all rooms, or the chat the alerts of a tool plugin land in: an alert's
+    producer is the channel of its session, ``alert_bus.AlertEvent.producer``). A channel lists it in its
+    ``side_channels``, a tool plugin in its optional attribute of that name; the session list and the bubbles show it
+    with ``emoji`` and the text of ``label_key`` (plugin's own i18n.json), whether the plugin is on or off."""
 
     name: str
     emoji: str

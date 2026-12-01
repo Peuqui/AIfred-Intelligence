@@ -1594,8 +1594,9 @@ SANDBOX_WORK_DIR = "/tmp/aifred_sandbox"
 # (channel launch, no bundled browser) to render sandbox HTML, perform
 # interactions (click/fill/drag) and capture console messages + screenshots
 # so agents can verify their HTML/JS output actually works.
-# Chat-Bubble-Emoji der Kanäle ohne Plugin (Plugins liefern es selbst: BaseChannel.emoji, BaseChannel.side_channels)
-NON_PLUGIN_CHANNEL_EMOJIS = {"scheduler": "⏰", "webhook": "🪝", VIGILANTIA_PLUGIN: "📷", "inject": "📥"}
+# Chat-Bubble-Emoji der Kanäle ohne Plugin (Plugins liefern es selbst: BaseChannel.emoji, side_channels eines Kanals
+# oder Tool-Plugins, etwa der Chat der Meldungen eines Alarm-Erzeugers)
+NON_PLUGIN_CHANNEL_EMOJIS = {"scheduler": "⏰", "webhook": "🪝", "inject": "📥"}
 
 BROWSER_RENDER_CHANNEL = "chrome"            # Playwright browser channel (system Chrome)
 BROWSER_RENDER_TIMEOUT_SECONDS = 60          # hard cap for the whole render session

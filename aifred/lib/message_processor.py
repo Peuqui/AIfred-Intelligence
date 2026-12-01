@@ -408,12 +408,15 @@ def outbound_parts(replies: Sequence[TurnReply], voice: str) -> list[ReplyPart]:
     ]
 
 
-def _side_channel(channel: str) -> tuple[BaseChannel, SideChannel] | None:
-    """The plugin that keeps ``channel`` as one of its side channels (``BaseChannel.side_channels``), with it."""
-    from .plugin_registry import all_channels
+def _side_channel(channel: str) -> tuple[object, SideChannel] | None:
+    """The plugin that keeps ``channel`` as one of its side channels, with it: a channel's ``side_channels``, or a tool
+    plugin's (an optional attribute, e.g. the chat its alerts land in). On or off: the chat's sessions stay listed."""
+    from .plugin_registry import all_channels, tool_plugins_on_or_off
 
-    for owner in all_channels().values():
-        for side in owner.side_channels:
+    owners: list[object] = [*all_channels().values(), *tool_plugins_on_or_off()]
+    for owner in owners:
+        sides: list[SideChannel] = getattr(owner, "side_channels", [])
+        for side in sides:
             if side.name == channel:
                 return owner, side
     return None

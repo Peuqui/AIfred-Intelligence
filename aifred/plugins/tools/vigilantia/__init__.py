@@ -40,6 +40,7 @@ from ....lib.plugin_base import (
     NumberRange,
     PluginApi,
     PluginContext,
+    SideChannel,
     load_tool_description,
     load_tool_parameters,
     plugin_dir_of,
@@ -90,6 +91,10 @@ from .bubble import tool_bubble
 
 
 logger = logging.getLogger(__name__)
+
+# The chat its alerts land in: their producer, the plugin's name, is the channel of their sessions (vision_alerts); the
+# session list and the bubbles show it with this emoji and the text ``channel_label`` of its i18n.json.
+ALERTS_CHAT_EMOJI = "📷"
 
 def _watch_config_from_settings(overrides: dict[str, Any] | None = None) -> WatchConfig:
     """``WatchConfig`` aus der Sektion ``watch`` der settings.json; was dort
@@ -194,6 +199,11 @@ class VigilantiaPlugin:
             *media,
             UploadFolder(FaceCropStore.URL_PREFIX, get_default_store().base_dir, "face_crops", True, thumbnails=True),
         ]
+
+    @property
+    def side_channels(self) -> list[SideChannel]:
+        """The chat of its alerts, under the plugin's name (``ALERTS_CHAT_EMOJI``, ``channel_label``)."""
+        return [SideChannel(VIGILANTIA_PLUGIN, ALERTS_CHAT_EMOJI, "channel_label")]
 
     @property
     def needs_image_model(self) -> bool:

@@ -318,6 +318,30 @@ def test_the_emoji_of_a_side_channel_comes_from_its_plugin(monkeypatch: pytest.M
     assert message_processor.channel_emoji("rooms-chat") == "🛎️"
 
 
+class _ToolWithAnAlertsChat:
+    name = "doorbell"
+    side_channels = [SideChannel("doorbell", "🔔", "channel_label")]
+
+
+def test_a_tool_plugin_reports_the_chat_of_its_alerts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An alert's producer is the channel of its session: a tool plugin names that chat itself (K4 of 5c-3), the
+    core keeps no emoji or name for it."""
+    owner = _ToolWithAnAlertsChat()
+    monkeypatch.setattr(plugin_registry, "all_channels", dict)
+    monkeypatch.setattr(plugin_registry, "get_channel", lambda name: None)
+    monkeypatch.setattr(plugin_registry, "tool_plugins_on_or_off", lambda: [owner])
+    assert message_processor.channel_emoji("doorbell") == "🔔"
+
+
+def test_the_chat_of_vigilantias_alerts_is_the_plugins_side_channel_not_a_core_channel() -> None:
+    from aifred.plugins.tools.vigilantia import plugin as vigilantia
+
+    assert vigilantia.name not in config.NON_PLUGIN_CHANNEL_EMOJIS
+    assert [side.name for side in vigilantia.side_channels] == [vigilantia.name]
+    assert message_processor.channel_emoji(vigilantia.name) == "📷"
+    assert message_processor.channel_display_label(vigilantia.name) == "Vigilantia"   # the plugin's own text
+
+
 def test_the_intercom_chat_is_the_echo_plugins_side_channel_not_a_core_channel() -> None:
     assert "intercom" not in config.NON_PLUGIN_CHANNEL_EMOJIS
     assert [side.name for side in FreeEchoChannel_instance.side_channels] == ["intercom"]
@@ -327,12 +351,14 @@ def test_the_intercom_chat_is_the_echo_plugins_side_channel_not_a_core_channel()
 
 def test_the_sessions_of_a_channel_whose_plugin_is_gone_stay_listed(monkeypatch: pytest.MonkeyPatch) -> None:
     """A plugin can be missing or fail to import, the core is always there: the session list still shows the
-    sessions of its channels and of its side channels, under the channel's id and without an emoji."""
+    sessions of its channels and of its side channels (a channel's or a tool plugin's, like the chat of Vigilantia's
+    alerts), under the channel's id and without an emoji."""
     from aifred.lib.api.sessions import _summary_of
 
     monkeypatch.setattr(plugin_registry, "all_channels", dict)
     monkeypatch.setattr(plugin_registry, "get_channel", lambda name: None)
-    for channel in ("freeecho2", "intercom"):
+    monkeypatch.setattr(plugin_registry, "tool_plugins_on_or_off", list)
+    for channel in ("freeecho2", "intercom", "vigilantia"):
         summary = _summary_of({
             "session_id": "s", "title": "t", "last_message_at": "", "last_message_display": "", "message_count": 1,
             "channel": channel, "read_until": "", "unread": 0,

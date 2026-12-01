@@ -1441,7 +1441,6 @@
   "web_sources_via": "via {tool}",
   "channel_label_scheduler": "Horarium",
   "channel_label_webhook": "Webhook",
-  "channel_label_vigilantia": "Vigilantia",
   "channel_label_inject": "Inject",
   "compression_thinking_label": "💭 Thinking Process ({model})",
   "compression_messages_label": "Messages",
