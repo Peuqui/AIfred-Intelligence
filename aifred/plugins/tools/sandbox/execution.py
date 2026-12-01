@@ -75,6 +75,7 @@ def _build_wrapper_script(code: str, work_dir: Path) -> str:
     ]
     return "\n".join(parts)
 
+
 _PLOT_HOOK_PREFIX = "__plot_"
 
 

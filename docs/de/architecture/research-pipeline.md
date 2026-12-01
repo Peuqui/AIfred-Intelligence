@@ -55,7 +55,6 @@ Das `web_search`-Tool des Plugins research ruft die Pipeline auf (`run_web_searc
 Suchanfragen formuliert der Agent selbst in seinem Tool-Call. Die ganze Pipeline liegt im Plugin (seit Paket 6a,
 01.12.2026): Ist es aus oder fehlt es, bleibt davon nichts im Kern.
 
-
 ```
 1. Multi-API-Websuche
    ├─ Round-Robin: Query 1 → SearXNG (selbst gehostet), 2 → Tavily, 3 → Brave

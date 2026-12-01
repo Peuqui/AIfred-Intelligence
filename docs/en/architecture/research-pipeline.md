@@ -54,7 +54,6 @@ The `web_search` tool of the research plugin runs the pipeline (`run_web_search(
 agent writes the 1-3 search queries itself in its tool call. The whole pipeline lives in the plugin (since Paket 6a,
 2026-12-01): with the plugin off or missing, nothing of it is left in the core.
 
-
 ```
 1. Multi-API web search
    ├─ Round-robin: query 1 → SearXNG (self-hosted), 2 → Tavily, 3 → Brave
