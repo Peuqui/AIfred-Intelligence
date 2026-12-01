@@ -368,15 +368,16 @@ class CommandsMixin(BaseChannel):
             metadata={"room": room},
         )
         result = await library.resume_last(f"{TARGET_PREFIX}{room}", ctx, RESUME_PRE_ROLL_SEC)
-        if result.get("success"):
-            started = float(result.get("started_pos_sec", 0.0))
+        if result.success:
             self.channel_log(
-                f"▶️ [FreeEcho.2 {room}] _resume: started {result.get('state_key')} "
-                f"@ {format_number(started, 1)} s "
-                f"(pre-roll {format_number(float(result.get('pre_roll_applied_sec', 0.0)), 1)} s)"
+                f"▶️ [FreeEcho.2 {room}] _resume: started {result.state_key} "
+                f"@ {format_number(result.started_pos_sec, 1)} s "
+                f"(pre-roll {format_number(result.pre_roll_applied_sec, 1)} s)"
             )
+        elif result.nothing_unfinished:
+            self.channel_log(f"💤 [FreeEcho.2 {room}] _resume: no unfinished audio in state")
         else:
             self.channel_log(
-                f"⚠️ [FreeEcho.2 {room}] _resume failed: {result.get('error')}",
+                f"⚠️ [FreeEcho.2 {room}] _resume failed: {result.error}",
                 "warning",
             )

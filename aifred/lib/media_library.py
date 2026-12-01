@@ -11,10 +11,25 @@ track on its device. No plugin imports another for this.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Protocol
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from .plugin_base import PluginContext
+
+
+@dataclass(frozen=True)
+class ResumeResult:
+    """How going on with the last track went. ``success``: it plays, from ``started_pos_sec`` (``pre_roll_applied_sec``
+    before the saved position). Otherwise ``nothing_unfinished`` (no track to go on with: an ordinary case, not a
+    failure) or ``error`` says why (its source gone, no sink for the target)."""
+
+    success: bool
+    nothing_unfinished: bool = False
+    error: str = ""
+    state_key: str = ""
+    started_pos_sec: float = 0.0
+    pre_roll_applied_sec: float = 0.0
 
 
 class MediaLibrary(Protocol):
@@ -32,10 +47,9 @@ class MediaLibrary(Protocol):
         there is none."""
         ...
 
-    async def resume_last(self, target_id: str, ctx: PluginContext, pre_roll_sec: float) -> dict[str, Any]:
+    async def resume_last(self, target_id: str, ctx: PluginContext, pre_roll_sec: float) -> ResumeResult:
         """Play the last unfinished track on ``target_id`` from its saved position, ``pre_roll_sec`` earlier where
-        that makes sense. ``{"success": bool, …}``: on failure ``error`` says why (nothing unfinished, its source
-        gone, no sink for the target), on success ``state_key`` and ``started_pos_sec``."""
+        that makes sense."""
         ...
 
 

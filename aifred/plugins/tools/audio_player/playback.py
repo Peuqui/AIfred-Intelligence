@@ -71,14 +71,11 @@ async def resume_saved(ctx: PluginContext, item: str | None, target: str | None,
     ``target`` (else the target of the call)."""
     from .audio_state import audio_state
 
-    resume_cfg = load_player_settings().get("resume", {})
-    pre_roll_streams = bool(resume_cfg.get("pre_roll_for_streams", False))
-    min_dur_for_pre_roll = float(resume_cfg.get("min_audio_duration_for_pre_roll_sec", 60))
-
     key = item or audio_state.last_played_key()
     if not key:
         return {
             "success": False,
+            "nothing_unfinished": True,
             "error": "no paused playback and no unfinished audio in state",
         }
 
@@ -95,8 +92,13 @@ async def resume_saved(ctx: PluginContext, item: str | None, target: str | None,
     try:
         resolver = build_configured_resolver()
         src = resolver.resolve(key)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:  # unknown or missing source, unreadable settings: nothing to resume
         return {"success": False, "error": f"cannot resolve '{key}': {exc}"}
+
+    # Read after resolving: an unreadable settings file has been answered above, as the puck's own resume did.
+    resume_cfg = load_player_settings().get("resume", {})
+    pre_roll_streams = bool(resume_cfg.get("pre_roll_for_streams", False))
+    min_dur_for_pre_roll = float(resume_cfg.get("min_audio_duration_for_pre_roll_sec", 60))
 
     apply_pre_roll = pre_roll_sec > 0 and not (src.is_stream and not pre_roll_streams)
     if apply_pre_roll and duration is not None and duration < min_dur_for_pre_roll:
@@ -111,6 +113,7 @@ async def resume_saved(ctx: PluginContext, item: str | None, target: str | None,
     started_pos = float(result.get("resumed_at_sec", 0.0))
     result.update({
         "method": "saved-position",
+        "state_key": key,
         "saved_pos_sec": saved_pos,
         "started_pos_sec": started_pos,
         "pre_roll_applied_sec": max(0.0, saved_pos - started_pos),

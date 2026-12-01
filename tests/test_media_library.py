@@ -108,3 +108,15 @@ def test_the_puck_stream_s_reports_reach_the_player_only_while_it_is_on(player: 
     assert (state.get("Musik/a.mp3") or {})["pos_sec"] == 12.5
     audio_player.plugin.media_library.track_completed("Musik/a.mp3")
     assert (state.get("Musik/a.mp3") or {})["completed"] is True
+
+
+def test_nothing_unfinished_at_the_puck_is_info_not_a_warning(
+    player: Any, puck: AsyncMock, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(audio_state_module, "audio_state", AudioState(tmp_path / "empty.json"))
+    logged: list[tuple[str, str]] = []
+    monkeypatch.setattr(FreeEchoChannel_instance, "channel_log", lambda message, level="info": logged.append((message, level)))
+    player(True)
+    asyncio.run(FreeEchoChannel_instance._smart_resume_on_freeecho2(ROOM))
+    puck.assert_not_awaited()
+    assert logged == [(f"💤 [FreeEcho.2 {ROOM}] _resume: no unfinished audio in state", "info")]
