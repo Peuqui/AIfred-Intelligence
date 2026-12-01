@@ -181,7 +181,9 @@ async function disconnect(): Promise<void> {
           <table>
             <thead><tr><th v-for="column in list.columns" :key="column.key">{{ column.label }}</th></tr></thead>
             <tbody>
-              <tr v-for="(row, index) in list.rows" :key="index"><td v-for="column in list.columns" :key="column.key">{{ cell(column, row[column.key]) }}</td></tr>
+              <tr v-for="(row, index) in list.rows" :key="index">
+                <td v-for="column in list.columns" :key="column.key"><span class="cell-name">{{ column.label }}</span><span class="cell-value">{{ cell(column, row[column.key]) }}</span></td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -241,6 +243,20 @@ button.primary { font-weight: 600; }
 .status table { border-collapse: collapse; }
 .status th { text-align: left; color: var(--aifred-text-secondary); font-weight: normal; }
 .status th, .status td { padding: 2px 14px 2px 0; white-space: nowrap; }
+/* The column name inside a cell shows only in the card view below, where the column heads are gone. */
+.cell-name { display: none; }
+/* A phone (the interface's breakpoint, as App.vue and devicePrefs.ts count it): a wide list would scroll sideways and
+   hide its right columns, so every row becomes a card with "column: value" one below the other. The same rows and
+   cells as the table, only drawn differently. */
+@media (max-width: 760px) {
+  .status-scroll { overflow-x: visible; }
+  .status thead { display: none; }
+  .status table, .status tbody, .status tr, .status td { display: block; }
+  .status tr { padding: 8px 10px; margin-bottom: 8px; background: var(--aifred-input-bg); border: 1px solid var(--aifred-border); border-radius: 8px; }
+  .status td { display: flex; gap: 8px; padding: 2px 0; white-space: normal; overflow-wrap: anywhere; }
+  .cell-name { display: inline; flex: 0 0 40%; color: var(--aifred-text-secondary); }
+  .cell-name::after { content: ":"; }
+}
 .oauth { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.85rem; }
 .connect { color: var(--aifred-primary); font-weight: 600; }
 .ok { color: var(--aifred-accent-success); --icon-own: currentColor; }

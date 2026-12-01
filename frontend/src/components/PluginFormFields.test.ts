@@ -84,11 +84,35 @@ test("the status list shows its explanation and a row per puck, the time in loca
   const wrapper = await opened(form([devices([wohnzimmer])]));
   expect(wrapper.text()).toContain("Verbundene Pucks");
   expect(wrapper.text()).toContain("Was die Liste zeigt.");
-  const cells = wrapper.findAll(".status tbody td").map((cellOf) => cellOf.text());
+  const cells = wrapper.findAll(".status tbody .cell-value").map((cellOf) => cellOf.text());
   expect(cells[0]).toBe("wohnzimmer");
   expect(cells[1]).toBe("192.168.0.42");
   expect(cells[2]).toBe(new Date("2026-11-30T20:15:00+01:00").toLocaleString("de"));
   expect(cells[3]).toBe("plugin_status_yes");
+});
+
+// jsdom applies no media query, so the two drawings are checked by their structure: one set of rows and cells, in which
+// the table shows the column heads and each cell carries its column name for the card view of a phone (shown by the
+// CSS under 760 px, hidden above; seen in the screenshots of the change).
+test("the status list is one set of cells that serves the table (heads) and the cards (a name in every cell)", async () => {
+  const wrapper = await opened(form([devices([wohnzimmer, { ...wohnzimmer, room: "kueche", busy: false }])]));
+  const heads = wrapper.findAll(".status thead th").map((head) => head.text());
+  expect(heads).toEqual(["Raum", "IP-Adresse", "Verbunden seit", "Runde läuft"]);
+  const rows = wrapper.findAll(".status tbody tr");
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    expect(row.findAll("td")).toHaveLength(heads.length);
+    expect(row.findAll(".cell-name").map((name) => name.text())).toEqual(heads);
+  }
+  expect(rows[1]!.findAll(".cell-value").map((value) => value.text())[0]).toBe("kueche");
+  expect(rows[1]!.findAll(".cell-value")[3]!.text()).toBe("plugin_status_no");
+});
+
+test("an empty cell stays an empty value (its column name still shows on a card)", async () => {
+  const wrapper = await opened(form([devices([{ ...wohnzimmer, address: "" }])]));
+  const cellOf = wrapper.findAll(".status tbody td")[1]!;
+  expect(cellOf.find(".cell-name").text()).toBe("IP-Adresse");
+  expect(cellOf.find(".cell-value").text()).toBe("");
 });
 
 test("no puck connected: the empty text instead of the table", async () => {
@@ -104,5 +128,5 @@ test("the refresh button reads the list again", async () => {
   await flushPromises();
   expect(api.mock.calls.at(-1)![0]).toBe("plugins/freeecho2/status");
   expect(wrapper.findAll(".status tbody tr")).toHaveLength(1);
-  expect(wrapper.findAll(".status tbody td")[3]!.text()).toBe("plugin_status_no");
+  expect(wrapper.findAll(".status tbody .cell-value")[3]!.text()).toBe("plugin_status_no");
 });
