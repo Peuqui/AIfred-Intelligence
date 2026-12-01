@@ -409,6 +409,7 @@ class AgentMemory:
             ),
             Tool(
                 name="read_memory",
+                checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
                 tier=MEMORY_TOOL_TIERS["read_memory"],
                 owner_gated=True,
                 description=load_tool_description(PROJECT_ROOT, "read_memory"),

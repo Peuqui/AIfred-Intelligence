@@ -124,7 +124,8 @@ checks again. `[LGTM]` ends the loop, otherwise it ends after N rounds with the 
 of the answer, belongs to no round.
 
 The censor changes nothing: of its agent's tools it keeps only those for reading and testing
-(`RECENSIO_CENSOR_TOOLS` in `config.py`), and only their instructions are in its prompt. Its review task takes
+(those that carry `checks_work`, `ToolKit.for_checking`; a plugin sets it on its tools, since Paket 6a instead of a list
+of names in the core), and only their instructions are in its prompt. Its review task takes
 the place of its agent's everyday task there, `shared/multi_agent_roles_review` describes the roles instead of
 the dialectic; identity and personality stay.
 

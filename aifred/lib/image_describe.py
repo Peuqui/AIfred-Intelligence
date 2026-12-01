@@ -162,6 +162,7 @@ def _describe_image_tool(ctx: PluginContext) -> Tool:
         executor=_describe,
         tier=TOOL_TIER,
         observes=True,  # a fresh look each call (function_calling.Tool.observes)
+        checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
     )
 
 

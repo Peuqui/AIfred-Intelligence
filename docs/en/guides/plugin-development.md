@@ -74,6 +74,22 @@ plugin = MyPlugin()
 - `get_prompt_instructions()` receives `granted_tools` (the tool names enabled for the current agent, always a list, also an empty one; there is no "all") and returns only the instructions of those tools
 - **Credentials via broker**, never via `os.environ` or `config.py`
 
+### What a tool says of itself
+
+The core knows no tool by name; what it has to know of a tool, the tool says itself through fields of `Tool`
+(`aifred/lib/function_calling.py`):
+
+| Field | Meaning |
+|-------|---------|
+| `tier` | Security tier (mandatory), see above |
+| `read_only` | Changes nothing even above tier 0 (the tier rates the data, not the effect) |
+| `owner_gated` | Only in the owner's context, whatever the tier |
+| `outbound_channel` | The channel the tool sends on (empty: sends nothing) |
+| `observes` | Looks anew each call (a camera, an event log): the same answer again is no loop |
+| `transcript_without_result` | A sub-agent's transcript shows the call without the (bulky) result |
+| `page_url_argument` | The argument that names the web page the tool fetches: the turn's sources block lists the fetch, a failed one too (example: `web_fetch` → `"url"`) |
+| `checks_work` | Reads or tests work without changing it: the recensio's reviewer (censor) keeps exactly these tools (`ToolKit.for_checking`). Set on `read_file`, `search_in_file`, `list_files`, `execute_code`, `render_html`, `web_search`, `web_fetch`, `calculate` and in the core on `describe_image`, `read_memory` |
+
 ## Plugin Directory Layout
 
 Every plugin, tool and channel alike, is a Python package. The files the

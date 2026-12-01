@@ -205,6 +205,7 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
     return [
         Tool(
             name="execute_code",
+            checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
             tier=TIER_WRITE_DATA,
             description=load_tool_description(__file__, "execute_code")
             .replace("{VENDOR_BASE}", VENDOR_URL).replace("{AVAILABLE_LIBRARIES}", _libraries)
@@ -223,6 +224,7 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
         ),
         Tool(
             name="render_html",
+            checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
             tier=TIER_WRITE_DATA,
             description=load_tool_description(__file__, "render_html").replace("{VENDOR_BASE}", VENDOR_URL),
             parameters=load_tool_parameters(__file__, "render_html"),

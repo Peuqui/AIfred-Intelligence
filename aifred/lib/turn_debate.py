@@ -32,7 +32,6 @@ from .agent_config import (
     get_agent_config,
     selectable_agents,
 )
-from .config import RECENSIO_CENSOR_TOOLS
 from .debate_seats import (
     SEAT_CRITIC,
     SEAT_JUDGE,
@@ -409,7 +408,7 @@ async def _recensio(ctx: TurnContext, plan: TurnPlan) -> None:
     # The censor reads and tests; it changes nothing (the author fixes): only those tools.
     censor = members[SEAT_CRITIC]
     if censor.toolkit is not None:
-        censor = replace(censor, toolkit=censor.toolkit.restricted(RECENSIO_CENSOR_TOOLS))
+        censor = replace(censor, toolkit=censor.toolkit.for_checking())
     max_rounds = ctx.view.max_debate_rounds
     review = await _review(ctx, plan, censor, author, 0)
     for round_num in range(1, max_rounds + 1):
@@ -446,7 +445,7 @@ async def _review(ctx: TurnContext, plan: TurnPlan, censor: _Member, author: _Me
     step = f"R{fixes}" if fixes else "answer"
     debug(f"🔎 Review ({step}): {format_number(len(files))} files of {author.label}")
     # The review is the censor's task, under the description of the two roles; the censor's toolkit
-    # holds only RECENSIO_CENSOR_TOOLS, so only their instructions come in.
+    # holds only the tools that check work (Tool.checks_work), so only their instructions come in.
     lang = ctx.intent.language
     task = seat_prompt(
         "review", plan.seats, lang,

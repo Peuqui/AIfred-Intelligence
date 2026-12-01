@@ -225,10 +225,10 @@ The censor (the critic's seat) reads and tests the files the auctor (the author)
 
 ```
 _recensio()
-  |-- censor toolkit: toolkit.restricted(RECENSIO_CENSOR_TOOLS)  (read and test only)
+  |-- censor toolkit: toolkit.for_checking()  (only tools with Tool.checks_work: read and test)
   |-- _review(round 0): review of the answer, belongs to no round
   |     system prompt: agent_system_prompt(..., situation = task review, roles=REVIEW_ROLES,
-  |     tools=RECENSIO_CENSOR_TOOLS): the review replaces the agent's everyday task, identity
+  |     tools=those of the censor toolkit): the review replaces the agent's everyday task, identity
   |     and personality stay, instructions only for the censor's tools
   |
   Loop per round N (at most max_debate_rounds):

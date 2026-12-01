@@ -306,14 +306,6 @@ def test_the_list_of_plugins_still_naming_others_only_shrinks() -> None:
 ORDINARY_TOOL_WORDS = {"rename": "the file operation of the file browser, the agents and the document sources"}
 # (core file, tool) pairs still there, with the reason. The list only shrinks.
 STILL_NAMING_PLUGIN_TOOLS = {
-    ("config.py", "calculate"): "open: RECENSIO_CENSOR_TOOLS, the censor's tools of other plugins",
-    ("config.py", "execute_code"): "open: RECENSIO_CENSOR_TOOLS",
-    ("config.py", "list_files"): "open: RECENSIO_CENSOR_TOOLS",
-    ("config.py", "read_file"): "open: RECENSIO_CENSOR_TOOLS",
-    ("config.py", "render_html"): "open: RECENSIO_CENSOR_TOOLS",
-    ("config.py", "search_in_file"): "open: RECENSIO_CENSOR_TOOLS",
-    ("config.py", "web_fetch"): "open: RECENSIO_CENSOR_TOOLS",
-    ("config.py", "web_search"): "open: RECENSIO_CENSOR_TOOLS",
     ("job_notes.py", "read_file"): "open: a job's notes are read and written with the workspace's tools",
     ("job_notes.py", "write_file"): "open: a job's notes are read and written with the workspace's tools",
 }

@@ -74,6 +74,22 @@ plugin = MyPlugin()
 - `get_prompt_instructions()` bekommt `granted_tools` (die für den aktuellen Agenten freigeschalteten Tool-Namen, immer eine Liste, auch leer; es gibt kein „alle“) und liefert nur die Anleitung dieser Tools
 - **Credentials über den Broker**, niemals über `os.environ` oder `config.py`
 
+### Merkmale eines Werkzeugs
+
+Der Kern kennt kein Werkzeug beim Namen; was er von einem Werkzeug wissen muss, sagt es selbst über Felder von
+`Tool` (`aifred/lib/function_calling.py`):
+
+| Feld | Bedeutung |
+|------|-----------|
+| `tier` | Sicherheitsstufe (Pflicht), siehe oben |
+| `read_only` | Ändert nichts, auch wenn die Stufe höher ist (die Stufe bewertet die Daten, nicht die Wirkung) |
+| `owner_gated` | Nur im Kontext des Besitzers, unabhängig von der Stufe |
+| `outbound_channel` | Der Kanal, auf dem das Werkzeug sendet (leer: sendet nichts) |
+| `observes` | Schaut bei jedem Aufruf neu hin (Kamera, Ereignisprotokoll): dieselbe Antwort ist keine Schleife |
+| `transcript_without_result` | Das Transkript eines Sub-Agenten zeigt den Aufruf ohne das (umfangreiche) Ergebnis |
+| `page_url_argument` | Das Argument, das die Webseite nennt, die das Werkzeug abruft: Der Quellenblock des Zugs führt den Abruf, auch einen fehlgeschlagenen (Beispiel: `web_fetch` → `"url"`) |
+| `checks_work` | Liest oder prüft fremde Arbeit, ohne etwas zu ändern: Der Prüfer der Rezension (Censor) behält genau diese Werkzeuge (`ToolKit.for_checking`). Gesetzt an `read_file`, `search_in_file`, `list_files`, `execute_code`, `render_html`, `web_search`, `web_fetch`, `calculate` und im Kern an `describe_image`, `read_memory` |
+
 ## Verzeichnisaufbau eines Plugins
 
 Jedes Plugin, ob Tool oder Channel, ist ein Python-Paket. Die Dateien, die die

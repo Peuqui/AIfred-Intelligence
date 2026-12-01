@@ -87,6 +87,7 @@ class CalculatorPlugin:
         return [
             Tool(
                 name="calculate",
+                checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
                 tier=TIER_READONLY,
                 description=(
                     load_tool_description(__file__, "calculate")

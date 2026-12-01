@@ -225,10 +225,10 @@ Der Prüfer (Censor, Platz des Kritikers) liest und testet die Dateien, die der 
 
 ```
 _recensio()
-  |-- Censor-Toolkit: toolkit.restricted(RECENSIO_CENSOR_TOOLS)  (nur lesen und testen)
+  |-- Censor-Toolkit: toolkit.for_checking()  (nur Werkzeuge mit Tool.checks_work: lesen und testen)
   |-- _review(Runde 0): Prüfung der Antwort, gehört zu keiner Runde
   |     System-Prompt: agent_system_prompt(..., Situation = Aufgabe review, roles=REVIEW_ROLES,
-  |     tools=RECENSIO_CENSOR_TOOLS): die Prüfung ersetzt die Alltags-Aufgabe des Agenten,
+  |     tools=die des Censor-Toolkits): die Prüfung ersetzt die Alltags-Aufgabe des Agenten,
   |     Identität und Persönlichkeit bleiben, Anleitungen nur für die Werkzeuge des Censors
   |
   Schleife je Runde N (höchstens max_debate_rounds):

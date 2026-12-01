@@ -537,7 +537,7 @@ def test_the_reviewer_gets_the_files_the_author_changed(
     world["replies"] = {"Sokrates": ["Geprüft. [LGTM]"]}
     _turn("Bau mir einen Rechner.")
     assert "Neu: rechner.html" in _system_prompt(world, "Sokrates")
-    # The censor reads and tests, it writes nothing (RECENSIO_CENSOR_TOOLS); the auctor keeps its tools.
+    # The censor reads and tests, it writes nothing (Tool.checks_work); the auctor keeps its tools.
     assert tools_of == {"AIfred": ["execute_code_write"], "Sokrates": []}
 
 

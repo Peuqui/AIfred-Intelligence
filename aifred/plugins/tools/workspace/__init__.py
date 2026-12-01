@@ -153,6 +153,7 @@ class WorkspacePlugin:
 
         tools.append(Tool(
             name="list_files",
+            checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
             tier=TIER_READONLY,
             description=(
                 load_tool_description(__file__, "list_files")
@@ -242,6 +243,7 @@ class WorkspacePlugin:
 
         tools.append(Tool(
             name="read_file",
+            checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
             tier=TIER_READONLY,
             description=load_tool_description(__file__, "read_file")
             .replace("{CHUNK_THRESHOLD_KB}", str(READ_FILE_CHUNK_THRESHOLD_KB)),
@@ -441,6 +443,7 @@ class WorkspacePlugin:
 
         tools.append(Tool(
             name="search_in_file",
+            checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
             tier=TIER_READONLY,
             description=load_tool_description(__file__, "search_in_file"),
             parameters=load_tool_parameters(__file__, "search_in_file"),

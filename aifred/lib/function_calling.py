@@ -19,7 +19,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import AsyncGenerator, Callable, Collection, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -83,7 +83,9 @@ SILENT_REPLY = "silent_reply"
 
 @dataclass
 class Tool:
-    """A single tool that an LLM can call."""
+    """A single tool that an LLM can call. Besides name, description, parameters and executor, what the core reads of
+    it is what the tool says of itself (the core knows no tool by name): its security ``tier`` and the flags below, e.g.
+    ``checks_work`` (a reviewer keeps it) and ``page_url_argument`` (the sources block lists its fetch)."""
 
     name: str
     description: str
@@ -104,6 +106,9 @@ class Tool:
     # call at once, a failed fetch as well, and the result sets the entry's success (llm_pipeline); the core knows no
     # tool by name.
     page_url_argument: str = ""
+    # Reads or tests work without changing it (reading files, running code on a read-only copy, rendering a page, a web
+    # search, arithmetic): a reviewer keeps exactly these tools (the recensio's censor, turn_debate; ToolKit.for_checking).
+    checks_work: bool = False
 
     @property
     def definition(self) -> dict[str, Any]:
@@ -155,10 +160,11 @@ class ToolKit:
         """The tool of that name, None when the toolkit has none."""
         return self._by_name.get(name)
 
-    def restricted(self, names: Collection[str]) -> "ToolKit":
-        """The same toolkit with only the tools named in ``names`` (the recensio's censor reads and tests)."""
+    def for_checking(self) -> "ToolKit":
+        """The same toolkit with only the tools that check work without changing it (``Tool.checks_work``): the
+        recensio's censor reads and tests, the author fixes."""
         return ToolKit(
-            tools=[tool for tool in self.tools if tool.name in names],
+            tools=[tool for tool in self.tools if tool.checks_work],
             _session_id=self._session_id, _agent_id=self._agent_id, _source=self._source, _max_tier=self._max_tier,
         )
 

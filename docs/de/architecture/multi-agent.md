@@ -126,7 +126,8 @@ ohne eigene Gegenfassung. Bei `[WEITER]` folgt eine Runde: Der Auctor behebt die
 der letzten Prüfung; die erste Prüfung der Antwort gehört zu keiner Runde.
 
 Der Censor ändert nichts: Von den Werkzeugen seines Agenten behält er nur die zum Lesen und Testen
-(`RECENSIO_CENSOR_TOOLS` in `config.py`), und nur deren Anleitungen stehen in seinem Prompt. Seine Prüfaufgabe
+(die das Merkmal `checks_work` tragen, `ToolKit.for_checking`; ein Plugin setzt es an seinen Werkzeugen, seit Paket 6a statt
+einer Namensliste im Kern), und nur deren Anleitungen stehen in seinem Prompt. Seine Prüfaufgabe
 ersetzt dort die allgemeine Aufgabe seines Agenten, die Rollen beschreibt `shared/multi_agent_roles_review`
 statt der Dialektik; Identität und Persönlichkeit bleiben.
 
