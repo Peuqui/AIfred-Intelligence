@@ -2,9 +2,9 @@
 
 > **English version:** [scheduler.md](../../en/architecture/scheduler.md)
 
-**Stand:** 2026-11-24
+**Stand:** 2026-12-01
 
-Das Plugin heißt überall **Horarium** (`plugins/tools/horarium`, Werkzeuge `horarium_*`); die Engine dahinter liegt in `lib/scheduler.py`.
+Das Horarium (Werkzeuge `horarium_*` in `lib/horarium_tools.py`, die Engine dahinter in `lib/scheduler.py`) ist Kern und kein Plugin mehr (seit 01.12.2026): Die Werkzeuge sind immer da, die Scheduler-Schleife läuft als Hintergrundteil des Kerns (`plugin_background._core_parts`, Name `scheduler`, im Message-Hub-Thread). Anhalten lässt es sich mit dem Schalter „Horarium pausiert“ ([Horarium pausieren](#horarium-pausieren)). Benutzersicht: [Horarium](../guides/horarium.md).
 
 AIfred kann zeitgesteuert eigenständig handeln — ohne dass ein User eine Nachricht schickt.
 Jobs laufen in isolierten Sessions mit Security-Tier-Enforcement.
@@ -400,7 +400,7 @@ Ein-/Aus-Zustand des Plans bleiben, wie sie sind (der nächste reguläre Lauf ko
 einmaliger Auftrag wird vom Probelauf nicht verbraucht). Der Lauf erscheint im Protokoll (`add_run`) und im Log; Erfolg
 und Fehler werden nur geloggt. Antwort sofort (202 mit `job_id` und `name`), der Lauf geht als FastAPI-BackgroundTask
 im Server-Loop weiter — nicht in den Hub-Loop (dasselbe Muster wie `/api/agent/trigger`, dessen Ausführung auch
-dort läuft). Abgelehnt (409), wenn das Plugin aus ist (`require_plugin_enabled`) oder der Auftrag gerade läuft; 404 für
+dort läuft). Abgelehnt (409), wenn das Horarium pausiert (`horarium_paused`, siehe unten) oder der Auftrag gerade läuft; 404 für
 einen unbekannten Auftrag; ausgeschaltete Aufträge laufen, weil der Knopf die explizite Absicht ist.
 
 Die Doppelstart-Sperre über Thread-Grenzen (Hub-Loop und Server-Loop): `_running_job_ids` ist ein dict
@@ -408,6 +408,31 @@ Die Doppelstart-Sperre über Thread-Grenzen (Hub-Loop und Server-Loop): `_runnin
 atomar: True nur, wenn der eigene Marker zurückkommt), `release_job` gibt frei. Die Schleife belegt BEVOR sie den Task
 plant (skip bei Fehlschlag), der Endpunkt belegt im Endpunkt-Turn (kein await dazwischen); `_run_due_job` und
 `run_job_now` geben im finally frei.
+
+---
+
+## Horarium pausieren
+
+Der Schalter „Horarium pausiert“ auf der Jobs-Seite hält alle Jobs nach Plan an. Der Zustand liegt in `settings.json`
+(Schlüssel `horarium_paused`, Vorgabe `false`, `config.DEFAULT_SETTINGS`); `scheduler.set_horarium_paused` schreibt ihn,
+`scheduler.horarium_paused` liest ihn bei jedem Aufruf frisch aus der Datei.
+
+- **Schleife:** `scheduler_loop` fragt vor jedem fälligen Job `horarium_paused()`; pausiert, startet sie keinen mehr. Eine
+  Pause während eines Laufs hält den nächsten Job an, der laufende läuft zu Ende. Fällige Jobs bleiben fällig, solange die
+  Pause dauert.
+- **Sofort-Lauf:** `POST /api/jobs/{job_id}/run` antwortet 409 (`error_horarium_paused`).
+- **Chat-Werkzeuge und Jobs-Seite** bleiben nutzbar: Anlegen, Ändern und Löschen geht weiter.
+- **Ende der Pause:** `set_horarium_paused(False)` lässt zuerst die Termine der Pause entfallen
+  (`JobStore.lapse_missed_runs`, vor dem Schreiben des Schalters, damit die Schleife nichts davon startet): ein
+  wiederkehrender Job rückt auf seinen nächsten regulären Termin (oder endet, wenn der nach seinem Ende liegt), ein
+  einmaliger wird ausgeschaltet; `last_run` und Laufprotokoll bleiben, denn es lief nichts. Dasselbe tut
+  `JobStore.enable` beim Wiedereinschalten eines einzelnen Jobs (rechnet ab jetzt). „Weitermachen“ ohne vorherige Pause lässt
+  nichts entfallen. Ein Neustart des Servers ohne Pause verhält sich wie bisher (Überfälliges läuft nach).
+- **Unlesbare `settings.json`:** `horarium_paused()` wirft; die Schleife meldet den Fehler im Log (`loop error`), kein Job startet.
+
+**API** (`lib/api/jobs.py`): `GET /api/jobs` liefert `{paused, jobs}` (die Seite liest beides aus einer Antwort);
+`PUT /api/jobs/paused` mit `{"paused": true|false}` antwortet `{paused}`. Die Seite zeigt oben einen sichtbaren Hinweis, die
+Knöpfe „Jetzt ausführen“ bleiben sichtbar, ausgegraut.
 
 ---
 
@@ -479,5 +504,8 @@ Alle Worker (Channel-Listener, Scheduler) haben automatischen Restart bei Crashe
 | `aifred/lib/message_hub.py` | Worker-Management mit Auto-Restart |
 | `aifred/lib/api/agents.py` | Webhook-API Endpoint (`/api/agent/trigger`) |
 | `aifred/lib/credential_broker.py` | WEBHOOK_API_TOKEN Mapping |
-| `aifred/plugins/tools/horarium/__init__.py` | Werkzeuge und Registrierung der Scheduler-Schleife (`background_parts`) |
+| `aifred/lib/horarium_tools.py` | Die Chat-Werkzeuge `horarium_create`, `horarium_list`, `horarium_update`, `horarium_delete` (Kern) |
+| `aifred/lib/core_tool_groups.py` | Die eine Verteilstelle der Werkzeuggruppen des Kerns (Bilder, Dokumente, Horarium) für Editor, Werkzeugkasten, Legende, System-Prompt, Statuszeile |
+| `aifred/lib/plugin_background.py` | `_core_parts()`: die Scheduler-Schleife als Hintergrundteil des Kerns |
+| `prompts/tools/horarium_*`, `prompts/<lang>/horarium_tools/` | Beschreibungen, Parameter und Anleitungen der Werkzeuge |
 | `data/scheduler/jobs.db` | SQLite Job-Datenbank |

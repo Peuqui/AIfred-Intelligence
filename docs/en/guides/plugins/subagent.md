@@ -95,7 +95,7 @@ What comes back to AIfred is first a fixed line of how many positions were check
 parts (the line leads so it is not cut off when a long result is shortened). Every part has a time limit (30:00 min,
 `PLAN_PART_TIMEOUT_SECONDS`); a part that exceeds it fails with its reason, and the other parts run on. AIfred summarizes the
 result in his answer. If the same plan is to run regularly afterwards, say so: AIfred stores it unchanged as a job in the
-[Horarium](horarium.md#jobs-with-sub-tasks). Details and limits: [task plans](../../architecture/task-plan.md).
+[Horarium](../horarium.md#jobs-with-sub-tasks). Details and limits: [task plans](../../architecture/task-plan.md).
 
 ## Who may delegate
 

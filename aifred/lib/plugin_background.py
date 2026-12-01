@@ -1,11 +1,12 @@
 """What runs in the background runs exactly while the plugin it belongs to is on; the core's own parts always run.
 
 The core's own part is the Horarium's loop (``scheduler.scheduler_loop``): it runs whatever plugin is on or off and,
-while the Horarium pauses (the jobs page), starts no job. Every tool plugin names its background work itself (``ToolPlugin.background_parts``); a channel's is its listener,
-which runs while the channel is configured, its main switch (``monitor``) is on and, for a channel that does not
-always answer, its listener switch too. ``sync_background_parts`` compares that with what runs and starts or stops the
-difference. It is called once at the server's start and after every switch (``plugin_admin``), so a switch takes effect
-at once and the start after a restart sees the same state: one place, no registrations scattered over the start-up.
+while the Horarium pauses (the jobs page), starts no job. Every tool plugin names its background work itself
+(``ToolPlugin.background_parts``); a channel's is its listener, which runs while the channel is configured, its main
+switch (``monitor``) is on and, for a channel that does not always answer, its listener switch too.
+``sync_background_parts`` compares that with what runs and starts or stops the difference. It is called once at the
+server's start and after every switch (``plugin_admin``), so a switch takes effect at once and the start after a
+restart sees the same state: one place, no registrations scattered over the start-up.
 
 One exception, for data protection only: a part marked ``BackgroundPart.privacy`` (deleting the plugin's stored data
 past its retention) runs while its plugin is off too, so nothing outlives its time because a plugin was switched off.

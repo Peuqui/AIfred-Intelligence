@@ -1,12 +1,26 @@
-# Horarium Plugin
+# Horarium: scheduled tasks (core)
 
-> **Deutsche Version:** [horarium.md](../../../de/guides/plugins/horarium.md)
+> **Deutsche Version:** [horarium.md](../../de/guides/horarium.md)
 
-**File:** `aifred/plugins/tools/horarium/`
+**Files:** `aifred/lib/horarium_tools.py` (the four chat tools), `aifred/lib/scheduler.py` (job store and scheduler loop,
+see [Scheduler](../architecture/scheduler.md)); descriptions and parameters for the model in `prompts/tools/horarium_*.txt`
+and `horarium_*.params.json`, the instructions per enabled tool in `prompts/<de|en>/horarium_tools/` (`_intro.txt`, one
+file per tool, `horarium_list+horarium_update.txt` for the workflow of both; `prompt_loader.load_tool_instructions`, the
+same loader as for the plugins).
 
 Scheduled tasks and cron jobs that AIfred executes automatically at defined times.
 At the scheduled moment the job's `message` is processed like a normal prompt and the
 result is handed to the configured delivery mode.
+
+**Core since 2026-12-01** (Peuqui's decision, Paket 7): until then the chat tools were a tool plugin that could be
+switched off; the machine behind them (scheduler, Jobs page, notes file, sub-tasks) was core already. The tools are now always there, even with all plugins off, and the scheduler
+loop runs as a background part of the core (`plugin_background._core_parts`, name `scheduler`, in the message-hub
+thread). There is no plugin switch any more. To pause, use the "Horarium paused" switch on the Jobs page
+([Pausing Horarium](#pausing-horarium)). Which agent has the tools is decided, as for the other core tools, by its tool
+list in `data/agents.json`. In the agent editor they form their own group "Horarium" after "Scriptorium", in the legend
+of the sub-agent as a group after the plugins (core texts `tool_group_horarium`, `tool_group_horarium_description`). All
+core groups are listed in one place, `aifred/lib/core_tool_groups.py` (`CORE_TOOL_GROUPS`); the editor, the toolkit of a
+turn, the legend, the system prompt and the status line read from it.
 
 ## Tools
 
@@ -67,11 +81,11 @@ when it is wrong.
 - **Three schedule types:** `cron` (cron expression, e.g. `0 8 * * *` = daily 8am), `interval` (seconds, e.g. `3600` = every hour), `once` (ISO timestamp, e.g. `2026-03-30T10:00:00`)
 - **Delivery modes:** `review` (default, show in UI), `announce` (send to a channel), `webhook` (HTTP POST); the whole answer is delivered as the browser shows it (without thinking), the agent sends nothing itself
 - **History per job:** the run log keeps what the last runs delivered (the jobs page shows it); the run itself learns only the times of the last runs, not the texts
-- **Keeping a file:** Every job has the switch `keeps_notes`. Only when it is on and the job has tier 2 and an agent with `read_file` and `write_file` does the run get the notes prompt, does the Horarium make the job folder and enter new sources in the file. `horarium_list` shows the switch per job; the jobs page has the option "Keep a file". Details: [Scheduler](../../architecture/scheduler.md#keeping-a-file-keeps_notes)
+- **Keeping a file:** Every job has the switch `keeps_notes`. Only when it is on and the job has tier 2 and an agent with `read_file` and `write_file` does the run get the notes prompt, does the Horarium make the job folder and enter new sources in the file. `horarium_list` shows the switch per job; the jobs page has the option "Keep a file". Details: [Scheduler](../architecture/scheduler.md#keeping-a-file-keeps_notes)
 - **Tier limit:** jobs run with the owner's tier by default (`JOB_DEFAULT_TIER`); `max_tier` sets another one at creation and when changing, lower or higher than the default, but at most the creator's own tier (`_job_tier`). Sub-tasks never send themselves (no `TIER_COMMUNICATE`); the Horarium delivers
 - **Isolated execution:** Each job runs from its own stored payload
 - **Persistent:** Jobs are stored via the job store and survive service restarts; what is overdue at a restart runs afterwards
-- **Off means off:** The execution loop belongs to the plugin. While it is off no job starts; a job that is already running runs to its end. Appointments of the time off lapse: when the plugin is switched on, due jobs move to their next regular appointment without a run and without an entry in the run log (a one-shot job is switched off)
+- **Pausable:** The switch "Horarium paused" holds all jobs by schedule, see [Pausing Horarium](#pausing-horarium)
 
 ## Jobs with sub-tasks
 
@@ -126,15 +140,34 @@ the results (summarize, compare, what belongs in the message). "Fixed text" and 
 is greyed out, with the reason beside it. The job list shows how many parts and positions a job with a plan has. It is
 saved through the jobs API (`frame`, `parts`, `columns`), under the same check as the tool.
 
-Structure and flow in detail: [scheduler](../../architecture/scheduler.md#jobs-with-sub-tasks).
+Structure and flow in detail: [scheduler](../architecture/scheduler.md#jobs-with-sub-tasks).
 
 ## Run now
 
 On the page (the "Run now" button) a job starts immediately, outside its schedule — a switched-off job too (the button
 is the explicit wish). Its schedule stays untouched: the next regular run comes at its own appointment, the on/off
 state and the last-run stamp do not move, and a one-shot job is not consumed by the trial run. The run appears in the
-recent-runs log. Refused with a clear message while Horarium is off or the job is already running; an unknown job gives
+recent-runs log. Refused with a clear message (409) while Horarium is paused or the job is already running; an unknown job gives
 404.
+
+## Pausing Horarium
+
+On the Jobs page (route `/jobs`, the menu entry is always there) the switch **"Horarium paused"** sits next to "New job".
+The state lives in `settings.json` (key `horarium_paused`, default off), set through `scheduler.set_horarium_paused`, read
+through `scheduler.horarium_paused`.
+
+- **Paused:** The loop starts no job by schedule. It asks before each job; a pause set during a run holds back the next
+  one, the running one runs to its end. "Run now" answers 409 (`error_horarium_paused`).
+- **Stays:** The chat tools and the page keep working; creating, changing and deleting jobs goes on. The page shows a
+  visible notice at the top ("Horarium is paused – no jobs run …"); the "Run now" buttons stay visible, greyed out.
+- **End of the pause:** The appointments that fell into the pause lapse, without a run and without an entry in the run log
+  (`JobStore.lapse_missed_runs`): a recurring job runs at its next regular appointment (or ends, if that lies after its
+  end), a one-shot job is off. Nothing is made up, as when a single job is switched on again. Going on without a prior pause
+  lets nothing lapse.
+- **A server restart** without a pause behaves as before: whatever is overdue then runs afterwards. If `settings.json`
+  cannot be read, the loop's error is in the log and no job starts.
+
+Details and the interface: [Scheduler](../architecture/scheduler.md#pausing-horarium).
 
 ## Usage examples
 

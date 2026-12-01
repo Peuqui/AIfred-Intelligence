@@ -16,6 +16,7 @@ one, update the other.
 | Configuration & operation | [EN](en/guides/configuration.md) · [DE](de/guides/configuration.md) | Backends, settings, speech output (TTS escalation list), reasoning, history compression, ChromaDB, `.env` keys and plugin settings, performance, multi-user |
 | REST API | [EN](en/guides/rest-api.md) · [DE](de/guides/rest-api.md) | Browser remote control, endpoints, auth, spoken announcements, examples |
 | Document tools | [EN](en/guides/document-tools.md) · [DE](de/guides/document-tools.md) | The core's tools of the documents folder (read, write, search, index; formerly the plugin Scriptorium) |
+| Horarium | [EN](en/guides/horarium.md) · [DE](de/guides/horarium.md) | Scheduled jobs: the core's chat tools, jobs with sub-tasks, pausing (formerly a plugin) |
 | Plugin overview | [EN](en/guides/plugins-overview.md) · [DE](de/guides/plugins-overview.md) | All tool + channel plugins, security tiers |
 | Plugin development | [EN](en/guides/plugin-development.md) · [DE](de/guides/plugin-development.md) | Writing tool/channel plugins, templates in `docs/examples/` |
 | Telegram setup | [EN](en/guides/telegram-setup.md) · [DE](de/guides/telegram-setup.md) | Bot creation, allowlist, first contact |

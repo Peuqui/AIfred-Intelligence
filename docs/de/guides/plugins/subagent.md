@@ -97,7 +97,7 @@ aller Teile (die Zeile steht vorn, damit sie nicht abgeschnitten wird, wenn ein 
 hat ein Zeitlimit (30:00 min, `PLAN_PART_TIMEOUT_SECONDS`); überschreitet er es, scheitert er mit Grund, und die anderen
 Teile laufen weiter. AIfred fasst das
 Ergebnis in der Antwort zusammen. Soll derselbe Plan danach regelmäßig laufen, sag es: AIfred speichert ihn unverändert
-als Job im [Horarium](horarium.md#jobs-mit-teilaufträgen). Einzelheiten und Grenzen:
+als Job im [Horarium](../horarium.md#jobs-mit-teilaufträgen). Einzelheiten und Grenzen:
 [Aufgabenpläne](../../architecture/task-plan.md).
 
 ## Wer delegieren darf

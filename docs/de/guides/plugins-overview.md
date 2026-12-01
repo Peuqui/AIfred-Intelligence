@@ -17,6 +17,9 @@ Die Dateiwerkzeuge des Dokumentenordners (`list_files`, `read_file`, `write_file
 sind kein Plugin mehr, sondern Kern (seit 01.12.2026, früher das Plugin „Scriptorium“): siehe
 [Dateiwerkzeuge des Dokumentenordners](document-tools.md).
 
+Die geplanten Aufgaben (`horarium_create`, `horarium_list`, `horarium_update`, `horarium_delete`) sind ebenfalls kein Plugin
+mehr, sondern Kern (seit 01.12.2026, früher das Tool-Plugin „Horarium“): siehe [Horarium](horarium.md).
+
 ---
 
 ### EPIM (Persönliche Datenbank)
@@ -146,29 +149,6 @@ Audio-Wiedergabe auf dem Server.
 | `audio_status` | Wiedergabe-Status abfragen | READONLY |
 
 > **Details:** [Audio Player Plugin](plugins/audio-player.md)
-
----
-
-### Horarium
-
-**Datei:** `plugins/tools/horarium/`
-
-Geplante Aufgaben für AIfred.
-
-| Tool | Beschreibung | Tier |
-|------|-------------|------|
-| `horarium_create` | Zeitgesteuerten Job anlegen | WRITE_DATA |
-| `horarium_list` | Alle geplanten Jobs auflisten | READONLY |
-| `horarium_update` | Job ändern | WRITE_DATA |
-| `horarium_delete` | Job löschen | WRITE_DATA |
-
-**Features:**
-- Drei Schedule-Typen: `cron`, `interval` (Sekunden), `once` (ISO-Timestamp)
-- Delivery-Modi: `review`, `announce`, `webhook`
-- Isolierte Sessions pro Job
-- Teilaufträge: ein Job kann einen Plan tragen (Rahmen, Teile mit Positionen, Spalten); `horarium_update` ändert einzelne Teile (`part_add`, `part_update`, `part_remove`)
-
-> **Details:** [Horarium Plugin](plugins/horarium.md)
 
 ---
 
@@ -420,7 +400,6 @@ aifred/plugins/
 │   ├── sandbox/            # Code-Ausführung
 │   ├── calculator/         # Mathematik
 │   ├── audio_player/       # Audio-Wiedergabe
-│   ├── horarium/     # Geplante Aufgaben
 │   ├── translator/         # DeepL-Übersetzung
 │   ├── narrator/           # Dokument → MP3 (narrate_file)
 │   ├── printer/            # Drucken + Druckerstatus (CUPS)

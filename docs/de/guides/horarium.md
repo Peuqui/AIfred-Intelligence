@@ -1,12 +1,27 @@
-# Horarium Plugin
+# Horarium: geplante Aufgaben (Kern)
 
-> **English version:** [horarium.md](../../../en/guides/plugins/horarium.md)
+> **English version:** [horarium.md](../../en/guides/horarium.md)
 
-**Datei:** `aifred/plugins/tools/horarium/`
+**Dateien:** `aifred/lib/horarium_tools.py` (die vier Chat-Werkzeuge), `aifred/lib/scheduler.py` (Job-Store und
+Scheduler-Schleife, siehe [Scheduler](../architecture/scheduler.md)); Beschreibungen und Parameter an das Modell in
+`prompts/tools/horarium_*.txt` und `horarium_*.params.json`, die Anleitung je freigeschaltetem Werkzeug in
+`prompts/<de|en>/horarium_tools/` (`_intro.txt`, eine Datei je Werkzeug, `horarium_list+horarium_update.txt` für den
+Ablauf aus beiden; `prompt_loader.load_tool_instructions`, derselbe Lader wie für die Plugins).
 
 Geplante Aufgaben und Cron-Jobs, die AIfred automatisch zu definierten Zeitpunkten ausführt.
 Zum geplanten Zeitpunkt wird die `message` des Jobs wie ein normaler Prompt verarbeitet und
 das Ergebnis an den konfigurierten Delivery-Modus übergeben.
+
+**Kern seit 01.12.2026** (Entscheidung Peuqui, Paket 7): Bis dahin waren die Chat-Werkzeuge ein Tool-Plugin, das sich
+abschalten ließ; die Maschine dahinter (Scheduler, Jobs-Seite, Akte, Teilaufträge) war schon Kern. Die Werkzeuge sind jetzt immer da, auch wenn alle
+Plugins aus sind, und die Scheduler-Schleife läuft als Hintergrundteil des Kerns (`plugin_background._core_parts`, Name
+`scheduler`, im Message-Hub-Thread). Einen Plugin-Schalter gibt es nicht mehr. Wer pausieren will, nutzt den Schalter
+„Horarium pausiert“ auf der Jobs-Seite ([Horarium pausieren](#horarium-pausieren)). Welcher Agent die Werkzeuge hat,
+entscheidet wie bei den anderen Kern-Werkzeugen seine Werkzeugliste in `data/agents.json`. Im Agenten-Editor stehen sie
+als eigene Gruppe „Horarium“ nach „Scriptorium“, in der Legende des Sub-Agenten als Gruppe nach den Plugins (Kern-Texte
+`tool_group_horarium`, `tool_group_horarium_description`). Alle Gruppen des Kerns stehen an einer Stelle,
+`aifred/lib/core_tool_groups.py` (`CORE_TOOL_GROUPS`); Editor, Werkzeugkasten eines Zugs, Legende, System-Prompt und
+Statuszeile lesen daraus.
 
 ## Tools
 
@@ -67,11 +82,11 @@ und bei einem Fehler wird nichts gespeichert.
 - **Drei Schedule-Typen:** `cron` (Cron-Ausdruck, z.B. `0 8 * * *` = täglich 8 Uhr), `interval` (Sekunden, z.B. `3600` = stündlich), `once` (ISO-Timestamp, z.B. `2026-03-30T10:00:00`)
 - **Delivery-Modi:** `review` (Standard, in UI anzeigen), `announce` (an einen Kanal senden), `webhook` (HTTP POST); zugestellt wird die ganze Antwort wie im Browser (ohne Denkblöcke), der Agent verschickt nichts selbst
 - **Historie pro Job:** Das Laufprotokoll hält, was die letzten Läufe zugestellt haben (die Jobs-Seite zeigt es); der Lauf selbst erfährt davon nur die Zeiten der letzten Läufe, nicht die Texte
-- **Akte führen:** Jeder Job hat den Schalter `keeps_notes`. Nur wenn er an ist und der Job die Stufe 2 und einen Agenten mit `read_file` und `write_file` hat, bekommt der Lauf den Notiz-Prompt, legt das Horarium den Job-Ordner an und trägt neue Quellen in die Akte ein. `horarium_list` zeigt den Schalter je Job, die Jobs-Seite hat dafür die Option „Akte führen“. Einzelheiten: [Scheduler](../../architecture/scheduler.md#akte-führen-keeps_notes)
+- **Akte führen:** Jeder Job hat den Schalter `keeps_notes`. Nur wenn er an ist und der Job die Stufe 2 und einen Agenten mit `read_file` und `write_file` hat, bekommt der Lauf den Notiz-Prompt, legt das Horarium den Job-Ordner an und trägt neue Quellen in die Akte ein. `horarium_list` zeigt den Schalter je Job, die Jobs-Seite hat dafür die Option „Akte führen“. Einzelheiten: [Scheduler](../architecture/scheduler.md#akte-führen-keeps_notes)
 - **Tier-Begrenzung:** Jobs laufen standardmäßig mit der Stufe des Besitzers (`JOB_DEFAULT_TIER`); mit `max_tier` lässt sich beim Anlegen und beim Ändern eine andere festlegen, auch eine niedrigere oder eine höhere als der Standard, aber höchstens bis zur eigenen Stufe (`_job_tier`). Teilaufträge senden nie selbst (ohne `TIER_COMMUNICATE`), die Zustellung macht das Horarium
 - **Isolierte Ausführung:** Jeder Job läuft aus seinem eigenen gespeicherten Payload
 - **Persistent:** Jobs werden im Job-Store abgelegt und überleben Neustarts des Services; was beim Neustart überfällig ist, läuft nach
-- **Aus heißt aus:** Die Ausführungsschleife gehört dem Plugin. Ist es aus, startet kein Job; ein gerade laufender Job läuft zu Ende. Termine der Aus-Zeit verfallen: Beim Einschalten rücken fällige Jobs auf ihren nächsten regulären Termin, ohne Lauf und ohne Eintrag im Laufprotokoll (ein einmaliger Job wird ausgeschaltet)
+- **Pausierbar:** Der Schalter „Horarium pausiert“ hält alle Jobs nach Plan an, siehe [Horarium pausieren](#horarium-pausieren)
 
 ## Jobs mit Teilaufträgen
 
@@ -128,7 +143,7 @@ schließen sich aus; der jeweils andere Schalter ist ausgegraut, mit dem Grund d
 Plan, wie viele Teile und Positionen er hat. Gespeichert wird über die Jobs-API (`frame`, `parts`, `columns`), mit
 derselben Prüfung wie beim Werkzeug.
 
-Aufbau und Ablauf im Detail: [Scheduler](../../architecture/scheduler.md#jobs-mit-teilaufträgen).
+Aufbau und Ablauf im Detail: [Scheduler](../architecture/scheduler.md#jobs-mit-teilaufträgen).
 
 ## Jetzt ausführen
 
@@ -136,8 +151,28 @@ Auf der Seite (Knopf „Jetzt ausführen“) startet ein Auftrag sofort, auch au
 ausgeschalteter Auftrag (der Knopf ist die ausdrückliche Absicht). Seine Termine bleiben unverändert: Der nächste
 reguläre Lauf kommt zu seinem eingetragenen Termin, der Ein-/Aus-Zustand und das Datum des letzten Laufs rücken nicht,
 und ein einmaliger Auftrag wird vom Probelauf nicht verbraucht. Der Lauf erscheint im Protokoll der letzten Läufe.
-Abgelehnt mit klarer Meldung, wenn Horarium ausgeschaltet ist oder der Auftrag gerade läuft; ein unbekannter Auftrag
+Abgelehnt mit klarer Meldung (409), wenn das Horarium pausiert oder der Auftrag gerade läuft; ein unbekannter Auftrag
 gibt 404.
+
+## Horarium pausieren
+
+Auf der Jobs-Seite (Route `/jobs`, Menüeintrag immer da) steht neben „Neuer Job“ der Schalter **„Horarium pausiert“**.
+Der Zustand liegt in `settings.json` (Schlüssel `horarium_paused`, Vorgabe aus), gesetzt über `scheduler.set_horarium_paused`,
+gelesen über `scheduler.horarium_paused`.
+
+- **Pausiert:** Die Schleife startet keinen Job nach Plan. Sie fragt vor jedem Job; eine Pause während eines Laufs hält den
+  nächsten an, der laufende läuft zu Ende. „Jetzt ausführen“ antwortet 409 (`error_horarium_paused`).
+- **Bleibt:** Die Chat-Werkzeuge und die Seite funktionieren, Jobs anlegen, ändern und löschen geht weiter. Die Seite zeigt
+  oben einen sichtbaren Hinweis („Horarium ist pausiert – keine Jobs laufen …“); die Knöpfe „Jetzt ausführen“ bleiben
+  sichtbar, ausgegraut.
+- **Ende der Pause:** Die Termine, die in die Pause fielen, entfallen, ohne Lauf und ohne Eintrag im Laufprotokoll
+  (`JobStore.lapse_missed_runs`): Ein wiederkehrender Job läuft zum nächsten regulären Termin (oder endet, wenn der nach seinem
+  Ende liegt), ein einmaliger ist aus. Nichts wird nachgeholt, wie beim Wiedereinschalten eines einzelnen Jobs. „Weitermachen“
+  ohne vorherige Pause lässt nichts entfallen.
+- **Neustart des Servers** ohne Pause verhält sich wie bisher: Was dabei überfällig ist, läuft nach. Ist `settings.json` nicht
+  lesbar, steht ein Fehler der Schleife im Log, und kein Job startet.
+
+Einzelheiten und die Schnittstelle: [Scheduler](../architecture/scheduler.md#horarium-pausieren).
 
 ## Anwendungsbeispiele
 

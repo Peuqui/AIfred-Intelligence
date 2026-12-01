@@ -17,6 +17,9 @@ The document tools of the documents folder (`list_files`, `read_file`, `write_fi
 `index_document` …) are no plugin any more but core (since 2026-12-01, formerly the plugin "Scriptorium"): see
 [Document Tools](document-tools.md).
 
+The scheduled tasks (`horarium_create`, `horarium_list`, `horarium_update`, `horarium_delete`) are no plugin any more
+either but core (since 2026-12-01, formerly the tool plugin "Horarium"): see [Horarium](horarium.md).
+
 ---
 
 ### EPIM (Personal Database)
@@ -146,29 +149,6 @@ Audio playback on the server.
 | `audio_status` | Query playback status | READONLY |
 
 > **Details:** [Audio Player Plugin](plugins/audio-player.md)
-
----
-
-### Horarium
-
-**File:** `plugins/tools/horarium/`
-
-Scheduled tasks for AIfred.
-
-| Tool | Description | Tier |
-|------|------------|------|
-| `horarium_create` | Create a scheduled job | WRITE_DATA |
-| `horarium_list` | List all scheduled jobs | READONLY |
-| `horarium_update` | Change a job | WRITE_DATA |
-| `horarium_delete` | Delete a job | WRITE_DATA |
-
-**Features:**
-- Three schedule types: `cron`, `interval` (seconds), `once` (ISO timestamp)
-- Delivery modes: `review`, `announce`, `webhook`
-- Isolated sessions per job
-- Sub-tasks: a job can carry a plan (frame, parts with positions, columns); `horarium_update` changes single parts (`part_add`, `part_update`, `part_remove`)
-
-> **Details:** [Horarium Plugin](plugins/horarium.md)
 
 ---
 
@@ -442,7 +422,6 @@ aifred/plugins/
 │   ├── sandbox/            # Code execution
 │   ├── calculator/         # Math
 │   ├── audio_player/       # Audio playback
-│   ├── horarium/     # Scheduled tasks
 │   ├── translator/         # DeepL translation
 │   ├── narrator/           # document → MP3 (narrate_file)
 │   ├── printer/            # printing + printer status (CUPS)

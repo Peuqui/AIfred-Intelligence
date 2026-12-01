@@ -14,11 +14,14 @@ prompts/
 │   ├── utility/           # history summarization, context guard, reasoning, chat title, session memory
 │   ├── scheduler/         # prompts of scheduled jobs
 │   ├── document_tools/    # instructions of the core's document tools, one file per tool (+ _intro, a+b workflows)
+│   ├── horarium_tools/    # instructions of the core's Horarium tools (same layout as document_tools/)
 │   ├── vision/            # the vision agent's files: image analysis, screenshots of the chat output, camera events
 │   ├── calibration/       # en/ only: the calibration agent (system prompt and building blocks)
 │   └── automatik/         # en/ only: intent detection (always asked in English)
 └── tools/                 # tool descriptions + parameter schemas of the toolsets in aifred/lib (memory tools,
-                           # describe_image, the document tools, task_plan), same layout as a plugin's prompts/tools/
+                           # describe_image, the document tools, the Horarium tools, task_plan), same layout as a
+                           # plugin's prompts/tools/; also the messages to the model that belong to a tool
+                           # (write_file_html_embedded.txt, the memory notes memory_*.txt)
 ```
 
 The plugins keep their own prompts next to their code: `aifred/plugins/<kind>/<plugin>/prompts/`

@@ -21,8 +21,15 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Ein Plugin kann aus sein oder fehlen, der Kern ist immer da. Was ein Plugin zu einer Kernstelle
   beitragen will (Text, Liste, Name), meldet es selbst über einen Hook (Muster: `status_tables`,
   `table_settings`). Plugin → Kern-Verweise sind erlaubt („…die Stimme ‚Ansagen‘ auf der Seite Audio“).
-  Entschieden 30.11.2026: **Horarium ist Kern** (der Kanal `scheduler` trägt auch Alarme und Meldungen;
-  abschaltbar darf es bleiben). **Vigilantia und der Audio-Player sind echte Plugins** und ziehen
+  Entschieden 30.11.2026: **Horarium ist Kern** (der Kanal `scheduler` trägt auch Alarme und Meldungen). Seit
+  Paket 7 (01.12.2026) auch seine Chat-Werkzeuge `horarium_create/_list/_update/_delete` (`lib/horarium_tools.py`,
+  vorher das Plugin `horarium`; Prompts in `prompts/tools/` und `prompts/<lang>/horarium_tools/`); statt eines
+  Plugin-Schalters hat die Jobs-Seite den Schalter **„Horarium pausiert“** (`settings.json` → `horarium_paused`,
+  `scheduler.set_horarium_paused`): keine Läufe nach Plan, „Jetzt ausführen“ 409, die Termine der Pause entfallen;
+  die Chat-Werkzeuge bleiben. Die Schleife ist ein Hintergrundteil des Kerns (`plugin_background._core_parts`).
+  **Die Werkzeuggruppen des Kerns** (Bilder, Dokumente, Horarium) stehen an EINER Stelle,
+  `lib/core_tool_groups.py` (`CORE_TOOL_GROUPS`); Agenten-Editor, Werkzeugkasten, Legende der Delegation, Schicht 10
+  des System-Prompts und Statuszeile lesen nur dort. Eine neue Kern-Gruppe kommt nur dort hinzu. **Vigilantia und der Audio-Player sind echte Plugins** und ziehen
   samt ihrem Code unter `aifred/lib` aus dem Kern aus; der Audio-Player ist ausgezogen (Paket 5b, 01.12.2026), der
   Code, die Endpunkte, Konstanten (`config.py` des Plugins), Prompts und Texte von Vigilantia ebenso (Paket 5c-4,
   01.12.2026), seine Seiten, Hilfen und deren Texte ebenso (Paket 5c-5, 01.12.2026; `frontend/` und `i18n.json` des
@@ -60,8 +67,9 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   es mit dem Kern-Schlüssel. Seine Farben stehen in seiner `theme.json` und kommen als `--<plugin>-<name>` in
   `/app/theme.css`; `aifred/theme.py` bleibt die einzige Quelle der Kern-Farben. Plugin-Dateien holen Kern-Module als
   `@core/…`; ihre Tests (`*.test.ts`) findet vitest dort. Keine Namenslisten im Kern, die Seiten ein- oder ausblenden.
-  Wächter: `tests/test_core_names_no_plugin.py` (Oberfläche, Kern-Texte und der Text von `aifred/lib/**/*.py`; die
-  Ausnahmelisten `STILL_NAMED` und `STILL_NAMED_IN_CODE` schrumpfen nur; seit 6b steht dort nur noch `horarium`; ein
+  Wächter: `tests/test_core_names_no_plugin.py` (Oberfläche, Kern-Texte, der Text von `aifred/lib/**/*.py` und die
+  Prompts der Kern-Werkzeuge, ohne Ausnahme: die Ausnahmelisten `STILL_NAMED` und `STILL_NAMED_IN_CODE` sind mit
+  Paket 7 leer geworden und entfallen; ein
   Fremdwort, das wie ein Plugin heißt, nimmt `FOREIGN_PHRASES` in seiner engsten Wendung aus, z. B. `sandbox="allow-scripts"`,
   nie das bloße Wort). Pilot: der Vorleser.
 - **Abschalten = Markierung, nie Verschieben** (seit 06.11.2026): Der Plugin-Manager

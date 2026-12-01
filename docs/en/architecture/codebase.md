@@ -21,6 +21,8 @@ AIfred-Intelligence/
 │   │   ├── context_window.py · url_utils.py   # Context window per agent and model, identity of a web address
 │   │   ├── document_store.py · file_manager.py · embeddings.py   # RAG (ChromaDB, bge-m3)
 │   │   ├── document_tools.py      # Tools of the documents folder (read_file, write_file, search_documents, …)
+│   │   ├── horarium_tools.py      # Chat tools of the scheduled jobs (horarium_create, _list, _update, _delete)
+│   │   ├── core_tool_groups.py    # The one place for the core's tool groups (images, documents, Horarium)
 │   │   ├── document_sources.py    # Further document sources (protocol; plugins offer them, e.g. Google Drive)
 │   │   ├── agent_memory.py        # Per-agent long-term memory
 │   │   ├── message_hub.py · message_processor.py · routing_table.py · envelope.py   # Message Hub

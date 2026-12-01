@@ -2,9 +2,9 @@
 
 > **Deutsche Version:** [scheduler.md](../../de/architecture/scheduler.md)
 
-**Date:** 2026-11-24
+**Date:** 2026-12-01
 
-The plugin is called **Horarium** everywhere (`plugins/tools/horarium`, tools `horarium_*`); the engine behind it lives in `lib/scheduler.py`.
+Horarium (tools `horarium_*` in `lib/horarium_tools.py`, the engine behind it in `lib/scheduler.py`) is core and no plugin any more (since 2026-12-01): the tools are always there, the scheduler loop runs as a background part of the core (`plugin_background._core_parts`, name `scheduler`, in the message-hub thread). It is held with the switch "Horarium paused" ([Pausing Horarium](#pausing-horarium)). User view: [Horarium](../guides/horarium.md).
 
 AIfred can act autonomously on a schedule — without a user sending a message.
 Jobs run in isolated sessions with security tier enforcement.
@@ -396,7 +396,7 @@ on/off state stay as they are (the next regular run comes at its own appointment
 the trial run). The run appears in the run log (`add_run`) and in the log; success and failure are logged only. The
 answer comes at once (202 with `job_id` and `name`), the run continues as a FastAPI BackgroundTask on the server's
 loop — not on the hub's (the same pattern as `/api/agent/trigger`, whose execution runs there too). Refused (409)
-while the plugin is off (`require_plugin_enabled`) or the job is already running; 404 for an unknown job;
+while Horarium is paused (`horarium_paused`, see below) or the job is already running; 404 for an unknown job;
 switched-off jobs run, because the button is the explicit wish.
 
 The double-start lock across threads (hub loop and server loop): `_running_job_ids` is a dict (job_id → marker of
@@ -404,6 +404,31 @@ its holder). `claim_job` checks and takes the claim in ONE step through `dict.se
 True only when one's own marker comes back), `release_job` gives it back. The loop claims BEFORE it schedules the
 task (skips on failure), the endpoint claims within its own turn (no await in between); `_run_due_job` and
 `run_job_now` release in the finally.
+
+---
+
+## Pausing Horarium
+
+The switch "Horarium paused" on the Jobs page holds all jobs by schedule. The state lives in `settings.json` (key
+`horarium_paused`, default `false`, `config.DEFAULT_SETTINGS`); `scheduler.set_horarium_paused` writes it,
+`scheduler.horarium_paused` reads it fresh from the file on every call.
+
+- **Loop:** `scheduler_loop` asks `horarium_paused()` before each due job; while paused it starts none. A pause set during a
+  run holds back the next job, the running one runs to its end. Due jobs stay due for as long as the pause lasts.
+- **Run now:** `POST /api/jobs/{job_id}/run` answers 409 (`error_horarium_paused`).
+- **Chat tools and the Jobs page** stay usable: creating, changing and deleting goes on.
+- **End of the pause:** `set_horarium_paused(False)` first lets the appointments of the pause lapse
+  (`JobStore.lapse_missed_runs`, before the switch is written, so the loop cannot start any of them): a recurring job moves
+  to its next regular appointment (or ends, if that lies after its end), a one-shot job is switched off; `last_run` and the
+  run log stay, since nothing ran. `JobStore.enable` does the same when a single job is switched on again (it counts from
+  now). Going on without a prior pause lets nothing lapse. A server restart without a pause behaves as before (whatever is
+  overdue runs afterwards).
+- **Unreadable `settings.json`:** `horarium_paused()` raises; the loop reports the error in the log (`loop error`), no job
+  starts.
+
+**API** (`lib/api/jobs.py`): `GET /api/jobs` returns `{paused, jobs}` (the page reads both from one answer); `PUT /api/jobs/paused`
+with `{"paused": true|false}` answers `{paused}`. The page shows a visible notice at the top; the "Run now" buttons stay
+visible, greyed out.
 
 ---
 
@@ -475,5 +500,8 @@ All workers (channel listeners, scheduler) auto-restart on crash:
 | `aifred/lib/message_hub.py` | Worker management with auto-restart |
 | `aifred/lib/api/agents.py` | Webhook API endpoint (`/api/agent/trigger`) |
 | `aifred/lib/credential_broker.py` | WEBHOOK_API_TOKEN mapping |
-| `aifred/plugins/tools/horarium/__init__.py` | Tools and registration of the scheduler loop (`background_parts`) |
+| `aifred/lib/horarium_tools.py` | The chat tools `horarium_create`, `horarium_list`, `horarium_update`, `horarium_delete` (core) |
+| `aifred/lib/core_tool_groups.py` | The one place for the core's tool groups (images, documents, Horarium), read by the editor, the toolkit, the legend, the system prompt and the status line |
+| `aifred/lib/plugin_background.py` | `_core_parts()`: the scheduler loop as a background part of the core |
+| `prompts/tools/horarium_*`, `prompts/<lang>/horarium_tools/` | Descriptions, parameters and instructions of the tools |
 | `data/scheduler/jobs.db` | SQLite job database |

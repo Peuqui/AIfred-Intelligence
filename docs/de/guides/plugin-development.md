@@ -602,7 +602,6 @@ aifred/
         ├── narrator/          # Liest Textdateien in eine Audiodatei ein
         ├── research/          # web_search, web_fetch; die Pipeline (pipeline.py, Suche, Ranking, Scraper, config.py, prompts/<lang>/notes/)
         ├── sandbox/           # execute_code, render_html (execution.py: bubblewrap, browser_render.py, config.py)
-        ├── horarium/    # Geplante Aufgaben und Erinnerungen
         ├── subagent/          # delegate_task, run_task_plan (der Lauf selbst ist Kern: lib/task_run.py)
         ├── system_monitor/    # system_status (CPU, RAM, VRAM, Platten, …)
         ├── translator/        # DeepL translate, translate_file
