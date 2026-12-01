@@ -426,8 +426,9 @@ export default frontend;
 
 - **Steckplätze:** Eine Kern-Seite setzt `<PluginSlot name="…" …>` an die Stelle; die Attribute des Platzes gehen an
   jeden Teil. Die Seite gestaltet die Teile über ihre Klassen. Bisher: `audio-voice-rows` (Zeilen `<tr>` der
-  Stimmen-Tabelle der Seite Audio; Props `engine` = die gezeigte Engine, `call` = der Aufruf der Seite, der eine
-  Ablehnung als Hinweis der Seite zeigt; Klassen `who`, `apart` für den dickeren Trennstrich) und
+  Stimmen-Tabelle der Seite Audio; Props `engine` = die gezeigte Engine, `call` = zeigt eine Ablehnung als Hinweis der
+  Seite, ohne einen Hinweis der Seite zu löschen; eine Antwort, die erst nach einem Engine-Wechsel oder nach dem
+  Ausblenden ankommt, darf der Teil nicht mehr schreiben; Klassen `who`, `apart` für den dickeren Trennstrich) und
   `audio-voice-hints` (Hinweise `<p class="hint">` unter der Tabelle).
 - **Seiten:** Die Route trägt das Plugin in `meta.plugin`; Menü und `PluginGate` zeigen sie nur, solange es an ist.
 - **Texte:** Die `i18n.json` des Plugins ist die einzige Quelle. `GET /api/app/i18n/{lang}` liefert jeden Text eines

@@ -21,12 +21,28 @@ const overview = (narrator: boolean): PluginOverview =>
   ({ tools: [{ name: "narrator", label: "Narrator", enabled: narrator }], channels: [], tiers: [] }) as unknown as PluginOverview;
 const answers: Record<string, unknown> = {
   "speech/list": { rows: [], service_error: "" },
-  "speech/choices": { engines: [{ id: "edge", label: "Edge" }], units: [], languages: [], speeds: [], pitches: [], service_error: "" },
+  "speech/choices": { engines: [{ id: "edge", label: "Edge" }, { id: "xtts", label: "XTTS" }], units: [], languages: [], speeds: [], pitches: [], service_error: "" },
   "speech/recognition": { available: true },
   "speech/agents?engine=edge": [{ agent: "aifred", display_name: "AIfred", emoji: "", enabled: true, language: "de", voice: "", voices: [], speed: "", pitch: "" }],
+  "speech/agents?engine=xtts": [],
   "speech/narrator/edge": { engine: "edge", voice: "Katja", voices: ["Katja", "Conrad"] },
+  "speech/narrator/xtts": { engine: "xtts", voice: "Anton", voices: ["Anton", "Bettina"] },
   "speech/announce/edge": { engine: "edge", own: false, voice: "Katja", speed: "", pitch: "", voices: [] },
+  "speech/announce/xtts": { engine: "xtts", own: false, voice: "Anton", speed: "", pitch: "", voices: [] },
 };
+// The agents of both engines: the table (and the row in it) stays while the engine changes.
+answers["speech/agents?engine=xtts"] = answers["speech/agents?engine=edge"];
+
+// An answer the test sends when it wants to, to make it come late.
+function held(): { promise: Promise<unknown>; send: (value: unknown) => void } {
+  let send: (value: unknown) => void = () => undefined;
+  const promise = new Promise<unknown>((resolve) => {
+    send = resolve;
+  });
+  return { promise, send };
+}
+const shownVoice = (wrapper: ReturnType<typeof mount>): string | undefined =>
+  (row(wrapper)?.find("select").element as HTMLSelectElement | undefined)?.value;
 const row = (wrapper: ReturnType<typeof mount>) => wrapper.findAll("tbody tr").find((tr) => tr.text().includes("narrator.voice_row"));
 
 beforeEach(() => {
@@ -68,4 +84,57 @@ test("choosing a voice saves it for the engine shown", async () => {
   expect(api).toHaveBeenCalledWith("speech/narrator/edge", { method: "PUT", body: JSON.stringify({ voice: "Conrad" }) });
   await flushPromises();
   expect((row(wrapper)!.find("select").element as HTMLSelectElement).value).toBe("Conrad");
+});
+
+test("another engine: the row loads that engine's voice; the late answer for the engine before does not count", async () => {
+  usePlugins().overview = overview(true);
+  const late = held();
+  api.mockImplementation((path: string) => (path === "speech/narrator/edge" ? late.promise : Promise.resolve(answers[path])));
+  const wrapper = mount(AudioView);
+  await flushPromises();
+  await wrapper.find(".voices .head select").setValue("xtts");
+  await flushPromises();
+  expect(api).toHaveBeenCalledWith("speech/narrator/xtts");
+  expect(shownVoice(wrapper)).toBe("Anton");
+
+  late.send(answers["speech/narrator/edge"]);
+  await flushPromises();
+  expect(shownVoice(wrapper)).toBe("Anton");
+});
+
+test("switched off while its voice loads: the late answer does not show when the row comes back", async () => {
+  const plugins = usePlugins();
+  plugins.overview = overview(true);
+  const first = held();
+  const second = held();
+  let asked = 0;
+  api.mockImplementation((path: string) =>
+    path === "speech/narrator/edge" ? [first, second][asked++]!.promise : Promise.resolve(answers[path]));
+  const wrapper = mount(AudioView);
+  await flushPromises();
+  plugins.overview = overview(false);
+  await flushPromises();
+  first.send({ engine: "edge", voice: "Conrad", voices: ["Katja", "Conrad"] });
+  await flushPromises();
+
+  plugins.overview = overview(true);
+  await flushPromises();
+  expect(row(wrapper)).toBeUndefined();                                     // nothing old while the new one loads
+  second.send(answers["speech/narrator/edge"]);
+  await flushPromises();
+  expect(shownVoice(wrapper)).toBe("Katja");
+});
+
+test("a voice saved for the engine before does not show once another engine is shown", async () => {
+  usePlugins().overview = overview(true);
+  const wrapper = mount(AudioView);
+  await flushPromises();
+  const saving = held();
+  api.mockImplementation((path: string, init?: object) => (init ? saving.promise : Promise.resolve(answers[path])));
+  await row(wrapper)!.find("select").setValue("Conrad");
+  await wrapper.find(".voices .head select").setValue("xtts");
+  await flushPromises();
+  saving.send({ engine: "edge", voice: "Conrad", voices: ["Katja", "Conrad"] });
+  await flushPromises();
+  expect(shownVoice(wrapper)).toBe("Anton");
 });

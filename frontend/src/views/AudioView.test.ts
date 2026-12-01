@@ -9,7 +9,14 @@ import type { PluginOverview } from "../api/types";
 
 const api = vi.fn();
 // A call without options is a read; the test asserts those by their path alone.
-vi.mock("../api/client", () => ({ ApiError: class extends Error {}, api: (path: string, init?: object) => (init ? api(path, init) : api(path)) }));
+vi.mock("../api/client", () => ({
+  ApiError: class extends Error {
+    constructor(readonly status: number, readonly detail: string) {
+      super(detail);
+    }
+  },
+  api: (path: string, init?: object) => (init ? api(path, init) : api(path)),
+}));
 vi.mock("../i18n", () => ({ t: (key: string) => key, tCount: (key: string) => key, formatNumber: (value: number) => String(value) }));
 vi.mock("../components/AudioSources.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("../components/TtsIcon.vue", () => ({ default: { template: "<i />" } }));
@@ -22,6 +29,10 @@ vi.mock("../lib/pluginFrontends", () => ({
       plugin: "fake",
       part: {
         props: ["engine", "call"],
+        // Loads as soon as it is there, as a real part does: after the page's own loading.
+        mounted(this: { call: (work: () => Promise<null>) => Promise<null> }) {
+          void this.call(() => Promise.resolve(null));
+        },
         methods: {
           refuse(this: { call: (work: () => Promise<never>) => Promise<null> }) {
             return this.call(() => Promise.reject(new Error("refused")));
@@ -82,6 +93,17 @@ test("a plugin's row and hint: there while it is on, between the agents and the 
   await flushPromises();
   expect(wrapper.find("tr.fake-row").exists()).toBe(false);
   expect(wrapper.find(".fake-hint").exists()).toBe(false);
+});
+
+test("a plugin's part loading later does not clear a notice the page's own loading set", async () => {
+  const { ApiError } = await import("../api/client");
+  api.mockImplementation((path: string) =>
+    path === "speech/announce/edge" ? Promise.reject(new ApiError(503, "announce refused")) : Promise.resolve(answers[path]));
+  usePlugins().overview = overview(true);
+  const wrapper = mountPage();
+  await flushPromises();
+  expect(wrapper.find("tr.fake-row").exists()).toBe(true);
+  expect(wrapper.find(".notice").text()).toContain("announce refused");
 });
 
 test("no hint of a plugin's row when there is no table (no agent rows)", async () => {

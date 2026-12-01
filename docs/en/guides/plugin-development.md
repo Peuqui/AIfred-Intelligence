@@ -426,7 +426,9 @@ export default frontend;
 
 - **Places:** a core page puts `<PluginSlot name="…" …>` where the parts go; the place's attributes reach every part.
   The page styles the parts by its classes. So far: `audio-voice-rows` (rows `<tr>` of the voice table on the Audio
-  page; props `engine` = the engine shown, `call` = the page's call, which shows a refusal as the page's notice;
+  page; props `engine` = the engine shown, `call` = shows a refusal as the page's notice
+  without clearing one the page set; an answer that arrives only after the engine changed or the part left must not
+  be written any more;
   classes `who`, `apart` for the thicker separating line) and `audio-voice-hints` (hints `<p class="hint">` below the
   table).
 - **Pages:** the route carries the plugin in `meta.plugin`; the menu and `PluginGate` show it only while it is on.

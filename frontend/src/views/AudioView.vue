@@ -6,7 +6,7 @@
 // only while its plugin is on). What exists (engines, places, voices) is the TTS service's catalog; when it does not answer the
 // list shows from the settings and says why.
 // Plugins add rows of their own to the voice table and hints below it (PluginSlot "audio-voice-rows" with the engine
-// shown and the page's `call`, "audio-voice-hints"); the page styles them by its classes: `who`, `apart` (a row set off
+// shown and `call`, which shows a refusal as the page's notice, "audio-voice-hints"); the page styles them by its classes: `who`, `apart` (a row set off
 // by a thicker line), `hint`.
 import { ChevronDown, ChevronUp, CircleCheck, FolderOpen, Megaphone, Mic, RefreshCw, TriangleAlert } from "lucide-vue-next";
 import { defineAsyncComponent, onMounted, ref, watch } from "vue";
@@ -33,14 +33,20 @@ const announce = ref<AnnounceVoice | null>(null);
 const notice = ref("");
 const checking = ref(false);
 
-async function call<T>(work: () => Promise<T>): Promise<T | null> {
-  notice.value = "";
+// A refusal shows as the page's notice. A call of the page itself first clears the notice of the one before; a
+// plugin's part only reports (`report`): it loads later than the page and would clear a notice the page's own loading
+// had set.
+async function report<T>(work: () => Promise<T>): Promise<T | null> {
   try {
     return await work();
   } catch (error) {
     notice.value = error instanceof ApiError ? error.detail : String(error);
     return null;
   }
+}
+async function call<T>(work: () => Promise<T>): Promise<T | null> {
+  notice.value = "";
+  return report(work);
 }
 const send = <T,>(path: string, method: string, body: object): Promise<T> => api<T>(path, { method, body: JSON.stringify(body) });
 
@@ -208,7 +214,7 @@ const picked = (event: Event): string => (event.target as HTMLSelectElement).val
               </select>
             </td>
           </tr>
-          <PluginSlot name="audio-voice-rows" :engine="engine" :call="call" />
+          <PluginSlot name="audio-voice-rows" :engine="engine" :call="report" />
           <tr v-if="announce" class="announce apart">
             <td class="who"><Megaphone :size="16" /> {{ t("speech_announce") }}</td>
             <td></td>
