@@ -194,6 +194,10 @@ es selbst (`BaseChannel.verified_senders`):
 
 Ein Quellen-Tor statt einer Stufe, weil der Puck auf `TIER_COMMUNICATE` läuft und sonst ausgesperrt wäre.
 
+Dasselbe Tor hat das Kern-Werkzeug `describe_image` (Bilder der Unterhaltung beschreiben, `lib/image_describe.py`),
+wie das Werkzeug der Kamera, aus dem es am 01.12.2026 herausgelöst wurde; es erreicht nur die Ordner der eigenen
+Sitzung (Uploads, Sandbox-Ausgabe), nie den Ordner eines Plugins.
+
 ---
 
 ## Credential Broker

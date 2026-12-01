@@ -225,7 +225,7 @@ def with_history_notes(response_clean: str) -> str:
 def image_marker(image_urls: Sequence[str]) -> str:
     """llm_history anchor for images of a turn. The image itself never enters
     the history — without its /_upload/ URL the model forgets on a follow-up
-    that it existed; with it, vision_analyze can re-examine it."""
+    that it existed; with it, describe_image can re-examine it."""
     from .prompt_loader import load_prompt
     return load_prompt("shared/image_marker", urls=", ".join(image_urls))
 

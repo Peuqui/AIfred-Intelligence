@@ -550,7 +550,7 @@ def save_image_to_file(
 def save_session_upload(image_bytes: bytes, session_id: str, stem: str, ext: str) -> Path:
     """Store an image for a session exactly like a browser upload: resized to
     VISION_MAX_IMAGE_DIMENSION, named ``<stem>_<timestamp>.<ext>``, under
-    data/upload/images/<session>/ — so vision_analyze accepts its URL and the
+    data/upload/images/<session>/ — so the image describer accepts its URL and the
     session cleanup removes it with the session."""
     name = f"{stem}_{filename_timestamp(datetime.now())}.{ext}"
     return save_image_to_file(
@@ -622,8 +622,7 @@ def url_to_file_path(image_url: str, session_id: str) -> Path | None:
     - <a plugin folder's URL path>/{...}  → its directory/{...} (upload_files.plugin_upload_folders)
     - /_upload/images/{session_id}/{filename}  → data/upload/images/{...}
     - /_upload/sandbox_output/{session_id}/{filename}  → data/sandbox_output/{...}
-      (render_html screenshots / sandbox plots — lets agents feed their own
-      render output into vision_analyze)
+      (render_html screenshots / sandbox plots)
     - http://host:port/_upload/...  (host stripped)
 
     Args:
@@ -638,17 +637,33 @@ def url_to_file_path(image_url: str, session_id: str) -> Path | None:
         Path object if valid, None if URL format not recognized or the
         upload belongs to a different session.
     """
-    # Markers built at call time (not a frozen module constant) so the dir
-    # globals stay monkeypatchable in tests. Table entry: (url_marker,
-    # base_dir, session_scoped) — session_scoped means the first path segment
-    # after the marker IS the owning session id (VI7).
-    from .config import SANDBOX_OUTPUT_DIR
     return _resolve_upload_marker(image_url, session_id, (
-        *(_plugin_marker(folder) for folder in plugin_upload_folders()),
-        ("_upload/images/", UPLOAD_IMAGES_DIR, True),
-        # render_html screenshots / sandbox plots — session-scoped (VI7)
-        ("_upload/sandbox_output/", SANDBOX_OUTPUT_DIR, True),
+        *(_plugin_marker(folder) for folder in plugin_upload_folders()), *_conversation_markers(),
     ))
+
+
+def conversation_file_path(url: str, session_id: str) -> Path | None:
+    """The file behind ``url`` in the core's folders of the conversation ``session_id`` (its uploads, its sandbox
+    output), ``None`` for any other URL: a plugin's folder is no part of a conversation, whatever its URL names."""
+    return _resolve_upload_marker(url, session_id, _conversation_markers())
+
+
+def folder_file_path(url: str, folders: list[UploadFolder]) -> Path | None:
+    """The file behind ``url`` in one of ``folders`` (a plugin's own ``upload_folders``), ``None`` for any other."""
+    return _resolve_upload_marker(url, "", tuple(_plugin_marker(folder) for folder in folders))
+
+
+def _conversation_markers() -> tuple[tuple[str, Path, bool], ...]:
+    """The marker table entries of the core's folders a conversation owns, both session-scoped (VI7): the first path
+    segment after the marker IS the owning session id. Built at call time (not a frozen module constant) so the dir
+    globals stay monkeypatchable in tests."""
+    from .config import SANDBOX_OUTPUT_DIR
+
+    return (
+        ("_upload/images/", UPLOAD_IMAGES_DIR, True),
+        # render_html screenshots / sandbox plots
+        ("_upload/sandbox_output/", SANDBOX_OUTPUT_DIR, True),
+    )
 
 
 def _plugin_marker(folder: UploadFolder) -> tuple[str, Path, bool]:
@@ -740,7 +755,7 @@ def resolve_outbound_attachment(
     combined, an injected external prompt can at most re-send a file already
     in its own session to an allowlisted recipient.
     """
-    from .config import DOCUMENTS_DIR, OUTBOUND_ATTACHMENT_MAX_BYTES, SANDBOX_OUTPUT_DIR
+    from .config import DOCUMENTS_DIR, OUTBOUND_ATTACHMENT_MAX_BYTES
     from .security import in_owner_context
 
     if not attachment or not attachment.strip():
@@ -748,8 +763,7 @@ def resolve_outbound_attachment(
 
     markers: list[tuple[str, Path, bool]] = [
         *(_plugin_marker(folder) for folder in plugin_upload_folders() if folder.sendable),
-        ("_upload/images/", UPLOAD_IMAGES_DIR, True),
-        ("_upload/sandbox_output/", SANDBOX_OUTPUT_DIR, True),
+        *_conversation_markers(),
     ]
     if in_owner_context(source, trust):
         markers.append(("_upload/documents/", DOCUMENTS_DIR, False))

@@ -51,7 +51,7 @@ the assistant does not see it at all.
 | `vision_list_sources` | List all registered image sources (webcams, IP cameras) with availability, resolution and configured context. | READONLY |
 | `vision_rescan_sources` | Re-scan the system for newly attached/detached image sources (e.g. a webcam that was just plugged in). | READONLY |
 | `vision_capture` | Take a photo or record a film of a source, saved into the current session, through the output chain (zone blackout, timestamp). Without `duration_s`: one photo (`image_url`). With `duration_s`: one picture every `interval_s` seconds, assembled in real time into an MP4 (`film_url`, `data/vigilantia/recordings/<source>/<date>/`, same retention as the burst films); the film plays in the chat. Limits in `config.py`: `VISION_RECORD_MAX_DURATION_S` (120 s), `VISION_RECORD_MIN_INTERVAL_S` (0.2 s). | READONLY |
-| `vision_analyze` | Have the VLM describe ALREADY-captured images or a film (takes nothing). Several images go as a temporal sequence. Logs a `vlm_analysis` event. | READONLY |
+| `vision_analyze` | Have the VLM describe ALREADY-captured camera images or a film (takes nothing; describer by rule B). Only files from the plugin's own folders; a picture of the conversation (an upload, a file) is described by the core tool `describe_image`, with the plugin off too. Several images go as a temporal sequence. Logs a `vlm_analysis` event. | READONLY |
 | `vision_enroll_face` | Snapshot the source, detect the most prominent face, and store its embedding under `name`. Repeating with an existing name appends another embedding (multi-angle enrollment). | WRITE_DATA |
 | `vision_start_watch` | Start a continuous background watch on a source: captures frames at `fps`, detects motion, and (if enabled) runs face recognition. Events are logged to the vision DB. | WRITE_DATA |
 | `vision_stop_watch` | Stop a running watch on a source. No-op if nothing was running. | WRITE_DATA |
@@ -66,7 +66,7 @@ the assistant does not see it at all.
   films are named by `vision_query_events` as `film_urls` (per lens `wide`, `zoom` a list, one film per burst); they go with the last deleted event of their
   happening. An event after a burst has no single picture any more (`image_url` and `zoom_image_url` empty); its
   picture lives in the films, and the bubble hangs its description on the film shown.
-- **`vision_analyze`** — `image_urls` (required: URL(s) from `vision_capture` or uploads, or one film alone), `prompt` (optional; without it the general default question
+- **`vision_analyze`** — `image_urls` (required: URL(s) from `vision_capture` or `vision_query_events`, or one film alone; any other URL is refused with a pointer to `describe_image`), `prompt` (optional; without it the general default question
   `prompts/<lang>/vision/default_question.txt` applies, the same as for images in the chat), `source_id` (optional; applies the camera briefing).
   The description has no length limit; its limit is the model's context. If a model repeats the same sentence
   `REPETITION_GUARD_REPEATS` times (3), the call closes the stream and keeps the text up to the repetition

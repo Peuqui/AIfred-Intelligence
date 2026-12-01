@@ -68,7 +68,7 @@ answering machine no longer has drops out, the entries of a machine that does no
 stored list: this machine, then the main model. Two rules are fixed and no entries (reasons below).
 
 **Rule A — `image_describer(main_model)`** (an image becomes text: blind main model, debate, Symposion,
-sandbox screenshots, uploaded images in the vision tool):
+sandbox screenshots, the pictures of a conversation in the core tool `describe_image`, `lib/image_describe.py`):
 
 1. The first entry of the list switched on that can right now (the entry "main model" does not
    count here; "this machine" only through a `-visiond` profile): a model of another machine, if it answers.
@@ -88,7 +88,7 @@ it only text. No describer is chosen there. In a debate or the Symposion no agen
 same description, and the choice is rule A.
 
 **Rule B — `camera_describer(vlm_model, explicit=…)`** (Vigilantia watcher,
-event analysis, bulk, vision tool with a camera source):
+event analysis, bulk, every camera picture in the plugin's tool `vision_analyze`, with or without `source_id`):
 
 1. The first entry of the list switched on that can right now: a model of another machine (answers, not
    held, fits there), this machine (the camera VLM, e.g. the 4B, fits next to what is loaded or already
@@ -164,7 +164,7 @@ off at the end.
   (`load_in_progress`) while somebody holds its cards. A describer that is already loaded is not used then
   either (`fitting_visiond` and `check_fits` ask for the hold first), and every description request passes
   `vision_analyzer.analyze_sequence`, which has a required argument `while_held`: `"wait"` inside a turn
-  (`vision_analyze`, sandbox screenshots), `"refuse"` for Vigilantia (watcher, alerts, burst, Casus, describing
+  (`describe_image`, `vision_analyze`, sandbox screenshots), `"refuse"` for Vigilantia (watcher, alerts, burst, Casus, describing
   afterwards; `NoVisionModelError`, like "no describer free"). `lib/gpu_hold.py` asks the GPU-Orc of the
   machine the describer runs on.
 - **Failure mid-request:** `describe_with_second_attempt` (every image path). If the machine answers
@@ -185,8 +185,8 @@ off at the end.
   description is appended to the user turn, and the
   normal text pipeline answers — the main model with its full prompt, tools
   and history, or all Symposion agents from the same basis. For follow-up
-  questions the agent takes another look via `vision_analyze` when needed
-  (the `/_upload/` URL is in the turn).
+  questions the agent takes another look via `describe_image` when needed
+  (the `/_upload/` URL is in the turn; the tool is core, there with the camera plugin off too).
 - **No vision LLM:** the image goes on without a description, with a notice to the user.
 
 ## Unload semantics (llama-swap groups)

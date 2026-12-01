@@ -102,7 +102,7 @@ def strip_tool_json(text: str) -> str:
 def _dedup_injected_images(text: str, urls: list[str]) -> str:
     """Die Pipeline stellt jedem Kamerabild des Turns eine Referenz
     ``![alias](url)`` voran — die einzige Stelle, an der die URL im Verlauf
-    bleibt (vision_analyze kann sie in späteren Turns erneut ansehen). Hat das
+    bleibt (ein Werkzeug kann sie in späteren Turns erneut ansehen). Hat das
     LLM dieselbe image_url ein zweites Mal gerendert, bleibt pro URL nur das
     ERSTE ``![...](url)`` stehen. Angezeigt werden die Bilder über ihre
     Artefakte (render_bubble), nicht über diese Referenzen."""
@@ -138,11 +138,15 @@ def _normalize_image_urls(text: str) -> str:
 
 
 
-def _plugin_bubbles(tool_name: str, result_text: str) -> list[ToolBubble]:
-    """What the plugins that are on read from a tool's result for the bubble (``tool_bubble``; each answers for its
-    own tools only, None otherwise)."""
+def _tool_bubbles(tool_name: str, result_text: str) -> list[ToolBubble]:
+    """What a tool's result adds to the bubble: the core's own describer reads its result itself
+    (``image_describe.tool_bubble``), the plugins that are on read theirs (``tool_bubble``; each answers for its own
+    tools only, None otherwise)."""
+    from . import image_describe
     from .plugin_registry import discover_tools
 
+    if tool_name == image_describe.TOOL_NAME:
+        return [image_describe.tool_bubble(result_text)]
     bubbles: list[ToolBubble] = []
     for plugin in discover_tools():
         hook = getattr(plugin, "tool_bubble", None)
@@ -350,9 +354,9 @@ async def run_llm_stream(
             if DEBUG_LOG_RAW_OUTPUT:
                 log_message(f"🔧 Tool result: {result_text}")
 
-            # What the plugin owning the tool reads from its result: pictures, films, a VLM's description
-            # (artifacts where the tool ran), descriptions of pictures the answer may show, debug lines.
-            for bubble in _plugin_bubbles(chunk["name"], result_text):
+            # What the core or the plugin owning the tool reads from its result: pictures, films, a VLM's
+            # description (artifacts where the tool ran), descriptions of pictures the answer may show, debug lines.
+            for bubble in _tool_bubbles(chunk["name"], result_text):
                 for artifact in bubble.artifacts:
                     add_artifact(artifact)
                 image_descriptions.update(bubble.image_descriptions)

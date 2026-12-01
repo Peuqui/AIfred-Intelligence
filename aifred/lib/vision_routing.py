@@ -1,10 +1,10 @@
 """Vision-Routing — WER ein Bild beschreibt (SSOT für alle Bildpfade).
 
 * :func:`image_describer` — Regel A (Bild als Text: blindes Hauptmodell, Debatte, Symposion, Sandbox-Screenshots,
-  hochgeladene Bilder in ``vision_analyze``): die Liste vor dem sehenden Hauptmodell. Direkt zum Modell geht ein
+  die Bilder einer Unterhaltung in ``describe_image``): die Liste vor dem sehenden Hauptmodell. Direkt zum Modell geht ein
   Bild nur im Zug eines einzelnen sehenden Agenten (:func:`sees_images_itself`).
 * :func:`camera_describer` — Regel B (Vigilantia: Watcher, Alarme,
-  Casus, Bulk, Kamerabilder in ``vision_analyze``).
+  Casus, Bulk, Kamerabilder im Werkzeug der Kamera).
 * :func:`eviction_notice` — die Ansage, bevor ein Bildpfad das Chat-LLM
   verdrängt.
 
@@ -318,7 +318,7 @@ def sees_images_itself(main_model: str) -> bool:
 
 def image_describer(main_model: str) -> Describer:
     """Regel A: wer ein Bild als Text beschreibt, wenn es nicht direkt zum Modell geht (blindes Hauptmodell, eine
-    Debatte oder das Symposion, jedes Werkzeugbild wie Sandbox-Screenshots und ``vision_analyze`` ohne Kamera).
+    Debatte oder das Symposion, jedes Werkzeugbild wie Sandbox-Screenshots und ``describe_image``).
 
     Der erste eingeschaltete Describer der Beschreiber-Liste, der jetzt kann (der Eintrag „Hauptmodell“ zählt hier
     nicht, das Hauptmodell hat seine eigene Stufe): ein Modell eines anderen Rechners, wenn es antwortet. Sonst

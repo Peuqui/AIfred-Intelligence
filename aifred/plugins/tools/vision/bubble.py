@@ -12,13 +12,10 @@ from ....lib import camera_utils
 from ....lib.bubble import (
     KIND_VISION_FILM,
     KIND_VISION_IMAGES,
-    KIND_VLM_OUTPUT,
     BubbleArtifact,
     ToolBubble,
 )
-from ....lib.formatting import build_inference_metadata
-from ....lib.model_discovery import running_profile_label
-from ....lib.perf_metrics import InferenceWork
+from ....lib.image_describe import add_description
 
 
 def _source_alias(source_id: Any) -> str:
@@ -48,46 +45,14 @@ def _event_descriptions(query_result: dict[str, Any]) -> dict[str, tuple[str, st
 
 
 def _analysis(result_text: str, bubble: ToolBubble) -> None:
-    """vision_analyze: the analysed image (if any), then the VLM's description of it as a ``<vlm_output>``
-    collapsible with a metrics footer like the chat LLM's, and the metrics line for the debug console. The tool puts
-    the description under "vlm_raw" so the system, not the model's text formatting, decides how it is shown."""
+    """vision_analyze: the analysed picture (if any) and the VLM's description of it, shown like the core's describer
+    shows its own (``image_describe.add_description``); the picture's label is the camera alias (e.g. "Türkamera")."""
     try:
         parsed = json.loads(result_text)
-        if isinstance(parsed, dict):
-            vlm_text = parsed.get("vlm_raw", "")
-            vlm_stats = parsed.get("vlm_stats", {}) or {}
-            vlm_model = parsed.get("model", "")
-            image_url = parsed.get("image_url", "")
-            vlm_source_id = parsed.get("source_id", "")
-            if isinstance(vlm_text, str) and vlm_text.strip():
-                # Reuse build_inference_metadata so the VLM bubble footer + debug console line look identical to the
-                # chat-LLM ones (locale-aware number formatting included).
-                vlm_work = InferenceWork.from_dict(vlm_stats["work"])
-                _, vlm_meta_display, vlm_debug_msg = build_inference_metadata(
-                    ttft=vlm_stats.get("ttft_s"),
-                    inference_time=float(vlm_stats["inference_s"]),
-                    work=vlm_work,
-                    source=f"VL ({running_profile_label(vlm_model)})" if vlm_model else "VL",
-                    tokens_prompt=vlm_work.prefill_tokens,
-                    backend_type=str(vlm_stats["backend"]),
-                    agent_label="👁️ VLM",
-                    load_time=float(vlm_stats.get("load_s") or 0.0),
-                )
-                body = vlm_text.strip()
-                if vlm_meta_display:
-                    body += f"\n\n{vlm_meta_display}"
-                # The analysed image (if not shown yet this turn), then the VLM's description of it. Alt text is the
-                # user-given camera alias (e.g. "Türkamera").
-                if isinstance(image_url, str) and image_url:
-                    bubble.artifacts.append(BubbleArtifact(
-                        KIND_VISION_IMAGES,
-                        {"urls": [image_url], "alt": _source_alias(vlm_source_id)},
-                    ))
-                bubble.artifacts.append(BubbleArtifact(KIND_VLM_OUTPUT, {"body": body}))
-                if vlm_debug_msg:
-                    bubble.debug_lines.append(vlm_debug_msg)
-    except (ValueError, json.JSONDecodeError):
-        pass
+    except ValueError:
+        return
+    if isinstance(parsed, dict):
+        add_description(bubble, parsed, _source_alias(parsed.get("source_id", "")))
 
 
 def tool_bubble(result_text: str) -> ToolBubble:

@@ -192,6 +192,10 @@ the browser the core decides (`VERIFIED_CORE_SOURCES`), each channel reports it 
 
 A source gate instead of a tier, because the puck runs on `TIER_COMMUNICATE` and would be locked out otherwise.
 
+The core tool `describe_image` (describing the pictures of the conversation, `lib/image_describe.py`) has the same
+gate, as the camera's tool it was split off from on 2026-12-01; it reaches only the folders of its own session
+(uploads, sandbox output), never a plugin's folder.
+
 ---
 
 ## Credential Broker

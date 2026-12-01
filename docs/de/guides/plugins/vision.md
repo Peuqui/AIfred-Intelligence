@@ -53,7 +53,7 @@ sieht der Assistent es gar nicht.
 | `vision_list_sources` | Alle registrierten Bildquellen (Webcams, IP-Kameras) mit Verfügbarkeit, Auflösung und konfiguriertem Kontext auflisten. | READONLY |
 | `vision_rescan_sources` | System nach neu angeschlossenen/entfernten Bildquellen neu durchsuchen (z.B. eine gerade eingesteckte Webcam). | READONLY |
 | `vision_capture` | Foto oder Film einer Quelle aufnehmen, in die aktuelle Session gespeichert, durch die Ausgabekette (Schwärzungs-Maske der Zone, Zeitstempel). Ohne `duration_s`: ein Foto (`image_url`). Mit `duration_s`: alle `interval_s` Sekunden ein Bild, in Echtzeit zu einem MP4 zusammengesetzt (`film_url`, `data/vigilantia/recordings/<Quelle>/<Datum>/`, gleiche Aufbewahrungsfrist wie die Burst-Filme), der Film spielt im Chat. Grenzen in `config.py`: `VISION_RECORD_MAX_DURATION_S` (120 s), `VISION_RECORD_MIN_INTERVAL_S` (0,2 s). | READONLY |
-| `vision_analyze` | Bereits aufgenommene Bilder oder einen Film vom VLM beschreiben lassen (nimmt nichts auf). Mehrere Bilder gehen als zeitliche Sequenz. Loggt ein `vlm_analysis`-Event. | READONLY |
+| `vision_analyze` | Bereits aufgenommene Kamerabilder oder einen Film vom VLM beschreiben lassen (nimmt nichts auf; Beschreiber nach Regel B). Nur Dateien aus den Ordnern des Plugins; ein Bild der Unterhaltung (Upload, Datei) beschreibt das Kern-Werkzeug `describe_image`, auch bei abgeschaltetem Plugin. Mehrere Bilder gehen als zeitliche Sequenz. Loggt ein `vlm_analysis`-Event. | READONLY |
 | `vision_enroll_face` | Snapshot der Quelle, prominentestes Gesicht erkennen und sein Embedding unter `name` speichern. Erneuter Aufruf mit bestehendem Namen hängt ein weiteres Embedding an (Multi-Winkel-Enrollment). | WRITE_DATA |
 | `vision_start_watch` | Kontinuierliche Hintergrund-Überwachung auf einer Quelle starten: nimmt Frames mit `fps` auf, erkennt Bewegung und (wenn aktiviert) führt Gesichtserkennung durch. Events landen in der Vision-DB. | WRITE_DATA |
 | `vision_stop_watch` | Laufende Überwachung auf einer Quelle stoppen. No-op, wenn nichts lief. | WRITE_DATA |
@@ -69,7 +69,7 @@ sieht der Assistent es gar nicht.
   mit dem letzten gelöschten Ereignis ihres Vorkommnisses. Ein Ereignis nach einem Burst hat kein Einzelbild mehr
   (`image_url` und `zoom_image_url` leer); sein Bild lebt in den Filmen, und seine Beschreibung hängt die Bubble an
   den gezeigten Film.
-- **`vision_analyze`** — `image_urls` (Pflicht: URL(s) von `vision_capture` oder Uploads, oder ein Film allein), `prompt` (optional; ohne ihn gilt die allgemeine Standardfrage
+- **`vision_analyze`** — `image_urls` (Pflicht: URL(s) von `vision_capture` oder `vision_query_events`, oder ein Film allein; eine andere URL lehnt es mit dem Hinweis auf `describe_image` ab), `prompt` (optional; ohne ihn gilt die allgemeine Standardfrage
   `prompts/<sprache>/vision/default_question.txt`, dieselbe wie bei Bildern im Chat), `source_id` (optional; wendet das Kamera-Briefing an).
   Die Beschreibung hat keine Längengrenze, ihre Grenze ist der Kontext des Modells. Wiederholt ein Modell denselben Satz
   `REPETITION_GUARD_REPEATS`-mal (3), schließt der Aufruf den Strom und behält den Text bis zur Wiederholung

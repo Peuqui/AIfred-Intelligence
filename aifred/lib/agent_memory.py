@@ -529,6 +529,9 @@ async def prepare_agent_toolkit(
         # Tool plugins and channel plugin tools (e.g. discord_send)
         for _owner, plugin_tools in collect_plugin_tools(ctx):
             all_tools.extend(plugin_tools)
+        # The core's own tools: there with every plugin off
+        from .image_describe import describe_image_tools
+        all_tools.extend(describe_image_tools(ctx))
 
         # Document-RAG-Auto-Inject wurde bewusst entfernt: Agenten suchen
         # selbst via search_documents (mit Folder-Filter). Das vermeidet

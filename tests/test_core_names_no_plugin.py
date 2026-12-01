@@ -319,3 +319,47 @@ def test_the_places_moved_to_hooks_import_no_vigilantia_module() -> None:
     }
     assert importing == {}
 
+
+
+# ── Core → a plugin's tool by name (5c-2c) ─────────────────────────────────────────────────────────────────────────
+# A string in the core's code that is the name of a plugin's tool is a special case for that plugin, as tight as its
+# name (5c-2c: the Recensio censor kept ``vision_analyze`` to look at screenshots; the core's own ``describe_image``
+# does that now). A plugin's tools are the descriptions in its ``prompts/tools/``.
+
+# Strings that are a tool's name and an ordinary word of the core, with the reason:
+ORDINARY_TOOL_WORDS = {"rename": "the file operation of the file browser, the agents and the document sources"}
+# (core file, tool) pairs still there, with the reason. The list only shrinks.
+STILL_NAMING_PLUGIN_TOOLS = {
+    ("config.py", "calculate"): "open: RECENSIO_CENSOR_TOOLS, the censor's tools of other plugins",
+    ("config.py", "execute_code"): "open: RECENSIO_CENSOR_TOOLS",
+    ("config.py", "list_files"): "open: RECENSIO_CENSOR_TOOLS",
+    ("config.py", "read_file"): "open: RECENSIO_CENSOR_TOOLS",
+    ("config.py", "render_html"): "open: RECENSIO_CENSOR_TOOLS",
+    ("config.py", "search_in_file"): "open: RECENSIO_CENSOR_TOOLS",
+    ("config.py", "web_fetch"): "open: RECENSIO_CENSOR_TOOLS",
+    ("config.py", "web_search"): "open: RECENSIO_CENSOR_TOOLS",
+    ("job_notes.py", "read_file"): "open: a job's notes are read and written with the workspace's tools",
+    ("job_notes.py", "write_file"): "open: a job's notes are read and written with the workspace's tools",
+    ("llm_pipeline.py", "web_fetch"): "open: the turn's sources block follows the fetched pages",
+}
+
+
+def _plugin_tool_names() -> set[str]:
+    return {path.stem for path in PLUGINS.glob("*/*/prompts/tools/*.txt")}
+
+
+def _core_naming_plugin_tools() -> set[tuple[str, str]]:
+    tools = _plugin_tool_names() - ORDINARY_TOOL_WORDS.keys()
+    return {(relative, node.value) for relative, tree in _lib_modules() for node in ast.walk(tree)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in tools}
+
+
+def test_the_core_code_names_no_tool_of_a_plugin() -> None:
+    assert {"vision_analyze", "vision_capture", "web_fetch"} <= _plugin_tool_names()
+    assert _core_naming_plugin_tools() - STILL_NAMING_PLUGIN_TOOLS.keys() == set()
+
+
+def test_the_list_of_plugin_tools_the_core_still_names_only_shrinks() -> None:
+    gone = sorted(STILL_NAMING_PLUGIN_TOOLS.keys() - _core_naming_plugin_tools())
+    assert gone == [], f"no longer named by the core's code, take them off STILL_NAMING_PLUGIN_TOOLS: {gone}"
+

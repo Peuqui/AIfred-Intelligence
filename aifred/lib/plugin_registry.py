@@ -301,16 +301,22 @@ def collect_plugin_tools(ctx: PluginContext) -> list[tuple[ToolPlugin | BaseChan
 
 
 def tool_groups_on_offer(ctx: PluginContext) -> list[dict[str, Any]]:
-    """What an agent can be granted right now, for the agent editor: memory first,
-    one group per plugin, the channels together at the end. A plugin switched off
+    """What an agent can be granted right now, for the agent editor: memory first, the core's
+    image describer, one group per plugin, the channels together at the end. A plugin switched off
     or not connected offers nothing, so it has no group."""
+    from . import image_describe
     from .agent_memory import MEMORY_TOOL_TIERS
+    from .i18n import t
 
     def group(name_de: str, name_en: str, tools: list[tuple[str, int]]) -> dict[str, Any]:
         return {"name_de": name_de, "name_en": name_en, "names": [name for name, _ in tools],
                 "tools": [{"name": name, "tier": tier} for name, tier in tools]}
 
-    groups = [group("Memory", "Memory", list(MEMORY_TOOL_TIERS.items()))]
+    groups = [
+        group("Memory", "Memory", list(MEMORY_TOOL_TIERS.items())),
+        group(t("tool_group_images", lang="de"), t("tool_group_images", lang="en"),
+              [(image_describe.TOOL_NAME, image_describe.TOOL_TIER)]),
+    ]
     channel_tools: list[tuple[str, int]] = []
     for owner, tools in collect_plugin_tools(ctx):
         rows = [(tool.name, tool.tier) for tool in tools]

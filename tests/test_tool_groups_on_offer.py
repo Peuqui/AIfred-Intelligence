@@ -1,5 +1,5 @@
-"""The tools an agent can be granted (plugin_registry.tool_groups_on_offer): memory first, one group per plugin,
-the channels together at the end."""
+"""The tools an agent can be granted (plugin_registry.tool_groups_on_offer): memory first, the core's image
+describer, one group per plugin, the channels together at the end."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -33,7 +33,16 @@ def test_memory_first_one_group_per_plugin_channels_together_at_the_end(plugins:
     channel = Mock(spec=BaseChannel)
     plugins.extend([(channel, _tools("mail_send")), (_plugin("Nextcloud"), _tools("a", "b")), (channel, _tools("chat_send"))])
     groups = plugin_registry.tool_groups_on_offer(CTX)
-    assert [group["name_de"] for group in groups] == ["Memory", "Nextcloud de", "Channels"]
-    assert groups[1] == {"name_de": "Nextcloud de", "name_en": "Nextcloud en", "names": ["a", "b"],
+    assert [group["name_de"] for group in groups] == ["Memory", "Bilder", "Nextcloud de", "Channels"]
+    assert groups[2] == {"name_de": "Nextcloud de", "name_en": "Nextcloud en", "names": ["a", "b"],
                          "tools": [{"name": "a", "tier": 2}, {"name": "b", "tier": 2}]}
-    assert groups[2]["names"] == ["mail_send", "chat_send"]
+    assert groups[3]["names"] == ["mail_send", "chat_send"]
+
+
+def test_the_cores_image_describer_is_on_offer_with_every_plugin_off(plugins: list) -> None:
+    """Pictures of a conversation are described by the core (5c-2c): no plugin offers anything, the group is there."""
+    from aifred.lib.security import TIER_READONLY
+
+    groups = plugin_registry.tool_groups_on_offer(CTX)
+    assert groups[1] == {"name_de": "Bilder", "name_en": "Pictures", "names": ["describe_image"],
+                         "tools": [{"name": "describe_image", "tier": TIER_READONLY}]}

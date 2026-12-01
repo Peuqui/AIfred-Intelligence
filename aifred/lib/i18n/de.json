@@ -1451,6 +1451,8 @@
   "tool_vision_list_sources": "Verfügbare Bildquellen werden gesucht …",
   "tool_vision_rescan_sources": "Bildquellen werden neu gescannt …",
   "tool_vision_capture": "Aufnahme läuft …",
+  "tool_describe_image": "Bild wird beschrieben …",
+  "tool_group_images": "Bilder",
   "tool_vision_analyze": "Bild wird analysiert …",
   "tool_vision_enroll_face": "Gesicht wird gespeichert …",
   "tool_vision_start_watch": "Live-Überwachung wird gestartet …",

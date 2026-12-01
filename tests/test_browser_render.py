@@ -75,7 +75,7 @@ def test_resolve_rejects_bad_filename(session_html):
     assert resolve_sandbox_html_path(url, SESSION) is None
 
 
-# ── vision_analyze can resolve sandbox screenshots ───────────────
+# ── the image describer can resolve sandbox screenshots ──────────
 
 
 def test_url_to_file_path_resolves_sandbox_output(tmp_path, monkeypatch):
@@ -349,9 +349,9 @@ def test_a_forced_click_hits_a_button_that_never_holds_still(tmp_path, monkeypat
 
 
 @pytest.mark.parametrize("url", ["/_upload/documents/bild.png", "/_upload/images/abc/shot.png?x=1", "documents/skizze.JPG"])
-def test_an_image_url_gets_its_own_error_that_points_to_read_file_and_vision_analyze(url):
+def test_an_image_url_gets_its_own_error_that_points_to_read_file_and_describe_image(url):
     result = asyncio.run(render_html_in_browser(url, SESSION))
-    assert "HTML pages only" in result.error and "read_file" in result.error and "vision_analyze" in result.error
+    assert "HTML pages only" in result.error and "read_file" in result.error and "describe_image" in result.error
 
 
 def test_a_missing_html_page_keeps_the_invalid_url_error():

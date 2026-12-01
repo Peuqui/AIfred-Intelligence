@@ -72,7 +72,7 @@ die Einträge eines Rechners, der nicht antwortet, bleiben. Ohne gespeicherte Li
 Hauptmodell. Zwei Regeln sind fest und keine Einträge (Begründung unten).
 
 **Regel A — `image_describer(main_model)`** (ein Bild wird zu Text: blindes Hauptmodell, Debatte, Symposion,
-Sandbox-Screenshots, hochgeladene Bilder im Vision-Tool):
+Sandbox-Screenshots, die Bilder einer Unterhaltung im Kern-Werkzeug `describe_image`, `lib/image_describe.py`):
 
 1. Der erste eingeschaltete Eintrag der Liste, der jetzt kann (der Eintrag „Hauptmodell“ zählt hier
    nicht; „dieser Rechner“ nur über ein `-visiond`-Profil): ein Modell eines anderen Rechners, wenn es antwortet.
@@ -92,7 +92,7 @@ gäbe ihm nur Text. Dort wird kein Beschreiber gewählt. In einer Debatte oder i
 Bild; alle lesen dieselbe Beschreibung, und die Wahl ist Regel A.
 
 **Regel B — `camera_describer(vlm_model, explicit=…)`** (Vigilantia-Watcher,
-Event-Analyse, Bulk, Vision-Tool mit Kamera-Quelle):
+Event-Analyse, Bulk, jedes Kamerabild im Werkzeug `vision_analyze` des Plugins, mit oder ohne `source_id`):
 
 1. Der erste eingeschaltete Eintrag der Liste, der jetzt kann: ein Modell eines anderen Rechners (antwortet,
    nicht freigehalten, passt dort), dieser Rechner (das Kamera-VLM, z.B. das 4B, passt neben das Geladene
@@ -171,7 +171,7 @@ Profil dort erscheint von selbst, ausgeschaltet am Ende.
   Describer dieses Rechners (`load_in_progress`), wenn jemand dessen Karten freihält. Ein schon geladener
   Describer wird dann ebenfalls nicht benutzt (`fitting_visiond`, `check_fits` fragen den Hold zuerst), und
   jede Beschreibungsanfrage geht durch `vision_analyzer.analyze_sequence`, das ein Pflicht-Argument `while_held`
-  hat: im Zug (`vision_analyze`, Sandbox-Screenshots) `"wait"`, bei Vigilantia (Watcher, Alarme, Burst, Casus,
+  hat: im Zug (`describe_image`, `vision_analyze`, Sandbox-Screenshots) `"wait"`, bei Vigilantia (Watcher, Alarme, Burst, Casus,
   Nachbeschreiben) `"refuse"` (`NoVisionModelError`, wie „kein Describer frei“). Die Frage stellt
   `lib/gpu_hold.py` beim GPU-Orc des Rechners, auf dem der Describer läuft.
 - **Ausfall mitten in der Anfrage:** `describe_with_second_attempt` (alle Bildwege). Antwortet der
@@ -192,8 +192,8 @@ Profil dort erscheint von selbst, ausgeschaltet am Ende.
   wird an den Nutzer-Turn gehängt, und die normale
   Text-Pipeline antwortet — das Hauptmodell mit vollem Prompt, Werkzeugen und
   Verlauf, bzw. alle Symposion-Agenten auf derselben Grundlage. Folgefragen
-  beantwortet der Agent bei Bedarf mit einem neuen Blick per `vision_analyze`
-  (die `/_upload/`-URL steht im Turn).
+  beantwortet der Agent bei Bedarf mit einem neuen Blick per `describe_image`
+  (die `/_upload/`-URL steht im Turn; das Werkzeug ist Kern, auch bei abgeschaltetem Kamera-Plugin da).
 - **Kein Vision-LLM:** Das Bild geht ohne Beschreibung weiter, mit Hinweis an den Nutzer.
 
 ## Entlade-Semantik (llama-swap-Gruppen)

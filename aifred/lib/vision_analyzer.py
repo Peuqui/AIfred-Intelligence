@@ -118,8 +118,8 @@ async def analyze_sequence(
     ``downscale_for_vlm``). Default ist das Vigilantia-Ziel
     (``VISION_VLM_MAX_PIXELS``, ~2,1 MP) — schnell, für Überwachung
     ausreichend. ``max_pixels <= 0`` schaltet den Downscale ab (volle
-    Auflösung); das nutzt der bewusste ``vision_analyze``-Tool-Call, wenn
-    der User echte Detailanalyse will.
+    Auflösung); das nutzt ein bewusster Tool-Call (``describe_image``, das
+    Beschreiben eines Kamerabilds), wenn der User echte Detailanalyse will.
 
     ``while_held``: was geschieht, solange jemand die Karten hält (GPU-Orc ``/hold``, SSOT ``gpu_hold``), vor jeder
     Anfrage an den Beschreiber: ``"wait"`` (im Zug: der Zug wartet sichtbar) oder ``"refuse"`` (außerhalb eines

@@ -1451,6 +1451,8 @@
   "tool_vision_list_sources": "Listing image sources …",
   "tool_vision_rescan_sources": "Re-scanning image sources …",
   "tool_vision_capture": "Capturing …",
+  "tool_describe_image": "Describing picture …",
+  "tool_group_images": "Pictures",
   "tool_vision_analyze": "Analysing image …",
   "tool_vision_enroll_face": "Storing face …",
   "tool_vision_start_watch": "Starting live watch …",

@@ -451,11 +451,11 @@ class VisionPlugin:
             if source_id:
                 from ....lib.camera_utils import resolve_source_id
                 source_id = resolve_source_id(source_id)
-            # Separated capture/analyze: this tool does NOT take a photo. It
-            # runs the VLM on ALREADY-captured images (from vision_capture, an
-            # upload, or any saved image_url). A single url or a list is
+            # Separated capture/analyze: this tool does NOT take a photo. It runs the VLM on ALREADY-captured camera
+            # pictures or films, the files in the plugin's own folders (upload_folders); a picture of the conversation
+            # (an upload, a file) is the core's describe_image's (Peuqui 01.12.2026). A single url or a list is
             # accepted; a list is sent as a temporal sequence ("film").
-            from ....lib.vision_utils import url_to_file_path
+            from ....lib.vision_utils import folder_file_path
             from ....lib.frame import Frame
 
             if isinstance(image_urls, str):
@@ -475,7 +475,7 @@ class VisionPlugin:
             resolved_paths: list[Path] = []
             film_path: Path | None = None
             for u in urls[:VISION_DESCRIBE_MAX_FRAMES]:
-                p = url_to_file_path(u, ctx.session_id or "")
+                p = folder_file_path(u, self.upload_folders)
                 if p is not None and p.exists() and is_video_file(p):
                     # A film (burst film, recording): the model reads pictures, so it gets them evenly spread
                     # over the film's length, as many as a description takes (VISION_DESCRIBE_MAX_FRAMES).
@@ -491,11 +491,16 @@ class VisionPlugin:
                     ]
                     film_path = p
                     break
-                if p is None or not p.exists():
+                if p is None:
+                    return _err(
+                        f"not a camera picture: {u} — vision_analyze takes the image_url or film_url of a camera "
+                        f"tool (vision_capture, vision_query_events); a picture of the conversation (an upload, "
+                        f"a file) goes to describe_image."
+                    )
+                if not p.exists():
                     # A missing leading slash ("_upload/…") is normalised in
-                    # url_to_file_path, so reaching here means the file really
-                    # is absent or the path is genuinely wrong — not a prefix
-                    # typo.
+                    # folder_file_path, so reaching here means the file really
+                    # is absent — not a prefix typo.
                     return _err(
                         f"image not found: {u} — the file does not exist. "
                         f"Pass an image_url under /_upload/ as returned by "
@@ -530,31 +535,14 @@ class VisionPlugin:
                         actual_prompt = f"{briefing.strip()}\n\n{actual_prompt}"
                 except sqlite3.Error as e:  # busy database: the prompt without the briefing
                     logger.warning("analyze briefing load failed: %s", e)
-            # Wer beschreibt (SSOT vision_routing): Kamerabilder nach Regel B
-            # — der Agent ruft im Auftrag des Users, darf also verdrängen;
-            # hochgeladene/gespeicherte Bilder nach Regel A (Beschreiber-Liste,
-            # dann das Hauptmodell, wenn es sieht, dann das Vision-LLM der
-            # Haupteinstellungen).
-            from ....lib.config import get_effective_model_from_settings
-            from ....lib.logging_utils import log_message
+            # Wer beschreibt (SSOT vision_routing): Kamerabilder nach Regel B — der Agent ruft im Auftrag des Users,
+            # darf also verdrängen.
             from ....lib.vision_prewarm import get_active_vlm_model
-            from ....lib.vision_routing import (
-                Describer, NoVisionModelError, camera_describer, describe_via, image_describer,
-            )
-
-            def pick() -> Describer:
-                return (
-                    camera_describer(
-                        get_active_vlm_model() or "", explicit=True,
-                    )
-                    if source_id else image_describer(
-                        get_effective_model_from_settings(ctx.agent_id)
-                    )
-                )
+            from ....lib.vision_routing import NoVisionModelError, camera_describer, describe_via
 
             try:
                 result = await describe_via(
-                    pick,
+                    lambda: camera_describer(get_active_vlm_model() or "", explicit=True),
                     lambda describer: analyze_sequence(
                         frames,
                         actual_prompt,

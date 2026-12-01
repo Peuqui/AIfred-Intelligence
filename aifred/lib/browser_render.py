@@ -180,7 +180,7 @@ async def render_html_in_browser(
         return RenderResult(
             error=(
                 "Invalid html_url: render_html renders HTML pages only. To look at an image, get its image_url "
-                "with read_file and pass that to vision_analyze."
+                "with read_file and pass that to describe_image."
             )
         )
     if html_path is None:

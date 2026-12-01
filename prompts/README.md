@@ -17,7 +17,7 @@ prompts/
 │   ├── calibration/       # en/ only: the calibration agent (system prompt and building blocks)
 │   └── automatik/         # en/ only: intent detection and URL ranking (always asked in English)
 └── tools/                 # tool descriptions + parameter schemas of the toolsets in
-                           # aifred/lib (memory tools), same layout as a plugin's prompts/tools/
+                           # aifred/lib (memory tools, describe_image), same layout as a plugin's prompts/tools/
 ```
 
 The plugins keep their own prompts next to their code: `aifred/plugins/<kind>/<plugin>/prompts/`

@@ -43,6 +43,7 @@ from . import session_events
 from .browser_push import LATEST_WINS_KINDS
 from .config import LLAMASWAP_BACKENDS, TURN_TOKEN_EVENT_INTERVAL_S
 from .debug_bus import debug, report_phase, session_scope
+from .image_describe import TOOL_NAME as DESCRIBE_IMAGE
 from .logging_utils import log_exception, log_message
 from .mode_lineups import (
     apply_config_changes,
@@ -1065,7 +1066,6 @@ def _handle_stream_event(
     from .context_manager import estimate_tokens
     from .debug_format import format_tool_call, format_tool_result
     from .formatting import format_number
-    from .i18n import t
 
     kind = event["type"]
     if kind == "content":
@@ -1074,15 +1074,11 @@ def _handle_stream_event(
         debug(f"⚡ TTFT: {format_number(event['value'], 2)}s")
     elif kind == "tool_call_start":
         stream.flush()
-        _tool_status(session_id, _plugin_status(event.get("name", ""), {}, lang))
+        _tool_status(session_id, _tool_call_status(event.get("name", ""), {}, lang))
     elif kind == "tool_call":
         name, arguments = event.get("name", ""), event.get("arguments", "")
         debug(f"🔧 {format_tool_call(name, arguments, agent=tool_agent)}")
-        memory_status = {
-            "store_memory": "tool_memory", "update_memory": "tool_memory_update",
-            "delete_memory": "tool_memory_delete", "read_memory": "tool_memory_read",
-        }.get(name)
-        _tool_status(session_id, t(memory_status, lang=lang) if memory_status else _plugin_status(name, _json(arguments), lang))
+        _tool_status(session_id, _tool_call_status(name, _json(arguments), lang))
     elif kind == "tool_progress":
         if event.get("message"):
             debug(event["message"])
@@ -1106,10 +1102,21 @@ def _tool_status(session_id: str, text: str) -> None:
     session_events.publish(session_id, "tool_status", {"text": text}, replaces=frozenset({"tool_status"}))
 
 
-def _plugin_status(tool_name: str, arguments: dict[str, Any], lang: str) -> str:
-    """The first plugin that describes the tool call gives the status line."""
+# The status lines of the core's own tools (text keys); a plugin's tools have theirs from the plugin (get_ui_status).
+_CORE_TOOL_STATUS = {
+    "store_memory": "tool_memory", "update_memory": "tool_memory_update",
+    "delete_memory": "tool_memory_delete", "read_memory": "tool_memory_read",
+    DESCRIBE_IMAGE: f"tool_{DESCRIBE_IMAGE}",
+}
+
+
+def _tool_call_status(tool_name: str, arguments: dict[str, Any], lang: str) -> str:
+    """The status line of a tool call: a core tool's own, else the first plugin's that describes it."""
     from .plugin_registry import discover_tools
 
+    if tool_name in _CORE_TOOL_STATUS:
+        from .i18n import t
+        return t(_CORE_TOOL_STATUS[tool_name], lang=lang)
     for plugin in discover_tools():
         status = plugin.get_ui_status(tool_name, arguments, lang)
         if status:

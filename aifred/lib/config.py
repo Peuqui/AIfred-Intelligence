@@ -439,7 +439,7 @@ MULTI_AGENT_MODES = ("standard", "critical_review", "recensio", "auto_consensus"
 # tools it keeps only these; the instructions of the others leave its prompt with them.
 RECENSIO_CENSOR_TOOLS = (
     "read_file", "search_in_file", "list_files", "execute_code", "render_html",
-    "web_search", "web_fetch", "calculate", "vision_analyze", "read_memory",
+    "web_search", "web_fetch", "calculate", "describe_image", "read_memory",
 )
 # How many rounds a debate may have at most (settings.json "max_debate_rounds", both UIs and the API).
 # What the user may pick as the sign of their chat bubble (settings page). No pince-nez exists as an emoji: 🧐 is
@@ -823,8 +823,8 @@ DEBUG_LOG_SYSTEM_PROMPT = True
 # Off: the log keeps the one-line tool-result preview and the turn metrics.
 DEBUG_LOG_RAW_OUTPUT = False
 
-# Log the raw VLM response text to aifred_debug.log on every vision_analyze
-# call. Metriken (TTFT, tok/s, inference) werden IMMER geloggt — diese
+# Log the raw VLM response text to aifred_debug.log on every image
+# description. Metriken (TTFT, tok/s, inference) werden IMMER geloggt — diese
 # Konstante steuert nur ob der vollständige beschreibende VLM-Text auch
 # nochmal komplett ins Log geschrieben wird. Nützlich um genau zu sehen
 # ob eine falsche Bildbeschreibung schon vom VLM kommt oder erst von
@@ -1660,7 +1660,7 @@ LIST_DEFAULT = env_int("LIST_DEFAULT", 20)
 READ_FILE_CHUNK_THRESHOLD_KB = env_int("READ_FILE_CHUNK_THRESHOLD_KB", 30)
 READ_FILE_RENDER_DPI = 150           # read_file: PDF pages without a text layer
                                      # (scans) are rendered as images at this
-                                     # resolution (A4 ≈ 1240×1754 px) for vision_analyze.
+                                     # resolution (A4 ≈ 1240×1754 px) for describe_image.
 READ_FILE_RENDER_MAX_PAGES = 12      # read_file: at most this many pages rendered per
                                      # call (= MAX_IMAGES_PER_MESSAGE); the model asks
                                      # for further pages via 'pages'.
