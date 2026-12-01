@@ -336,13 +336,19 @@ def _reload_tools() -> None:
     the speaking ones, AI-Connect) off the air until the next restart. Channels go on and off through their own
     toggles (``channel_toggles``), which start and stop their workers.
     """
-    global _tools, _tools_on_or_off, _tools_generation
-    _tools_generation += 1          # a list being built now holds the plugins of before the switch: not kept
     for name in [k for k in sys.modules if k.startswith("aifred.plugins.tools.")]:
         del sys.modules[name]
+    _forget_tool_lists()
+    discover_tools()
+
+
+def _forget_tool_lists() -> None:
+    """Forget both lists of tool plugins (``_tools``, ``_tools_on_or_off``) and count the generation up: a list being
+    built right now holds the plugins of before the switch and is not kept."""
+    global _tools, _tools_on_or_off, _tools_generation
+    _tools_generation += 1
     _tools = None
     _tools_on_or_off = None
-    discover_tools()
 
 
 # ============================================================

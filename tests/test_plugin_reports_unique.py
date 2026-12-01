@@ -57,7 +57,9 @@ def test_the_library_follows_the_plugin_manager_s_marker(tmp_path: Path, monkeyp
     (tmp_path / "channels").mkdir()
     monkeypatch.setattr(plugin_registry, "_plugins_root", lambda: tmp_path)
     monkeypatch.setattr(plugin_registry, "_tools", None)
-    monkeypatch.setattr(plugin_registry, "_reload_tools", lambda: setattr(plugin_registry, "_tools", None))
+    monkeypatch.setattr(plugin_registry, "_tools_on_or_off", None)
+    # The reload without dropping this process's modules: both lists of tool plugins are forgotten as by a switch.
+    monkeypatch.setattr(plugin_registry, "_reload_tools", plugin_registry._forget_tool_lists)
 
     assert media_library() is audio_player.plugin.media_library
     assert plugin_registry.disable_plugin("audio_player")

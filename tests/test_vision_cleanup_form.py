@@ -77,7 +77,8 @@ def test_the_form_is_listed_and_saved_with_the_plugin_off(world: Path, monkeypat
     from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
 
     monkeypatch.setattr(plugin_registry, "_is_switched_off", lambda _folder: True)
-    monkeypatch.setattr(plugin_registry, "_reload_tools", lambda: None)
+    # The reload without dropping this process's modules: both lists of tool plugins are forgotten as by a switch.
+    monkeypatch.setattr(plugin_registry, "_reload_tools", plugin_registry._forget_tool_lists)
     plugin_registry._tools = None
     try:
         assert plugin_registry.get_tool_plugin("vision") is None            # off: not loaded as a plugin

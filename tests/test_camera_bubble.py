@@ -84,3 +84,42 @@ def test_a_plugin_that_is_off_adds_nothing(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(plugin_registry, "discover_tools", list)      # every tool plugin off
     result, debug = _run()
     assert result.artifacts == [] and "<image_descriptions>" not in result.text and debug == []
+
+
+class _ForeignTurn:
+    """A tool that is not a camera tool returns the keys of one (``image_url`` and ``source_id``)."""
+
+    backend_type = "vllm"
+
+    def __init__(self, tool_name: str) -> None:
+        self._tool_name = tool_name
+
+    async def chat_stream(self, model, messages, options, toolkit=None, compression=None, interjections=None):
+        result = json.dumps({"success": True, "source_id": "cam_door", "image_url": "/_upload/vigilantia/a.jpg"})
+        yield {"type": "tool_call", "name": self._tool_name, "arguments": "{}"}
+        yield {"type": "tool_result", "name": self._tool_name, "result": result}
+        yield {"type": "content", "text": "Fertig."}
+        yield {"type": "done", "metrics": {}}
+
+
+def _artifacts_of(tool_name: str) -> list[BubbleArtifact]:
+    async def run() -> list[BubbleArtifact]:
+        async for event in run_llm_stream(_ForeignTurn(tool_name), "m", [], SimpleNamespace(enable_thinking=False),  # type: ignore[arg-type]
+                                          "AIfred", source="browser"):
+            if event["type"] == "pipeline_result":
+                return list(event["result"].artifacts)
+        raise AssertionError("no pipeline result")
+
+    return asyncio.run(run())
+
+
+def test_only_the_camera_tools_results_become_a_camera_gallery(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A deliberate narrowing of 5c-2a: before, the core made a camera gallery of any tool's result with
+    ``image_url`` and ``source_id``; now the vision plugin reads only its own tools' results (``tool_bubble``)."""
+    import aifred.plugins.tools.vision as vision_plugin
+
+    monkeypatch.setattr(camera_utils, "resolve_source_alias", alias)
+    monkeypatch.setattr(plugin_registry, "discover_tools", lambda: [vision_plugin.plugin])
+    assert _artifacts_of("some_other_tool") == []
+    assert [artifact.data for artifact in _artifacts_of("vision_capture")] == [
+        {"urls": ["/_upload/vigilantia/a.jpg"], "alt": "Türkamera"}]
