@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The documents page: a bar with the source (the local documents folder, and the further ones the enabled plugins offer:
-// Nextcloud …), below it the file browser (VueFinder, FileBrowser.vue) on the area of that source and beside it the
+// The documents page: a bar with the source (the local documents folder, and the further ones the enabled plugins
+// offer), below it the file browser (VueFinder, FileBrowser.vue) on the area of that source and beside it the
 // preview of the file clicked (FilePreview.vue), a divider between them to drag. Clicking one file after the other to
 // compare them is the point. Where the window has no room for a second column (the rule of the chat's session column,
 // lib/sessionsColumn.ts), a click opens the preview in the dialog (the viewer, lib/fileViewer.ts) instead.

@@ -16,7 +16,7 @@ const { default: ServiceStatusBar } = await import("./ServiceStatusBar.vue");
 const { useServiceStatus } = await import("../stores/serviceStatus");
 
 const hold = (state: LocalHoldStatus["state"], endBy: string | null = null): LocalHoldStatus => ({
-  state, machine: "Mini", owner: "vllm-research", reason: "v13", since: "2026-11-24T08:00:00", model: null, granted_by: null,
+  state, machine: "Mini", owner: "bench-runner", reason: "v13", since: "2026-11-24T08:00:00", model: null, granted_by: null,
   end_requested_by: endBy, error: "", used_mib: null, total_mib: null,
 });
 
@@ -45,7 +45,7 @@ test("every hold as the pill in the summary, with owner, state word, and a pulsi
     status.localHold = hold(state, endBy);
     await wrapper.vm.$nextTick();
     const pill = wrapper.find("summary .hold-pill");
-    expect(pill.text(), state).toBe(`vllm-research${word}`);
+    expect(pill.text(), state).toBe(`bench-runner${word}`);
     expect(pill.find(".pill-dot").classes("pending"), state).toBe(pulses);
   }
 });

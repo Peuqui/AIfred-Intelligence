@@ -1,5 +1,5 @@
 // The documents page's state: the sources it offers (the local documents folder and the further ones the enabled plugins
-// offer: Nextcloud …) and the search index's job. Listing, uploading and every change of the files is the file browser's
+// offer) and the search index's job. Listing, uploading and every change of the files is the file browser's
 // (FileBrowser.vue, /files/{area}); what is left here is what the search index does with them. Indexing is a job of the
 // server: the store asks how far it is while it runs (whoever started it); the page lists its folder again when it has
 // ended. An upload into a source is not indexed: the user decides per file.

@@ -172,15 +172,15 @@ test("the button indexes the folder shown: the path VueFinder reports, everythin
 });
 
 test("a source's folder goes to that source's index endpoint, and the area's own name is the source's label", async () => {
-  sources = [{ key: "local", label: "Dokumente" }, { key: "nextcloud_files", label: "Nextcloud" }];
+  sources = [{ key: "local", label: "Dokumente" }, { key: "cloud_files", label: "Wolke" }];
   const wrapper = await page(500);
   expect(wrapper.find(".browser").attributes("data-label")).toBe("Dokumente");
-  await wrapper.find(".source select").setValue("nextcloud_files");
+  await wrapper.find(".source select").setValue("cloud_files");
   await flushPromises();
-  expect(wrapper.find(".browser").attributes("data-label")).toBe("Nextcloud");
+  expect(wrapper.find(".browser").attributes("data-label")).toBe("Wolke");
   await wrapper.find(".go-folder").trigger("click");
   await wrapper.find(".menubar .index-tools button").trigger("click");
-  const call = api.mock.calls.find(([path]) => path === "documents/source/nextcloud_files/index");
+  const call = api.mock.calls.find(([path]) => path === "documents/source/cloud_files/index");
   expect(JSON.parse(String(call?.[1]?.body))).toEqual({ files: [], folders: ["Unter"] });
 });
 
@@ -194,10 +194,10 @@ test("the second button opens the index care, which lists the folder again when 
 });
 
 test("the path is copied only in the local folder", async () => {
-  sources = [{ key: "local", label: "Dokumente" }, { key: "nextcloud_files", label: "Nextcloud" }];
+  sources = [{ key: "local", label: "Dokumente" }, { key: "cloud_files", label: "Wolke" }];
   const wrapper = await page(500);
   expect(wrapper.find(".browser").attributes("data-menu")).toBe("aifred_index,aifred_index_folder,aifred_deindex,aifred_copy_path");
-  await wrapper.find(".source select").setValue("nextcloud_files");
+  await wrapper.find(".source select").setValue("cloud_files");
   await flushPromises();
   expect(wrapper.find(".browser").attributes("data-menu")).toBe("aifred_index,aifred_index_folder,aifred_deindex");
 });

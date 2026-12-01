@@ -26,25 +26,25 @@ beforeEach(() => {
   vi.useFakeTimers();
   setActivePinia(createPinia());
   api.mockClear();
-  offered = [info(LOCAL), info("nextcloud_files")];
+  offered = [info(LOCAL), info("cloud_files")];
 });
 afterEach(() => vi.useRealTimers());
 
 test("the event \"plugins\" loads the sources anew", async () => {
   const docs = useDocuments();
   await docs.loadSources();
-  expect(docs.sources.map((source) => source.key)).toEqual([LOCAL, "nextcloud_files"]);
-  offered = [info(LOCAL), info("nextcloud_files"), info("google_drive")];
+  expect(docs.sources.map((source) => source.key)).toEqual([LOCAL, "cloud_files"]);
+  offered = [info(LOCAL), info("cloud_files"), info("google_drive")];
   resourceChanged("plugins");
   await settle();
-  expect(docs.sources.map((source) => source.key)).toEqual([LOCAL, "nextcloud_files", "google_drive"]);
+  expect(docs.sources.map((source) => source.key)).toEqual([LOCAL, "cloud_files", "google_drive"]);
 });
 
 test("the open source is gone after a switch off: back to the local folder", async () => {
   const docs = useDocuments();
   await docs.loadSources();
-  docs.source = "nextcloud_files";
-  expect(docs.source).toBe("nextcloud_files");
+  docs.source = "cloud_files";
+  expect(docs.source).toBe("cloud_files");
   offered = [info(LOCAL)];
   resourceChanged("plugins");
   await settle();
@@ -54,13 +54,13 @@ test("the open source is gone after a switch off: back to the local folder", asy
 
 test("another source stays open while a different one goes away", async () => {
   const docs = useDocuments();
-  offered = [info(LOCAL), info("nextcloud_files"), info("google_drive")];
+  offered = [info(LOCAL), info("cloud_files"), info("google_drive")];
   await docs.loadSources();
-  docs.source = "nextcloud_files";
-  offered = [info(LOCAL), info("nextcloud_files")];
+  docs.source = "cloud_files";
+  offered = [info(LOCAL), info("cloud_files")];
   resourceChanged("plugins");
   await settle();
-  expect(docs.source).toBe("nextcloud_files");
+  expect(docs.source).toBe("cloud_files");
 });
 
 // What VueFinder lists: the path of an entry is <area>://<path>, a source's id is that path.
@@ -80,9 +80,9 @@ test("indexing in the local folder sends the paths from its root, files the inde
 test("indexing in a source goes to that source's endpoint with the ids and names of its files, folders by id", async () => {
   const docs = useDocuments();
   await docs.loadSources();
-  docs.source = "nextcloud_files";
-  await docs.index([entry("source-nextcloud_files://Projekt/Plan.pdf"), entry("source-nextcloud_files://Projekt", { type: "dir", indexable: false })]);
-  expect(bodyOf("documents/source/nextcloud_files/index")).toEqual({
+  docs.source = "cloud_files";
+  await docs.index([entry("source-cloud_files://Projekt/Plan.pdf"), entry("source-cloud_files://Projekt", { type: "dir", indexable: false })]);
+  expect(bodyOf("documents/source/cloud_files/index")).toEqual({
     files: [{ id: "Projekt/Plan.pdf", name: "Plan.pdf" }],
     folders: ["Projekt"],
   });
@@ -93,7 +93,7 @@ test("taking files out of the index: local ones by path, those of a source by id
   await docs.deindex([entry("documents://Unter/a.md"), entry("documents://c.md")]);
   expect(bodyOf("documents/local/deindex")).toEqual({ files: ["Unter/a.md", "c.md"] });
   await docs.loadSources();
-  docs.source = "nextcloud_files";
-  await docs.deindex([entry("source-nextcloud_files://Projekt/Plan.pdf")]);
-  expect(bodyOf("documents/source/nextcloud_files/deindex")).toEqual({ file_ids: ["Projekt/Plan.pdf"] });
+  docs.source = "cloud_files";
+  await docs.deindex([entry("source-cloud_files://Projekt/Plan.pdf")]);
+  expect(bodyOf("documents/source/cloud_files/deindex")).toEqual({ file_ids: ["Projekt/Plan.pdf"] });
 });

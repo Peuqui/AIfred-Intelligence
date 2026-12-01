@@ -22,7 +22,7 @@ const NAMES: Record<Service, string> = {
 // Until the first snapshot arrives the bar asks this often (the push brings only changes); then it ticks each second.
 const ASK_AGAIN_MS = 5000;
 const TICK_MS = 1000;
-// STT and TTS push nothing, and a card another client frees (GPU-Orc for Agent-Orc, vllm-research) is not seen by
+// STT and TTS push nothing, and a card another client frees (GPU-Orc for Agent-Orc, a measuring run) is not seen by
 // AIfred itself: the visible bar reads them anew this often, and when the tab becomes visible again.
 const REFRESH_EVERY_MS = 30000;
 

@@ -50,12 +50,12 @@ describe("serviceRows", () => {
 describe("hostRows", () => {
   it("a held machine is amber and offers the release", () => {
     const holders = [{ consumer: "llama-swap", item: "eyes" }, { consumer: "tts-suite", item: "voice" }];
-    const [row] = hostRows([{ name: "Aragon", reachable: true, held: "vllm", hold_state: "active", hold_owner: "vllm-research", hold_end_requested_by: null, hold_is_ours: false, used_mib: 1024, total_mib: 24576, holders, error: "" }], LABELS);
+    const [row] = hostRows([{ name: "Aragon", reachable: true, held: "vllm", hold_state: "active", hold_owner: "bench-runner", hold_end_requested_by: null, hold_is_ours: false, used_mib: 1024, total_mib: 24576, holders, error: "" }], LABELS);
     expect(row).toMatchObject({ color: "amber", label: "Aragon", action: { verb: "release", service: "host", item: "Aragon" } });
     expect(row?.text).toBe("1.024 von 24.576 MiB belegt");
-    expect(row?.detail).toBe("freigehalten von vllm-research: vllm\nllama-swap: eyes\ntts-suite: voice"); // visible without hover
-    expect(row?.title).toBe("freigehalten von vllm-research: vllm");
-    expect(row?.action?.blocked).toBe("gehalten von vllm-research"); // another owner's: greyed out
+    expect(row?.detail).toBe("freigehalten von bench-runner: vllm\nllama-swap: eyes\ntts-suite: voice"); // visible without hover
+    expect(row?.title).toBe("freigehalten von bench-runner: vllm");
+    expect(row?.action?.blocked).toBe("gehalten von bench-runner"); // another owner's: greyed out
   });
 
   it("a requested hold is amber too and says so in the title", () => {
@@ -101,7 +101,7 @@ describe("localHoldRow", () => {
   const SINCE = "2026-11-20T09:30:00+01:00";
   const time = new Date(SINCE).toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit" });
   const status = (state: LocalHoldStatus["state"], extra: Partial<LocalHoldStatus> = {}): LocalHoldStatus => ({
-    state, machine: "Mini", owner: "vllm-research", reason: "v13", since: SINCE, model: null, granted_by: null, end_requested_by: null, error: "",
+    state, machine: "Mini", owner: "bench-runner", reason: "v13", since: SINCE, model: null, granted_by: null, end_requested_by: null, error: "",
     used_mib: 120384, total_mib: 196608, ...extra,
   });
   const enabled = (row: ReturnType<typeof localHoldRow>) => [!row.grant.blocked, !row.end.blocked, !row.release.blocked];
@@ -115,10 +115,10 @@ describe("localHoldRow", () => {
 
   it("requested: an amber card, pulsing, the title names the owner, the detail reason, model and clock time", () => {
     const row = localHoldRow(status("requested", { model: "Big-27B" }), LOCAL);
-    expect(row).toMatchObject({ color: "amber", pending: true, card: true, title: "vllm-research möchte die Karten", detail: `„v13“ · Modell Big-27B · seit ${time}` });
+    expect(row).toMatchObject({ color: "amber", pending: true, card: true, title: "bench-runner möchte die Karten", detail: `„v13“ · Modell Big-27B · seit ${time}` });
     expect(enabled(row)).toEqual([true, true, false]); // requesting the end withdraws it at once: the way out of a request whose asker crashed
     expect(row.notes).toEqual(["erst Ende anfordern"]);
-    expect(row.grant).toMatchObject({ verb: "grant", item: "vllm-research" });
+    expect(row.grant).toMatchObject({ verb: "grant", item: "bench-runner" });
   });
 
   it("requested without a model: the detail has no model part", () => {
@@ -127,25 +127,25 @@ describe("localHoldRow", () => {
 
   it("granted: a still card, waits for running work, only ending is enabled", () => {
     const row = localHoldRow(status("granted", { granted_by: "ki" }), LOCAL);
-    expect(row).toMatchObject({ color: "amber", pending: false, card: true, title: "überlassen an vllm-research, wartet auf das Ende laufender Arbeit", detail: null });
+    expect(row).toMatchObject({ color: "amber", pending: false, card: true, title: "überlassen an bench-runner, wartet auf das Ende laufender Arbeit", detail: null });
     expect(enabled(row)).toEqual([false, true, false]);
   });
 
   it("active: a still card with the reason and the time, only ending is enabled", () => {
     const row = localHoldRow(status("active"), LOCAL);
-    expect(row).toMatchObject({ color: "amber", pending: false, card: true, title: "gehalten von vllm-research", detail: `„v13“ · seit ${time}` });
+    expect(row).toMatchObject({ color: "amber", pending: false, card: true, title: "gehalten von bench-runner", detail: `„v13“ · seit ${time}` });
     expect(enabled(row)).toEqual([false, true, false]); // release now only after the end is requested
     expect(row.notes).toEqual(["erst Ende anfordern"]);
-    expect(row.end).toMatchObject({ verb: "end", item: "vllm-research" });
+    expect(row.end).toMatchObject({ verb: "end", item: "bench-runner" });
   });
 
   it("active with an end request: the detail names who asked, ending is greyed out with its reason, release now is free", () => {
     const row = localHoldRow(status("active", { end_requested_by: "ki" }), LOCAL);
     expect(row.detail).toBe(`„v13“ · seit ${time}`); // who asked stands once, in the note below
     expect(enabled(row)).toEqual([false, false, true]);
-    expect(row.end.blocked).toBe("Ende angefordert von ki, wartet, bis vllm-research aufhört");
-    expect(row.release).toMatchObject({ verb: "release_now", item: "vllm-research" });
-    expect(row.notes).toEqual(["Ende angefordert von ki, wartet, bis vllm-research aufhört"]); // visible text, not a tooltip
+    expect(row.end.blocked).toBe("Ende angefordert von ki, wartet, bis bench-runner aufhört");
+    expect(row.release).toMatchObject({ verb: "release_now", item: "bench-runner" });
+    expect(row.notes).toEqual(["Ende angefordert von ki, wartet, bis bench-runner aufhört"]); // visible text, not a tooltip
   });
 
   it("off is grey and unreachable red with the error, plain lines, both buttons greyed out", () => {

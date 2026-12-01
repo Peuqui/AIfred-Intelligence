@@ -5,7 +5,7 @@
 // page the preview beside the list). It offers what the area allows — browse, folders, rename, delete, copy, move,
 // upload, download, search. The slots of VueFinder (icon, menubar-end, status-bar …) pass through; the embedder may add
 // entries to the context menu (``menuItems``) and show the area under a name of its own (``label``: VueFinder's status
-// bar names the area by its technical name, "source-nextcloud_files").
+// bar names the area by its technical name, "source-<key>").
 import { TriangleAlert } from "lucide-vue-next";
 import { computed, getCurrentInstance, onMounted, ref, useSlots } from "vue";
 import {
