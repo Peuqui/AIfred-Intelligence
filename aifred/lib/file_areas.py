@@ -82,23 +82,37 @@ def file_area(name: str, user: str) -> FileArea:
         return _session_sandbox(name.removeprefix(SANDBOX_PREFIX), user)
     if name.startswith(SOURCE_PREFIX):
         return _document_source(name.removeprefix(SOURCE_PREFIX))
-    area = AREAS.get(name) or _plugin_area(name)
-    if area is None:
+    from .plugin_registry import require_plugin_enabled
+
+    brought = plugin_areas()
+    if name in AREAS:
+        return AREAS[name]
+    if name not in brought:
         raise Missing("no_file_area", area=name)
+    owner, area = brought[name]
+    require_plugin_enabled(owner)       # 409 while its plugin is off
     return area
 
 
-def _plugin_area(name: str) -> FileArea | None:
-    """The area a tool plugin brings under this name (``file_areas``); ``Conflict`` (409) while that plugin is off."""
-    from .plugin_registry import require_plugin_enabled, tool_plugins_on_or_off
+def plugin_areas() -> dict[str, tuple[str, FileArea]]:
+    """Every area the tool plugins bring (``file_areas``), on or off, by name: its plugin and the area.
 
+    Raises:
+        RuntimeError: a name two plugins bring, or one the core has (an area of its own or a prefix of its own): it
+        would be chance which one a page opens.
+    """
+    from .plugin_registry import tool_plugins_on_or_off
+
+    found: dict[str, tuple[str, FileArea]] = {}
     for plugin in tool_plugins_on_or_off():
         areas: dict[str, FileArea] = getattr(plugin, "file_areas", None) or {}
-        area = areas.get(name)
-        if area is not None:
-            require_plugin_enabled(plugin.name)
-            return area
-    return None
+        for name, area in areas.items():
+            if name in AREAS or name.startswith((SANDBOX_PREFIX, SOURCE_PREFIX)):
+                raise RuntimeError(f"plugin '{plugin.name}' brings the file area '{name}', a name of the core's")
+            if name in found:
+                raise RuntimeError(f"file area '{name}' is brought by both plugins '{found[name][0]}' and '{plugin.name}'")
+            found[name] = (plugin.name, area)
+    return found
 
 
 def _document_source(key: str) -> FileArea:

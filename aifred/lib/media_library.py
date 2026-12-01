@@ -54,11 +54,15 @@ class MediaLibrary(Protocol):
 
 
 def media_library() -> MediaLibrary | None:
-    """The library of the enabled, available tool plugin that reports one; None when none does."""
+    """The library of the enabled, available tool plugin that reports one; None when none does.
+
+    Raises:
+        RuntimeError: two such plugins report one; which of them a channel reaches must not be chance.
+    """
     from .plugin_registry import discover_tools
 
-    for plugin in discover_tools():
-        library: MediaLibrary | None = getattr(plugin, "media_library", None)
-        if library is not None and plugin.is_available():
-            return library
-    return None
+    offering = [(plugin.name, library) for plugin in discover_tools()
+                if (library := getattr(plugin, "media_library", None)) is not None and plugin.is_available()]
+    if len(offering) > 1:
+        raise RuntimeError(f"more than one plugin reports a media library: {', '.join(name for name, _ in offering)}")
+    return offering[0][1] if offering else None
