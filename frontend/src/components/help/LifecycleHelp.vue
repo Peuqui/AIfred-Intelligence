@@ -30,7 +30,7 @@ const PRACTICE = [
 </template>
 
 <style scoped>
-.intro { margin: 0; color: var(--aifred-text-secondary); }
+.intro { margin: 0; font-size: 0.9rem; color: var(--aifred-text-secondary); }
 /* The dialog's column (HelpDialog: gap 14px) goes on inside; the counter numbers the models' titles, a plugin's too. */
 .models { display: flex; flex-direction: column; gap: 14px; counter-reset: model; }
 </style>
