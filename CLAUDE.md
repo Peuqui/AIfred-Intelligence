@@ -25,7 +25,8 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   abschaltbar darf es bleiben). **Vigilantia und der Audio-Player sind echte Plugins** und ziehen
   samt ihrem Code unter `aifred/lib` aus dem Kern aus; der Audio-Player ist ausgezogen (Paket 5b, 01.12.2026), der
   Code, die Endpunkte, Konstanten (`config.py` des Plugins), Prompts und Texte von Vigilantia ebenso (Paket 5c-4,
-  01.12.2026; seine Seiten `Vision*.vue` folgen in 5c-5). Im
+  01.12.2026), seine Seiten, Hilfen und deren Texte ebenso (Paket 5c-5, 01.12.2026; `frontend/` und `i18n.json` des
+  Plugins). Im
   Kern bleibt allgemeine Audio-Technik: die Senken-Schnittstelle `lib/audio_channels` (`AudioOutputChannel`,
   `ResolvedSource`, `channel_sinks()`), `loudness`, `mpv_ipc`, `audio_processing` (Sprachausgabe, Diktat).
   Entschieden 01.12.2026 (5c-2c): Bilder der Unterhaltung (Uploads, was `read_file` vorbereitet, Sandbox-Screenshots)
@@ -34,12 +35,15 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   (`lib/alert_bus.py`) ist Kern: Ein Plugin speist Meldungen als `AlertEvent` ein (Anhänge `envelope.Attachment` mit
   eigener Beschriftung, optional ein eigener Beschreiber); Bus und Kanäle kennen keine Kamera-Begriffe.
 - **Die Oberfläche eines Plugins liegt in seinem Ordner** (Peuqui 30.11.2026, seit Paket 5a): `frontend/plugin.ts`
-  meldet Seiten (Route und Menüeintrag, `after` = der Kern-Eintrag davor) und Teile für benannte Steckplätze der
-  Kern-Seiten (`<PluginSlot name="…">`, der Kern nennt nur den Platz); `frontend/src/lib/pluginFrontends.ts` sammelt
-  sie beim Bauen per `import.meta.glob` ein, der Ordnername ist der Plugin-Name. Gezeigt wird alles nur, solange das
-  Plugin an ist. Seine Texte stehen in seiner `i18n.json` und kommen im Frontend als `<plugin>.<key>` an
-  (`GET /app/i18n/{lang}`; kein Kern-Schlüssel hat einen Punkt; die Texte eines kaputten Plugins fallen weg, laut
-  im Log, statt die ganze Oberfläche samt Login zu sperren). Plugin-Dateien holen Kern-Module als
+  meldet Seiten (Route und Menüeintrag, `after` = der Kern-Eintrag davor; auch mit Reitern als Unterseiten) und Teile
+  für benannte Steckplätze der Kern-Seiten (`<PluginSlot name="…">`, der Kern nennt nur den Platz), dazu seine Hilfen
+  (`PluginHelp` für den Kern-Knopf `HelpButton`) und Film-Ordner (`filmFolders`); `frontend/src/lib/pluginFrontends.ts`
+  sammelt sie beim Bauen per `import.meta.glob` ein, der Ordnername ist der Plugin-Name. Gezeigt wird alles nur, solange
+  das Plugin an ist; einzig ein Datenschutz-Teil der Seite (`whileOff`: gespeicherte Daten über Menschen einsehen und
+  löschen) bleibt bei aus unter dem Hinweis. Seine Texte stehen in seiner `i18n.json` und kommen im Frontend als
+  `<plugin>.<key>` an (`GET /app/i18n/{lang}`; kein Kern-Schlüssel hat einen Punkt; die Texte eines kaputten Plugins
+  fallen weg, laut im Log, statt die ganze Oberfläche samt Login zu sperren); Texte, die auch Kern-Seiten nutzen, liest
+  es mit dem Kern-Schlüssel. Plugin-Dateien holen Kern-Module als
   `@core/…`; ihre Tests (`*.test.ts`) findet vitest dort. Keine Namenslisten im Kern, die Seiten ein- oder ausblenden.
   Wächter: `tests/test_core_names_no_plugin.py` (Oberfläche, Kern-Texte und der Text von `aifred/lib/**/*.py`; die
   Ausnahmelisten `STILL_NAMED` und `STILL_NAMED_IN_CODE` schrumpfen nur). Pilot: der Vorleser.

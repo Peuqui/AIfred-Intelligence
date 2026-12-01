@@ -451,6 +451,8 @@ const frontend: PluginFrontend = {
   slots: { "audio-voice-rows": Row },
   // pages of its own: route and menu entry (after = path of the core entry before it; without it, last)
   pages: [{ path: "/<page>", component: () => import("./Page.vue"), menu: { icon: SomeIcon, label: "<name>.nav", after: "/documents" } }],
+  // folders of its own under /_upload/ whose films (.mp4) a chat bubble plays in place
+  filmFolders: ["/_upload/<name>/films"],
 };
 export default frontend;
 ```
@@ -462,14 +464,34 @@ export default frontend;
   without clearing one the page set; an answer that arrives only after the engine changed or the part left must not
   be written any more;
   classes `who`, `apart` for the thicker separating line), `audio-voice-hints` (hints `<p class="hint">` below the
-  table) and `audio-sections` (a `<section>` of its own at the end of the Audio page, styled like the page's cards; e.g.
-  the player's sources).
+  table), `audio-sections` (a `<section>` of its own at the end of the Audio page, styled like the page's cards; e.g.
+  the player's sources), `chat-toolbar` (controls at the right end of the chat's toolbar below the input; each gets the
+  class `plugin-tool`, which moves it to the right), `chat-toolbar-help` (rows `<dt>` and `<dd>` at the end of the chat's
+  help, explaining what the plugin puts into the toolbar) and `model-lifecycle-sections` (one `<section>` per model
+  the plugin loads, with `<h3 class="model">` and paragraphs `<p>`, `<p class="size">`, `<p class="triggers">`, before
+  the core's models in the help on the models' lifecycle; the help numbers the titles itself). Example for all three:
+  Vigilantia (`plugins/tools/vigilantia/frontend/`).
 - **Pages:** the route carries the plugin in `meta.plugin`; the menu and `PluginGate` show it only while it is on.
   `after` names only a core entry (never another plugin's). A path a core route or another plugin already holds is an
-  error, and so is a `plugin.ts` without its default export.
+  error, and so is a `plugin.ts` without its default export. Instead of `component` a page may have sub-pages
+  (`children`, one address per tab, `#/<page>/<tab>`) with `redirect` to the one the page's own address leads to.
+  `whileOff` is a part that stays below `PluginGate`'s hint while the plugin is off, and belongs to data protection
+  only: seeing and deleting stored data about people (CLAUDE.md, "Off means off"; example: Vigilantia's
+  `VisionStored.vue`).
+- **Helps:** a help of its own the plugin reports as a `PluginHelp` (`@core/components/help/topics`: `title`,
+  `tooltip`, `body` = the component with the text) and hands it to the core's button, `<HelpButton :topic="…" />`;
+  the core's dialog shows it, and a link in it (`inject(OPEN_HELP)`) leads on to a core topic.
+- **Films:** `filmFolders` names folders of the plugin under `/_upload/` (which it reports on the server as
+  `upload_folders`). A film (`.mp4`) in one of them that a bubble's text names as a link or a path plays there
+  (`lib/markdown.ts`); without a folder reported no text is a film. Like the folders themselves this holds whether
+  the plugin is on or off: it only concerns how a text already written looks.
 - **Texts:** the plugin's `i18n.json` is the only source. `GET /api/app/i18n/{lang}` hands out every text of a tool
   plugin as `<plugin>.<key>` beside the core's texts; in the frontend `t("<name>.<key>")`. No core key has a dot (a test
-  checks it), so no plugin text can hide a core text; between plugins the name keeps them apart. The texts are read
+  checks it), so no plugin text can hide a core text; between plugins the name keeps them apart. A text the core's
+  pages use too (e.g. `delete_all`, `dialog_close`) the plugin reads by the core's key instead of a copy (Plugin → core
+  is allowed); another plugin's texts never. `tests/test_plugin_i18n.py` checks every key, also those in tables
+  (`label: "<name>.…"`, `tip: …`) and those built at run time (`` t(`<name>.badge_${kind}`) `` as a prefix), and for
+  `tCount` the plural too. The texts are read
   once per language. If a plugin's file is broken (no JSON, a language missing, an empty text), only that plugin's
   texts are left out, with an error line in the log; `tests/test_plugin_i18n.py` finds it at test time already.
 - **Imports:** core modules as `@core/…` (e.g. `@core/api/client`, `@core/i18n`), packages (vue, lucide-vue-next …) as
@@ -478,7 +500,8 @@ export default frontend;
   description.
 - **Tests:** `*.test.ts` in the plugin's `frontend/` folder; `npm test` finds them.
 
-Example: the narrator (`plugins/tools/narrator/frontend/`).
+Examples: the narrator (`plugins/tools/narrator/frontend/`, places only), Vigilantia
+(`plugins/tools/vigilantia/frontend/`, a page with tabs, the data protection part, helps, places at the chat, films).
 
 ## Debug Messages
 

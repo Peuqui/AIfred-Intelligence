@@ -443,7 +443,7 @@ only the literal "Off" does — fail-safe towards on.
 
 ### Vigilantia (Camera Surveillance)
 
-**Code:** in the plugin's folder `aifred/plugins/tools/vigilantia/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`, since Paket 5c-4); the pages of the interface (`Vision*.vue`) are still in `frontend/src/` and follow in a later step
+**Code:** in the plugin's folder `aifred/plugins/tools/vigilantia/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`, since Paket 5c-4); the pages of the interface with their texts in `frontend/` and `i18n.json` of the same folder (since Paket 5c-5)
 
 Continuous camera surveillance — Master Eye, background watchers, Casus event browser, Personarium identity database. Built on the FrameHub pipeline (frame sources: RTSP + V4L2 in `aifred/plugins/tools/vigilantia/frame_sources/`); the LLM-side tools are under [Vigilantia (Camera + VLM)](#vigilantia-camera--vlm).
 

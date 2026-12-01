@@ -452,6 +452,8 @@ const frontend: PluginFrontend = {
   slots: { "audio-voice-rows": Row },
   // eigene Seiten: Route und Menüeintrag (after = Pfad des Kern-Eintrags davor, ohne: ans Ende)
   pages: [{ path: "/<seite>", component: () => import("./Page.vue"), menu: { icon: SomeIcon, label: "<name>.nav", after: "/documents" } }],
+  // eigene Ordner unter /_upload/, deren Filme (.mp4) eine Sprechblase an Ort und Stelle abspielt
+  filmFolders: ["/_upload/<name>/films"],
 };
 export default frontend;
 ```
@@ -462,14 +464,35 @@ export default frontend;
   Stimmen-Tabelle der Seite Audio; Props `engine` = die gezeigte Engine, `call` = zeigt eine Ablehnung als Hinweis der
   Seite, ohne einen Hinweis der Seite zu löschen; eine Antwort, die erst nach einem Engine-Wechsel oder nach dem
   Ausblenden ankommt, darf der Teil nicht mehr schreiben; Klassen `who`, `apart` für den dickeren Trennstrich),
-  `audio-voice-hints` (Hinweise `<p class="hint">` unter der Tabelle) und `audio-sections` (eine eigene `<section>` am Ende
-  der Seite Audio, gestaltet wie die Karten der Seite; z. B. die Quellen des Players).
+  `audio-voice-hints` (Hinweise `<p class="hint">` unter der Tabelle), `audio-sections` (eine eigene `<section>` am Ende
+  der Seite Audio, gestaltet wie die Karten der Seite; z. B. die Quellen des Players), `chat-toolbar` (Bedienelemente
+  rechts am Ende der Chat-Leiste unter dem Eingabefeld; jedes bekommt die Klasse `plugin-tool`, die es nach rechts
+  rückt), `chat-toolbar-help` (Zeilen `<dt>` und `<dd>` am Ende der Chat-Hilfe, die erklären, was das Plugin in die
+  Chat-Leiste stellt) und `model-lifecycle-sections` (je Modell, das das Plugin lädt, eine `<section>` mit
+  `<h3 class="model">` und Absätzen `<p>`, `<p class="size">`, `<p class="triggers">` vor den Modellen des Kerns in
+  der Hilfe zum Modell-Lebenszyklus; die Hilfe nummeriert die Titel selbst). Beispiel für alle drei: Vigilantia
+  (`plugins/tools/vigilantia/frontend/`).
 - **Seiten:** Die Route trägt das Plugin in `meta.plugin`; Menü und `PluginGate` zeigen sie nur, solange es an ist.
   `after` nennt nur einen Eintrag des Kerns (nie den eines anderen Plugins). Ein Pfad, den schon eine Route des
-  Kerns oder ein anderes Plugin belegt, ist ein Fehler, ebenso ein `plugin.ts` ohne Default-Export.
+  Kerns oder ein anderes Plugin belegt, ist ein Fehler, ebenso ein `plugin.ts` ohne Default-Export. Statt
+  `component` darf eine Seite Unterseiten haben (`children`, je Reiter eine eigene Adresse `#/<seite>/<reiter>`) mit
+  `redirect` auf die, zu der die Adresse der Seite führt. `whileOff` ist ein Teil, der bei abgeschaltetem Plugin unter
+  dem Hinweis von `PluginGate` bleibt, und gehört nur dem Datenschutz: gespeicherte Daten über Menschen einsehen und
+  löschen (CLAUDE.md, „Aus heißt aus“; Beispiel `VisionStored.vue` von Vigilantia).
+- **Hilfen:** Eine eigene Hilfe meldet das Plugin als `PluginHelp` (`@core/components/help/topics`: `title`,
+  `tooltip`, `body` = die Komponente mit dem Text) und übergibt sie dem Kern-Knopf, `<HelpButton :topic="…" />`; der
+  Dialog des Kerns zeigt sie, und ein Verweis darin (`inject(OPEN_HELP)`) führt auf ein Thema des Kerns weiter.
+- **Filme:** `filmFolders` nennt Ordner des Plugins unter `/_upload/` (die es auf dem Server als `upload_folders`
+  meldet). Ein Film (`.mp4`) daraus, den der Text einer Sprechblase als Link oder Pfad nennt, spielt dort ab
+  (`lib/markdown.ts`); ohne gemeldeten Ordner ist kein Text ein Film. Das gilt, wie die Ordner selbst, ob das Plugin an
+  oder aus ist: Es betrifft nur, wie ein schon geschriebener Text aussieht.
 - **Texte:** Die `i18n.json` des Plugins ist die einzige Quelle. `GET /api/app/i18n/{lang}` liefert jeden Text eines
   Tool-Plugins als `<plugin>.<key>` neben den Kern-Texten; im Frontend also `t("<name>.<key>")`. Kein Kern-Schlüssel
   enthält einen Punkt (Test), daher kann kein Plugin-Text einen Kern-Text verdecken; zwischen Plugins trennt der Name.
+  Einen Text, den auch Kern-Seiten nutzen (z. B. `delete_all`, `dialog_close`), liest das Plugin mit dem Kern-Schlüssel
+  statt einer Kopie (Plugin → Kern ist erlaubt); Texte eines anderen Plugins nie. `tests/test_plugin_i18n.py` prüft jeden
+  Schlüssel, auch die in Tabellen (`label: "<name>.…"`, `tip: …`) und zur Laufzeit gebaute (`` t(`<name>.badge_${art}`) ``
+  als Präfix), bei `tCount` auch die Mehrzahl.
   Gelesen wird einmal je Sprache. Ist die Datei eines Plugins kaputt (kein JSON, eine Sprache fehlt, ein Text ist
   leer), fehlen nur die Texte dieses Plugins, mit einer Fehlerzeile im Log; `tests/test_plugin_i18n.py` findet das
   schon beim Testen.
@@ -479,7 +502,8 @@ export default frontend;
   API-Beschreibung steht.
 - **Tests:** `*.test.ts` im Ordner `frontend/` des Plugins; `npm test` findet sie.
 
-Beispiel: der Narrator (`plugins/tools/narrator/frontend/`).
+Beispiele: der Narrator (`plugins/tools/narrator/frontend/`, nur Steckplätze), Vigilantia
+(`plugins/tools/vigilantia/frontend/`, Seite mit Reitern, Datenschutz-Teil, Hilfen, Steckplätze am Chat, Filme).
 
 ## Debug-Meldungen
 
