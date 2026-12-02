@@ -181,7 +181,10 @@ def _html_text_in_lxml_thread(source: str) -> str:
     etree.strip_elements(document, *_HTML_WITHOUT_TEXT, etree.Comment, with_tail=False)
     for element in document.iter(*_HTML_LINE_BREAKS):
         element.tail = "\n" + (element.tail or "")
-    text = re.sub(r"[ \t]+", " ", document.text_content().replace("\xa0", " "))
+    # The text serialization, not HtmlElement.text_content: the same text (every text node; comments and processing
+    # instructions left out), typed as str, where fromstring is typed to return a plain _Element without text_content.
+    content = etree.tostring(document, method="text", encoding="unicode", with_tail=False)
+    text = re.sub(r"[ \t]+", " ", content.replace("\xa0", " "))
     return re.sub(r"\s*\n\s*", "\n", text).strip()
 
 

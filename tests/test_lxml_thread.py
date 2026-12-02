@@ -126,8 +126,9 @@ def test_xlsx_read_in_lxml_thread(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
 
     path = tmp_path / "a.xlsx"
     workbook = openpyxl.Workbook()
-    workbook.active.append(["Spalte", "Wert"])
-    workbook.active.append(["a", "1"])
+    sheet = workbook.create_sheet("Tabelle", 0)   # a sheet of its own: Workbook.active is typed as possibly None
+    sheet.append(["Spalte", "Wert"])
+    sheet.append(["a", "1"])
     workbook.save(str(path))
     names = _record_threads(monkeypatch, openpyxl, "load_workbook")
     results = _call_from_plain_threads(lambda: _read_xlsx(path))

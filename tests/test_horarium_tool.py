@@ -744,10 +744,11 @@ class TestTheChannelIsCheckedWhenTheJobIsMade:
     @staticmethod
     def _create(ctx, channel: str) -> dict[str, Any]:
         tools = {tool.name: tool for tool in horarium_tools(ctx)}
-        return json.loads(_run(tools["horarium_create"].executor(
+        answer: dict[str, Any] = json.loads(_run(tools["horarium_create"].executor(
             name="x", schedule_type="interval", schedule_expr="3600", message="m", keeps_notes=False,
             delivery="announce", channel=channel,
         )))
+        return answer
 
     def test_a_placeholder_or_a_channel_that_is_off_is_refused_in_english(self, ctx):
         for channel in ("<Kanal aus der Liste>", "discord"):
