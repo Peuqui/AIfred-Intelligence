@@ -215,7 +215,7 @@ class FaceAnalyzer:
                 "Check nvidia-cudnn-cu12 / nvidia-cuda-runtime-cu12 in the venv."
             )
         try:
-            from insightface.app import FaceAnalysis
+            from insightface.app import FaceAnalysis  # type: ignore[import-untyped]
         except ImportError as e:
             raise RuntimeError(
                 "insightface is not installed — install via "

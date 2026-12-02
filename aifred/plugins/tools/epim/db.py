@@ -31,7 +31,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import fdb
+import fdb  # type: ignore[import-untyped]
 
 from ....lib.plugin_modules import ModuleAccess
 from . import codec, firebird

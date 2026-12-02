@@ -12,8 +12,8 @@ import os
 import threading
 from pathlib import Path
 
-import fdb
-import fdb.services
+import fdb  # type: ignore[import-untyped]
+import fdb.services  # type: ignore[import-untyped]
 
 from ....lib.config import PROJECT_ROOT
 

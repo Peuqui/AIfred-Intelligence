@@ -30,7 +30,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-import fdb.services
+import fdb.services  # type: ignore[import-untyped]
 
 from . import firebird
 from .settings import load_epim_settings

@@ -105,7 +105,7 @@ class PersonDetector:
                     f"YOLO person model not found at {self._model_path} — "
                     "download yolo11n.onnx into VISION_MODELS_DIR."
                 )
-            import onnxruntime as ort
+            import onnxruntime as ort  # type: ignore[import-untyped]
 
             logger.info(
                 "Initializing YOLO person detector %s (providers=%s, size=%d)",

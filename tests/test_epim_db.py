@@ -6,7 +6,7 @@
 import os
 from datetime import datetime, timedelta
 
-import fdb
+import fdb  # type: ignore[import-untyped]
 import pytest
 from epim_testdb import ALL_READ, ALL_WRITE, copy_fixture, requires_fixture
 

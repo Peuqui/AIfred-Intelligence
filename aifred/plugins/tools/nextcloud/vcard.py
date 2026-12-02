@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-import vobject
+import vobject  # type: ignore[import-untyped]
 
 CONTENT_TYPE = "text/vcard; charset=utf-8"
 # Kinds the plugin reads and writes, with the vCard TYPE they map to.
