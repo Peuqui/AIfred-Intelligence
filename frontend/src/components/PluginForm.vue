@@ -73,7 +73,7 @@ async function refreshStatus(): Promise<void> {
 
 function cell(column: PluginForm["status"][number]["columns"][number], value: string | boolean | undefined): string {
   if (typeof value === "boolean") return t(value ? "plugin_status_yes" : "plugin_status_no");
-  if (column.is_time) return new Date(value ?? "").toLocaleString(language.value);
+  if (column.is_time) return value ? new Date(value).toLocaleString(language.value) : "";  // no time yet: an empty cell
   return value ?? "";
 }
 

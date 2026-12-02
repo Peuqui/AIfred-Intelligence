@@ -115,6 +115,11 @@ test("an empty cell stays an empty value (its column name still shows on a card)
   expect(cellOf.find(".cell-value").text()).toBe("");
 });
 
+test("an empty time stays an empty cell, not an invalid date (no run yet)", async () => {
+  const wrapper = await opened(form([devices([{ ...wohnzimmer, since: "" }])]));
+  expect(wrapper.findAll(".status tbody .cell-value")[2]!.text()).toBe("");
+});
+
 test("no device connected: the empty text instead of the table", async () => {
   const wrapper = await opened(form([devices([])]));
   expect(wrapper.text()).toContain("Kein Gerät verbunden.");
