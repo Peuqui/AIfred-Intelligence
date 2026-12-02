@@ -4,7 +4,7 @@ JSON file persistence with thread-safe access. The player's sinks save playback 
 browser through /audio/position, a channel's sink through the core's media library: library.py), its tools
 (audio_resume, audio_list_unfinished) query them.
 
-Schema (data/audio_state.json):
+Schema (data/audio_player/audio_state.json):
     {
       "<state_key>": {
         "uri": "/mnt/nas/foo.mp3",
@@ -30,17 +30,14 @@ from pathlib import Path
 from typing import Any
 
 from ....lib.atomic_write import write_text_atomic
-from ....lib.config import DATA_DIR
 from ....lib.logging_utils import log_exception, log_message
-from .config import AUDIO_STATE_CLEANUP_AGE_DAYS
-
-STATE_FILE = DATA_DIR / "audio_state.json"
+from .config import AUDIO_STATE_CLEANUP_AGE_DAYS, AUDIO_STATE_FILE
 
 
 class AudioState:
     """File-backed JSON store for audio resume positions."""
 
-    def __init__(self, path: Path = STATE_FILE) -> None:
+    def __init__(self, path: Path = AUDIO_STATE_FILE) -> None:
         self._path = path
         self._lock = threading.Lock()
         self._data: dict[str, dict[str, Any]] = {}

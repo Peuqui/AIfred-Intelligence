@@ -61,7 +61,7 @@ Suchanfragen formuliert der Agent selbst in seinem Tool-Call. Die ganze Pipeline
    │  (API-Keys optional), automatischer Fallback, wenn eine API ausfällt;
    │  eine einzelne Query geht parallel an alle APIs
    ├─ URL-Deduplizierung über alle APIs
-   └─ Nicht scrapbare Domains gefiltert (data/non_scrapable_domains.txt:
+   └─ Nicht scrapbare Domains gefiltert (aifred/plugins/tools/research/non_scrapable_domains.txt:
       Video-Plattformen, Social Media)
 
 2. URL-Ranking

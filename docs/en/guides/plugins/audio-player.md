@@ -76,7 +76,7 @@ Source labels and paths are **case-sensitive** for `audio_list` / `audio_play`;
 
 ## Resume
 
-Position is stored in `audio_state.json`, so long audiobooks survive pauses,
+Position is stored in `audio_state.json` (`data/audio_player/`), so long audiobooks survive pauses,
 restarts and other media in between. `audio_resume` auto-selects between three
 behaviours: simple unpause, resume a specific `item`, or pick up the most recent
 unfinished entry — with a short pre-roll for audiobooks.
@@ -144,7 +144,7 @@ aifred/plugins/tools/audio_player/
     audio_sources.py     # resolve sources (label → file/stream)
     audio_index.py       # SQLite/FTS5 index
     audio_library.py     # add, remove, read sources; sandbox
-    audio_state.py       # positions (data/audio_state.json)
+    audio_state.py       # positions (data/audio_player/audio_state.json)
     player_settings.py   # settings.json
     config.py, i18n.json, prompts/, frontend/
 ```

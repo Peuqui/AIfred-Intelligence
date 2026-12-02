@@ -13,6 +13,11 @@ AUDIO_STATE_CLEANUP_AGE_DAYS = 7
 # Audio index (SQLite/FTS5) — periodic mtime-based incremental sync
 AUDIO_INDEX_SYNC_INTERVAL_HOURS = 24
 
+# Runtime data of the player (not versioned): the library index and the listening positions
+AUDIO_PLAYER_DATA_DIR = DATA_DIR / "audio_player"
+AUDIO_INDEX_DB = AUDIO_PLAYER_DATA_DIR / "audio_index.sqlite"
+AUDIO_STATE_FILE = AUDIO_PLAYER_DATA_DIR / "audio_state.json"
+
 # Media root — the sources: every folder or symlink under MEDIA_AUDIO_DIR is one. Anything outside this tree is
 # unreachable from the player, no path-traversal possible.
 MEDIA_DIR = DATA_DIR / "media"

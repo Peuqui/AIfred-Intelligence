@@ -1,17 +1,16 @@
 """The search hits of a web search, deduplicated (one entry per page: ``normalize_url`` of the core) and without the
-domains that yield no text when scraped (data/non_scrapable_domains.txt)."""
+domains that yield no text when scraped (non_scrapable_domains.txt in the plugin folder)."""
 
 from urllib.parse import urlparse
 
-from ....lib.config import DATA_DIR, DEBUG_LOG_RAW_MESSAGES
+from ....lib.config import DEBUG_LOG_RAW_MESSAGES
 from ....lib.logging_utils import log_message
 from ....lib.url_utils import normalize_url
+from .config import NON_SCRAPABLE_DOMAINS_FILE
 
 # ============================================================
 # NON-SCRAPABLE DOMAIN FILTER
 # ============================================================
-
-_NON_SCRAPABLE_DOMAINS_FILE = DATA_DIR / 'non_scrapable_domains.txt'
 
 # Cached set of non-scrapable domains (loaded once at first access)
 _non_scrapable_domains_cache: set[str] | None = None
@@ -19,7 +18,7 @@ _non_scrapable_domains_cache: set[str] | None = None
 
 def _load_non_scrapable_domains() -> set[str]:
     """
-    Load non-scrapable domains from data/non_scrapable_domains.txt.
+    Load the non-scrapable domains from the plugin's non_scrapable_domains.txt.
 
     These are domains that don't yield useful text when scraped
     (video platforms, JS-heavy social media, login walls).
@@ -39,12 +38,12 @@ def _load_non_scrapable_domains() -> set[str]:
 
     domains: set[str] = set()
 
-    if not _NON_SCRAPABLE_DOMAINS_FILE.exists():
-        log_message(f"⚠️ Non-scrapable domains file not found: {_NON_SCRAPABLE_DOMAINS_FILE}")
+    if not NON_SCRAPABLE_DOMAINS_FILE.exists():
+        log_message(f"⚠️ Non-scrapable domains file not found: {NON_SCRAPABLE_DOMAINS_FILE}")
         _non_scrapable_domains_cache = domains
         return domains
 
-    with open(_NON_SCRAPABLE_DOMAINS_FILE, 'r', encoding='utf-8') as f:
+    with open(NON_SCRAPABLE_DOMAINS_FILE, 'r', encoding='utf-8') as f:
         for line in f:
             line = line.strip()
             if line and not line.startswith('#'):

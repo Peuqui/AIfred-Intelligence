@@ -27,10 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ....lib.config import DATA_DIR
 from ....lib.logging_utils import log_exception, log_message
-
-INDEX_DB = DATA_DIR / "audio_index.sqlite"
+from .config import AUDIO_INDEX_DB
 
 AUDIO_EXTENSIONS = {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".opus", ".aac"}
 
@@ -49,7 +47,7 @@ class ScanResult:
 class AudioIndex:
     """SQLite-backed audio file index with FTS5 search."""
 
-    def __init__(self, path: Path = INDEX_DB) -> None:
+    def __init__(self, path: Path = AUDIO_INDEX_DB) -> None:
         self._path = path
         self._lock = threading.Lock()
         self._init_schema()

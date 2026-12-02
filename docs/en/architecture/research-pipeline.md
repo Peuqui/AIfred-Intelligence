@@ -60,7 +60,7 @@ agent writes the 1-3 search queries itself in its tool call. The whole pipeline 
    │  (API keys optional), automatic fallback if an API fails;
    │  a single query goes to all APIs in parallel
    ├─ URL deduplication across APIs
-   └─ Non-scrapable domains filtered (data/non_scrapable_domains.txt:
+   └─ Non-scrapable domains filtered (aifred/plugins/tools/research/non_scrapable_domains.txt:
       video platforms, social media)
 
 2. URL ranking

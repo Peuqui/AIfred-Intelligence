@@ -99,7 +99,6 @@ assets/tts_audio/
 data/*
 # Exception: tracked config/data files that must ship with the repo
 !data/agents.json
-!data/non_scrapable_domains.txt
 
 # Local machine-specific configuration (absolute paths, never commit)
 config/

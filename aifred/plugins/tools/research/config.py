@@ -2,6 +2,8 @@
 takes the headless browser, how many pages a search reads, the web_fetch watchdog. Moved out of the core's config.py
 with the pipeline (Paket 6a, 01.12.2026)."""
 
+from pathlib import Path
+
 # ============================================================
 # CONTEXT OF A SEARCH (context_builder)
 # ============================================================
@@ -29,8 +31,9 @@ MAX_WORDS_SINGLE_SOURCE = 12000
 # Playwright (headless browser) is tried as fallback
 PLAYWRIGHT_FALLBACK_THRESHOLD = 800  # words - below this value Playwright is tried
 
-# Non-scrapable domains are loaded from data/non_scrapable_domains.txt (url_dedup.py)
+# Non-scrapable domains: the list shipped with the plugin (loaded by url_dedup.py)
 # (Single Source of Truth - one domain per line, easy to maintain)
+NON_SCRAPABLE_DOMAINS_FILE = Path(__file__).resolve().parent / "non_scrapable_domains.txt"
 
 # Wie viele der gerankten URLs eine Websuche (web_search) scraped.
 # Es wird einmal gescraped, alles was klappt wird genommen — keine Re-Try-Logik.

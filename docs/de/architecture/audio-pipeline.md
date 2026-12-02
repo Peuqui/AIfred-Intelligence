@@ -59,7 +59,7 @@ Weiteres Pflichtenheft:
 2. **Label-only LLM-API.** Die LLM kennt keine raw URLs. Sie wählt aus
    Source-Labels die der User in der Plugin-Config gepflegt hat — damit
    ist SSRF systembedingt ausgeschlossen.
-3. **Position-Save zentral.** [data/audio_state.json](../../../data/audio_state.json) ist die SSOT für
+3. **Position-Save zentral.** [data/audio_player/audio_state.json](../../../data/audio_player/audio_state.json) ist die SSOT für
    alle Resumes — egal welches Plugin oder welcher Output das Item
    gespielt hat.
 4. **mpv als Engine.** Statt aplay/ffplay nutzen wir mpv mit JSON-IPC
@@ -316,7 +316,7 @@ Anfrage, `"all"` = alle aktiven Targets, oder eine konkrete ID (`"local"`,
 
 ## State-Schema
 
-[data/audio_state.json](../../../data/audio_state.json) — die SSOT für Resume:
+[data/audio_player/audio_state.json](../../../data/audio_player/audio_state.json) — die SSOT für Resume:
 
 ```json
 {
@@ -361,7 +361,7 @@ Schreibregeln:
 ## Audio-Index (SQLite/FTS5)
 
 [audio_player/audio_index.py](../../../aifred/plugins/tools/audio_player/audio_index.py) führt einen lokalen Index über alle
-Items in `local_folder`-Sources, persistiert in `data/audio_index.sqlite` (Laufzeit-Datei):
+Items in `local_folder`-Sources, persistiert in `data/audio_player/audio_index.sqlite` (Laufzeit-Datei):
 
 - **Schema:** `(source, rel_path)` als zusammengesetzter PK, plus
   Tag-Spalten (`artist`, `album`, `title`, `year`, `genre`,

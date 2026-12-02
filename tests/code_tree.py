@@ -25,7 +25,7 @@ def copy_code_tree(tmp_path: Path) -> Path:
         (root / name).symlink_to(REPO / name)
     data = tmp_path / "data"
     data.mkdir()
-    for tracked in ("agents.json", "non_scrapable_domains.txt", "user_mapping.json.example"):
+    for tracked in ("agents.json", "user_mapping.json.example"):
         shutil.copy2(REPO / "data" / tracked, data / tracked)
     return root / "aifred" / "plugins" / "tools"
 
