@@ -51,10 +51,7 @@ def groupware() -> Groupware | None:
     Raises:
         RuntimeError: two such plugins report one; on which server a deletion lands must not be chance.
     """
-    from .plugin_registry import discover_tools
+    from .plugin_registry import offered_by_one_tool_plugin
 
-    offering = [(plugin.name, server) for plugin in discover_tools()
-                if (server := getattr(plugin, "groupware", None)) is not None and plugin.is_available()]
-    if len(offering) > 1:
-        raise RuntimeError(f"more than one plugin reports a groupware: {', '.join(name for name, _ in offering)}")
-    return offering[0][1] if offering else None
+    server: Groupware | None = offered_by_one_tool_plugin("groupware", "groupware")
+    return server

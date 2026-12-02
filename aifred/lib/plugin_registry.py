@@ -232,6 +232,20 @@ def reported_by_tool_plugins(
     return found
 
 
+def offered_by_one_tool_plugin(attribute: str, what: str) -> Any:
+    """What the one enabled, available tool plugin reports under ``attribute`` (an offer to the core, e.g. its media
+    library), None when none does: a plugin that is off, missing or not available offers nothing.
+
+    Raises:
+        RuntimeError: two such plugins report one; which of them is reached must not be chance.
+    """
+    offering = [(plugin.name, offer) for plugin in discover_tools()
+                if (offer := getattr(plugin, attribute, None)) is not None and plugin.is_available()]
+    if len(offering) > 1:
+        raise RuntimeError(f"more than one plugin reports a {what}: {', '.join(name for name, _ in offering)}")
+    return offering[0][1] if offering else None
+
+
 def discover_tools() -> list[ToolPlugin]:
     """All ToolPlugin instances that are not switched off. Cached; the list is built aside and made known at once at
     the end: a call meanwhile (another thread) must not see half of it, and it is kept only if no switch came

@@ -59,10 +59,7 @@ def media_library() -> MediaLibrary | None:
     Raises:
         RuntimeError: two such plugins report one; which of them a channel reaches must not be chance.
     """
-    from .plugin_registry import discover_tools
+    from .plugin_registry import offered_by_one_tool_plugin
 
-    offering = [(plugin.name, library) for plugin in discover_tools()
-                if (library := getattr(plugin, "media_library", None)) is not None and plugin.is_available()]
-    if len(offering) > 1:
-        raise RuntimeError(f"more than one plugin reports a media library: {', '.join(name for name, _ in offering)}")
-    return offering[0][1] if offering else None
+    library: MediaLibrary | None = offered_by_one_tool_plugin("media_library", "media library")
+    return library
