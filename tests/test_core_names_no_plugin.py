@@ -608,9 +608,12 @@ def _foreign_names() -> dict[str, str]:
 
 
 def _core_files_for_foreign_names() -> list[Path]:
+    """The core's package, its interface, its prompts, its helpers, units and containers and its .env.example (the
+    helpers, units and containers since the installation of a plugin's services lives in the plugin, Paket 8c)."""
     interface = [path for path in sorted(FRONTEND_SRC.rglob("*")) if path.is_file()
                  and str(path.relative_to(FRONTEND_SRC)) not in GENERATED]
-    return [*_core_aifred_files(), *interface, *_core_prompts(), ROOT / ".env.example"]
+    return [*_core_aifred_files(), *interface, *_core_prompts(), *_tree_files("scripts", "systemd", "docker"),
+            ROOT / ".env.example"]
 
 
 def test_a_plugins_foreign_names_stand_in_the_plugin() -> None:
