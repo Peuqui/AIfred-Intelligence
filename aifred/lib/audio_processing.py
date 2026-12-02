@@ -1,8 +1,8 @@
 """
-Audio Processing Module - TTS and STT functionality
+Audio Processing Module - the core's audio around speech output and dictation
 
-This module handles Text-to-Speech (Edge TTS, Piper TTS) and Speech-to-Text
-(Whisper) operations, including text cleanup for TTS.
+Text cleanup for speech output, storing, joining and cleaning up the generated audio files, and transcription
+(through the STT service). The engines themselves run in the TTS and STT services.
 """
 
 import atexit

@@ -1,8 +1,8 @@
 """
-GPU Utilities - VRAM Detection and Context Calculation
+GPU Utilities - VRAM and RAM detection
 
-Provides functions to query free VRAM and calculate practical context limits
-based on available GPU memory.
+Provides functions to query free VRAM and RAM, wait until VRAM settles, compute a context size from memory
+(``calculate_context_from_memory``) and tell MoE from dense models.
 """
 
 import asyncio
