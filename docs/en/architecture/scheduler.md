@@ -414,7 +414,10 @@ The switch "Horarium paused" on the Jobs page holds all jobs by schedule. The st
 `scheduler.horarium_paused` reads it fresh from the file on every call.
 
 - **Loop:** `scheduler_loop` asks `horarium_paused()` before each due job; while paused it starts none. A pause set during a
-  run holds back the next job, the running one runs to its end. Due jobs stay due for as long as the pause lasts.
+  run holds back the next job, the running one runs to its end. The jobs of a round run one after the other; so the loop
+  reads each anew before it starts and leaves it out when it has been deleted, switched off or is no longer due meanwhile
+  (changed, or its appointment lapsed because a pause ended during the previous run). Due jobs stay due for as long as
+  the pause lasts.
 - **Run now:** `POST /api/jobs/{job_id}/run` answers 409 (`error_horarium_paused`).
 - **Chat tools and the Jobs page** stay usable: creating, changing and deleting goes on.
 - **End of the pause:** `set_horarium_paused(False)` first lets the appointments of the pause lapse

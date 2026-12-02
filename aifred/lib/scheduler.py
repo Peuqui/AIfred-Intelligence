@@ -644,7 +644,10 @@ async def scheduler_loop() -> None:
     (``plugin_background``).
 
     Checks for due jobs every minute and executes them, unless the Horarium pauses (``horarium_paused``, asked
-    before each job: a pause set while one runs keeps the next from starting). Due jobs stay due while it pauses;
+    before each job: a pause set while one runs keeps the next from starting). The jobs of a round run one after the
+    other, so each is read anew before it starts and left out when it is gone, off or no longer due: it was deleted,
+    switched off or changed while an earlier one ran, or a pause ended and let its appointment lapse. Due jobs stay due
+    while it pauses;
     when the pause ends they lapse (``set_horarium_paused``). Cancelling the loop (the server stops) does not cancel
     the job that is running: it runs to its end and marks itself; the loop only stops starting new ones.
     """
@@ -654,9 +657,12 @@ async def scheduler_loop() -> None:
     while True:
         try:
             now = _now_iso()
-            for job in store.get_due_jobs(now):
+            for due in store.get_due_jobs(now):
                 if horarium_paused():
                     break
+                job = store.get(due.job_id)
+                if job is None or not job.enabled or not job.next_run or job.next_run > _now_iso():
+                    continue
                 if not claim_job(job.job_id):     # claimed elsewhere: an earlier loop's task or a run-now is on it
                     continue
                 await asyncio.shield(asyncio.ensure_future(_run_due_job(store, job)))

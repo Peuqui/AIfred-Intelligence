@@ -418,8 +418,10 @@ Der Schalter „Horarium pausiert“ auf der Jobs-Seite hält alle Jobs nach Pla
 `scheduler.horarium_paused` liest ihn bei jedem Aufruf frisch aus der Datei.
 
 - **Schleife:** `scheduler_loop` fragt vor jedem fälligen Job `horarium_paused()`; pausiert, startet sie keinen mehr. Eine
-  Pause während eines Laufs hält den nächsten Job an, der laufende läuft zu Ende. Fällige Jobs bleiben fällig, solange die
-  Pause dauert.
+  Pause während eines Laufs hält den nächsten Job an, der laufende läuft zu Ende. Die Jobs einer Runde laufen
+  nacheinander; deshalb liest die Schleife jeden vor dem Start frisch und lässt ihn aus, wenn er inzwischen gelöscht,
+  ausgeschaltet oder nicht mehr fällig ist (geändert, oder sein Termin entfiel, weil eine Pause während des vorigen Laufs
+  endete). Fällige Jobs bleiben fällig, solange die Pause dauert.
 - **Sofort-Lauf:** `POST /api/jobs/{job_id}/run` antwortet 409 (`error_horarium_paused`).
 - **Chat-Werkzeuge und Jobs-Seite** bleiben nutzbar: Anlegen, Ändern und Löschen geht weiter.
 - **Ende der Pause:** `set_horarium_paused(False)` lässt zuerst die Termine der Pause entfallen

@@ -230,3 +230,42 @@ def test_an_unreadable_settings_file_starts_no_job_and_says_so(store: JobStore, 
     monkeypatch.setattr(sched, "log_message", lambda text, level="info": logged.append((level, text)))
     assert _run_loop_briefly(monkeypatch) == []
     assert any(level == "error" and "loop error" in text for level, text in logged)
+
+
+def _two_due_jobs(store: JobStore) -> tuple[int, int]:
+    first = store.add("first", "interval", "3600", {"message": "x"}, keeps_notes=True)
+    second = store.add("second", "cron", "0 7 * * *", {"message": "x"}, keeps_notes=True)
+    _due(store, first.job_id, timedelta(hours=3))
+    _due(store, second.job_id, timedelta(hours=2))
+    return first.job_id, second.job_id
+
+
+@pytest.mark.parametrize("change", ["pause_and_go_on", "switch_off", "delete"])
+def test_a_job_changed_while_an_earlier_one_runs_is_read_anew(
+    store: JobStore, monkeypatch: pytest.MonkeyPatch, change: str,
+) -> None:
+    """The loop takes its due jobs once a round and runs them one after the other. While the first runs, the second's
+    appointment lapses (a pause that ended), it is switched off or deleted: it must not start. Until Paket 7's
+    follow-up the loop started it from the list it had read before."""
+    first, second = _two_due_jobs(store)
+    runs: list[int] = []
+
+    async def changing(running: Any) -> None:
+        runs.append(running.job_id)
+        if running.job_id != first:
+            return
+        if change == "pause_and_go_on":
+            sched.set_horarium_paused(True)
+            sched.set_horarium_paused(False)
+        elif change == "switch_off":
+            store.enable(second, False)
+        else:
+            store.delete(second)
+
+    _run_loop_briefly(monkeypatch, changing)
+    assert runs == [first]
+
+
+def test_both_due_jobs_run_when_nothing_changes(store: JobStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    first, second = _two_due_jobs(store)
+    assert _run_loop_briefly(monkeypatch) == [first, second]
