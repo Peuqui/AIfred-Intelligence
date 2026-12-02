@@ -1,8 +1,12 @@
-# AIfred Intelligence
+# AIfred Intelligence — the core's Python packages
 # Every package is pinned to the version tested together on the dev machine;
 # a fresh install must get exactly that (2026-10-04: unpinned, it pulled
 # Reflex 0.9 / openai 3 / opencv 5, never tested). Bump on purpose, test, commit.
 # Multi-Backend LLM assistant: a Python server (FastAPI, uvicorn) with a Vue interface (frontend/)
+#
+# A plugin brings its own packages in its folder (aifred/plugins/<kind>/<plugin>/requirements.txt, and
+# requirements-nodeps.txt for packages installed without their dependency lists); scripts/setup-python.sh installs
+# these files and every plugin's in one pip run. A plugin lists only what the core does not bring already.
 
 # Core Framework
 pydantic==2.13.5         # Data models of the API
@@ -20,54 +24,24 @@ typing_extensions==4.16.0
 nvidia-ml-py==13.615.71      # NVIDIA GPU monitoring for VRAM detection (provides the pynvml module)
 psutil==7.2.2           # System resource monitoring (RAM for hybrid mode)
 
-# Web Search & Scraping
-trafilatura==2.3.0     # Web content extraction (includes lxml)
-playwright==1.63.0      # JavaScript-heavy page scraping
-requests==2.34.2        # HTTP requests for search APIs (Brave, SearXNG)
+# HTTP and documents from the web
+requests==2.34.2        # HTTP requests
 websockets==17.2       # WebSocket client of the TTS-Suite stream (text in pieces, audio frames back)
-pymupdf==1.28.2         # PDF text extraction (AWMF guidelines, PubMed PDFs)
+pymupdf==1.28.2         # PDF text extraction
 
 # Vector Database & Semantic Search
-chromadb==1.5.9        # Vector database for semantic caching
+chromadb==1.5.9        # Vector database for documents and agent memory
 ollama==0.6.3           # Ollama Python client for embeddings + Vision-Side-Channel
-numpy==2.5.3           # Required by chromadb embeddings + face embeddings
+numpy==2.5.3           # Embeddings and the document search index
 
-# Vision Pipeline (frame_sources, face recognition, motion detection)
-opencv-python-headless==5.0.0.93  # V4L2 capture, JPEG encode, motion-detect
+# Images
+opencv-python-headless==5.0.0.93  # frames and image analysis (lib/vision_analyzer.py)
                               # (headless: no GUI libs — server-friendly)
-# insightface itself lives in requirements-nodeps.txt (installed with --no-deps):
-# its own dependencies would add a second opencv (opencv-python, overwriting
-# cv2) and CPU onnxruntime (overwriting onnxruntime-gpu — faces then ran on
-# CPU). Its real dependencies are listed here instead:
-onnx==1.23.1
-scikit-image==0.26.0
-tqdm==4.70.1
-onnxruntime==1.26.0     # CPU build pulled by chromadb/piper/insightface; same version as the GPU build
-# onnxruntime-gpu: see requirements-nodeps.txt (must be installed last)
-# CUDA runtime + cuDNN for onnxruntime-gpu, preloaded by vision_filters/face_detect.py
-nvidia-cuda-runtime-cu12==12.8.90
-nvidia-cublas-cu12==12.8.4.1
-nvidia-cudnn-cu12==9.10.2.21
 
 # Backend Calibration & OAuth (direct imports — pin even if transitively present)
 PyYAML==6.0.3             # llama-swap config read/write (aifred/lib/calibration/llamaswap_io.py)
 cryptography==50.0.2      # Fernet token encryption for OAuth (aifred/lib/oauth/broker.py)
 bcrypt==5.0.0             # Account password hashing (aifred/lib/session_storage.py)
-
-# Channel & Tool Plugins (eager-loaded at startup — missing pkg disables plugin)
-discord.py==2.7.1         # Discord channel plugin (plugins/channels/discord_channel/)
-python-telegram-bot==22.7  # Telegram channel plugin (plugins/channels/telegram_channel/)
-fdb==2.0.4                # EPIM Firebird DB plugin (plugins/tools/epim/) — requires
-                        # additionally a Firebird 2.5 embedded lib under lib/firebird25/
-                        # and EPIM_DB_PATH configured in plugin settings (UI)
-icalendar==7.3.0          # Nextcloud plugin (plugins/tools/nextcloud/): events and tasks (iCalendar);
-                        # pulls tzdata (installed together, 2026-10-23)
-vobject==0.9.9            # Nextcloud plugin: contacts (vCard)
-
-# MCP client plugin (plugins/tools/mcp_client/) — connects to arbitrary MCP servers
-mcp==1.25.0               # pulls PyJWT + sse-starlette (installed together, 2026-10-06)
-PyJWT==2.15.1
-sse-starlette==3.5.0
 
 # Speech: TTS runs in the TTS-Suite service, STT in its own Docker service (see below)
 # Whisper STT: NOT needed here — own repo https://github.com/Peuqui/STT-Suite
@@ -88,20 +62,10 @@ openpyxl==3.1.5         # Microsoft Excel (.xlsx) text extraction
 python-pptx==1.0.2      # Microsoft PowerPoint (.pptx) text extraction
 odfpy==1.4.1            # LibreOffice/OpenDocument (.odt, .ods, .odp) text extraction
 
-# Libraries the execute_code tool (plugin sandbox) promises the agents (its tool prompt lists
-# numpy, pandas, matplotlib, scipy, sklearn, seaborn, plotly)
-pandas==3.0.1
-scipy==1.18.1
-scikit-learn==1.8.0
-seaborn==0.13.2
-plotly==6.6.0
-
 # Utilities
 python-multipart==0.0.32
 platformdirs==4.12.3
 mistune==3.3.4          # Markdown-to-HTML for Chat Export
-mutagen==1.47.0         # Audio tags for the audio player index (plugins/tools/audio_player/audio_index.py)
-matplotlib==3.10.8      # Plots of the sandbox plugin's code execution (plugins/tools/sandbox/execution.py)
 transformers==5.9.0     # Qwen3 tokenizer download for context estimation (lib/context_manager.py)
 
 # Development: ruff and mypy are installed separately (docs/en/architecture/codebase.md, quality checks)

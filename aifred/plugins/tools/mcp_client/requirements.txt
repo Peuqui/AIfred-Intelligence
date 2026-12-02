@@ -1,0 +1,4 @@
+# The MCP client's own packages (installed with the core's by scripts/setup-python.sh; pinned like them)
+mcp==1.25.0               # pulls PyJWT + sse-starlette (installed together, 2026-10-06)
+PyJWT==2.15.1
+sse-starlette==3.5.0

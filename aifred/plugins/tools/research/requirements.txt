@@ -1,0 +1,3 @@
+# The web search's own packages (installed with the core's by scripts/setup-python.sh; pinned like them)
+trafilatura==2.3.0     # Web content extraction (includes lxml)
+playwright==1.63.0      # JavaScript-heavy page scraping (the browser: install.sh)

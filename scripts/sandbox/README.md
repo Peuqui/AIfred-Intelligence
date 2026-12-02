@@ -47,9 +47,10 @@ sudo ./scripts/sandbox/run-test.sh --shell
 
 - Script syntax + logic
 - apt install of all system deps
-- venv + `pip install -r requirements.txt` (also `insightface` and
-  `onnxruntime-gpu` — without a CUDA runtime in the sandbox they
-  fall back to the CPU provider)
+- venv + `pip install` of the core's and every plugin's requirements
+  (`scripts/setup-python.sh`; GPU builds among them fall back to the
+  CPU provider without a CUDA runtime in the sandbox)
+- every plugin's `install.sh` (step 2g)
 - Frontend build (`scripts/build-frontend.sh`: `npm ci`, `npm run build`)
 - `install-services.sh` path (service-file diff, backup logic)
 - Idempotency on a second run
@@ -58,7 +59,7 @@ sudo ./scripts/sandbox/run-test.sh --shell
 
 - LLM inference
 - Calibration (no nvidia-smi in container)
-- Vision / Vigilantia with a real camera (V4L2 + CUDA)
+- Cameras and face recognition (V4L2 + CUDA)
 - Local TTS engines (XTTS, Qwen3-TTS need CUDA)
 
 Verify those on the actual hardware.

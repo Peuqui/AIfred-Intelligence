@@ -1,0 +1,3 @@
+# EPIM's own packages (installed with the core's by scripts/setup-python.sh; pinned like them)
+fdb==2.0.4                # Firebird client — requires additionally a Firebird 2.5 embedded lib
+                        # under lib/firebird25/ and EPIM_DB_PATH configured in the plugin's settings (UI)

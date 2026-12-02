@@ -41,8 +41,7 @@ fi
 PYTHON_VERSION_FULL=$(python3 --version)
 echo -e "${GREEN}✅ $PYTHON_VERSION_FULL gefunden${NC}"
 
-# Verify version >= 3.12: requirements.txt pins wheels tested on 3.12 (cp312), and the face detection
-# preloads CUDA's libraries from venv/lib/python3.12 (vision_filters/face_detect.py).
+# Verify version >= 3.12: the requirements pin wheels tested on 3.12 (cp312).
 PY_MAJOR=$(python3 -c 'import sys; print(sys.version_info.major)')
 PY_MINOR=$(python3 -c 'import sys; print(sys.version_info.minor)')
 if [ "$PY_MAJOR" -lt 3 ] || { [ "$PY_MAJOR" -eq 3 ] && [ "$PY_MINOR" -lt 12 ]; }; then
@@ -90,40 +89,37 @@ echo "⬆️  Upgrade pip..."
 python -m pip install --upgrade pip
 echo ""
 
-# Install requirements
-# Every package is pinned (==), so this installs exactly the tested set.
-# requirements-nodeps.txt holds packages whose own dependency lists would
-# drag in conflicting packages, or that must overwrite files of another one
-# (onnxruntime-gpu over the CPU onnxruntime): installed last, --no-deps
-# --force-reinstall.
-REQUIREMENTS_FILE="$PROJECT_DIR/requirements.txt"
-REQUIREMENTS_NODEPS_FILE="$PROJECT_DIR/requirements-nodeps.txt"
-if [ -f "$REQUIREMENTS_FILE" ]; then
-    echo "📥 Installiere Python-Dependencies..."
-    echo "   (Dies kann einige Minuten dauern...)"
-    echo ""
-    pip install -r "$REQUIREMENTS_FILE"
-    pip install --no-deps --force-reinstall -r "$REQUIREMENTS_NODEPS_FILE"
-    echo ""
-    echo -e "${GREEN}✅ Alle Dependencies installiert (Versionen festgelegt)${NC}"
-else
-    echo -e "${RED}❌ requirements.txt nicht gefunden: $REQUIREMENTS_FILE${NC}"
-    exit 1
-fi
+# Install requirements: the core's (requirements.txt) and every plugin's (scripts/plugin-files.sh) in one pip run,
+# so pip resolves them together and refuses two different pins of one package. Every package is pinned (==), so
+# this installs exactly the tested set. A plugin's requirements-nodeps.txt holds packages whose own dependency
+# lists would drag in conflicting packages, or that must overwrite files of another one: installed last,
+# --no-deps --force-reinstall.
+# shellcheck source=plugin-files.sh
+source "$SCRIPT_DIR/plugin-files.sh"
+mapfile -t PLUGIN_REQUIREMENTS < <(plugin_files requirements.txt)
+mapfile -t PLUGIN_NODEPS < <(plugin_files requirements-nodeps.txt)
 
+echo "📥 Installiere Python-Dependencies (Kern und Plugins)..."
+echo "   (Dies kann einige Minuten dauern...)"
+REQUIREMENT_ARGS=(-r "$PROJECT_DIR/requirements.txt")
+for file in "${PLUGIN_REQUIREMENTS[@]}"; do
+    echo "   • ${file#"$PROJECT_DIR"/}"
+    REQUIREMENT_ARGS+=(-r "$file")
+done
 echo ""
-
-# Install Playwright browser for JS-heavy web scraping.
-# Soft-fail: ohne System-Libs (libnss3, libxkbcommon0, …) schlägt der
-# Chromium-Download fehl. Web-Research funktioniert trotzdem über
-# SearXNG/Brave/Tavily — Playwright ist nur für JS-Pages.
-echo "🌐 Installiere Playwright Browser (Chromium)..."
-if playwright install chromium; then
-    echo -e "${GREEN}✅ Playwright Chromium installiert${NC}"
-else
-    echo -e "${YELLOW}⚠️  Playwright-Installation fehlgeschlagen — Web-Research mit JS-Seiten nicht möglich.${NC}"
-    echo "   Nachholen mit: source venv/bin/activate && playwright install --with-deps chromium"
+pip install "${REQUIREMENT_ARGS[@]}"
+if [ ${#PLUGIN_NODEPS[@]} -gt 0 ]; then
+    echo ""
+    echo "📥 Zuletzt ohne eigene Abhängigkeiten:"
+    NODEPS_ARGS=()
+    for file in "${PLUGIN_NODEPS[@]}"; do
+        echo "   • ${file#"$PROJECT_DIR"/}"
+        NODEPS_ARGS+=(-r "$file")
+    done
+    pip install --no-deps --force-reinstall "${NODEPS_ARGS[@]}"
 fi
+echo ""
+echo -e "${GREEN}✅ Alle Dependencies installiert (Versionen festgelegt)${NC}"
 echo ""
 echo "=================================================="
 echo -e "${GREEN}✅ Python Setup abgeschlossen!${NC}"

@@ -5,10 +5,12 @@ This directory contains the systemd service files for running AIfred Intelligenc
 ## Included Services
 
 ### 1. `aifred-chromadb.service`
-Starts the ChromaDB (vector store) and SearXNG (web search) Docker containers
-via `docker compose up -d chromadb searxng`.
+Starts the ChromaDB (vector store) Docker container via `docker compose up -d chromadb`.
 
 - Starts on boot, waits for Docker, restarts on failure
+
+A plugin's own container (a compose project in the plugin's folder, started by its `install.sh`) has no unit
+here: Docker starts it again after a reboot (`restart: unless-stopped`).
 
 ### 2. `aifred-intelligence.service`
 The main AIfred service: one process (`venv/bin/python -m aifred.server`) on port `8002` serves the
@@ -103,9 +105,9 @@ journalctl -u aifred-intelligence.service -n 50
 ### ChromaDB Container Not Running
 
 ```bash
-# Start containers manually
+# Start the container manually
 cd <project>/docker
-docker compose up -d chromadb searxng
+docker compose up -d chromadb
 
 # Or via service
 sudo systemctl restart aifred-chromadb.service

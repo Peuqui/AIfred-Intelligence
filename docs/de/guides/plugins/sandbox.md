@@ -72,7 +72,8 @@ Der Code läuft in einem Subprocess, der mit **bubblewrap (`bwrap`)** und
   `execute_code_write`)
 
 Ist `bwrap` nicht installiert, wird die Ausführung verweigert (kein Fallback).
-Installation via `sudo apt install bubblewrap`.
+Das `install.sh` des Plugins installiert es (Schritt 2g von `install-all.sh`), dazu Playwrights Chromium für
+`render_html`; von Hand: `sudo apt install bubblewrap`.
 
 ## Output-Handling
 

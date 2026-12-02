@@ -81,9 +81,9 @@ agent writes the 1-3 search queries itself in its tool call. The whole pipeline 
    └─ Sources collapsible for the UI (used + failed sources)
 ```
 
-SearXNG is the primary search backend and runs as a container next to ChromaDB
-(`docker/docker-compose.yml`); Tavily and Brave are optional extras with keys
-from the plugin's form (kept in the `.env`).
+SearXNG is the primary search backend and runs as the plugin's own container
+(`aifred/plugins/tools/research/searxng/docker-compose.yml`); Tavily and Brave are
+optional extras with keys from the plugin's form (kept in the `.env`).
 
 **How the results reach the agent:**
 - **Browser:** the `web_search` result, fenced as untrusted data

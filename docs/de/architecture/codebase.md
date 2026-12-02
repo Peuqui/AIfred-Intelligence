@@ -76,7 +76,7 @@ AIfred-Intelligence/
 ├── frontend/                # Oberfläche: Vue 3, Vite, TypeScript (Build nach frontend/dist)
 ├── prompts/{de,en}/         # Alles, was das LLM sieht — nie im Code hardcodiert
 ├── data/                    # Laufzeitdaten: settings.json, sessions/, chromadb/, logs/, Caches
-├── docker/                  # ChromaDB + SearXNG (docker-compose.yml, searxng/ mit den Einstellungen)
+├── docker/                  # ChromaDB (docker-compose.yml); ein Plugin bringt eigene Container in seinem Ordner mit
 ├── systemd/                 # Unit-Vorlagen, gerendert von scripts/install-services.sh
 ├── scripts/                 # Installer, llama-swap-Autoscan/-Restart, Benchmarks, Wartung, Bibliotheks-Server
 ├── deploy/                  # Optionale Extras (AIfred Bibliothek: Dokumenten-UI hinter nginx)

@@ -69,8 +69,8 @@ Code runs in a subprocess wrapped by **bubblewrap (`bwrap`)** with
 - **Inside the sandbox:** the user's documents appear under the relative path
   `documents/` (read-only for `execute_code`, read-write for `execute_code_write`)
 
-If `bwrap` is not installed, execution is refused (no fallback). Install it with
-`sudo apt install bubblewrap`.
+If `bwrap` is not installed, execution is refused (no fallback). The plugin's `install.sh` installs it (step 2g
+of `install-all.sh`), together with Playwright's Chromium for `render_html`; by hand: `sudo apt install bubblewrap`.
 
 ## Output handling
 

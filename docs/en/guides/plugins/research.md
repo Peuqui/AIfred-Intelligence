@@ -62,7 +62,10 @@ and models from the settings.
   `.env` as `TAVILY_API_KEY` and `BRAVE_API_KEY` (whoever had them there already has nothing to do).
 - SearXNG as a self-hosted search without an API key: its address is a setting of the plugin (gear,
   `SEARXNG_URL` in its `settings.json`; empty = `http://127.0.0.1:8888`, the container's port from
-  `docker/docker-compose.yml`).
+  `searxng/docker-compose.yml` in the plugin's folder).
+- Installation: the plugin brings it (`requirements.txt`, `install.sh`, step 2g of `install-all.sh`): Playwright's
+  Chromium and its SearXNG as a compose project of its own, `aifred-searxng`, in `searxng/` (secret and contact
+  address in `searxng/.env`).
 - At the server's start the plugin logs which search services a web search asks
   (`🔍 Web search services: …`).
 - Scraped-URL count: `RESEARCH_SCRAPE_URLS = 7`; it and the pipeline's other constants

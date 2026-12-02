@@ -53,7 +53,7 @@ READER_PROXY_HOST = "r.jina.ai"
 # SEARCH SERVICES (search_tools, registry)
 # ============================================================
 # The address of the self-hosted SearXNG, a setting of the plugin (its form, settings.json). The default is the port
-# docker/docker-compose.yml publishes for the SearXNG container on the loopback ("127.0.0.1:8888:8080").
+# searxng/docker-compose.yml publishes for the SearXNG container on the loopback ("127.0.0.1:8888:8080").
 SEARXNG_URL_KEY = "SEARXNG_URL"
 SEARXNG_URL_DEFAULT = "http://127.0.0.1:8888"
 # The keys of the two search APIs (service, key) for the credential broker: password fields of the plugin's form,

@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # AIfred Intelligence - Complete Installation Script
-# Installs everything: system deps, Python environment, systemd services (optional)
+# Installs everything: system deps, Python environment, every plugin's own parts (scripts/plugin-files.sh),
+# systemd services (optional)
 #
 # Modes:
 #   ./scripts/install-all.sh                   normal fresh-install / update
@@ -73,6 +74,8 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 echo "📂 Project directory: $PROJECT_DIR"
 echo ""
+# shellcheck source=plugin-files.sh
+source "$SCRIPT_DIR/plugin-files.sh"
 
 # ============================================================
 # Global step verification infrastructure
@@ -165,8 +168,8 @@ if [ "$EUID" -eq 0 ]; then
 fi
 
 # ============================================================
-# Dry-run: skip steps 1 + 2 + 2b..2f (system deps, venv, embedding
-# model, container builds). All of these are idempotent on a real run —
+# Dry-run: skip steps 1 + 2 + 2a..2g (system deps, venv, embedding
+# model, container builds, the plugins' parts). All of these are idempotent on a real run —
 # already-installed packages skip themselves, the venv is reused if
 # already present, ChromaDB/Whisper containers are no-ops if already
 # up — so dry-running them gives no new information. The interesting
@@ -174,10 +177,16 @@ fi
 # which is delegated below in Step 3.
 # ============================================================
 if [ "$DRY_RUN" = "1" ]; then
-    echo -e "${YELLOW}📝 DRY-RUN: skipping Steps 1-2f (system deps, Python env, interface,${NC}"
-    echo -e "${YELLOW}              ChromaDB, TTS-Suite, Whisper, SearXNG).${NC}"
+    echo -e "${YELLOW}📝 DRY-RUN: skipping Steps 1-2g (system deps, Python env, interface,${NC}"
+    echo -e "${YELLOW}              ChromaDB, TTS-Suite, Whisper, GPU-Orc, plugins).${NC}"
     echo "   These steps are idempotent on a real run. To see actual"
     echo "   install effects, re-run without --dry-run."
+    echo "   The plugins' own parts a real run installs, in this order:"
+    for part in requirements.txt requirements-nodeps.txt install.sh; do
+        while read -r file; do
+            echo "     • ${file#"$PROJECT_DIR"/}"
+        done < <(plugin_files "$part")
+    done
     echo ""
 else
 
@@ -191,10 +200,10 @@ echo ""
 echo "Required:"
 echo "  • python3 (>=3.10), python3-venv, python3-pip — Python runtime + venv"
 echo "  • poppler-utils — pdftotext for clean PDF indexing"
-echo "  • ffmpeg        — audio concat (TTS replay, narrator)"
-echo "  • bubblewrap    — sandbox for the execute_code tool (plugin sandbox)"
+echo "  • ffmpeg        — audio concat (TTS replay)"
 echo "  • polkit        — restart the TTS-Suite and GPU-Orc units without a password"
 echo "  • docker + docker compose plugin — ChromaDB vector cache + Whisper STT"
+echo "The plugins' own system packages follow in step 2g."
 echo ""
 
 # Detect package manager
@@ -226,7 +235,7 @@ apt_ensure_update() {
 # If any required package is missing → run apt update up front.
 if [ "$PKG" = "apt" ]; then
     NEED_APT_UPDATE=0
-    for cmd in python3 pdftotext ffmpeg bwrap docker; do
+    for cmd in python3 pdftotext ffmpeg docker; do
         command -v "$cmd" &>/dev/null || NEED_APT_UPDATE=1
     done
     python3 -c 'import ensurepip' &>/dev/null || NEED_APT_UPDATE=1
@@ -287,8 +296,6 @@ install_one "pdftotext (poppler-utils)" "command -v pdftotext" \
     apt:poppler-utils dnf:poppler-utils pacman:poppler brew:poppler
 install_one "ffmpeg" "command -v ffmpeg" \
     apt:ffmpeg dnf:ffmpeg pacman:ffmpeg brew:ffmpeg
-install_one "bubblewrap (bwrap)" "command -v bwrap" \
-    apt:bubblewrap dnf:bubblewrap pacman:bubblewrap brew:bubblewrap
 # polkit: the system units of the TTS-Suite and GPU-Orc come with a polkit rule, so this user restarts
 # them (and AIfred starts the TTS-Suite) without a password. A fresh Ubuntu 24.04 container does not
 # ship it, and their switch scripts stop without /etc/polkit-1/rules.d. macOS has no systemd units.
@@ -425,9 +432,6 @@ verify_step "pdftotext (poppler) callable" \
 verify_step "ffmpeg callable" \
     "ffmpeg -version" \
     "sudo apt install ffmpeg"
-verify_step "bwrap (bubblewrap) callable" \
-    "bwrap --version" \
-    "sudo apt install bubblewrap"
 verify_step "docker client callable" \
     "docker --version" \
     "sudo apt install docker.io"
@@ -469,38 +473,6 @@ echo ""
 echo -e "${GREEN}✅ Python environment ready${NC}"
 echo ""
 
-# Playwright Chromium system libraries (required).
-# setup-python.sh fetches the browser binary (user context). The
-# system libraries (libnss3, libxkbcommon0, libasound2t64, …) need
-# root → we install them here with sudo. Without them headless
-# Chromium fails to start and web research over JS pages stays
-# silent ("browser closed" in the logs).
-#
-# `playwright install-deps` detects the package manager itself
-# (apt/dnf) and knows the library list per Playwright version. On
-# brew/pacman/etc. Playwright just prints a hint — no failure path
-# needed.
-if [ -x "$PROJECT_DIR/venv/bin/playwright" ]; then
-    echo -e "${BLUE}🌐 Installing Playwright Chromium system libraries (sudo)...${NC}"
-    case "$PKG" in
-        apt|dnf)
-            if sudo "$PROJECT_DIR/venv/bin/playwright" install-deps chromium; then
-                echo -e "${GREEN}✅ Playwright system libraries installed${NC}"
-            else
-                echo -e "${YELLOW}⚠️  playwright install-deps failed — web research with JS pages may be broken.${NC}"
-                echo "   Catch up with: sudo $PROJECT_DIR/venv/bin/playwright install-deps chromium"
-            fi
-            ;;
-        *)
-            echo -e "${YELLOW}ℹ️  install-deps is only natively supported by Playwright on apt/dnf.${NC}"
-            echo "   On macOS/Arch the required libs are usually already present."
-            echo "   On 'browser closed' errors, consult the Playwright docs:"
-            echo "   https://playwright.dev/docs/browsers#install-system-dependencies"
-            ;;
-    esac
-    echo ""
-fi
-
 # ─── Verification of step 2: venv exists + core packages importable ───
 echo -e "${BLUE}🔎 Verifying Python environment...${NC}"
 verify_step "venv Python: $PROJECT_DIR/venv/bin/python" \
@@ -524,58 +496,12 @@ verify_step "import fastapi (REST API)" \
 verify_step "import httpx (HTTP client)" \
     "'$PROJECT_DIR/venv/bin/python' -c 'import httpx'" \
     "pip install -r requirements.txt in venv"
-# Vision stack: cv2 = motion detection + frame grab + pHash;
-# insightface + onnxruntime-gpu = face recognition for vigilantia.
-# cv2 + numpy are in requirements.txt, so hard verify_step. If
-# missing, the vigilantia plugin start fails with ImportError.
-verify_step "import cv2 (vision pipeline: motion, frames, pHash)" \
+verify_step "import cv2 (frames and image analysis)" \
     "'$PROJECT_DIR/venv/bin/python' -c 'import cv2'" \
     "pip install -r requirements.txt in venv  (opencv-python-headless)"
-verify_step "import numpy (cv2 + face embeddings)" \
+verify_step "import numpy (embeddings, document search)" \
     "'$PROJECT_DIR/venv/bin/python' -c 'import numpy'" \
     "pip install -r requirements.txt in venv"
-# insightface + onnxruntime-gpu are only a soft requirement (for
-# vigilantia face recognition). If the user doesn't use Vision /
-# Vigilantia, an import failure isn't a blocker — hence warn_step.
-warn_step "import insightface (vigilantia face recognition, optional)" \
-    "'$PROJECT_DIR/venv/bin/python' -c 'import insightface'" \
-    "pip install --no-deps -r requirements-nodeps.txt  (only if vigilantia is used)"
-warn_step "import onnxruntime (insightface inference backend, optional)" \
-    "'$PROJECT_DIR/venv/bin/python' -c 'import onnxruntime'" \
-    "pip install onnxruntime-gpu  (CUDA) or onnxruntime  (CPU-only)"
-# A CPU onnxruntime installed next to onnxruntime-gpu overwrites it — face
-# recognition then silently runs on the CPU.
-if command -v nvidia-smi &>/dev/null && nvidia-smi -L &>/dev/null; then
-    warn_step "onnxruntime offers CUDA (face recognition on the GPU)" \
-        "'$PROJECT_DIR/venv/bin/python' -c 'import onnxruntime as o; assert \"CUDAExecutionProvider\" in o.get_available_providers()'" \
-        "venv/bin/pip install --no-deps --force-reinstall -r requirements-nodeps.txt"
-fi
-# Webcam access via V4L2 requires the user account to be in the
-# 'video' group. Otherwise opencv can't open /dev/video* and
-# vigilantia source discovery returns "no devices" despite a
-# connected camera. warn_step (no blocker — a server without a
-# webcam is legitimate).
-warn_step "User in 'video' group (webcam access for vigilantia)" \
-    "groups | grep -qw video" \
-    "sudo usermod -aG video $USER  → then log out + back in (or 'newgrp video')"
-# Playwright binary + Chromium browser are required (web research
-# with JS pages needs both). setup-python.sh fetches the browser
-# binary, the install-deps block above pulls in the system libs.
-# If both fail, web research with JS pages doesn't work — so hard
-# verify_step instead of warn_step.
-verify_step "playwright binary in venv" \
-    "[ -x '$PROJECT_DIR/venv/bin/playwright' ]" \
-    "pip install playwright in venv"
-verify_step "Playwright Chromium browser installed" \
-    "ls $HOME/.cache/ms-playwright/chromium-*/chrome-linux64/chrome 2>/dev/null | head -1 | grep -q ." \
-    "venv/bin/playwright install chromium  (browser binary)"
-# Chromium launchable — if system libs are missing (libnss3,
-# libxkbcommon0, libasound2t64 etc.), the browser launch throws a
-# 'browser closed unexpectedly' error. We do a real headless launch
-# test that catches exactly this class of bugs.
-verify_step "Playwright Chromium launchable (system libs complete)" \
-    "'$PROJECT_DIR/venv/bin/python' -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=True); b.close(); p.stop()'" \
-    "sudo venv/bin/playwright install-deps chromium"
 
 step_summary "2 — Python environment"
 echo ""
@@ -866,54 +792,42 @@ step_summary "2b — Project initialization"
 echo ""
 
 # ============================================================
-# STEP 2c: Start ChromaDB (vector store) + SearXNG (web research)
+# STEP 2c: Start ChromaDB (vector store)
 # ============================================================
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo -e "${BLUE}  Step 2c: Start ChromaDB + SearXNG containers${NC}"
+echo -e "${BLUE}  Step 2c: Start the ChromaDB container${NC}"
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo ""
-echo "ChromaDB is required for the vector store (RAG, documents, memory),"
-echo "SearXNG for web research."
+echo "ChromaDB is required for the vector store (RAG, documents, memory)."
 echo "Started independently of the systemd setup via docker compose"
 echo "so AIfred is immediately runnable even without the systemd path."
 echo ""
-
-# docker-compose.yml requires SEARXNG_SECRET (no literal fallback — a
-# default in the file would be the same, publicly known secret for every
-# install). Generated once per machine into docker/.env (gitignored), which
-# compose reads automatically; later runs keep the existing value.
-if [ ! -f "$PROJECT_DIR/docker/.env" ] || ! grep -q "^SEARXNG_SECRET=" "$PROJECT_DIR/docker/.env"; then
-    echo "SEARXNG_SECRET=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" >> "$PROJECT_DIR/docker/.env"
-    chmod 600 "$PROJECT_DIR/docker/.env"
-    echo -e "${GREEN}✅ Generated SEARXNG_SECRET in docker/.env${NC}"
-fi
 
 CHROMA_STARTED=0
 if command -v docker &>/dev/null && docker compose version &>/dev/null 2>&1; then
     # Check if the container is already running (idempotent — re-runs
     # should not disturb).
-    if docker_run "docker ps --format '{{.Names}}' 2>/dev/null | grep -qx aifred-chromadb" \
-       && docker_run "docker ps --format '{{.Names}}' 2>/dev/null | grep -qx aifred-searxng"; then
-        echo -e "${GREEN}✅ Containers 'aifred-chromadb' + 'aifred-searxng' already running${NC}"
+    if docker_run "docker ps --format '{{.Names}}' 2>/dev/null | grep -qx aifred-chromadb"; then
+        echo -e "${GREEN}✅ Container 'aifred-chromadb' already running${NC}"
         CHROMA_STARTED=1
     else
-        echo "   Starting ChromaDB + SearXNG containers..."
-        if docker_run "cd '$PROJECT_DIR/docker' && docker compose up -d chromadb searxng"; then
-            echo -e "${GREEN}✅ docker compose up -d chromadb searxng (exit 0)${NC}"
+        echo "   Starting the ChromaDB container..."
+        if docker_run "cd '$PROJECT_DIR/docker' && docker compose up -d chromadb"; then
+            echo -e "${GREEN}✅ docker compose up -d chromadb (exit 0)${NC}"
             CHROMA_STARTED=1
         else
-            echo -e "${YELLOW}⚠️  'docker compose up -d chromadb searxng' failed.${NC}"
+            echo -e "${YELLOW}⚠️  'docker compose up -d chromadb' failed.${NC}"
             echo "   Possible causes:"
             echo "     • docker daemon not running (sudo systemctl start docker)"
             echo "     • user not yet active in docker group (log out + in)"
             echo "   Catch up manually:"
-            echo "       cd $PROJECT_DIR/docker && docker compose up -d chromadb searxng"
+            echo "       cd $PROJECT_DIR/docker && docker compose up -d chromadb"
         fi
     fi
 else
-    echo -e "${YELLOW}⚠️  docker / docker compose not available — ChromaDB + SearXNG not started.${NC}"
+    echo -e "${YELLOW}⚠️  docker / docker compose not available — ChromaDB not started.${NC}"
     echo "   Catch up once docker works:"
-    echo "       cd $PROJECT_DIR/docker && docker compose up -d chromadb searxng"
+    echo "       cd $PROJECT_DIR/docker && docker compose up -d chromadb"
 fi
 
 # ─── Verification of step 2c: container running + healthy + responding ───
@@ -1001,27 +915,7 @@ else
     STEP_FAILURES+=("ChromaDB port 8000 not reachable")
 fi
 
-# SearXNG: a JSON search on the loopback port proves the container is up AND
-# the JSON format is enabled in docker/searxng/settings.yml (AIfred needs it).
-echo ""
-echo -e "${BLUE}🔎 Verifying SearXNG service...${NC}"
-searxng_ok=0
-for _ in $(seq 1 15); do
-    if curl -sf --max-time 10 "http://127.0.0.1:8888/search?q=test&format=json" -o /dev/null 2>/dev/null; then
-        searxng_ok=1
-        break
-    fi
-    sleep 2
-done
-if [ "$searxng_ok" = "1" ]; then
-    echo -e "   ${GREEN}✅ verified:${NC} SearXNG answers JSON searches (port 8888)"
-else
-    echo -e "   ${RED}❌ MISSING:${NC} SearXNG does not answer on port 8888"
-    echo -e "      ${YELLOW}→ docker logs aifred-searxng${NC}"
-    STEP_FAILURES+=("SearXNG not reachable on port 8888")
-fi
-
-step_summary "2c — ChromaDB + SearXNG containers"
+step_summary "2c — ChromaDB container"
 echo ""
 sleep 1
 
@@ -1032,7 +926,7 @@ echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━�
 echo -e "${BLUE}  Step 2d: TTS-Suite (spoken output)${NC}"
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo ""
-echo "All spoken output (browser, Echo, announcements, narrator) comes from the TTS-Suite,"
+echo "All spoken output (browser, devices, announcements, reading aloud) comes from the TTS-Suite,"
 echo "a separate service on 127.0.0.1:5090 with its own repo:"
 echo "https://github.com/Peuqui/TTS-Suite"
 echo "It runs the engines (XTTS, Qwen3-TTS, ...) as Docker containers on demand and carries"
@@ -1340,7 +1234,37 @@ fi
 step_summary "2f — GPU-Orc"
 echo ""
 
-fi  # end of "if [ "$DRY_RUN" = "1" ] / else" — steps 1-2f
+# ============================================================
+# STEP 2g: The plugins' own parts (system packages, services, checks)
+# ============================================================
+# Every plugin is installed (switching one off is the Plugin Manager's job). Its Python packages came with
+# step 2 (setup-python.sh); its install.sh runs here, sourced into this shell, in the order of plugin_files:
+# it uses the helpers above (install_one, verify_step, warn_step, ask, docker_run, docker_check) with
+# PLUGIN_DIR set to its folder, records what is missing through verify_step / warn_step and does not exit.
+echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo -e "${BLUE}  Step 2g: The plugins' own parts${NC}"
+echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo ""
+# Read first: an install.sh reading stdin (a question) must not read the list of files.
+mapfile -t PLUGIN_INSTALLS < <(plugin_files install.sh)
+for PLUGIN_INSTALL in "${PLUGIN_INSTALLS[@]}"; do
+    PLUGIN_DIR="$(dirname "$PLUGIN_INSTALL")"
+    echo -e "${BLUE}▶ Plugin $(basename "$PLUGIN_DIR") (${PLUGIN_INSTALL#"$PROJECT_DIR"/})${NC}"
+    set +e
+    # shellcheck source=/dev/null
+    source "$PLUGIN_INSTALL"
+    PLUGIN_STATUS=$?
+    set -e
+    if [ "$PLUGIN_STATUS" -ne 0 ]; then
+        echo -e "   ${RED}❌ ${PLUGIN_INSTALL#"$PROJECT_DIR"/} ended with exit $PLUGIN_STATUS${NC}"
+        STEP_FAILURES+=("Plugin $(basename "$PLUGIN_DIR"): install.sh ended with exit $PLUGIN_STATUS — see its output above")
+    fi
+    echo ""
+done
+step_summary "2g — Plugins"
+echo ""
+
+fi  # end of "if [ "$DRY_RUN" = "1" ] / else" — steps 1-2g
 
 # The first user comes before the services: creating it writes
 # MESSAGE_HUB_OWNER to .env, and AIfred refuses to start without it.

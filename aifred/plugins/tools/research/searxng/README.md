@@ -1,8 +1,12 @@
 # SearXNG Docker Setup
 
-Self-hosted meta-search engine for AIfred Intelligence.
+Self-hosted meta-search engine of the web search plugin, a compose project of its own (`aifred-searxng`).
+The plugin's `install.sh` (run by `scripts/install-all.sh`, step 2g) generates its secret and starts it; Docker
+starts it again after a reboot (`restart: unless-stopped`).
 
 ## Quick Start
+
+Run these in this folder:
 
 ```bash
 # Start SearXNG
@@ -25,8 +29,9 @@ docker compose down
 
 ## Configuration
 
-- `compose.yml` - Docker Compose configuration
+- `docker-compose.yml` - Docker Compose configuration
 - `settings.yml` - SearXNG settings (search engines, timeout, etc.)
+- `.env` - `SEARXNG_SECRET` and `SEARXNG_CONTACT_URL` (gitignored, created by `install.sh`)
 
 After changing `settings.yml`:
 ```bash
@@ -60,10 +65,10 @@ docker compose logs searxng
 
 **Change secret key?**
 
-The secret comes from `SEARXNG_SECRET` in `docker/.env` (gitignored; generated
-once by `scripts/install-all.sh`) and overrides `secret_key` in `settings.yml`.
-To rotate it, replace the value and recreate the container:
+The secret comes from `SEARXNG_SECRET` in `.env` next to `docker-compose.yml` (gitignored; generated
+once by `install.sh`) and overrides `secret_key` in `settings.yml`.
+To rotate it, replace the value and recreate the container (in this folder):
 ```bash
-sed -i "s/^SEARXNG_SECRET=.*/SEARXNG_SECRET=$(openssl rand -hex 32)/" docker/.env
-cd docker && docker compose up -d searxng
+sed -i "s/^SEARXNG_SECRET=.*/SEARXNG_SECRET=$(openssl rand -hex 32)/" .env
+docker compose up -d searxng
 ```

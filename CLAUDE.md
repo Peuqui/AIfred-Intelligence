@@ -79,7 +79,11 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   gehört in dessen `i18n.json` (Ausnahme: das Vokabular `error_source_*` der Kern-Schnittstelle `DocumentSourceError`);
   jedes Plugin nennt seine Fremdnamen (Anbieter, Dienste, Protokolle, Anzeigename als Kanal) in `foreign_names.json`
   seines Ordners, der Kern nennt keinen davon als eigenes Wort. Ein Plugin bringt seine Hilfsskripte in `scripts/`
-  seines Ordners mit. Pilot: der Vorleser.
+  seines Ordners mit. Pilot: der Vorleser. Seit Paket 8c (02.12.2026) bringt ein Plugin auch seine Installation mit:
+  `requirements.txt` (nur, was der Kern nicht schon hat, gepinnt), `requirements-nodeps.txt`, `install.sh` (Systempakete,
+  eigene Container als eigenes Compose-Projekt im Ordner, Prüfungen; von `scripts/install-all.sh` in Schritt 2g gesourct);
+  `scripts/plugin-files.sh` sammelt sie ein, der Installer installiert alle Plugins. Eine Bibliothek ohne Stubs bekommt
+  ihre mypy-Ausnahme am Import im Plugin, nicht in `mypy.ini`. Wächter: `tests/test_plugin_installation.py`.
 - **Abschalten = Markierung, nie Verschieben** (seit 06.11.2026): Der Plugin-Manager
   legt `.disabled` in den Ordner des Plugins (gitignoriert, gilt nur auf diesem
   Rechner); die Registry lädt es dann nicht. Der Code bleibt unter `plugins/tools/`

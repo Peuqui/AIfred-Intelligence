@@ -57,7 +57,7 @@ engines:
     disabled: false
 
   # Wikipedia and Wikidata (and the default OpenStreetMap) need general.contact_url, set from SEARXNG_CONTACT_URL in
-  # docker/.env (docker-compose.yml); without it SearXNG does not load them.
+  # .env next to this file (docker-compose.yml); without it SearXNG does not load them.
   - name: wikipedia
     engine: wikipedia
     shortcut: wp

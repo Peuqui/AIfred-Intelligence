@@ -4,12 +4,13 @@
 
 Setup guide for a fresh AIfred installation with the llama.cpp backend (llama-swap).
 
-**Last updated:** 2026-11-08
+**Last updated:** 2026-12-02
 
 > **TL;DR — fastest path:** `./scripts/install-all.sh` from a fresh
-> clone handles dependencies, venv, Playwright, the interface build
+> clone handles dependencies, venv, the interface build
 > (Node.js), optional systemd services, `.env`, the `bge-m3` embedding pull,
-> the companion services (TTS-Suite, STT-Suite, SearXNG, GPU-Orc) and a
+> the companion services (TTS-Suite, STT-Suite, GPU-Orc), every plugin's own
+> parts (step 2g, e.g. the web search's SearXNG and Playwright) and a
 > first whitelist user in one go. The sections below describe
 > the same flow **manually** for debugging and for non-standard setups
 > (multi-GPU rigs, camera surveillance, vLLM coexistence).
@@ -101,10 +102,11 @@ mkdir -p ~/.config/llama-swap
 git clone https://github.com/Peuqui/AIfred-Intelligence ~/Projekte/AIfred-Intelligence
 cd ~/Projekte/AIfred-Intelligence
 
-python3 -m venv venv
-venv/bin/pip install -r requirements.txt
-# insightface and the GPU build of onnxruntime: without their own dependency lists, last
-venv/bin/pip install --no-deps --force-reinstall -r requirements-nodeps.txt
+# venv, the core's packages (requirements.txt) and every plugin's (requirements.txt in its folder) in one pip run,
+# last the plugins' requirements-nodeps.txt without their dependency lists
+./scripts/setup-python.sh
+# The plugins' other parts (system packages, containers such as SearXNG, Playwright's Chromium) come from their
+# install.sh, which install-all.sh sources in step 2g (see below: What every plugin brings itself)
 
 # The interface: frontend/ → frontend/dist (npm ci, npm run build); again after every update of frontend/
 ./scripts/build-frontend.sh
@@ -129,6 +131,21 @@ is asked as usual, or takes its default when there is no terminal:
 ```bash
 AIFRED_INSTALL_OLLAMA=n AIFRED_INSTALL_SYSTEMD=y AIFRED_INSTALL_USER=alice ./scripts/install-all.sh
 ```
+
+### What every plugin brings itself
+
+Every plugin brings its installation in its folder `aifred/plugins/<kind>/<plugin>/`; the installer collects it
+through `scripts/plugin-files.sh` and installs **every** plugin (switch one off in the Plugin Manager):
+
+| File | Holds | Read by |
+|---|---|---|
+| `requirements.txt` | Python packages the core does not bring already, pinned | `setup-python.sh`, one pip run together with the core's |
+| `requirements-nodeps.txt` | packages without their own dependency lists (the face recognition and the GPU build of onnxruntime) | `setup-python.sh`, last, `--no-deps --force-reinstall` |
+| `install.sh` | system packages, containers of its own, checks | `install-all.sh`, step 2g, in the order of the folder paths |
+
+Today: the web search (`research`: Playwright's Chromium, its SearXNG as a compose project of its own in
+`searxng/`), the sandbox (`sandbox`: bubblewrap, Playwright's Chromium) and Vigilantia (checks of the face
+recognition and of the webcam group `video`). `./scripts/install-all.sh --dry-run` lists every plugin part.
 
 ---
 
@@ -156,13 +173,14 @@ a clean system are no-ops.
 
 | Unit | Runs |
 |---|---|
-| `aifred-chromadb.service` | `docker compose up -d chromadb searxng` — vector store + web search |
+| `aifred-chromadb.service` | `docker compose up -d chromadb` — vector store |
 | `aifred-intelligence.service` | AIfred's server on port `8002`: API, interface, folders |
 | `aifred-bibliothek.service` | optional search & admin API of the AIfred Bibliothek (`127.0.0.1:8005`, for `deploy/bibliothek/`) |
 
 The companion services bring their own units, installed by the scripts of their repositories (which
 `install-all.sh` runs): `tts-suite@<user>` and `gpu-orc@<user>` as system units with a polkit rule, or
-as user services; the STT-Suite runs as a Docker container (`restart: unless-stopped`).
+as user services; the STT-Suite runs as a Docker container (`restart: unless-stopped`), and so does the web
+search's SearXNG (its `install.sh` starts it, Docker again after every reboot).
 
 The installer renders `systemd/aifred-intelligence.service` (and the
 chromadb / Bibliothek units) into `/etc/systemd/system/`, substitutes the
@@ -290,8 +308,8 @@ Manager), which writes them back to `.env`.
 | `TELEGRAM_*`, `DISCORD_*`, `EMAIL_*` | Channel plugins — see the [Telegram](telegram-setup.md) / [Discord](discord-setup.md) guides |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Suite plugin ([OAuth](plugins/oauth.md)) |
 
-`docker/.env` holds `SEARXNG_SECRET`, generated once by `install-all.sh`.
-Compose refuses to start without it.
+`aifred/plugins/tools/research/searxng/.env` holds `SEARXNG_SECRET`, generated once by the web search's
+`install.sh`, and optionally `SEARXNG_CONTACT_URL`. Compose refuses to start without the secret.
 
 ### User management
 
@@ -765,7 +783,7 @@ Vigilantia camera-surveillance plugin.
 - For face recognition: an NVIDIA GPU (CUDA Execution Provider) is
   recommended. CPU-only works but is much slower
 - **`video` group membership**: the AIfred service account must be in
-  the `video` group. The `install-all.sh` script verifies this and
+  the `video` group. Vigilantia's `install.sh` (step 2g of `install-all.sh`) verifies this and
   shows a fix hint if it's missing
 
 ```bash

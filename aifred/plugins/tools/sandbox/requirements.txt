@@ -1,0 +1,10 @@
+# The sandbox's own packages (installed with the core's by scripts/setup-python.sh; pinned like them)
+playwright==1.63.0      # render_html: the headless browser (the browser: install.sh)
+# Libraries the execute_code tool promises the agents (its tool prompt lists
+# numpy, pandas, matplotlib, scipy, sklearn, seaborn, plotly)
+pandas==3.0.1
+scipy==1.18.1
+scikit-learn==1.8.0
+seaborn==0.13.2
+plotly==6.6.0
+matplotlib==3.10.8      # Plots of the code execution (execution.py)

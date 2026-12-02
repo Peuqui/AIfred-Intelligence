@@ -438,7 +438,7 @@ class WebScraperTool(BaseTool):
             error_msg = str(e)
 
             # The Chromium browser is installed as a deliberate deploy step
-            # (scripts/setup-python.sh + install-all.sh). We do NOT auto-install
+            # (the plugin's install.sh, run by install-all.sh). We do NOT auto-install
             # at runtime — that would run an unattended network/disk action
             # triggered by an LLM scrape request. Surface a clear, actionable
             # error instead.

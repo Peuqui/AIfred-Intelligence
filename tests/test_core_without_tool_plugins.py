@@ -4,8 +4,8 @@ bubblewrap and rendering pages in headless Chrome in the plugin ``sandbox``, the
 in the plugin ``epim``. Switched off or missing, nothing of them is left in the core, and the core still starts and
 answers a chat.
 
-Two checks. First, by what only that machinery needs: no module of ``aifred/lib`` imports its libraries or starts its
-program. Second, in a copy of the code tree, once with both plugins on, once with their ``.disabled`` markers and once
+Two checks. First, by what only that machinery needs: no module of ``aifred/lib`` imports a library only plugins bring
+(their requirements files, Paket 8c) or starts its program. Second, in a copy of the code tree, once with both plugins on, once with their ``.disabled`` markers and once
 without their folders, a fresh process builds the server app, collects the tools a chat may get and runs one answer
 through the core's LLM pipeline (a separate process: the plugin registry and the API are built once per process)."""
 
@@ -17,15 +17,10 @@ from pathlib import Path
 
 import pytest
 from code_tree import copy_code_tree, run_in_code_tree
+from plugin_requirements import imported_top_names, import_names, plugin_distributions
 
 LIB = Path(__file__).resolve().parent.parent / "aifred" / "lib"
 
-# Library → the plugins whose machinery alone uses it, as the reason.
-PLUGIN_ONLY_LIBRARIES = {
-    "trafilatura": "research: the scraper of the web search",
-    "playwright": "research and sandbox: the scraper's browser fallback and the render browser",
-    "fdb": "epim: the embedded Firebird of the EPIM database",
-}
 # Program a module starts → the plugin whose machinery alone runs it.
 PLUGIN_ONLY_PROGRAMS = {"bwrap": "sandbox: the code execution"}
 
@@ -33,14 +28,21 @@ MOVED_OUT = ("research", "sandbox")
 THEIR_TOOLS = {"web_search", "web_fetch", "execute_code", "execute_code_write", "render_html"}
 
 
-def _imported_top_names(tree: ast.Module) -> set[str]:
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            names |= {alias.name.split(".")[0] for alias in node.names}
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            names.add(node.module.split(".")[0])
-    return names
+def _plugin_only_libraries() -> dict[str, str]:
+    """Every module a plugin's requirements bring → the plugins that bring it. A plugin lists only what the core does
+    not bring (test_plugin_installation), so the core has none of them."""
+    owners: dict[str, set[str]] = {}
+    for plugin, distributions in plugin_distributions().items():
+        for distribution in distributions:
+            for name in import_names(distribution):
+                owners.setdefault(name, set()).add(plugin)
+    return {name: ", ".join(sorted(plugins)) for name, plugins in owners.items()}
+
+
+def test_the_plugin_only_libraries_come_from_the_plugins_requirements() -> None:
+    libraries = _plugin_only_libraries()
+    assert (libraries["trafilatura"], libraries["playwright"], libraries["fdb"]) == ("research", "research, sandbox", "epim")
+    assert {"insightface", "telegram", "discord", "mcp"} <= libraries.keys()
 
 
 def _strings(tree: ast.Module) -> set[str]:
@@ -48,11 +50,12 @@ def _strings(tree: ast.Module) -> set[str]:
 
 
 def test_no_core_module_imports_the_machinery_of_a_plugin() -> None:
+    libraries = _plugin_only_libraries()
     found: list[str] = []
     for path in sorted(LIB.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        found += [f"{path.relative_to(LIB)}: {name} ({PLUGIN_ONLY_LIBRARIES[name]})"
-                  for name in sorted(_imported_top_names(tree) & PLUGIN_ONLY_LIBRARIES.keys())]
+        found += [f"{path.relative_to(LIB)}: {name} ({libraries[name]})"
+                  for name in sorted(imported_top_names(tree) & libraries.keys())]
         found += [f"{path.relative_to(LIB)}: {name} ({PLUGIN_ONLY_PROGRAMS[name]})"
                   for name in sorted(_strings(tree) & PLUGIN_ONLY_PROGRAMS.keys())]
     assert found == []

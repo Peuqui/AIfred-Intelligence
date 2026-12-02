@@ -1,0 +1,2 @@
+# The Discord channel's own packages (installed with the core's by scripts/setup-python.sh; pinned like them)
+discord.py==2.7.1

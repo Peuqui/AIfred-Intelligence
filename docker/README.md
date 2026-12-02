@@ -1,10 +1,10 @@
 # Docker Services for AIfred Intelligence
 
-This directory contains all Docker services required by AIfred Intelligence.
+This directory contains the core's Docker services. A plugin that needs a container of its own brings its
+compose project in its folder (`aifred/plugins/<kind>/<plugin>/`), and its `install.sh` starts it
+(`scripts/install-all.sh`, step 2g).
 
-## Services
-
-### 1. ChromaDB (Essential)
+## ChromaDB (Essential)
 Vector database for indexed documents (RAG) and agent memory.
 
 **Start:**
@@ -22,38 +22,9 @@ docker compose stop chromadb
 docker compose ps
 ```
 
-### 2. SearXNG
-Local meta-search engine for web research. Started together with ChromaDB by `docker compose up -d`
-(`scripts/install-all.sh`, step 2c); the compose file has no profiles.
-
-**Access:** http://127.0.0.1:8888 (loopback only)
-
-## Management
-
-### Start all services
-```bash
-# ChromaDB + SearXNG
-docker compose up -d
-
-# ChromaDB only
-docker compose up -d chromadb
-```
-
-### Stop all services
-```bash
-docker compose down
-```
-
 ### View logs
 ```bash
-# All services
-docker compose logs -f
-
-# ChromaDB only
 docker compose logs -f chromadb
-
-# SearXNG only
-docker compose logs -f searxng
 ```
 
 ### Reset ChromaDB (deletes indexed documents and agent memory)
@@ -68,12 +39,8 @@ docker compose up -d chromadb
 
 ## Network
 
-All services run in the shared `aifred-network`, allowing inter-service communication.
-
-- ChromaDB: `http://localhost:8000`
-- SearXNG: `http://127.0.0.1:8888`
+ChromaDB runs in the network `aifred-network` and is published on the loopback: `http://localhost:8000`.
 
 ## Volumes
 
 - `../data/chromadb/` - Persistent storage for ChromaDB
-- `./searxng/settings.yml` - SearXNG configuration

@@ -1,0 +1,29 @@
+# The web search's own SearXNG, a compose project of its own (started by the plugin's install.sh, docker compose
+# up -d here). The core's containers live in docker/ at the project root.
+name: aifred-searxng
+
+services:
+  searxng:
+    image: searxng/searxng:2026.11.21-c6ee3e9fd
+    container_name: aifred-searxng
+    # Docker starts it again after a reboot (no systemd unit of its own).
+    restart: unless-stopped
+    ports:
+      # Loopback only — AIfred reaches SearXNG via 127.0.0.1:8888 for web research (the setting
+      # "SearXNG address" of the web search plugin, empty = this address; change both together);
+      # no remote consumer. Keeps the internal search instance off the LAN.
+      - "127.0.0.1:8888:8080"
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8888/
+      # Generated once per machine by the plugin's install.sh into .env next to this file
+      - SEARXNG_SECRET=${SEARXNG_SECRET:?SEARXNG_SECRET missing - run scripts/install-all.sh or set it in .env next to docker-compose.yml}
+      # Contact address Wikimedia and OpenStreetMap require in every request (mailto:… or a URL), kept in .env next
+      # to this file (not in the repository); without it SearXNG does not load wikipedia, wikidata and openstreetmap.
+      - SEARXNG_CONTACT_URL=${SEARXNG_CONTACT_URL:-}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
