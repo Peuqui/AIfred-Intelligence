@@ -1,9 +1,8 @@
 """Namens-Ableitung für Vision-Describer-Profile (SSOT).
 
 Bewusst ohne aifred-Abhängigkeiten (nur stdlib): der llama-swap-Autoscan
-importiert dieses Modul standalone (``sys.path`` zeigt auf ``aifred/lib``),
-die App über den Paket-Pfad — beide teilen sich EINE Key-Logik, damit
-Kalibrier-Varianten (``-vlm-<key>``) und Discovery immer zusammenpassen.
+und die App teilen sich EINE Key-Logik, damit Kalibrier-Varianten
+(``-vlm-<key>``) und Discovery immer zusammenpassen.
 """
 
 from __future__ import annotations

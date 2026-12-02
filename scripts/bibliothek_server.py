@@ -945,7 +945,7 @@ def collection_search(name: str, req: GenericSearchRequest) -> dict[str, Any]:
         # (CPU-bge-m3, kein VRAM-Konflikt mit aktivem LLM).
         s = _store()
         embed = s._embed_query
-        emb = embed([req.query])  # type: ignore[operator]
+        emb = embed([req.query])
         hits_raw = col.query(
             query_embeddings=emb,
             n_results=req.n_results,

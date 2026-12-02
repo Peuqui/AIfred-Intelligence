@@ -27,9 +27,10 @@ from pathlib import Path
 # überschreiben.
 os.environ.setdefault("AIFRED_CLI_MODE", "1")
 
-# Direct import of nvidia_smi module (NOT via aifred.lib — that imports the whole package)
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "aifred" / "lib"))
-import nvidia_smi
+# The helpers of AIfred's lib come through the package (aifred/__init__.py and aifred/lib/__init__.py load nothing
+# else); heavy modules are imported only where they are needed.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from aifred.lib import nvidia_smi
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -149,9 +150,7 @@ LLAMA_SERVER_BIN = Path.home() / "llama.cpp" / "build" / "bin" / "llama-server"
 
 def ttl_for_model_size(model_size_gb: float) -> int:
     """TTL policy for new entries: one rule for every generator, its values in AIfred's config.py (imported here, not
-    at the top: the script imports the AIfred package only where it needs it)."""
-    if str(PROJECT_ROOT) not in sys.path:
-        sys.path.insert(0, str(PROJECT_ROOT))
+    at the top: the script imports heavy modules of the AIfred package only where it needs them)."""
     from aifred.lib.config import (
         LLAMASWAP_LARGE_MODEL_GB,
         LLAMASWAP_MAIN_MODEL_TTL_S,
@@ -1209,8 +1208,7 @@ def scan_gguf_models() -> list[dict]:
 
         # Embedding-Modelle (bert-Familie) sind keine Chat-Modelle — die
         # laufen als handgepflegte -embed-Profile (llama-server --embedding).
-        # Direkt-Import wie nvidia_smi (NICHT via aifred.lib — lädt das ganze Paket!)
-        from gguf_utils import get_gguf_architecture
+        from aifred.lib.gguf_utils import get_gguf_architecture
         try:
             arch = get_gguf_architecture(gguf_file)
         except (OSError, ValueError) as e:  # one unreadable file (half downloaded, broken) must not stop llama-swap
@@ -1358,7 +1356,7 @@ def find_new_models(
 
 def get_native_context(gguf_path: Path) -> int:
     """Read native context length from GGUF metadata (the file was read once already: its architecture)."""
-    from gguf_utils import get_gguf_native_context
+    from aifred.lib.gguf_utils import get_gguf_native_context
     val = get_gguf_native_context(gguf_path.resolve())
     if val is None:
         print("  ! Cannot read context from GGUF, using default")
@@ -1907,7 +1905,7 @@ def update_groups_in_yaml(config_path: Path) -> None:
 
     all_models = parse_existing_yaml_models(config_path)
     cpu_only = _vram_free_models(config_path) & all_models
-    from vlm_naming import is_visiond_profile
+    from aifred.lib.vlm_naming import is_visiond_profile
     visiond = {m for m in all_models if is_visiond_profile(m)}
     members = sorted(all_models - cpu_only - visiond)
 
@@ -2296,10 +2294,9 @@ def _find_mmproj_for(gguf_path: Path) -> Path | None:
 
 
 def _vlm_gpu_uuid() -> str:
-    """UUID der VLM-GPU (Side-Channel-Tier) — SSOT vision_gpu_select,
-    standalone importiert (stdlib-only Modul)."""
+    """UUID der VLM-GPU (Side-Channel-Tier) — SSOT vision_gpu_select."""
     try:
-        import vision_gpu_select
+        from aifred.lib import vision_gpu_select
         idx = vision_gpu_select.pick_vlm_gpu()
         rows = nvidia_smi.query("uuid", gpu_index=idx)
         return str(rows[0]["uuid"]) if rows else ""
@@ -2311,7 +2308,7 @@ def _vlm_gpu_uuid() -> str:
 def ensure_visiond_profiles(config_path: Path) -> int:
     """Für jedes Basis-Chat-Modell mit mmproj ein ``-visiond``-Profil
     anlegen, falls es fehlt. Returnt Anzahl neuer Profile."""
-    from vlm_naming import is_visiond_profile
+    from aifred.lib.vlm_naming import is_visiond_profile
 
     ctx = read_vlm_num_ctx()
     kv = read_vlm_kv_cache_type()
@@ -2437,10 +2434,19 @@ def sync_visiond_placements(config_path: Path) -> int:
     Heimat oder Karte entfernt. Nur gepinnte Heimat-Profile bekommen
     Varianten. Returnt Anzahl geänderter Einträge."""
     import yaml as _yaml
-    from vlm_naming import VISIOND_SUFFIX, is_visiond_profile, visiond_placement
+
+    from aifred.lib.vlm_naming import (
+        VISIOND_SUFFIX,
+        is_visiond_profile,
+        visiond_placement,
+    )
 
     models = (_yaml.safe_load(config_path.read_text()) or {}).get("models") or {}
-    gpus = {int(r["index"]): str(r["uuid"]) for r in nvidia_smi.query("index,uuid")}
+    rows = nvidia_smi.query("index,uuid")
+    if rows is None:  # no answer is not "no card": the variants stay as they are
+        print("  ⚠ nvidia-smi gave no card list — visiond placements left unchanged")
+        return 0
+    gpus = {int(r["index"]): str(r["uuid"]) for r in rows}
 
     def pinned_uuid(entry: dict) -> str:
         for item in entry.get("env") or []:
@@ -2500,7 +2506,7 @@ def cleanup_stale_vlm_variants(config_path: Path) -> list[str]:
     """``-vlm-<key>``-Varianten entfernen, deren Describer kein
     ``-visiond``-Profil mehr hat (VLM gelöscht) — inklusive der
     Group-Member-Zeilen. Returnt die entfernten Namen."""
-    from vlm_naming import vlm_profile_key
+    from aifred.lib.vlm_naming import vlm_profile_key
 
     model_cmds = _parse_model_cmds(config_path)
     valid_keys = {
@@ -2873,7 +2879,7 @@ def main() -> None:
     if vl_models:
         print(f"  {len(vl_models)} VL model(s) detected with mmproj:")
         for m in vl_models:
-            print(f"    ◆ {m['name']} + {m['mmproj_path'].name}")  # type: ignore[union-attr]
+            print(f"    ◆ {m['name']} + {m['mmproj_path'].name}")
     print(f"  Found {len(all_ggufs)} GGUFs, {len(new_models)} new")
     print()
 

@@ -112,3 +112,14 @@ def test_placements_match_a_four_space_member_list(config):
     autoscan.sync_visiond_placements(config)
     members = _models(config)["groups"]["vision"]["members"]
     assert sorted(members) == [HOME, f"{HOME}-gpu0", f"{HOME}-gpu1"]
+
+
+def test_no_answer_from_nvidia_smi_leaves_the_placements(config, monkeypatch):
+    """No card list is no card: before, a failed nvidia-smi ended in a TypeError (and an empty list would remove
+    every placement)."""
+    autoscan.enforce_visiond_flags(config)
+    autoscan.sync_visiond_placements(config)
+    before = config.read_text()
+    monkeypatch.setattr(autoscan.nvidia_smi, "query", lambda _fields, **_kw: None)
+    assert autoscan.sync_visiond_placements(config) == 0
+    assert config.read_text() == before
