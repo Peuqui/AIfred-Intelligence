@@ -1,13 +1,13 @@
 """The Python packages of the core and of every plugin, as their requirements files pin them (Paket 8c, 02.12.2026:
 every plugin brings its own in its folder, scripts/setup-python.sh installs them together with the core's), and what
-the installed distributions tell about them (their import names, what they pull)."""
+the installed distributions tell about them (their import names)."""
 
 from __future__ import annotations
 
 import ast
 import re
 from functools import cache
-from importlib.metadata import PackageNotFoundError, packages_distributions, requires
+from importlib.metadata import packages_distributions
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -15,8 +15,6 @@ PLUGINS = REPO / "aifred" / "plugins"
 CORE_REQUIREMENTS = REPO / "requirements.txt"
 # A plugin's files: its packages, and those installed last without their dependency lists.
 PLUGIN_REQUIREMENT_FILES = ("requirements.txt", "requirements-nodeps.txt")
-
-_NAME = re.compile(r"[A-Za-z0-9._-]+")
 
 
 def normalized(name: str) -> str:
@@ -71,24 +69,6 @@ def import_names(distribution: str) -> set[str]:
     wanted = normalized(distribution)
     return {name for name, distributions in _distributions_by_import().items()
             if wanted in distributions and name.isidentifier() and not name.startswith("__")}
-
-
-def closure(distributions: set[str]) -> set[str]:
-    """The distributions and everything they pull, by the installed metadata (requirements of an extra left out)."""
-    seen: set[str] = set()
-    todo = [normalized(name) for name in distributions]
-    while todo:
-        name = todo.pop()
-        if name in seen:
-            continue
-        seen.add(name)
-        try:
-            pulled = requires(name) or []
-        except PackageNotFoundError:  # pulled only on another platform (its marker), not installed here
-            continue
-        todo += [normalized(match.group(0)) for requirement in pulled
-                 if "extra ==" not in requirement and (match := _NAME.match(requirement))]
-    return seen
 
 
 def imported_top_names(tree: ast.Module) -> set[str]:

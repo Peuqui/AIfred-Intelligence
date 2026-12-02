@@ -1,3 +1,4 @@
 # Nextcloud's own packages (installed with the core's by scripts/setup-python.sh; pinned like them)
 icalendar==7.3.0          # events and tasks (iCalendar); pulls tzdata (installed together, 2026-10-23)
 vobject==0.9.9            # contacts (vCard)
+lxml==6.1.3               # WebDAV answers (dav.py)

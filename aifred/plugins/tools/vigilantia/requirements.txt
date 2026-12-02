@@ -5,6 +5,8 @@
 # CPU). Its real dependencies are listed here instead:
 onnx==1.23.1
 scikit-image==0.26.0
+# tqdm and onnxruntime come with the core too (chromadb, transformers pull them), but the core does not import them,
+# so they have no pin of their own there: here they are pinned for insightface, onnxruntime equal to the GPU build.
 tqdm==4.70.1
 onnxruntime==1.26.0     # CPU build pulled by chromadb/insightface; same version as the GPU build
 # onnxruntime-gpu: see requirements-nodeps.txt (must be installed last)

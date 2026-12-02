@@ -7,6 +7,8 @@
 # A plugin brings its own packages in its folder (aifred/plugins/<kind>/<plugin>/requirements.txt, and
 # requirements-nodeps.txt for packages installed without their dependency lists); scripts/setup-python.sh installs
 # these files and every plugin's in one pip run. A plugin lists only what the core does not bring already.
+# Every package the code imports directly has its own pin here or in the plugin's file, even when another
+# package pulls it anyway (tests/test_plugin_installation.py).
 
 # Core Framework
 pydantic==2.13.5         # Data models of the API
@@ -15,6 +17,7 @@ pydantic==2.13.5         # Data models of the API
 httpx==0.28.1           # For Ollama HTTP API
 fastapi==0.142.2        # REST API for external integrations
 uvicorn==0.54.0         # the server (aifred/server.py)
+starlette==1.7.0        # imported directly (static files and responses of the server); pulled by fastapi
 openai==3.24.0           # For vLLM (OpenAI-compatible API)
 httpx2==2.13.1           # openai 3 transport (separate from httpx above)
 httpcore2==2.13.1
@@ -26,6 +29,7 @@ psutil==7.2.2           # System resource monitoring (RAM for hybrid mode)
 
 # HTTP and documents from the web
 requests==2.34.2        # HTTP requests
+aiohttp==3.14.3         # async HTTP client (lib/scheduler.py)
 websockets==17.2       # WebSocket client of the TTS-Suite stream (text in pieces, audio frames back)
 pymupdf==1.28.2         # PDF text extraction
 
@@ -67,6 +71,7 @@ python-multipart==0.0.32
 platformdirs==4.12.3
 mistune==3.3.4          # Markdown-to-HTML for Chat Export
 transformers==5.9.0     # Qwen3 tokenizer download for context estimation (lib/context_manager.py)
+tokenizers==0.22.2      # the tokenizer itself (lib/context_manager.py); pulled by transformers
 
 # Development: ruff and mypy are installed separately (docs/en/architecture/codebase.md, quality checks)
 types-PyYAML==6.0.12.20250915   # stubs, read by mypy via --python-executable

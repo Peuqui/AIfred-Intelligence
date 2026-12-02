@@ -1,0 +1,2 @@
+# The e-mail channel's own packages (installed with the core's by scripts/setup-python.sh; pinned like them)
+lxml==6.1.3               # HTML of the mails as text (client.py)

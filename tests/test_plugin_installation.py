@@ -17,7 +17,6 @@ from plugin_requirements import (
     CORE_REQUIREMENTS,
     PLUGIN_REQUIREMENT_FILES,
     REPO,
-    closure,
     core_distributions,
     distributions_of_import,
     imported_top_names,
@@ -117,14 +116,15 @@ def test_the_core_requirements_carry_no_library_only_plugins_import() -> None:
     assert sorted((plugin_imported - core_imported) & core_distributions()) == []
 
 
-def test_every_import_is_brought_by_its_own_requirements() -> None:
-    """The core's imports come with the core's requirements (and what they pull), a plugin's with the core's and its
-    own: none rests on another plugin's packages."""
-    core = closure(core_distributions())
+def test_every_direct_import_has_its_own_pin() -> None:
+    """A package the core's code imports has a pin in the core's requirements, one a plugin imports in the core's or
+    the plugin's own: none rests on what another package happens to pull (aiohttp came with chromadb's kubernetes, lxml
+    with python-docx), nor on another plugin's packages."""
+    core = core_distributions()
     missing = {"core": sorted(name for name in _third_party_imports(_core_files())
                               if not distributions_of_import(name) & core)}
     for folder in plugin_folders():
-        own = closure(core_distributions() | plugin_distributions()[folder.name])
+        own = core | plugin_distributions()[folder.name]
         missing[folder.name] = sorted(name for name in _third_party_imports(sorted(folder.rglob("*.py")))
                                       if not distributions_of_import(name) & own)
     assert {owner: names for owner, names in missing.items() if names} == {}
