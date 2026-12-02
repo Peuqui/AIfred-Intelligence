@@ -326,27 +326,25 @@ def _switches(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, server: Groupw
     monkeypatch.setattr(tool, "load_epim_settings", lambda: epim_settings.EpimSettings(db_path=None, deletion_sync=sync))
 
 
-def test_it_runs_only_with_its_setting_its_settings_file_and_a_groupware(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
-) -> None:
-    server = FakeStore([])
-    _switches(monkeypatch, tmp_path, server=server)
-    assert tool.reason_not_to_run(server) is None
-    assert "no plugin offers a groupware" in str(tool.reason_not_to_run(None))
-    _switches(monkeypatch, tmp_path, server=server, sync=False)
-    assert "setting" in str(tool.reason_not_to_run(server))
-    _switches(monkeypatch, tmp_path, server=server, set_up=False)
-    assert "deletion_sync.json is missing" in str(tool.reason_not_to_run(server))
+def test_it_runs_only_with_its_setting_and_its_settings_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _switches(monkeypatch, tmp_path)
+    assert tool.reason_not_to_run() is None
+    _switches(monkeypatch, tmp_path, sync=False)
+    assert getattr(tool.reason_not_to_run(), "key", None) == "setting_off"
+    _switches(monkeypatch, tmp_path, set_up=False)
+    outcome = tool.reason_not_to_run()
+    assert outcome is not None and outcome.key == "not_set_up"
+    assert "deletion_sync.json" in outcome.text("en")
 
 
 @pytest.mark.parametrize("apply", [True, False])
-@pytest.mark.parametrize("why", ["no groupware", "setting off", "not set up"])
+@pytest.mark.parametrize("why", ["no_groupware", "setting_off", "not_set_up"])
 def test_a_run_that_must_not_run_says_why_and_touches_nothing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, apply: bool, why: str,
 ) -> None:
     """The cloud plugin off or missing: the core offers no groupware, and the run says so instead of falling back."""
-    _switches(monkeypatch, tmp_path, server=None if why == "no groupware" else FakeStore([]),
-              sync=why != "setting off", set_up=why != "not set up")
+    _switches(monkeypatch, tmp_path, server=None if why == "no_groupware" else FakeStore([]),
+              sync=why != "setting_off", set_up=why != "not_set_up")
 
     def untouched(*_args: Any) -> None:
         raise AssertionError("the run went on although it must not run")
@@ -354,8 +352,22 @@ def test_a_run_that_must_not_run_says_why_and_touches_nothing(
     monkeypatch.setattr(tool, "load_settings", untouched)
     monkeypatch.setattr(tool, "latest_backup", untouched)
     said: list[str] = []
-    assert tool.run(apply, said.append) is None
-    assert len(said) == 1 and said[0].startswith("EPIM deletion sync does nothing:")
+    outcome = tool.run(apply, said.append)
+    assert outcome.key == why and outcome.stop is None
+    assert said == [f"EPIM deletion sync: {outcome.text('en')}"] and "Nothing done" in said[0]
+
+
+@pytest.mark.parametrize("why", ["setting_off", "not_set_up"])
+def test_a_run_that_must_not_run_does_not_ask_for_the_groupware(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, why: str,
+) -> None:
+    """Two plugins with a groupware are an error, but not for a sync that is switched off or not set up: it never
+    asks (else every interval would end in a traceback although the sync is off)."""
+    _switches(monkeypatch, tmp_path, sync=why != "setting_off", set_up=why != "not_set_up")
+    monkeypatch.setattr(tool, "groupware", groupware)
+    monkeypatch.setattr(plugin_registry, "discover_tools",
+                        lambda: [_offering(FakeStore([]), name="a"), _offering(FakeStore([]), name="b")])
+    assert tool.run(True, _quiet).key == why
 
 
 def _cloud_plugin_switched_off(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -370,9 +382,8 @@ def _cloud_plugin_switched_off(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 def test_the_cloud_plugin_switched_off_is_said_in_the_log(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _cloud_plugin_switched_off(monkeypatch, tmp_path)
     said: list[str] = []
-    assert tool.run(True, said.append) is None
-    assert said == [("EPIM deletion sync does nothing: no plugin offers a groupware (appointments, contacts, tasks) "
-                     "to delete in")]
+    assert tool.run(True, said.append).key == "no_groupware"
+    assert said == ["EPIM deletion sync: Nothing done: no plugin offers a groupware (appointments, contacts, tasks)"]
 
 
 def _wanted(monkeypatch: pytest.MonkeyPatch, *, epim_on: bool) -> set[str]:
@@ -394,7 +405,7 @@ def test_the_plan_alone_needs_the_plugin_on(monkeypatch: pytest.MonkeyPatch, cap
     monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: name != epim.plugin.name)
     monkeypatch.setattr(tool, "run", untouched)
     assert tool.main() == 0
-    assert "the EPIM plugin is off" in capsys.readouterr().out
+    assert "the EPIM plugin is switched off" in capsys.readouterr().out
 
 
 def test_the_plan_alone_never_notifies(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -404,7 +415,7 @@ def test_the_plan_alone_never_notifies(monkeypatch: pytest.MonkeyPatch, tmp_path
 
     def stopped(apply: bool, report: Callable[[str], None]) -> Any:
         calls.append(apply)
-        return _stop({})
+        return tool.Outcome("stopped", stop=_stop({}))
 
     monkeypatch.setattr(tool, "run", stopped)
     assert tool.main() == 1
@@ -428,8 +439,18 @@ def test_the_settings_are_fields_of_the_plugin_with_their_defaults() -> None:
     assert (interval.number.minimum, interval.number.integer) == (1, True)
 
 
+# ── The background part and what the form shows of it ──────────
+
 class _Ended(Exception):
     """Ends the endless background part after its first pause."""
+
+
+@pytest.fixture
+def part_status(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """A fresh status of the background part for the test (it is the module's, kept across runs)."""
+    fresh = tool._PartStatus()
+    monkeypatch.setattr(tool, "_status", fresh)
+    return fresh
 
 
 def _one_round(monkeypatch: pytest.MonkeyPatch, run: Callable[[bool, Callable[[str], None]], Any],
@@ -450,19 +471,29 @@ def _one_round(monkeypatch: pytest.MonkeyPatch, run: Callable[[bool, Callable[[s
     return pauses
 
 
-def test_the_background_part_applies_at_once_then_pauses_for_its_interval(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_background_part_applies_at_once_then_pauses_for_its_interval(
+    monkeypatch: pytest.MonkeyPatch, part_status: Any,
+) -> None:
     calls: list[bool] = []
-    assert _one_round(monkeypatch, lambda apply, _report: calls.append(apply)) == [15 * 60]
+
+    def deleted(apply: bool, _report: Callable[[str], None]) -> Any:
+        calls.append(apply)
+        return tool.Outcome("deleted", {"backup": "1.epim"}, count=2)
+
+    assert _one_round(monkeypatch, deleted) == [15 * 60]
     assert calls == [True]
+    assert part_status.outcome.key == "deleted" and datetime.fromisoformat(part_status.last_run).tzinfo is not None
 
 
-def test_the_background_part_tells_the_user_of_a_stop(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_the_background_part_tells_the_user_of_a_stop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, part_status: Any,
+) -> None:
     sent = _announce(monkeypatch, tmp_path)
-    _one_round(monkeypatch, lambda _apply, _report: _stop({}))
+    _one_round(monkeypatch, lambda _apply, _report: tool.Outcome("stopped", stop=_stop({})))
     assert len(sent) == 1
 
 
-def test_a_failed_run_does_not_end_the_background_part(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_failed_run_does_not_end_the_background_part(monkeypatch: pytest.MonkeyPatch, part_status: Any) -> None:
     logged: list[str] = []
     monkeypatch.setattr(tool, "log_exception", lambda message, _exc: logged.append(message))
 
@@ -471,19 +502,116 @@ def test_a_failed_run_does_not_end_the_background_part(monkeypatch: pytest.Monke
 
     assert _one_round(monkeypatch, failing) == [15 * 60]
     assert logged == ["EPIM deletion sync failed"]
+    assert part_status.outcome.key == "failed" and "scp" in part_status.outcome.text("en")
+
+
+def test_an_unreadable_interval_ends_the_part_loudly(monkeypatch: pytest.MonkeyPatch, part_status: Any) -> None:
+    """A broken settings.json: the part ends, but logged and shown in the form, not as a task that dies unseen."""
+    logged: list[str] = []
+    monkeypatch.setattr(tool, "log_exception", lambda message, _exc: logged.append(message))
+    monkeypatch.setattr(tool, "run", lambda _apply, _report: tool.Outcome("nothing_to_delete", {"backup": "1.epim"}))
+
+    def broken() -> Any:
+        raise ValueError("EPIM_DELETION_SYNC must be one of ('on', 'off'), got 'maybe'")
+
+    monkeypatch.setattr(tool, "load_epim_settings", broken)
+    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: True)
+    asyncio.run(tool.deletion_sync_task())          # returns instead of pausing
+    assert logged == ["EPIM deletion sync ends: its interval cannot be read"]
+    assert part_status.ended
+    assert tool.status_rows()[0]["state"] == tool._text("state_ended", None)
+
+
+def test_the_form_shows_the_state_the_last_run_and_its_result(
+    monkeypatch: pytest.MonkeyPatch, part_status: Any,
+) -> None:
+    switched_on = {"epim": True}
+    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: switched_on[name])
+    [row] = tool.status_rows()
+    assert row == {"state": tool._text("state_waiting", None), "last_run": "",
+                   "result": tool._text("no_run_yet", None)}
+    part_status.last_run, part_status.outcome = "2026-12-02T10:00:00+01:00", tool.Outcome(
+        "deleted", {"backup": "MP.backup_1.epim"}, count=3)
+    [row] = tool.status_rows()
+    assert row["last_run"] == "2026-12-02T10:00:00+01:00"
+    assert row["result"] == tool.Outcome("deleted", {"backup": "MP.backup_1.epim"}, count=3).text(None)
+    assert "3" in row["result"] and "MP.backup_1.epim" in row["result"]
+    switched_on["epim"] = False
+    assert tool.status_rows()[0]["state"] == tool._text("state_off", None)
+
+
+def test_the_form_lists_the_sync_as_a_status_table_of_the_plugin(monkeypatch: pytest.MonkeyPatch) -> None:
+    from aifred.lib import plugin_admin
+
+    monkeypatch.setattr(plugin_registry, "get_tool_plugin_on_or_off", lambda name: epim.plugin)
+    monkeypatch.setattr(plugin_registry, "get_channel", lambda name: None)
+    [view] = plugin_admin.status("epim", "de")
+    assert view.label == "Abgleich der Löschungen"
+    assert [column.key for column in view.columns] == ["state", "last_run", "result"]
+    assert [column.is_time for column in view.columns] == [False, True, False]
+    assert len(view.rows) == 1
+
+
+@pytest.mark.parametrize("key", ["busy", "setting_off", "not_set_up", "no_groupware", "unreachable", "processed",
+                                 "stopped", "first_run", "planned", "deleted", "nothing_to_delete", "failed",
+                                 "state_off", "state_ended", "state_running", "state_waiting", "no_run_yet"])
+def test_every_outcome_and_state_has_its_text_in_both_languages(key: str) -> None:
+    values: dict[str, str | int] = {"path": "p", "host": "h", "backup": "b", "total": 1, "limit": 1, "error": "e"}
+    counts = [1, 2] if key in ("planned", "deleted") else [None]
+    for lang in ("de", "en"):
+        for count in counts:
+            assert tool._text(key, lang, count, **values)     # a missing text raises
+
+
+# ── One run at a time (B1) ──────────────────────────────────────
+
+def test_a_run_while_another_goes_on_is_skipped_and_shown(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, part_status: Any,
+) -> None:
+    """The plugin switched off and on during a run: the old run still blocks in its thread, the new part's first run
+    must not work on the same files. It is skipped, said in the log and in the form."""
+    def untouched(*_args: Any) -> None:
+        raise AssertionError("a second run went on while the first one still runs")
+
+    _switches(monkeypatch, tmp_path, server=FakeStore([]))
+    monkeypatch.setattr(tool, "load_settings", untouched)
+    monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: True)
+    said: list[str] = []
+    assert tool._run_lock.acquire(blocking=False)
+    try:
+        assert tool.status_rows()[0]["state"] == tool._text("state_running", None)
+        outcome = tool.run(True, said.append)
+    finally:
+        tool._run_lock.release()
+    assert outcome.key == "busy" and said == [f"EPIM deletion sync: {outcome.text('en')}"]
+    part_status.outcome = outcome
+    assert tool.status_rows()[0]["result"] == tool._text("busy", None)
+
+
+def test_the_lock_is_free_again_after_a_failed_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def failing(*_args: Any) -> None:
+        raise subprocess.CalledProcessError(255, "ssh")
+
+    _switches(monkeypatch, tmp_path, server=FakeStore([]))
+    monkeypatch.setattr(tool, "load_settings", failing)
+    with pytest.raises(subprocess.CalledProcessError):
+        tool.run(True, _quiet)
+    assert not tool._run_lock.locked()
 
 
 # ── Only new deletions (Issue #87) ──────────────────────────────
 
 def _wire_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, store: FakeStore,
-              restored: Callable[[], Path]) -> None:
+              restored: Callable[[], Path], same_backup: bool = False) -> None:
     """Everything around the run replaced: the switches, the settings, the machine with the backups (each run
-    finds a newer one), the copy and restore of the backup, and the groupware."""
+    finds a newer one, or with ``same_backup`` always the first), the copy and restore of the backup, and the
+    groupware."""
     backups = iter(f"/backups/{number}.epim" for number in range(1, 10))
     monkeypatch.setattr(tool, "groupware", lambda: store)
-    monkeypatch.setattr(tool, "reason_not_to_run", lambda _server: None)
+    monkeypatch.setattr(tool, "reason_not_to_run", lambda: None)
     monkeypatch.setattr(tool, "load_settings", _settings)
-    monkeypatch.setattr(tool, "latest_backup", lambda _settings: next(backups))
+    monkeypatch.setattr(tool, "latest_backup",
+                        (lambda _settings: "/backups/1.epim") if same_backup else (lambda _settings: next(backups)))
     monkeypatch.setattr(tool, "fetch_restored", lambda _settings, _remote: (tmp_path / "backup.fbk", restored()))
     monkeypatch.setattr(tool, "STATE_FILE", tmp_path / "state.json")
 
@@ -495,6 +623,14 @@ def _marker() -> datetime:
 
 def _quiet(_line: str) -> None:
     pass
+
+
+def _bin_of(names: list[str], newest: datetime = datetime(2026, 11, 2)) -> Callable[[Path, datetime | None], Any]:
+    """read_epim with ``names`` as appointments deleted since the marker."""
+    def read_epim(_path: Path, _deleted_after: datetime | None) -> Any:
+        return tool.EpimBin([_entry(name) for name in names], set(), [], set(), [], set(), newest)
+
+    return read_epim
 
 
 def test_the_marker_of_one_run_is_what_the_next_run_reads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -509,9 +645,10 @@ def test_the_marker_of_one_run_is_what_the_next_run_reads(monkeypatch: pytest.Mo
         return tool.EpimBin(events, set(), [], set(), [], set(), first if deleted_after is None else second)
 
     monkeypatch.setattr(tool, "read_epim", read_epim)
-    assert tool.run(True, _quiet) is None
+    assert tool.run(True, _quiet).key == "first_run"
     assert asked == [None] and store.deleted == [] and _marker() == first
-    assert tool.run(True, _quiet) is None
+    outcome = tool.run(True, _quiet)
+    assert (outcome.key, outcome.count) == ("deleted", 1)
     assert asked == [None, first] and store.deleted == ["cal/Zahnarzt.ics"] and _marker() == second
 
 
@@ -520,14 +657,57 @@ def test_a_run_over_the_limit_deletes_nothing_and_keeps_the_marker(monkeypatch: 
     store = FakeStore(names)
     _wire_run(monkeypatch, tmp_path, store, lambda: tmp_path / "restored.epim")
     tool.STATE_FILE.write_text(json.dumps({"deleted_after": "2026-10-31T15:42:07"}), encoding="utf-8")
-
-    def read_epim(_path: Path, _deleted_after: datetime | None) -> Any:
-        return tool.EpimBin([_entry(name) for name in names], set(), [], set(), [], set(), datetime(2026, 11, 2))
-
-    monkeypatch.setattr(tool, "read_epim", read_epim)
-    stop = tool.run(True, _quiet)
-    assert stop is not None and (stop.total, stop.remote) == (21, "/backups/1.epim")
+    monkeypatch.setattr(tool, "read_epim", _bin_of(names))
+    outcome = tool.run(True, _quiet)
+    assert outcome.key == "stopped" and outcome.stop is not None
+    assert (outcome.stop.total, outcome.stop.remote) == (21, "/backups/1.epim")
     assert store.deleted == [] and _marker() == datetime(2026, 10, 31, 15, 42, 7)
+
+
+def test_the_plan_alone_deletes_nothing_and_moves_no_marker(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """T1: a run without ``apply`` with deletions planned."""
+    store = FakeStore(["Zahnarzt", "Friseur"])
+    _wire_run(monkeypatch, tmp_path, store, lambda: tmp_path / "restored.epim")
+    state = {"backup": "/backups/0.epim", "deleted_after": "2026-10-31T15:42:07"}
+    tool.STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+    monkeypatch.setattr(tool, "read_epim", _bin_of(["Zahnarzt", "Friseur"]))
+    outcome = tool.run(False, _quiet)
+    assert (outcome.key, outcome.count, outcome.stop) == ("planned", 2, None)
+    assert store.deleted == [] and json.loads(tool.STATE_FILE.read_text(encoding="utf-8")) == state
+
+
+class _FailingOnce(FakeStore):
+    """A groupware whose second deletion fails once (the server gone in the middle of a run)."""
+
+    def __init__(self, names: list[str]) -> None:
+        super().__init__(names)
+        self.failed = False
+
+    def delete_event(self, object_id: str) -> None:
+        if len(self.deleted) == 1 and not self.failed:
+            self.failed = True
+            raise ConnectionError("server gone")
+        super().delete_event(object_id)
+        self.names.discard(object_id.removeprefix("cal/").removesuffix(".ics"))
+
+
+def test_a_run_broken_off_while_deleting_keeps_the_marker_and_the_next_does_the_same_backup(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    """T2: what was deleted before the break is gone there (the next run finds it already gone), the rest follows."""
+    store = _FailingOnce(["Zahnarzt", "Friseur"])
+    _wire_run(monkeypatch, tmp_path, store, lambda: tmp_path / "restored.epim", same_backup=True)
+    state = {"backup": "/backups/0.epim", "deleted_after": "2026-10-31T15:42:07"}
+    tool.STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+    monkeypatch.setattr(tool, "read_epim", _bin_of(["Zahnarzt", "Friseur"]))
+    with pytest.raises(ConnectionError):
+        tool.run(True, _quiet)
+    assert store.deleted == ["cal/Zahnarzt.ics"]
+    assert json.loads(tool.STATE_FILE.read_text(encoding="utf-8")) == state
+    outcome = tool.run(True, _quiet)
+    assert (outcome.key, outcome.count) == ("deleted", 1)
+    assert store.deleted == ["cal/Zahnarzt.ics", "cal/Friseur.ics"]
+    assert json.loads(tool.STATE_FILE.read_text(encoding="utf-8"))["backup"] == "/backups/1.epim"
 
 
 @requires_fixture
@@ -558,12 +738,12 @@ def test_the_first_run_deletes_nothing_and_the_next_only_what_came_later(
     before = datetime.now()
     delete_in_epim("Alt")
     after = datetime.now()
-    assert tool.run(True, _quiet) is None
+    assert tool.run(True, _quiet).key == "first_run"
     assert store.deleted == []
     first_marker = _marker()
     assert before <= first_marker <= after
 
     delete_in_epim("Neu")
-    assert tool.run(True, _quiet) is None
+    assert tool.run(True, _quiet).key == "deleted"
     assert sorted(store.deleted) == ["book/Neu Kontakt.vcf", "cal/Neu.ics"]
     assert _marker() > first_marker

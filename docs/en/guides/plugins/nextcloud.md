@@ -64,7 +64,7 @@ The Notes app stores every note as a text file: the title is the file name, the 
 
 ## Groupware for other plugins
 
-The plugin offers appointments, contacts and tasks to the core as the groupware (hook `groupware`, `lib/groupware.py`) while address, user and app password are filled in; what a module does not allow (reading, writing) the store refuses on this way too. Through it the EPIM plugin carries deletions from EssentialPIM over without knowing this plugin (see [EPIM](epim.md#deletions-to-the-groupware)). With the plugin off the core offers no groupware, and the sync says so in the log.
+The plugin offers appointments, contacts and tasks to the core as the groupware (hook `groupware`, `lib/groupware.py`) while address, user and app password are filled in; what a module does not allow (reading, writing) the store refuses on this way too. Through it the EPIM plugin carries deletions from EssentialPIM over without knowing this plugin (see [EPIM](epim.md#deletions-to-the-groupware)). With the plugin off the core offers no groupware, and the sync says so in the log and in EPIM's settings window.
 
 ## Configuration
 

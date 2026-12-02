@@ -64,7 +64,7 @@ Die Notizen-App speichert jede Notiz als Textdatei: Der Titel ist der Dateiname,
 
 ## Groupware für andere Plugins
 
-Termine, Kontakte und Aufgaben bietet das Plugin dem Kern als Groupware an (Hook `groupware`, `lib/groupware.py`), solange Adresse, Benutzer und App-Passwort eingetragen sind; was ein Modul nicht erlaubt (Lesen, Schreiben), lehnt der Store auch auf diesem Weg ab. Darüber trägt das Plugin EPIM Löschungen aus EssentialPIM nach, ohne dieses Plugin zu kennen (siehe [EPIM](epim.md#löschungen-in-die-groupware)). Ist das Plugin aus, bietet der Kern keine Groupware an, und der Abgleich sagt das im Log.
+Termine, Kontakte und Aufgaben bietet das Plugin dem Kern als Groupware an (Hook `groupware`, `lib/groupware.py`), solange Adresse, Benutzer und App-Passwort eingetragen sind; was ein Modul nicht erlaubt (Lesen, Schreiben), lehnt der Store auch auf diesem Weg ab. Darüber trägt das Plugin EPIM Löschungen aus EssentialPIM nach, ohne dieses Plugin zu kennen (siehe [EPIM](epim.md#löschungen-in-die-groupware)). Ist das Plugin aus, bietet der Kern keine Groupware an, und der Abgleich sagt das im Log und im Einstellungsfenster von EPIM.
 
 ## Konfiguration
 

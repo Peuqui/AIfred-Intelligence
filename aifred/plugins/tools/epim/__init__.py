@@ -14,6 +14,8 @@ from ....lib.plugin_base import (
     CredentialField,
     NumberRange,
     PluginContext,
+    StatusColumn,
+    StatusTable,
     plugin_dir_of,
     plugin_text,
 )
@@ -66,6 +68,24 @@ class EpimPlugin:
                 label_key="epim_cred_deletion_sync_interval",
                 default=str(DELETION_SYNC_INTERVAL_DEFAULT),
                 number=NumberRange(1, integer=True),
+            ),
+        ]
+
+    @property
+    def status_tables(self) -> list[StatusTable]:
+        """Whether the deletion sync runs, or why not, and how its last run ended: visible in the form."""
+        from .deletion_sync import status_rows
+
+        return [
+            StatusTable(
+                key="deletion_sync",
+                label_key="epim_deletion_sync_status",
+                columns=[
+                    StatusColumn("state", "epim_deletion_sync_column_state"),
+                    StatusColumn("last_run", "epim_deletion_sync_column_last_run", is_time=True),
+                    StatusColumn("result", "epim_deletion_sync_column_result"),
+                ],
+                rows=status_rows,
             ),
         ]
 

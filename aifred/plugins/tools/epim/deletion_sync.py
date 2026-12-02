@@ -13,11 +13,12 @@ run. The first run only notes where the bin stands and deletes nothing. With the
 option off EPIM deletes nothing by itself, so all of this is the user's doing.
 
 The plugin runs it as its background part ``epim_deletion_sync`` (while the
-plugin is on, every ``EPIM_DELETION_SYNC_INTERVAL_MINUTES``). The server is the
-groupware a plugin offers through the core (``lib.groupware``); with none on, a
-run does nothing but say so in the log, as it does while the plugin's setting
-"carry deletions over" is off or this file's settings are missing. To see the
-plan of a run without deleting anything:
+plugin is on, every ``EPIM_DELETION_SYNC_INTERVAL_MINUTES``), one run at a time.
+The server is the groupware a plugin offers through the core (``lib.groupware``);
+with none on, a run does nothing but say so, as it does while the plugin's
+setting "carry deletions over" is off or this file's settings are missing. Each
+run's outcome goes to the log and to the plugin's settings form (``status_rows``).
+To see the plan of a run without deleting anything:
 
     AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.tools.epim.deletion_sync
 
@@ -35,6 +36,7 @@ import json
 import shlex
 import subprocess
 import sys
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -42,16 +44,22 @@ from pathlib import Path
 from typing import Any
 
 from ....lib.config import DATA_DIR
-from ....lib.groupware import Groupware, groupware
+from ....lib.groupware import groupware
 from ....lib.logging_utils import log_exception, log_message
+from ....lib.plugin_base import StatusRow, plugin_text
 from . import firebird
 from .settings import load_epim_settings
 
 SETTINGS_FILE = DATA_DIR / "epim" / "deletion_sync.json"
 STATE_FILE = DATA_DIR / "epim" / "deletion_sync_state.json"
 SSH_CONNECTION_FAILED = 255
+_PLUGIN_DIR = Path(__file__).parent
 
 Report = Callable[[str], None]
+
+# One run at a time: a run blocks in its thread and cannot be cancelled, so a part started anew while it goes on (the
+# plugin switched off and on again) would work on the same files in work_dir and the same marker.
+_run_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -106,6 +114,38 @@ class Stop:
     state: dict[str, Any]
     remote: str
     total: int
+
+
+def _text(key: str, lang: str | None, count: int | None = None, **values: str | int) -> str:
+    """The plugin's text ``epim_deletion_sync_<key>``: in English for the log, in the interface's language (None) for
+    the settings form; with ``count`` its plural rule."""
+    return plugin_text(_PLUGIN_DIR, f"epim_deletion_sync_{key}", lang, count, **values)
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """How a run ended: its text (``key`` with ``values``; ``count`` for a text of a number of entries) and, for a run
+    stopped at ``max_deletions``, the :class:`Stop` to tell the user about."""
+
+    key: str
+    values: dict[str, str | int] = field(default_factory=dict)
+    count: int | None = None
+    stop: Stop | None = None
+
+    def text(self, lang: str | None) -> str:
+        return _text(self.key, lang, self.count, **self.values)
+
+
+@dataclass
+class _PartStatus:
+    """What the settings form shows of the background part (``status_rows``): its last run and whether it ended."""
+
+    last_run: str = ""                  # ISO time stamp of the end of the last run
+    outcome: Outcome | None = None
+    ended: bool = False
+
+
+_status = _PartStatus()
 
 
 def load_settings() -> Settings:
@@ -279,43 +319,51 @@ async def notify_stop(stop: Stop) -> None:
         log_message(f"EPIM deletion sync: notification via {settings.notify_channel} not delivered, trying again next run")
 
 
-def reason_not_to_run(server: Groupware | None) -> str | None:
-    """Why this run does nothing: the plugin's setting "carry deletions over" is off, this sync's settings file is
-    missing, or no plugin offers a groupware (``server`` None). None: it may run. While the plugin itself is off, its
-    background part does not run at all."""
+def reason_not_to_run() -> Outcome | None:
+    """Why this run does nothing, asked before the groupware: the plugin's setting "carry deletions over" is off or this
+    sync's settings file is missing. None: it may go on. While the plugin itself is off, its background part does not
+    run at all."""
     if not load_epim_settings().deletion_sync:
-        return "the EPIM plugin's setting for the deletion sync is off"
+        return Outcome("setting_off")
     if not SETTINGS_FILE.exists():
-        return f"not set up, {SETTINGS_FILE} is missing"
-    if server is None:
-        return "no plugin offers a groupware (appointments, contacts, tasks) to delete in"
+        return Outcome("not_set_up", {"path": str(SETTINGS_FILE)})
     return None
 
 
-def run(apply: bool, report: Report) -> Stop | None:
+def run(apply: bool, report: Report) -> Outcome:
     """One run: read the newest backup, plan per entry and, with ``apply``, delete in the groupware and move the
-    marker on. Blocks (ssh, the restore, the server); what it says goes to ``report``. A run that exceeds
-    ``max_deletions`` deletes nothing and returns the :class:`Stop` to tell the user about."""
+    marker on. Blocks (ssh, the restore, the server); what it says goes to ``report``, its outcome last. While another
+    run still goes on, it is skipped. A run that exceeds ``max_deletions`` deletes nothing and carries the
+    :class:`Stop` to tell the user about."""
+    if not _run_lock.acquire(blocking=False):
+        outcome = Outcome("busy")
+    else:
+        try:
+            outcome = _run(apply, report)
+        finally:
+            _run_lock.release()
+    report(f"EPIM deletion sync: {outcome.text('en')}")
+    return outcome
+
+
+def _run(apply: bool, report: Report) -> Outcome:
+    not_ready = reason_not_to_run()
+    if not_ready is not None:
+        return not_ready
     server = groupware()
-    reason = reason_not_to_run(server)
-    if server is None or reason is not None:
-        report(f"EPIM deletion sync does nothing: {reason}")
-        return None
+    if server is None:
+        return Outcome("no_groupware")
     settings = load_settings()
     remote = latest_backup(settings)
     if remote is None:
-        report(f"EPIM deletion sync: {settings.ssh_host} not reachable, trying again next run")
-        return None
+        return Outcome("unreachable", {"host": settings.ssh_host})
+    backup_name = Path(remote).name
     state = json.loads(STATE_FILE.read_text(encoding="utf-8")) if STATE_FILE.exists() else {}
     if apply and state.get("backup") == remote:
-        report(f"EPIM deletion sync: nothing new, {Path(remote).name} is already processed")
-        return None
-    report(f"EPIM deletion sync, backup: {Path(remote).name}")
+        return Outcome("processed", {"backup": backup_name})
+    report(f"EPIM deletion sync, backup: {backup_name}")
 
     deleted_after = datetime.fromisoformat(state["deleted_after"]) if "deleted_after" in state else None
-    if deleted_after is None:
-        report("first run: the recycle bin as it stands is the starting point, nothing to delete")
-
     backup, restored = fetch_restored(settings, remote)
     try:
         epim_bin = read_epim(restored, deleted_after)
@@ -339,29 +387,63 @@ def run(apply: bool, report: Report) -> Stop | None:
         _report_plan(report, kind, plan)
     total = sum(len(plan.delete) for plan, _delete in plans.values())
     if total > settings.max_deletions:
-        report(f"STOPPED: {total} deletions exceed max_deletions ({settings.max_deletions}), nothing deleted")
-        return Stop(settings, state, remote, total)
+        return Outcome("stopped", {"total": total, "limit": settings.max_deletions, "backup": backup_name},
+                       stop=Stop(settings, state, remote, total))
     if apply:
         for kind, (plan, delete) in plans.items():
             for entry, object_id in plan.delete:
                 delete(object_id)
                 report(f"deleted {kind}: {entry.start or ''} {entry.title}")
         STATE_FILE.write_text(json.dumps({"backup": remote, "deleted_after": epim_bin.newest.isoformat()}), encoding="utf-8")
-    return None
+    if deleted_after is None:
+        return Outcome("first_run", {"backup": backup_name})
+    if not apply:
+        return Outcome("planned", {"backup": backup_name}, count=total)
+    if not total:
+        return Outcome("nothing_to_delete", {"backup": backup_name})
+    return Outcome("deleted", {"backup": backup_name}, count=total)
 
 
 async def deletion_sync_task() -> None:
     """The plugin's background part: a run at once, then one every ``EPIM_DELETION_SYNC_INTERVAL_MINUTES`` (read
-    anew after each run). A run blocks, so it goes to a thread; a stop is told from here, on the server's loop."""
+    anew after each run, so a changed interval counts from the next pause on). A run blocks, so it goes to a thread; a
+    stop is told from here, on the server's loop. Each run's end is kept for the settings form (``status_rows``)."""
+    _status.ended = False
     log_message("EPIM deletion sync started")
     while True:
         try:
-            stop = await asyncio.to_thread(run, True, log_message)
-            if stop is not None:
-                await notify_stop(stop)
+            outcome = await asyncio.to_thread(run, True, log_message)
+            if outcome.stop is not None:
+                await notify_stop(outcome.stop)
         except Exception as exc:  # noqa: BLE001 — the background part must not end; logged, the next run tries again
             log_exception("EPIM deletion sync failed", exc)
-        await asyncio.sleep(load_epim_settings().deletion_sync_interval_minutes * 60)
+            outcome = Outcome("failed", {"error": str(exc) or type(exc).__name__})
+        _status.last_run, _status.outcome = datetime.now().astimezone().isoformat(timespec="seconds"), outcome
+        try:
+            minutes = load_epim_settings().deletion_sync_interval_minutes
+        except Exception as exc:  # noqa: BLE001 — without an interval the part ends, but loudly: logged and in the form
+            log_exception("EPIM deletion sync ends: its interval cannot be read", exc)
+            _status.ended = True
+            return
+        await asyncio.sleep(minutes * 60)
+
+
+def status_rows() -> list[StatusRow]:
+    """The settings form's one row of the deletion sync: what it does now (the plugin off, the part ended, a run going
+    on, waiting for the next), when its last run ended and how."""
+    from ....lib.plugin_registry import is_plugin_enabled
+    from . import plugin
+
+    if not is_plugin_enabled(plugin.name):
+        state = "state_off"
+    elif _status.ended:
+        state = "state_ended"
+    elif _run_lock.locked():
+        state = "state_running"
+    else:
+        state = "state_waiting"
+    result = _status.outcome.text(None) if _status.outcome is not None else _text("no_run_yet", None)
+    return [{"state": _text(state, None), "last_run": _status.last_run, "result": result}]
 
 
 def main() -> int:
@@ -370,9 +452,9 @@ def main() -> int:
     from . import plugin
 
     if not is_plugin_enabled(plugin.name):
-        print("EPIM deletion sync does nothing: the EPIM plugin is off")
+        print(f"EPIM deletion sync: {_text('state_off', 'en')}")
         return 0
-    return 1 if run(apply=False, report=print) is not None else 0
+    return 1 if run(apply=False, report=print).stop is not None else 0
 
 
 if __name__ == "__main__":
