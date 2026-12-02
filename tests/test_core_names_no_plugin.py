@@ -433,20 +433,29 @@ def _found(names: dict[str, str], files: list[Path]) -> list[str]:
             if pattern.search(_text(path))]
 
 
-# a) A plugin's environment variables: what its code reads from the environment (os.getenv, os.environ.get/[…],
-# env_int) and the keys of its settings form (CredentialField.env_key). The core neither reads nor names them, in its
-# package, its helpers, its units, its containers or its .env.example. The core's own variables are named AIFRED_…
-# (AIFRED_CLI_MODE: a plugin's helper script sets it, the core's logging reads it): a plugin may use them. Not "every
-# name the core reads too": the core reading a plugin's key (aifred/__init__.py read BRAVE_API_KEY) is the finding.
+# a) A plugin's environment variables: what its code reads from or sets in the environment (os.getenv,
+# os.environ.get/setdefault/[…], env_int; a library's variable the plugin sets is the plugin's too) and the keys of its
+# settings form (CredentialField.env_key). The core neither reads nor names them, in its package, its interface, its
+# helpers, its units, its containers or its .env.example. A plugin may use what the core declares: the settings the core
+# reads in its configuration (aifred/lib/config.py, the one place of the core's settings) and the few variables of the
+# process the core and plugins share (SHARED_ENVIRONMENT). Not "every name the core reads": the core reading a plugin's
+# key elsewhere (aifred/__init__.py read BRAVE_API_KEY and TAVILY_API_KEY) is the finding.
 ENV_READERS = {"getenv", "env_int", "env_list"}
-CORE_ENVIRONMENT_PREFIX = "AIFRED_"
+CORE_CONFIG = LIB / "config.py"
+SHARED_ENVIRONMENT = {
+    "AIFRED_CLI_MODE": "the core's switch for a helper outside the server (logging_utils): a plugin's script sets it "
+                       "before it imports aifred",
+    "HOME": "the user's home of the process, nobody's setting",
+    "PATH": "the program search path of the process, nobody's setting",
+}
 
 
 def _is_environ(node: ast.expr) -> bool:
     return (isinstance(node, ast.Attribute) and node.attr == "environ") or (isinstance(node, ast.Name) and node.id == "environ")
 
 
-def _environment_reads(path: Path) -> set[str]:
+def _environment_names(path: Path) -> set[str]:
+    """The environment variables the module reads or sets by a literal name."""
     names: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant) \
@@ -463,28 +472,33 @@ def _environment_reads(path: Path) -> set[str]:
 
 
 def _plugin_environment() -> dict[str, str]:
-    """Every environment variable a plugin reads or offers in its form → the plugin, without the core's (AIFRED_…)."""
+    """Every environment variable a plugin reads, sets or offers in its form → the plugin, without the core's settings
+    (config.py) and the shared variables of the process."""
     from aifred.lib import plugin_registry
 
     owned: dict[str, str] = {}
     for folder in _plugin_folders():
         for path in folder.rglob("*.py"):
-            owned |= dict.fromkeys(_environment_reads(path), folder.name)
+            owned |= dict.fromkeys(_environment_names(path), folder.name)
     for plugin in [*plugin_registry.tool_plugins_on_or_off(), *plugin_registry.all_channels().values()]:
         folder_name = type(plugin).__module__.split(".")[3]  # aifred.plugins.<kind>.<folder>[.<module>]
         owned |= dict.fromkeys((field.env_key for field in getattr(plugin, "credential_fields", None) or []), folder_name)
-    return {name: owner for name, owner in owned.items() if not name.startswith(CORE_ENVIRONMENT_PREFIX)}
+    core_settings = _environment_names(CORE_CONFIG)
+    return {name: owner for name, owner in owned.items() if name not in core_settings and name not in SHARED_ENVIRONMENT}
 
 
 def _core_environment_files() -> list[Path]:
-    return [*_core_aifred_files(), *_tree_files("scripts", "systemd", "docker"), ROOT / ".env.example"]
+    interface = [path for path in sorted(FRONTEND_SRC.rglob("*")) if path.is_file()
+                 and str(path.relative_to(FRONTEND_SRC)) not in GENERATED]
+    return [*_core_aifred_files(), *interface, *_tree_files("scripts", "systemd", "docker"), ROOT / ".env.example"]
 
 
 def test_the_core_names_no_environment_variable_of_a_plugin() -> None:
     names = _plugin_environment()
     assert {"TAVILY_API_KEY", "BRAVE_API_KEY", "NEXTCLOUD_URL", "TELEGRAM_BOT_TOKEN"} <= names.keys()
     assert names["TAVILY_API_KEY"] == "research" and names["TELEGRAM_BOT_TOKEN"] == "telegram_channel"
-    assert "AIFRED_CLI_MODE" not in names  # the core's, set by a plugin's helper script
+    assert {"AIFRED_CLI_MODE", "MESSAGE_HUB_OWNER"} & names.keys() == set()  # shared; a core setting (config.py)
+    assert {"OPENCV_FFMPEG_CAPTURE_OPTIONS", "FIREBIRD"} <= names.keys()  # a library's variables a plugin sets
     assert _found(names, _core_environment_files()) == []
 
 
@@ -492,7 +506,8 @@ def test_the_environment_check_sees_every_way_of_reading(tmp_path: Path) -> None
     path = tmp_path / "probe.py"
     path.write_text('import os\nfrom os import environ\nos.getenv("A")\nos.environ.get("B", "")\nos.environ["C"]\n'
                     'environ["D"]\nenv_int("E", 1)\nos.environ.setdefault("F", "1")\n', encoding="utf-8")
-    assert _environment_reads(path) == {"A", "B", "C", "D", "E", "F"}
+    path.write_text(path.read_text(encoding="utf-8") + 'os.environ["G"] = "x"\n', encoding="utf-8")
+    assert _environment_names(path) == {"A", "B", "C", "D", "E", "F", "G"}
 
 
 # b) A core text only a plugin uses belongs in the plugin's i18n.json (Paket 8a moved tool_search, tool_code_* and
@@ -593,9 +608,9 @@ def _foreign_names() -> dict[str, str]:
 
 
 def _core_files_for_foreign_names() -> list[Path]:
-    generated = [path for path in sorted(FRONTEND_SRC.rglob("*")) if path.is_file()
+    interface = [path for path in sorted(FRONTEND_SRC.rglob("*")) if path.is_file()
                  and str(path.relative_to(FRONTEND_SRC)) not in GENERATED]
-    return [*_core_aifred_files(), *generated, *_core_prompts(), ROOT / ".env.example"]
+    return [*_core_aifred_files(), *interface, *_core_prompts(), ROOT / ".env.example"]
 
 
 def test_a_plugins_foreign_names_stand_in_the_plugin() -> None:

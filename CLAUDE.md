@@ -72,8 +72,10 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Paket 7 leer geworden und entfallen; ein
   Fremdwort, das wie ein Plugin heißt, nimmt `FOREIGN_PHRASES` in seiner engsten Wendung aus, z. B. `sandbox="allow-scripts"`,
   nie das bloße Wort). Seit Paket 8a (02.12.2026) auch außerhalb von `aifred/lib`: Umgebungsvariablen eines Plugins
-  (was sein Code liest, die Schlüssel seines Formulars; die des Kerns heißen `AIFRED_…`) nennt der Kern nirgends
-  (`aifred` ohne Plugins, `scripts`, `systemd`, `docker`, `.env.example`); ein Kern-Text, den nur ein Plugin benutzt,
+  (was sein Code liest oder setzt, die Schlüssel seines Formulars) nennt der Kern nirgends (`aifred` ohne Plugins,
+  `frontend/src`, `scripts`, `systemd`, `docker`, `.env.example`); ein Plugin darf lesen, was der Kern erklärt: seine
+  Einstellungen in `lib/config.py` und wenige geteilte Variablen des Prozesses (`SHARED_ENVIRONMENT`: `AIFRED_CLI_MODE`,
+  `HOME`, `PATH`); ein Kern-Text, den nur ein Plugin benutzt,
   gehört in dessen `i18n.json` (Ausnahme: das Vokabular `error_source_*` der Kern-Schnittstelle `DocumentSourceError`);
   jedes Plugin nennt seine Fremdnamen (Anbieter, Dienste, Protokolle, Anzeigename als Kanal) in `foreign_names.json`
   seines Ordners, der Kern nennt keinen davon als eigenes Wort. Ein Plugin bringt seine Hilfsskripte in `scripts/`
