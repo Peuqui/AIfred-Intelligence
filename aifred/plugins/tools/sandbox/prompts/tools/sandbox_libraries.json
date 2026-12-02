@@ -4,6 +4,7 @@
   "scipy": "scipy (scientific computing)",
   "sympy": "sympy (symbolic math: solve equations, derivatives, integrals, exact fractions)",
   "mpmath": "mpmath (arbitrary-precision numbers)",
+  "build123d": "build123d (CAD on OpenCascade: exact solids in millimetres, export to STEP, STL, 3MF)",
   "sklearn": "scikit-learn (machine learning)",
   "matplotlib": "matplotlib (static plots; savefig also writes PDF)",
   "seaborn": "seaborn (statistical plots)",

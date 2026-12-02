@@ -10,7 +10,9 @@ from ....lib.config import env_int
 SANDBOX_TIMEOUT_SECONDS = env_int("SANDBOX_TIMEOUT_SECONDS", 120)  # Wall-clock limit per run; ending bwrap ends
                                      # everything in it. No CPU-time limit: it adds up all math threads
                                      # and killed multi-threaded numpy early, without a message.
-SANDBOX_MAX_RAM_MB = env_int("SANDBOX_MAX_RAM_MB", 2048)  # RLIMIT_AS for subprocess (numpy/pandas need ~1GB)
+SANDBOX_MAX_RAM_MB = env_int("SANDBOX_MAX_RAM_MB", 4096)  # RLIMIT_AS for subprocess: address space, not RAM in use.
+                                     # build123d (OpenCascade) reserves 1,2 GB on import; the STL of a box with
+                                     # 300 holes took 2,6 GB of it (1,8 GB in use) and crashed against 2048.
 SANDBOX_MAX_FILE_SIZE_MB = env_int("SANDBOX_MAX_FILE_SIZE_MB", 512)  # RLIMIT_FSIZE: single-file write cap inside the
                                      # sandbox — stops code filling the host disk/tmpfs.
 SANDBOX_MAX_PROCESSES = env_int("SANDBOX_MAX_PROCESSES", 64)  # RLIMIT_NPROC: cap child processes so a fork bomb
@@ -18,6 +20,9 @@ SANDBOX_MAX_PROCESSES = env_int("SANDBOX_MAX_PROCESSES", 64)  # RLIMIT_NPROC: ca
 SANDBOX_MATH_THREADS = 4             # OpenBLAS/OpenMP thread pools: each thread reserves
                                      # address space — at 16 threads `import cv2` needed
                                      # ~2,9 GB and crashed against SANDBOX_MAX_RAM_MB.
+SANDBOX_MALLOC_ARENAS = 2           # glibc malloc arenas: each thread may reserve its own 64 MB; OpenCascade starts
+                                     # one thread per CPU (ignoring the variables above) and grew 1,1 GB of address
+                                     # space with 0,5 GB in use. 2 arenas: 0,2 GB.
 SANDBOX_WORK_DIR = "/tmp/aifred_sandbox"
 
 # Browser-Render-Tool (render_html): Playwright drives the SYSTEM Chrome

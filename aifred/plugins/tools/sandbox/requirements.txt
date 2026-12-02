@@ -6,6 +6,8 @@ pandas==3.0.1
 scipy==1.18.1
 sympy==1.14.0          # symbolic math for execute_code (equations, derivatives, integrals, exact fractions)
 mpmath==1.3.0          # arbitrary-precision numbers (also sympy's own dependency)
+build123d==0.13.0      # CAD for execute_code: exact solids in millimetres, export to STEP, STL, 3MF
+cadquery-ocp-novtk==8.0.1.1.0  # OpenCascade, build123d's CAD kernel (without VTK)
 scikit-learn==1.8.0
 seaborn==0.13.2
 plotly==6.6.0

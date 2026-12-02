@@ -27,6 +27,7 @@ from ....lib.chat_output import (
 from ....lib.config import DOCUMENTS_DIR, PROJECT_ROOT
 from ....lib.logging_utils import log_message
 from .config import (
+    SANDBOX_MALLOC_ARENAS,
     SANDBOX_MATH_THREADS,
     SANDBOX_MAX_FILE_SIZE_MB,
     SANDBOX_MAX_PROCESSES,
@@ -291,6 +292,9 @@ async def execute_sandboxed_code(
         # one per CPU they burst RLIMIT_AS on import (cv2: segfault, 10.10.2026).
         "--setenv", "OPENBLAS_NUM_THREADS", str(SANDBOX_MATH_THREADS),
         "--setenv", "OMP_NUM_THREADS", str(SANDBOX_MATH_THREADS),
+        # Libraries with their own thread pools (OpenCascade: one per CPU) still get a malloc arena per
+        # thread, 64 MB of address space each: build123d crashed against RLIMIT_AS (02.12.2026).
+        "--setenv", "MALLOC_ARENA_MAX", str(SANDBOX_MALLOC_ARENAS),
         "--setenv", "PYTHONPATH", str(site_packages) if site_packages.exists() else "",
         "--setenv", "PATH", "/usr/bin:/bin",
         "--",

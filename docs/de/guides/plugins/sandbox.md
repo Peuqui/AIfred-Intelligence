@@ -53,7 +53,7 @@ Der Code läuft in einem Subprocess, der mit **bubblewrap (`bwrap`)** und
   (Dokumentenordner bzw. Ausgabeordner der Sitzung, `data/chat_output/`), dazu `data:`, `blob:` und die Bibliotheken unter
   `/vendor`; jede andere `file:`-Adresse, localhost und das Netz sind gesperrt. Vorher konnte Seiten-Skript
   (etwa eine `evaluate`-Aktion) auf jede Datei oder jeden lokalen Dienst springen und ihn auslesen
-- **Ressourcen-Limits:** RAM via `RLIMIT_AS` (Default 2048 MB) und eine Laufzeit
+- **Ressourcen-Limits:** RAM via `RLIMIT_AS` (Default 4096 MB, Adressraum, nicht belegter Speicher) und eine Laufzeit
   von **120 Sekunden** nach der Uhr (`asyncio.wait_for`, `SANDBOX_TIMEOUT_SECONDS`, über
   `.env` einstellbar). Danach endet bubblewrap und mit ihm alles in der Sandbox, auch
   Kindprozesse; das Modell bekommt `TIMEOUT` gemeldet. Eine Grenze für die CPU-Zeit gibt
@@ -66,7 +66,9 @@ Der Code läuft in einem Subprocess, der mit **bubblewrap (`bwrap`)** und
   `SANDBOX_MATH_THREADS` gesetzt (Standard 4). Die Thread-Pools von numpy/scipy
   (OpenBLAS) sowie OpenCV und scikit-learn (OpenMP) reservieren Adressraum je Thread;
   mit einem Thread pro CPU sprengten sie `RLIMIT_AS` schon beim Import (`import cv2`
-  stürzte ab). Mit der Begrenzung ist OpenCV importierbar
+  stürzte ab). Mit der Begrenzung ist OpenCV importierbar. OpenCascade (build123d) hält sich nicht daran und
+  startet einen Thread je CPU; deshalb begrenzt `MALLOC_ARENA_MAX` (`SANDBOX_MALLOC_ARENAS`, Standard 2) die
+  Speicherbereiche von malloc, die sonst jeder Thread mit 64 MB Adressraum reserviert
 - **Innerhalb der Sandbox:** Die Dokumente des Users erscheinen unter dem
   relativen Pfad `documents/` (read-only bei `execute_code`, read-write bei
   `execute_code_write`)
@@ -110,20 +112,21 @@ wirklich installiert sind (`importlib.util.find_spec`); die Liste sagt, was die 
 nicht was sie haben könnte. Neue Bibliothek: ins venv installieren, dann in die Datei
 eintragen.
 
-Aktuelle Kandidaten: `numpy`, `pandas`, `scipy`, `sklearn`, `matplotlib`, `seaborn`,
-`plotly`, `networkx`, `PIL` (Pillow), `cv2` (OpenCV), `skimage` (scikit-image), `pymupdf`,
-`docx` (python-docx), `openpyxl`, `xlsxwriter`, `pptx` (python-pptx), `lxml`, `yaml`
-(PyYAML), `tabulate`, `dateutil`, `pytz`.
+Aktuelle Kandidaten: `numpy`, `pandas`, `scipy`, `sympy`, `mpmath`, `build123d` (OpenCascade),
+`sklearn`, `matplotlib`, `seaborn`, `plotly`, `networkx`, `PIL` (Pillow), `cv2` (OpenCV),
+`skimage` (scikit-image), `pymupdf`, `docx` (python-docx), `openpyxl`, `xlsxwriter`, `pptx`
+(python-pptx), `lxml`, `yaml` (PyYAML), `tabulate`, `dateutil` (python-dateutil), `pytz`.
 
 ## Konfiguration
 
 Defaults in `aifred/plugins/tools/sandbox/config.py` (die ersten vier über `.env` einstellbar):
 
 - `SANDBOX_TIMEOUT_SECONDS` = 120
-- `SANDBOX_MAX_RAM_MB` = 2048
+- `SANDBOX_MAX_RAM_MB` = 4096
 - `SANDBOX_MAX_FILE_SIZE_MB` = 512
 - `SANDBOX_MAX_PROCESSES` = 64
 - `SANDBOX_MATH_THREADS` = 4
+- `SANDBOX_MALLOC_ARENAS` = 2
 - `SANDBOX_WORK_DIR` = `/tmp/aifred_sandbox`
 - `BROWSER_RENDER_*`, `BROWSER_CONSOLE_IGNORE_PATTERNS`: Prüf-Browser (`render_html`)
 

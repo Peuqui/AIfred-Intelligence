@@ -46,5 +46,5 @@ def test_the_first_process_of_the_sandbox_holds_no_variable_of_aifred(monkeypatc
 def test_the_code_gets_only_what_the_sandbox_sets() -> None:
     assert set(_environment_inside()) <= {
         "HOME", "MPLBACKEND", "PYTHONDONTWRITEBYTECODE", "PYTHONUNBUFFERED", "OPENBLAS_NUM_THREADS",
-        "OMP_NUM_THREADS", "PYTHONPATH", "PATH", "PWD", "LC_CTYPE",
+        "OMP_NUM_THREADS", "MALLOC_ARENA_MAX", "PYTHONPATH", "PATH", "PWD", "LC_CTYPE",
     }
