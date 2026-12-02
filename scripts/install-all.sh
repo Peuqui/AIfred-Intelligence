@@ -694,7 +694,6 @@ if [ ! -f "$PROJECT_DIR/.env" ]; then
         cp "$PROJECT_DIR/.env.example" "$PROJECT_DIR/.env"
         chmod 600 "$PROJECT_DIR/.env"
         echo -e "${GREEN}✅ .env created from .env.example${NC}"
-        echo -e "${YELLOW}   ℹ️  Don't forget to fill in API keys (BRAVE_API_KEY, TAVILY_API_KEY, …).${NC}"
     else
         echo -e "${YELLOW}⚠️  .env.example missing — skipping .env creation.${NC}"
     fi
