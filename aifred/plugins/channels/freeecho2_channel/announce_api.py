@@ -107,6 +107,6 @@ async def announce(request: AnnounceRequest) -> dict[str, object]:
     # From outside, no agent is the sender: the announcement voice of the audio page speaks it.
     reached = await announce_into_rooms("freeecho2", rooms, spoken, Sender(request.speaker, None), metadata, route)
     if not reached:
-        raise UpstreamFailed("announcement_not_delivered")
+        raise UpstreamFailed("announcement_not_delivered", catalog=PLUGIN_DIR)
     log_message(f"Announce API: {len(paragraphs)} paragraph(s), {sum(map(len, paragraphs))} characters to {reached}")
     return {"success": True, "rooms": reached}

@@ -9,6 +9,7 @@ den auch andere Plugins, Kanäle und der Teilauftrags-Kern nutzen.
 
 import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Optional
 
 from ....lib.chat_output import (
@@ -18,9 +19,14 @@ from ....lib.chat_output import (
 )
 from ....lib.config import VENDOR_URL
 from ....lib.function_calling import Tool
-from ....lib.i18n import t
 from ....lib.logging_utils import log_message
-from ....lib.plugin_base import PluginContext, load_plugin_prompt, load_tool_description, load_tool_parameters
+from ....lib.plugin_base import (
+    PluginContext,
+    load_plugin_prompt,
+    load_tool_description,
+    load_tool_parameters,
+    plugin_text,
+)
 from ....lib.security import TIER_WRITE_DATA
 from .config import SANDBOX_TIMEOUT_SECONDS
 
@@ -52,7 +58,6 @@ def _available_libraries() -> str:
     Nothing can be installed from inside a run (read-only venv, no network)."""
     import importlib.util
     import json
-    from pathlib import Path
 
     candidates = json.loads(
         (Path(__file__).parent / "prompts" / "tools" / "sandbox_libraries.json").read_text(encoding="utf-8"),
@@ -234,10 +239,10 @@ class SandboxPlugin:
         if tool_name not in ("execute_code", "execute_code_write"):
             return ""
         if not tool_args:
-            return t("tool_code_generating", lang=lang)
+            return plugin_text(Path(__file__).parent, "tool_code_generating", lang)
         desc = tool_args.get("description", "")
         prefix = "✍️" if tool_name == "execute_code_write" else "⚙️"
-        return f"{prefix} {desc[:60]}" if desc else t("tool_code_running", lang=lang)
+        return f"{prefix} {desc[:60]}" if desc else plugin_text(Path(__file__).parent, "tool_code_running", lang)
 
 
 plugin = SandboxPlugin()

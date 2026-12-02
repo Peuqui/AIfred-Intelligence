@@ -17,13 +17,13 @@ from collections.abc import AsyncGenerator
 from urllib.parse import parse_qsl, urlparse
 
 from ....lib.function_calling import Tool
-from ....lib.i18n import t
 from ....lib.model_input import model_input_text
 from ....lib.plugin_base import (
     CredentialField,
     PluginContext,
     load_plugin_i18n,
     load_tool_description,
+    plugin_text,
     load_tool_parameters,
 )
 from ....lib.security import TIER_READONLY
@@ -193,7 +193,7 @@ class ResearchPlugin:
             if queries:
                 q = str(queries[0])
                 return f"🔍 {q[:60]}{'...' if len(q) > 60 else ''}"
-            return t("tool_search", lang=lang)
+            return plugin_text(Path(__file__).parent, "tool_search", lang)
         return ""
 
 

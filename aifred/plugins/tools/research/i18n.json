@@ -14,5 +14,9 @@
   "research_cred_searxng_url": {
     "de": "SearXNG-Adresse",
     "en": "SearXNG address"
+  },
+  "tool_search": {
+    "de": "🔍 Recherche...",
+    "en": "🔍 Searching..."
   }
 }

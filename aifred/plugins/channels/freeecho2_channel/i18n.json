@@ -234,5 +234,9 @@
   "intercom_no_other_room": {
     "de": "Kein anderer Raum bekannt",
     "en": "No other room known"
+  },
+  "error_announcement_not_delivered": {
+    "de": "Die Ansage ließ sich nicht zustellen.",
+    "en": "The announcement could not be delivered."
   }
 }

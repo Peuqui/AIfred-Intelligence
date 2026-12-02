@@ -6,5 +6,13 @@
   "plugin_description": {
     "de": "Führt Python-Code abgeschottet und ohne Netzwerk aus, mit begrenzter Laufzeit: für Berechnungen, Statistik, Diagramme, Dateien wie PDF, Word und Excel sowie kleine HTML-Seiten. Ergebnisse erscheinen im Chat. Den Dokumentenordner sieht der Code nur lesend; nur die Schreibvariante darf dort speichern. HTML-Seiten lassen sich in einem Headless-Browser prüfen.",
     "en": "Runs Python code isolated and without network, with a limited run time: for calculations, statistics, plots, files such as PDF, Word and Excel, and small HTML pages. Results appear in the chat. The code sees the documents folder read-only; only the write variant may save there. HTML pages can be checked in a headless browser."
+  },
+  "tool_code_generating": {
+    "de": "⚙️ Code wird generiert...",
+    "en": "⚙️ Generating code..."
+  },
+  "tool_code_running": {
+    "de": "⚙️ Code ausführen...",
+    "en": "⚙️ Running code..."
   }
 }
