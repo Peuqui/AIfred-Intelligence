@@ -54,8 +54,8 @@ Die Texte unter `data/documents/` sind nicht versioniert, daher müssen die
 Daten nach dem Klonen (neu) erzeugt werden:
 
 ```bash
-python scripts/download_judaica.py      # Sefaria-Quelltexte holen
-python scripts/build_judaica_json.py    # *.json + _index.json Lookup-Daten bauen
+python aifred/plugins/tools/judaica/scripts/download_judaica.py      # Sefaria-Quelltexte holen
+python aifred/plugins/tools/judaica/scripts/build_judaica_json.py    # *.json + _index.json Lookup-Daten bauen
 ```
 
 `build_judaica_json.py` schreibt pro Werk ein strukturiertes JSON plus eine

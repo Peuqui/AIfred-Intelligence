@@ -950,8 +950,8 @@ Iteration:
     config.py, keine Hardcodierung mehr)
   - Document-Manager Status-Meldungen jetzt via `rx.toast` statt
     Status-Zeile (SSOT zum restlichen Code)
-  - Sefaria-Downloader (`scripts/download_judaica.py`) +
-    Verifikations-Skript (`scripts/verify_judaica.py`) mit
+  - Sefaria-Downloader (`aifred/plugins/tools/judaica/scripts/download_judaica.py`) +
+    Verifikations-Skript (`aifred/plugins/tools/judaica/scripts/verify_judaica.py`) mit
     Schema-Inflation-Check
   - Personality-Prompts für Rabbi Shmuel + Pater Tuck jetzt mit
     Wissensbasis-Hinweis (welche Folder für welche Quelle, mit

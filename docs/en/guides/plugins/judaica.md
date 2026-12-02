@@ -52,8 +52,8 @@ The texts under `data/documents/` are not version-controlled, so the data must
 be (re)created after cloning:
 
 ```bash
-python scripts/download_judaica.py      # fetch the Sefaria source texts
-python scripts/build_judaica_json.py    # build the *.json + _index.json lookup data
+python aifred/plugins/tools/judaica/scripts/download_judaica.py      # fetch the Sefaria source texts
+python aifred/plugins/tools/judaica/scripts/build_judaica_json.py    # build the *.json + _index.json lookup data
 ```
 
 `build_judaica_json.py` writes one structured JSON per work plus an

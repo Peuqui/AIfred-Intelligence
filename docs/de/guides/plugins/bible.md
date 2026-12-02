@@ -51,7 +51,7 @@ Alias-Tabelle (`book_aliases/<lang>.json`, mitgeliefert für `de` und `en`).
   verfügbare Übersetzung verwendet.
 - **Daten** — jede Übersetzung ist ein Unterordner von
   `data/documents/bibel/` mit einem strukturierten Buch/Kapitel/Vers-JSON.
-  Ein solches JSON lässt sich mit `scripts/build_bible.py` erstellen. Jede
+  Ein solches JSON lässt sich mit `aifred/plugins/tools/bible/scripts/build_bible.py` erstellen. Jede
   66-Bücher-Bibel in jeder Sprache funktioniert, indem ihr JSON-Ordner
   abgelegt wird; eine neue Sprache braucht nur ihre eigene
   `book_aliases/<lang>.json`.

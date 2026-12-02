@@ -12,7 +12,7 @@ the recent ``asyncio.to_thread`` fix in document_store.py, the event
 loop stays free during long index runs.
 
 Run:
-    venv/bin/python scripts/reindex_judaica.py
+    venv/bin/python aifred/plugins/tools/judaica/scripts/reindex_judaica.py
 """
 
 from __future__ import annotations
@@ -24,16 +24,15 @@ import time
 import traceback
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[5]  # aifred/plugins/tools/<plugin>/scripts/<script>.py
 sys.path.insert(0, str(REPO_ROOT))
 # A helper, not the app: without CLI mode the first log line of an imported aifred
 # resets the running service's live debug log.
 os.environ.setdefault("AIFRED_CLI_MODE", "1")
 
+from aifred.lib.config import DOCUMENTS_DIR
 from aifred.lib.document_store import get_document_store
-
-JUDAICA_ROOT = REPO_ROOT / "data" / "documents" / "judaica"
-DOCUMENTS_DIR = REPO_ROOT / "data" / "documents"
+from aifred.plugins.tools.judaica.reference import JUDAICA_DIR as JUDAICA_ROOT
 
 
 async def main() -> int:

@@ -9,11 +9,12 @@ report mismatches.
 Threshold: anything below 80% of expected is treated as incomplete.
 
 Run from repo root:
-    venv/bin/python scripts/verify_judaica.py
+    venv/bin/python aifred/plugins/tools/judaica/scripts/verify_judaica.py
 """
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 import traceback
@@ -22,9 +23,13 @@ from pathlib import Path
 
 import requests
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[5]  # aifred/plugins/tools/<plugin>/scripts/<script>.py
 sys.path.insert(0, str(REPO_ROOT))
-from scripts.download_judaica import TEXTS
+# A helper, not the app: without CLI mode the first log line of an imported aifred
+# resets the running service's live debug log.
+os.environ.setdefault("AIFRED_CLI_MODE", "1")
+
+from aifred.plugins.tools.judaica.scripts.download_judaica import TEXTS
 
 SEFARIA_INDEX = "https://www.sefaria.org/api/index/{ref}"
 SEFARIA_TEXT = "https://www.sefaria.org/api/texts/{ref}.{section}?lang=en&context=0&pad=0"

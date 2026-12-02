@@ -17,11 +17,12 @@ Tradition layout:
         midrash/{bereshit_rabbah,tehillim}.txt
 
 Run:
-    venv/bin/python scripts/download_judaica.py
+    venv/bin/python aifred/plugins/tools/judaica/scripts/download_judaica.py
 """
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 import time
@@ -33,8 +34,14 @@ from typing import Any
 
 import requests
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-OUTPUT_ROOT = REPO_ROOT / "data" / "documents" / "judaica"
+REPO_ROOT = Path(__file__).resolve().parents[5]  # aifred/plugins/tools/<plugin>/scripts/<script>.py
+sys.path.insert(0, str(REPO_ROOT))
+# A helper, not the app: without CLI mode the first log line of an imported aifred
+# resets the running service's live debug log.
+os.environ.setdefault("AIFRED_CLI_MODE", "1")
+
+from aifred.plugins.tools.judaica.reference import JUDAICA_DIR as OUTPUT_ROOT
+
 SEFARIA_API_V3 = "https://www.sefaria.org/api/v3/texts/{ref}"
 SEFARIA_API_V1 = "https://www.sefaria.org/api/texts/{ref}?lang=en&context=0&pad=0"
 USER_AGENT = "AIfred-Intelligence/1.0 (+research)"
@@ -489,7 +496,7 @@ def write_index(results: list[tuple[TextSpec, str, float, bool]]) -> None:
     lines.append("")
     lines.append(
         "Diese Sammlung wurde automatisch von sefaria.org heruntergeladen "
-        "(siehe scripts/download_judaica.py). Jeder Vers ist mit dem "
+        "(siehe aifred/plugins/tools/judaica/scripts/download_judaica.py). Jeder Vers ist mit dem "
         "hebraeischen Original gepaart, soweit Sefaria es liefert — "
         "die Uebersetzung steht direkt darunter. Deutsche Versionen "
         "(Goldschmidt-Talmud, Berliner Mischnajot, Rashi-DE) wurden "

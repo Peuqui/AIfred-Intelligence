@@ -49,6 +49,6 @@ Bible JSON, abbreviations from a per-language alias table
   translation folders. When unset, the first available translation is used.
 - **Data** — each translation is a sub-folder of `data/documents/bibel/`
   holding a structured book/chapter/verse JSON. Such a JSON can be built
-  with `scripts/build_bible.py`. Any 66-book Bible in any language works by
+  with `aifred/plugins/tools/bible/scripts/build_bible.py`. Any 66-book Bible in any language works by
   dropping its JSON folder in; a new language only needs its own
   `book_aliases/<lang>.json`.

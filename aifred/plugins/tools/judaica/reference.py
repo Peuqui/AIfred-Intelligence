@@ -5,7 +5,7 @@ Resolves textual references like ``Berakhot 3``, ``Pirkei Avot 1,1`` or
 counterpart to the thematic vector search when a concrete passage is
 named instead of a topic.
 
-The data source is built by scripts/build_judaica_json.py: one JSON per
+The data source is built by aifred/plugins/tools/judaica/scripts/build_judaica_json.py: one JSON per
 work plus an ``_index.json`` listing every work with the names the
 lookup recognises it by. Works have heterogeneous citation systems
 (Daf/Line for the Talmud, Chapter/Verse for the Tanakh, …) — the lookup
@@ -99,7 +99,7 @@ def _vilna_to_sefaria_daf(vilna_page: int, amud: str) -> str:
 
 def data_available() -> bool:
     """True if the structured Judaica index is present (the reference
-    lookup's data source — built by scripts/build_judaica_json.py)."""
+    lookup's data source — built by aifred/plugins/tools/judaica/scripts/build_judaica_json.py)."""
     return _INDEX_PATH.is_file()
 
 

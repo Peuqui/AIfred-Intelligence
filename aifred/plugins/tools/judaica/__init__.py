@@ -5,7 +5,7 @@ Bundles two access paths into one self-contained tool, ``search_judaica``:
 
 - a named reference ("Berakhot 3", "Pirkei Avot 1,1", "Rashi zu
   Genesis 1,1") -> the exact source text from the structured Judaica
-  JSON (see reference.py / scripts/build_judaica_json.py);
+  JSON (see reference.py / aifred/plugins/tools/judaica/scripts/build_judaica_json.py);
 - any other query -> a thematic vector search restricted to the judaica
   folder — Tanakh, Talmud, Mishnah, Midrash, Halacha and the classic
   Torah commentaries (Rashi, Ramban, Ibn Ezra). It reuses the shared
@@ -13,7 +13,7 @@ Bundles two access paths into one self-contained tool, ``search_judaica``:
   vector logic and no plugin-to-plugin call — the tool stays atomic.
 
 The reference lookup needs the structured index built by
-scripts/build_judaica_json.py; without it every query simply falls
+aifred/plugins/tools/judaica/scripts/build_judaica_json.py; without it every query simply falls
 through to the thematic search.
 """
 import json

@@ -6,7 +6,7 @@ semantic search when a concrete passage is named instead of a topic.
 
 Bible data lives under data/documents/bibel/, one sub-folder per
 translation, each holding a structured book/chapter/verse JSON (see
-scripts/build_bible.py). Which translation is active is the
+aifred/plugins/tools/bible/scripts/build_bible.py). Which translation is active is the
 ``BIBLE_TRANSLATION`` setting — the sub-folder name — managed via the
 plugin settings; when unset, the first available translation is used.
 The translation name and the language are read from the JSON's own
@@ -40,7 +40,7 @@ from ....lib.config import DATA_DIR
 from ....lib.reference_lookup import flex_alias, normalize_name
 
 # Root of all Bible translations — one sub-folder per translation, each
-# holding the structured *.json built by scripts/build_bible.py.
+# holding the structured *.json built by aifred/plugins/tools/bible/scripts/build_bible.py.
 # BIBLE_FOLDER ist die SSOT für den Ordnernamen (auch der
 # file_manager-Folder-Filter in __init__.py nutzt sie).
 BIBLE_FOLDER = "bibel"

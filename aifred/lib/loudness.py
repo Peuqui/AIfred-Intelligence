@@ -22,8 +22,8 @@ Lazy + Batch:
     ``request_lazy_analysis(path)`` startet eine Background-Messung
     (Concurrency-Limit via Semaphore) — Caller bekommt sofort None
     zurück und kann ohne Normalisierung starten; beim nächsten Play
-    ist der Wert da. Für initialen Library-Scan gibt es das CLI-Tool
-    ``scripts/scan_loudness.py`` (sync, sequenziell oder parallel).
+    ist der Wert da. Für einen ersten Scan ganzer Ordner gibt es
+    ``loudness_index.scan_directory`` (sync, sequenziell oder parallel).
 """
 
 from __future__ import annotations

@@ -9,16 +9,16 @@ ohne Latenz mit korrekter Pegel-Korrektur.
 Aufruf::
 
     # Einen Folder scannen
-    venv/bin/python scripts/scan_loudness.py data/media/audio/Klassik
+    venv/bin/python aifred/plugins/tools/audio_player/scripts/scan_loudness.py data/media/audio/Klassik
 
     # Mehrere Folders
-    venv/bin/python scripts/scan_loudness.py /mnt/nas/Musik /mnt/nas/Hoerbuecher
+    venv/bin/python aifred/plugins/tools/audio_player/scripts/scan_loudness.py /mnt/nas/Musik /mnt/nas/Hoerbuecher
 
     # Bereits gemessene Files erneut messen (Mastering-Wechsel etc.)
-    venv/bin/python scripts/scan_loudness.py --force data/media/audio
+    venv/bin/python aifred/plugins/tools/audio_player/scripts/scan_loudness.py --force data/media/audio
 
     # Nur Statistik (kein Scan)
-    venv/bin/python scripts/scan_loudness.py --stats
+    venv/bin/python aifred/plugins/tools/audio_player/scripts/scan_loudness.py --stats
 
 Geschwindigkeit: ~5-15 s pro 4-min-Track auf moderner CPU. Eine
 Library mit 1000 Files braucht damit grob 1-3 Stunden im Hintergrund.
@@ -34,9 +34,8 @@ import sys
 import time
 from pathlib import Path
 
-# Project-root ins sys.path damit ``aifred.*``-Imports laufen
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_PROJECT_ROOT))
+REPO_ROOT = Path(__file__).resolve().parents[5]  # aifred/plugins/tools/<plugin>/scripts/<script>.py
+sys.path.insert(0, str(REPO_ROOT))
 # A helper, not the app: without CLI mode the first log line of an imported aifred
 # resets the running service's live debug log.
 os.environ.setdefault("AIFRED_CLI_MODE", "1")

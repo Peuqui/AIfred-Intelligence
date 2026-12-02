@@ -19,20 +19,26 @@ to (re)create a Bible — on a fresh deployment, or to add another
 translation. Find the slugs at getbible.net (English KJV is ``kjv``,
 the Schlachter 1951 is ``schlachter``).
 
-Usage:  python scripts/build_bible.py <getbible-slug> [<output-dir>]
-        python scripts/build_bible.py schlachter
-        python scripts/build_bible.py kjv KingJames
+Usage:  venv/bin/python aifred/plugins/tools/bible/scripts/build_bible.py <getbible-slug> [<output-dir>]
+        venv/bin/python aifred/plugins/tools/bible/scripts/build_bible.py schlachter
+        venv/bin/python aifred/plugins/tools/bible/scripts/build_bible.py kjv KingJames
 """
 import json
+import os
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parents[5]  # aifred/plugins/tools/<plugin>/scripts/<script>.py
+sys.path.insert(0, str(REPO_ROOT))
+# A helper, not the app: without CLI mode the first log line of an imported aifred
+# resets the running service's live debug log.
+os.environ.setdefault("AIFRED_CLI_MODE", "1")
+
+from aifred.plugins.tools.bible.reference import BIBLE_ROOT
+
 _API = "https://api.getbible.net/v2/{translation}/{nr}.json"
-_BIBLE_ROOT = (
-    Path(__file__).resolve().parent.parent / "data" / "documents" / "bibel"
-)
 
 
 def _fetch_book(translation: str, nr: int) -> dict:
@@ -58,7 +64,7 @@ def main() -> None:
         print(__doc__)
         sys.exit(1)
     translation = sys.argv[1]
-    out_dir = _BIBLE_ROOT / (
+    out_dir = BIBLE_ROOT / (
         sys.argv[2] if len(sys.argv) > 2 else translation.capitalize()
     )
     out_json = out_dir / f"{translation}.json"

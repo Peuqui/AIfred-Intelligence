@@ -7,9 +7,9 @@ Umgeht das Frontend komplett — verifiziert ob:
   - batched embedding (DOCUMENT_EMBED_BATCH_SIZE=64) sauber durchläuft
 
 Run:
-    venv/bin/python scripts/test_index_pipeline.py [rel_path]
+    venv/bin/python scripts/test_index_pipeline.py <rel_path>
 
-Default rel_path: bibel/GuteNachricht/Bibel-GuteNachricht_notes.txt (~1 MB)
+rel_path: a file below data/documents/ (a text of about 1 MB shows the batching well).
 """
 
 from __future__ import annotations
@@ -26,14 +26,15 @@ sys.path.insert(0, str(REPO_ROOT))
 # resets the running service's live debug log.
 os.environ.setdefault("AIFRED_CLI_MODE", "1")
 
+from aifred.lib.config import DOCUMENTS_DIR
 from aifred.lib.document_store import get_document_store
-
-DOCUMENTS_DIR = REPO_ROOT / "data" / "documents"
-DEFAULT_REL = "bibel/GuteNachricht/Bibel-GuteNachricht_notes.txt"
 
 
 async def main() -> int:
-    rel = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_REL
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
+    rel = sys.argv[1]
     path = DOCUMENTS_DIR / rel
     if not path.exists():
         print(f"❌ File not found: {path}")

@@ -21,15 +21,22 @@ data/ is not version-controlled, so this script is the reproducible way
 to (re)create the lookup data after the texts are (re)downloaded with
 download_judaica.py.
 
-Usage:  python scripts/build_judaica_json.py
+Usage:  venv/bin/python aifred/plugins/tools/judaica/scripts/build_judaica_json.py
 """
 import json
+import os
 import re
+import sys
 from pathlib import Path
 
-_JUDAICA = (
-    Path(__file__).resolve().parent.parent / "data" / "documents" / "judaica"
-)
+REPO_ROOT = Path(__file__).resolve().parents[5]  # aifred/plugins/tools/<plugin>/scripts/<script>.py
+sys.path.insert(0, str(REPO_ROOT))
+# A helper, not the app: without CLI mode the first log line of an imported aifred
+# resets the running service's live debug log.
+os.environ.setdefault("AIFRED_CLI_MODE", "1")
+
+from aifred.plugins.tools.judaica.reference import JUDAICA_DIR as _JUDAICA
+
 _INDEX = _JUDAICA / "_index.json"
 
 _SECTION = re.compile(r"^##\s+(.+?)\s+(\d+)\s*$")
