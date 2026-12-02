@@ -5,9 +5,10 @@ in the plugin ``epim``. Switched off or missing, nothing of them is left in the 
 answers a chat.
 
 Two checks. First, by what only that machinery needs: no module of ``aifred/lib`` imports a library only plugins bring
-(their requirements files, Paket 8c) or starts its program. Second, in a copy of the code tree, once with both plugins on, once with their ``.disabled`` markers and once
-without their folders, a fresh process builds the server app, collects the tools a chat may get and runs one answer
-through the core's LLM pipeline (a separate process: the plugin registry and the API are built once per process)."""
+(their requirements files, Paket 8c) or starts its program. Second, in a copy of the code tree, once with both plugins
+on, once with their ``.disabled`` markers and once without their folders, a fresh process builds the server app,
+collects the tools a chat may get and runs one answer through the core's LLM pipeline (a separate process: the plugin
+registry and the API are built once per process)."""
 
 from __future__ import annotations
 
@@ -41,7 +42,8 @@ def _plugin_only_libraries() -> dict[str, str]:
 
 def test_the_plugin_only_libraries_come_from_the_plugins_requirements() -> None:
     libraries = _plugin_only_libraries()
-    assert (libraries["trafilatura"], libraries["playwright"], libraries["fdb"]) == ("research", "research, sandbox", "epim")
+    assert (libraries["trafilatura"], libraries["playwright"], libraries["fdb"]) == (
+        "research", "research, sandbox", "epim")
     assert {"insightface", "telegram", "discord", "mcp"} <= libraries.keys()
 
 

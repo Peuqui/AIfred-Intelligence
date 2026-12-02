@@ -1,7 +1,8 @@
 """The web search's services belong to the plugin ``research`` (Paket 8a, 02.12.2026): the SearXNG address is its
 setting, not a fixed address in the code, and the plugin itself names its services at the server's start (before, the
-core's ``aifred/__init__.py`` printed which search keys were loaded). The keys of Tavily and Brave are password fields of
-its form (Paket 8c, 02.12.2026; before they came only from a hand-edited .env), kept in the .env under the same names."""
+core's ``aifred/__init__.py`` printed which search keys were loaded). The keys of Tavily and Brave are password fields
+of its form (Paket 8c, 02.12.2026; before they came only from a hand-edited .env), kept in the .env under the same
+names."""
 
 from __future__ import annotations
 
@@ -60,10 +61,12 @@ def test_a_key_saved_in_the_form_adds_its_service(settings: dict[str, str], monk
     written: dict[str, str] = {}
     monkeypatch.setattr("dotenv.set_key", lambda _path, key, value: written.update({key: value}))
     monkeypatch.setattr("aifred.lib.plugin_registry.get_tool_plugin_on_or_off", lambda name: research_plugin)
-    asyncio.run(plugin_admin.save_form("research", {SEARXNG_URL_KEY: "", "BRAVE_API_KEY": "brave-key", "TAVILY_API_KEY": ""}))
+    asyncio.run(plugin_admin.save_form("research", {SEARXNG_URL_KEY: "", "BRAVE_API_KEY": "brave-key",
+                                                    "TAVILY_API_KEY": ""}))
     assert written == {"BRAVE_API_KEY": "brave-key"}
     assert registry.search_service_names() == ["SearXNG", "Brave Search"]
-    asyncio.run(plugin_admin.save_form("research", {SEARXNG_URL_KEY: "", "BRAVE_API_KEY": "", "TAVILY_API_KEY": "tavily-key"}))
+    asyncio.run(plugin_admin.save_form("research", {SEARXNG_URL_KEY: "", "BRAVE_API_KEY": "",
+                                                    "TAVILY_API_KEY": "tavily-key"}))
     assert written == {"BRAVE_API_KEY": "brave-key", "TAVILY_API_KEY": "tavily-key"}
     assert registry.search_service_names() == ["SearXNG", "Tavily AI", "Brave Search"]
 
