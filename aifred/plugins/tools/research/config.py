@@ -56,3 +56,7 @@ READER_PROXY_HOST = "r.jina.ai"
 # docker/docker-compose.yml publishes for the SearXNG container on the loopback ("127.0.0.1:8888:8080").
 SEARXNG_URL_KEY = "SEARXNG_URL"
 SEARXNG_URL_DEFAULT = "http://127.0.0.1:8888"
+# The keys of the two search APIs (service, key) for the credential broker: password fields of the plugin's form,
+# kept in AIfred's .env as BRAVE_API_KEY and TAVILY_API_KEY (the broker's names), the one place of a secret.
+BRAVE_API_KEY = ("brave", "api_key")
+TAVILY_API_KEY = ("tavily", "api_key")

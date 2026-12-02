@@ -4,8 +4,8 @@
     "en": "Investigatio"
   },
   "plugin_description": {
-    "de": "Recherchiert im Web: Für aktuelle Fragen sucht AIfred mit mehreren Suchanfragen, bewertet die Treffer, liest die besten Seiten und fasst die Inhalte zusammen. Eine bekannte Adresse kann er auch direkt abrufen. Gesucht wird über eine eigene SearXNG-Instanz sowie Tavily und Brave, sofern deren Zugangsschlüssel in der .env stehen.",
-    "en": "Researches the web: for current questions AIfred searches with several queries, ranks the hits, reads the best pages and summarises their content. AIfred can also fetch a known address directly. Searching goes through a self-hosted SearXNG instance plus Tavily and Brave, provided their API keys are in the .env file."
+    "de": "Recherchiert im Web: Für aktuelle Fragen sucht AIfred mit mehreren Suchanfragen, bewertet die Treffer, liest die besten Seiten und fasst die Inhalte zusammen. Eine bekannte Adresse kann er auch direkt abrufen. Gesucht wird über eine eigene SearXNG-Instanz sowie Tavily und Brave, sofern deren Zugangsschlüssel in den Einstellungen dieses Plugins stehen.",
+    "en": "Researches the web: for current questions AIfred searches with several queries, ranks the hits, reads the best pages and summarises their content. AIfred can also fetch a known address directly. Searching goes through a self-hosted SearXNG instance plus Tavily and Brave, provided their API keys are set in this plugin's settings."
   },
   "web_fetch_watch_notice": {
     "de": "Wachhund: Ein Agent ruft {host} mit einem auffällig langen Adressteil ({chars} Zeichen) auf, der dem Agenten vorher nirgends vorlag (weder in deiner Nachricht noch im Auftrag oder in Ergebnissen seiner Werkzeuge). Darin könnten mitgeschickte Daten stecken. Abgerufen wird trotzdem; prüf bitte, ob das zu deinem Auftrag passt.",
@@ -14,6 +14,14 @@
   "research_cred_searxng_url": {
     "de": "SearXNG-Adresse",
     "en": "SearXNG address"
+  },
+  "research_cred_tavily_api_key": {
+    "de": "Tavily-Zugangsschlüssel",
+    "en": "Tavily API key"
+  },
+  "research_cred_brave_api_key": {
+    "de": "Brave-Zugangsschlüssel",
+    "en": "Brave API key"
   },
   "tool_search": {
     "de": "🔍 Recherche...",

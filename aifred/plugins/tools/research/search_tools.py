@@ -8,11 +8,12 @@ Includes: Brave, Tavily, SearXNG, MultiAPI Search
 import httpx
 import requests
 import logging
-import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .base import BaseTool, RateLimitError, APIKeyMissingError
+from ....lib.credential_broker import broker
 from ....lib.logging_utils import log_exception
+from .config import BRAVE_API_KEY, TAVILY_API_KEY
 from .url_dedup import deduplicate_urls_with_metadata
 
 # Logging Setup
@@ -52,11 +53,11 @@ class BraveSearchTool(BaseTool):
     - API Key: https://brave.com/search/api/
     """
 
-    def __init__(self, api_key: str | None = None):
+    def __init__(self):
         super().__init__()
         self.name = "Brave Search"
         self.description = "Brave Search API (Primary)"
-        self.api_key = api_key or os.getenv('BRAVE_API_KEY')
+        self.api_key = broker.get(*BRAVE_API_KEY)
         self.api_url = "https://api.search.brave.com/res/v1/web/search"
         self.min_call_interval = 1.0
 
@@ -77,7 +78,7 @@ class BraveSearchTool(BaseTool):
             }
         """
         if not self.api_key:
-            raise APIKeyMissingError("Brave API Key missing! Set BRAVE_API_KEY env variable.")
+            raise APIKeyMissingError("Brave API Key missing! Enter it in the settings of the web search plugin.")
 
         self._rate_limit_check()
 
@@ -158,18 +159,18 @@ class TavilySearchTool(BaseTool):
     - API Key: https://www.tavily.com/
     """
 
-    def __init__(self, api_key: str | None = None):
+    def __init__(self):
         super().__init__()
         self.name = "Tavily AI"
         self.description = "Tavily AI Search (RAG-optimiert)"
-        self.api_key = api_key or os.getenv('TAVILY_API_KEY')
+        self.api_key = broker.get(*TAVILY_API_KEY)
         self.api_url = "https://api.tavily.com/search"
         self.min_call_interval = 1.0
 
     def execute(self, query: str, **kwargs) -> dict:
         """Execute Tavily Search"""
         if not self.api_key:
-            raise APIKeyMissingError("Tavily API Key missing! Set TAVILY_API_KEY env variable.")
+            raise APIKeyMissingError("Tavily API Key missing! Enter it in the settings of the web search plugin.")
 
         self._rate_limit_check()
 
@@ -358,7 +359,7 @@ class MultiAPISearchTool(BaseTool):
         logger.info("✅ SearXNG enabled (Primary, self-hosted)")
 
         # Tavily (Fallback 1) - AI-optimized snippets, good actuality
-        if os.getenv('TAVILY_API_KEY'):
+        if broker.is_set(*TAVILY_API_KEY):
             try:
                 self.apis.append(TavilySearchTool())
                 logger.info("✅ Tavily AI enabled (Fallback 1)")
@@ -366,7 +367,7 @@ class MultiAPISearchTool(BaseTool):
                 logger.warning(f"⚠️ Tavily AI could not be initialized: {e}")
 
         # Brave (Fallback 2)
-        if os.getenv('BRAVE_API_KEY'):
+        if broker.is_set(*BRAVE_API_KEY):
             try:
                 self.apis.append(BraveSearchTool())
                 logger.info("✅ Brave Search API enabled (Fallback 2)")

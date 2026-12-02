@@ -58,7 +58,8 @@ and models from the settings.
 
 ## Configuration
 
-- Search APIs via environment variables: `BRAVE_API_KEY`, `TAVILY_API_KEY`.
+- Search APIs: the keys of Tavily and Brave in the plugin's form (gear, password fields); they are kept in the
+  `.env` as `TAVILY_API_KEY` and `BRAVE_API_KEY` (whoever had them there already has nothing to do).
 - SearXNG as a self-hosted search without an API key: its address is a setting of the plugin (gear,
   `SEARXNG_URL` in its `settings.json`; empty = `http://127.0.0.1:8888`, the container's port from
   `docker/docker-compose.yml`).

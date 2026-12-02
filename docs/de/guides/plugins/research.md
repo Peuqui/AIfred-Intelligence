@@ -60,7 +60,8 @@ Backend und Modelle aus den Settings.
 
 ## Konfiguration
 
-- Such-APIs via Umgebungsvariablen: `BRAVE_API_KEY`, `TAVILY_API_KEY`.
+- Such-APIs: die Schlüssel von Tavily und Brave im Formular des Plugins (Zahnrad, Passwortfelder); sie liegen in der
+  `.env` als `TAVILY_API_KEY` und `BRAVE_API_KEY` (wer sie dort schon eingetragen hatte, muss nichts tun).
 - SearXNG als selbst-gehostete Suche ohne API-Key: die Adresse steht in den Einstellungen des Plugins
   (Zahnrad, `SEARXNG_URL` in seiner `settings.json`; leer = `http://127.0.0.1:8888`, der Port des Containers aus
   `docker/docker-compose.yml`).

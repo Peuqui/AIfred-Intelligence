@@ -284,7 +284,7 @@ Manager), which writes them back to `.env`.
 | `AIFRED_SESSION_SECRET` | Signs the login cookies (optional — a random secret is persisted otherwise) |
 | `LLAMACPP_URL` | llama-swap URL (default `http://localhost:11435/v1`) |
 | `LLAMACPP_CALIBRATION_PORT` | Port of the temporary calibration server (default `9999`) |
-| `BRAVE_API_KEY`, `TAVILY_API_KEY` | Optional extra search APIs (SearXNG needs no key) |
+| `BRAVE_API_KEY`, `TAVILY_API_KEY` | Optional extra search APIs (SearXNG needs no key); entered in the web search's form (Plugin Manager → gear), which keeps them here |
 | `ANTHROPIC_API_KEY`, `DASHSCOPE_API_KEY`, `DEEPSEEK_API_KEY`, `MOONSHOT_API_KEY` | Cloud LLM providers; `DASHSCOPE_API_KEY` also enables the cloud TTS engine Qwen-Audio 3 |
 | `DEEPL_API_KEY` | Translator plugin |
 | `TELEGRAM_*`, `DISCORD_*`, `EMAIL_*` | Channel plugins — see the [Telegram](telegram-setup.md) / [Discord](discord-setup.md) guides |

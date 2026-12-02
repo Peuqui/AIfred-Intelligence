@@ -84,7 +84,7 @@ Suchanfragen formuliert der Agent selbst in seinem Tool-Call. Die ganze Pipeline
 
 SearXNG ist das primäre Such-Backend und läuft als Container neben ChromaDB
 (`docker/docker-compose.yml`); Tavily und Brave sind optionale Extras mit
-API-Keys in `.env`.
+Schlüsseln aus dem Formular des Plugins (abgelegt in der `.env`).
 
 **Wie die Ergebnisse beim Agenten ankommen:**
 - **Browser:** Das `web_search`-Ergebnis geht, eingezäunt als nicht

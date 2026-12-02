@@ -16,6 +16,7 @@ from typing import Any, Optional
 from collections.abc import AsyncGenerator
 from urllib.parse import parse_qsl, urlparse
 
+from ....lib.credential_broker import broker
 from ....lib.function_calling import Tool
 from ....lib.model_input import model_input_text
 from ....lib.plugin_base import (
@@ -28,7 +29,14 @@ from ....lib.plugin_base import (
 )
 from ....lib.security import TIER_READONLY
 from ....lib.url_utils import strip_reader_proxy
-from .config import READER_PROXY_HOST, SEARXNG_URL_DEFAULT, SEARXNG_URL_KEY, WEB_FETCH_WATCH_PART_CHARS
+from .config import (
+    BRAVE_API_KEY,
+    READER_PROXY_HOST,
+    SEARXNG_URL_DEFAULT,
+    SEARXNG_URL_KEY,
+    TAVILY_API_KEY,
+    WEB_FETCH_WATCH_PART_CHARS,
+)
 
 def carried_part(url: str, model_input: str) -> str:
     """The longest part of ``url`` (path piece, parameter value, fragment) that could carry data out, empty when
@@ -148,9 +156,16 @@ class ResearchPlugin:
 
     @property
     def credential_fields(self) -> list[CredentialField]:
-        """The address of the self-hosted SearXNG (settings.json); the keys of Tavily and Brave stay in the .env."""
-        return [CredentialField(env_key=SEARXNG_URL_KEY, label_key="research_cred_searxng_url",
-                                placeholder=SEARXNG_URL_DEFAULT)]
+        """The address of the self-hosted SearXNG (settings.json) and the keys of Tavily and Brave (password fields:
+        the .env under the broker's names, where they stood before the form had them; empty keeps the stored key)."""
+        return [
+            CredentialField(env_key=SEARXNG_URL_KEY, label_key="research_cred_searxng_url",
+                            placeholder=SEARXNG_URL_DEFAULT),
+            CredentialField(env_key=broker.get_env_key(*TAVILY_API_KEY), label_key="research_cred_tavily_api_key",
+                            is_password=True),
+            CredentialField(env_key=broker.get_env_key(*BRAVE_API_KEY), label_key="research_cred_brave_api_key",
+                            is_password=True),
+        ]
 
     def _load_settings(self) -> dict[str, str]:
         from ....lib.plugin_base import load_plugin_settings
