@@ -398,11 +398,11 @@ class ToolPlugin(Protocol):
     chat its alerts land in (``AlertEvent.producer`` is the channel of their session); the session list and the bubbles
     show their emoji and name, on or off (``message_processor.channel_emoji``, ``channel_display_label``).
 
-    **Optional class attribute** ``oauth_provider: str = "<provider_name>"``
-    (e.g. ``"google"``) — when set on the plugin instance, the plugin manager
-    auto-triggers the OAuth flow via the Connect-Button in the credentials
-    modal. Plugins that don't need OAuth simply omit the attribute; access
-    is via ``getattr(plugin, "oauth_provider", None)`` so it stays optional.
+    **Optional** ``oauth_provider: OAuthProvider``: the sign-in provider the plugin brings (``lib/oauth/broker.py``;
+    the core knows none of its own). The plugin's settings window then offers to connect and disconnect
+    (``plugin_admin.oauth_link``, ``oauth_disconnect``), its tools get their token with
+    ``oauth_broker.get_token(provider)``. With it, optionally ``aggregated_scopes() -> list[str]`` (the rights a sign-in
+    asks for) and ``oauth_grant_current(granted) -> bool`` (whether the rights granted suffice for its settings).
     """
 
     name: str

@@ -133,8 +133,8 @@ AIfred ins Internet stellst (siehe [Einrichtungsanleitung → Auf die Web-UI zug
 | `/api/agent/trigger` | POST | Webhook: einen Agenten headless ausführen (`sender`, `message`, `agent`, `token`, `max_tier`, `delivery`: `review` / `announce` / `webhook`). Der Auftrag steht links als `🪝 Webhook · <sender>`; Webhook und Horarium gelten immer als Besitzer-Auslöser, die Rechte begrenzt `max_tier` |
 | `/api/agents/export` | GET | Agenten als ZIP-Bündel (`?ids=a,b`: Konfiguration, Prompts, Tuning, Stimmen; Format-Version 2) |
 | `/api/agents/import/peek` · `/api/agents/import` | POST | Vorschau `{format_version, exported_at (Unix-Zeit), agents: [{agent_id, display_name, description, exists_locally}]}` / Import (Multipart: `file`, `ids`, `conflict` = rename\|overwrite\|abort) → `{success, agent_ids, warnings}`; Stimmen kommen in den Stimmenordner der TTS-Suite, vorhandene werden nie überschrieben |
-| `/api/oauth/{provider}/auth-url` · `/status` · `/callback` | GET | OAuth-Flow (Google) — siehe [OAuth](plugins/oauth.md) |
-| `/api/oauth/{provider}` | DELETE | Tokens eines Providers widerrufen |
+| `/api/plugins/{name}/oauth-link` · `/api/oauth/{provider}/callback` | GET | Anmeldung eines Plugins über OAuth: Anmeldeseite seines Anbieters, Rückkehr des Anbieters — siehe [OAuth](plugins/oauth.md) |
+| `/api/plugins/{name}/oauth` | DELETE | Verbindung eines Plugins trennen (Tokens seines Anbieters löschen) |
 
 ### Ansagen auf den Echo-Puck (ohne LLM)
 

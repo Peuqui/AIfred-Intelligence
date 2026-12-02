@@ -196,7 +196,7 @@ async function disconnect(): Promise<void> {
         <template v-else>
           <p v-if="form.rights_missing" class="notice">{{ t("oauth_connect_rights_missing") }}</p>
           <a v-if="link" class="connect" :href="link" target="_blank" rel="noopener" @click="waitForConnection">
-            {{ t(connecting ? "oauth_connect_connecting" : "oauth_connect_idle") }}
+            {{ t(connecting ? "oauth_connect_connecting" : "oauth_connect_idle", { provider: form.oauth_provider }) }}
           </a>
           <span v-else class="hint">{{ t("oauth_connect_no_credentials") }}</span>
           <span v-if="link" class="hint">{{ t("oauth_connect_hint") }}</span>

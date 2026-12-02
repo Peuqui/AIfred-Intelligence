@@ -133,8 +133,8 @@ expose AIfred to the internet (see [Deployment → Access the web UI](deployment
 | `/api/agent/trigger` | POST | Webhook: run an agent headless (`sender`, `message`, `agent`, `token`, `max_tier`, `delivery`: `review` / `announce` / `webhook`). The job shows on the left as `🪝 Webhook · <sender>`; webhook and Horarium are always owner-level triggers, `max_tier` limits the rights |
 | `/api/agents/export` | GET | Agents as a ZIP bundle (`?ids=a,b`: configuration, prompts, tuning, voices; format version 2) |
 | `/api/agents/import/peek` · `/api/agents/import` | POST | Preview `{format_version, exported_at (Unix time), agents: [{agent_id, display_name, description, exists_locally}]}` / import (multipart: `file`, `ids`, `conflict` = rename\|overwrite\|abort) → `{success, agent_ids, warnings}`; voices go into the TTS-Suite's voices folder, an existing one is never overwritten |
-| `/api/oauth/{provider}/auth-url` · `/status` · `/callback` | GET | OAuth flow (Google) — see [OAuth](plugins/oauth.md) |
-| `/api/oauth/{provider}` | DELETE | Revoke a provider's tokens |
+| `/api/plugins/{name}/oauth-link` · `/api/oauth/{provider}/callback` | GET | A plugin's OAuth sign-in: its provider's sign-in page, the provider's return — see [OAuth](plugins/oauth.md) |
+| `/api/plugins/{name}/oauth` | DELETE | Disconnect a plugin (delete its provider's tokens) |
 
 ### Announcements on the Echo puck (no LLM)
 

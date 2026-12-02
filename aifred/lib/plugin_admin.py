@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 import os
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .formatting import format_number
 from .plugin_base import (
@@ -28,6 +28,9 @@ from .plugin_base import (
 )
 from .plugin_registry import CHANNEL_TOGGLES
 from .user_error import Conflict, Invalid, Missing
+
+if TYPE_CHECKING:
+    from .oauth.broker import OAuthProvider
 
 CHANNEL_TIERS = "channel_security_tiers"
 NO_TIER_CHANNELS = ("browser",)     # the user in front of the screen: no tier to choose
@@ -73,15 +76,20 @@ class ChannelRow:
     tier: int | None          # what a message of the channel may make AIfred do; None: no tier (the browser)
 
 
+def _oauth_provider(plugin: Any) -> OAuthProvider | None:
+    """The sign-in provider the plugin brings (``oauth_provider``), None for a plugin without OAuth."""
+    return getattr(plugin, "oauth_provider", None)
+
+
 def _oauth_current(plugin: Any) -> bool:
     """Connected with every right the plugin's settings need (a plugin without ``oauth_grant_current`` takes any)."""
     from .oauth import oauth_broker
 
-    provider = getattr(plugin, "oauth_provider", None) or ""
-    if not provider or not oauth_broker.is_connected(provider):
+    provider = _oauth_provider(plugin)
+    if provider is None or not oauth_broker.is_connected(provider.name):
         return False
     check = getattr(plugin, "oauth_grant_current", None)
-    return check is None or bool(check(oauth_broker.granted_scopes(provider)))
+    return check is None or bool(check(oauth_broker.granted_scopes(provider.name)))
 
 
 def tools(lang: str) -> list[ToolRow]:
@@ -92,7 +100,7 @@ def tools(lang: str) -> list[ToolRow]:
         if entry["type"] != "tool":
             continue
         plugin = get_tool_plugin(entry["name"])     # None while switched off
-        oauth = bool(plugin is not None and getattr(plugin, "oauth_provider", None))
+        oauth = plugin is not None and _oauth_provider(plugin) is not None
         rows.append(ToolRow(
             name=entry["name"], label=entry[f"display_{lang}"], description=entry[f"description_{lang}"],
             enabled=bool(entry["enabled"]), has_settings=bool(entry["has_credentials"]),
@@ -285,7 +293,7 @@ class Form:
     fields: list[FormField]
     tables: list[TableView]
     status: list[StatusView]
-    oauth_provider: str
+    oauth_provider: str               # how the UI names the plugin's sign-in provider; "" without OAuth
     connected: bool                   # connected with the rights the settings need
     rights_missing: bool              # connected, but a service switched on since needs a new consent
 
@@ -359,12 +367,13 @@ def form(name: str, lang: str) -> Form:
             options=translated_options(field, plugin, lang), value="" if field.is_password else value,
             is_set=bool(os.environ.get(field.env_key)), number=field.number,
         ))
-    provider = getattr(plugin, "oauth_provider", None) or ""
-    connected = bool(provider) and _oauth_current(plugin)
+    provider = _oauth_provider(plugin)
+    connected = provider is not None and _oauth_current(plugin)
     return Form(
         plugin=name, title=f"{plugin_display_name(plugin, lang)} — {t('cred_title_suffix', lang=lang)}",
-        fields=described, tables=_table_views(plugin, lang), status=status(name, lang), oauth_provider=provider, connected=connected,
-        rights_missing=bool(provider) and oauth_broker.is_connected(provider) and not connected,
+        fields=described, tables=_table_views(plugin, lang), status=status(name, lang),
+        oauth_provider="" if provider is None else provider.label, connected=connected,
+        rights_missing=provider is not None and oauth_broker.is_connected(provider.name) and not connected,
     )
 
 
@@ -463,17 +472,16 @@ async def save_form(name: str, values: dict[str, str], tables: dict[str, list[Ta
 def oauth_link(name: str, origin: str) -> str:
     """The provider's sign-in page for the plugin, back to ``origin`` (the page's own address); "" without the
     provider's client credentials. ``Missing`` for a plugin without OAuth."""
-    from .credential_broker import broker
     from .oauth import oauth_broker
 
     plugin, _fields, _is_channel = _plugin(name)
-    provider = getattr(plugin, "oauth_provider", None) or ""
-    if not provider:
+    provider = _oauth_provider(plugin)
+    if provider is None:
         raise Missing("no_plugin_oauth", plugin=name)
-    if not broker.get(provider, "client_id"):
+    if not provider.has_client():
         return ""
     scopes = getattr(plugin, "aggregated_scopes", None)
-    redirect = f"{origin.rstrip('/')}/api/oauth/{provider}/callback"
+    redirect = f"{origin.rstrip('/')}/api/oauth/{provider.name}/callback"
     return str(oauth_broker.get_auth_url(provider, list(scopes()) if callable(scopes) else [], redirect))
 
 
@@ -481,7 +489,7 @@ async def oauth_disconnect(name: str) -> None:
     from .oauth import oauth_broker
 
     plugin, _fields, _is_channel = _plugin(name)
-    provider = getattr(plugin, "oauth_provider", None) or ""
-    if not provider:
+    provider = _oauth_provider(plugin)
+    if provider is None:
         raise Missing("no_plugin_oauth", plugin=name)
-    await oauth_broker.disconnect(provider)
+    await oauth_broker.disconnect(provider.name)

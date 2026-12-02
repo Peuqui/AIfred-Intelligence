@@ -1,25 +1,9 @@
-"""Google OAuth 2.0 provider.
+"""The Google sign-in of the plugin (OAuth 2.0): the provider it reports as ``oauth_provider`` and hands to the core's
+broker (``lib/oauth/broker.py``). Which rights it asks for are the switched-on services' (``aggregated_scopes``).
 
-Scopes are passed by callers (e.g. Calendar plugin passes calendar scope,
-Contacts plugin passes contacts scope).  The broker aggregates nothing —
-the caller is responsible for requesting all needed scopes in one go so
-Google issues a single refresh token that covers everything.
-
-Recommended combined scope list for all Google plugins::
-
-    GoogleProvider.SCOPES_CALENDAR
-    + GoogleProvider.SCOPES_CONTACTS
-    + GoogleProvider.SCOPES_DRIVE       (optional)
-    + GoogleProvider.SCOPES_TASKS       (optional)
-
-Client credentials must be set in .env::
-
-    GOOGLE_CLIENT_ID=<your client id>
-    GOOGLE_CLIENT_SECRET=<your client secret>
-
-Obtain them from Google Cloud Console → APIs & Services → Credentials
-→ Create OAuth 2.0 Client ID (type: Web application).
-Register all redirect URIs you will use (e.g. external URL + local URL).
+Client credentials are the plugin's fields ``GOOGLE_CLIENT_ID`` and ``GOOGLE_CLIENT_SECRET`` (stored in the .env):
+Google Cloud Console → APIs & Services → Credentials → Create OAuth 2.0 Client ID (type: Web application). Register
+every redirect URI you will use (``<address of AIfred>/api/oauth/google/callback``, external and local).
 """
 
 from __future__ import annotations
@@ -30,23 +14,13 @@ from typing import Any
 
 import httpx
 
-from ..credential_broker import broker
-from .broker import OAuthProvider, TokenSet
-
-# Scope constants for convenient use by plugin callers
-SCOPES_CALENDAR = [
-    "https://www.googleapis.com/auth/calendar",
-]
-SCOPES_CONTACTS = [
-    "https://www.googleapis.com/auth/contacts",
-]
-SCOPES_TASKS = [
-    "https://www.googleapis.com/auth/tasks",
-]
+from ....lib.credential_broker import broker
+from ....lib.oauth.broker import OAuthProvider, TokenSet
 
 
 class GoogleProvider(OAuthProvider):
     name = "google"
+    label = "Google"
 
     _AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
     _TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -58,6 +32,9 @@ class GoogleProvider(OAuthProvider):
     @property
     def _client_secret(self) -> str:
         return broker.get("google", "client_secret")
+
+    def has_client(self) -> bool:
+        return bool(self._client_id)
 
     def get_auth_url(self, scopes: list[str], redirect_uri: str, state: str) -> str:
         params = {
@@ -124,3 +101,7 @@ def _parse_token_response(data: dict[str, Any]) -> TokenSet:
         scopes=scope_str.split() if scope_str else [],
         token_type=data.get("token_type", "Bearer"),
     )
+
+
+# The plugin's one provider (GooglePlugin.oauth_provider, _common._get_token).
+GOOGLE = GoogleProvider()

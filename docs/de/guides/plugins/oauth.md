@@ -2,83 +2,65 @@
 
 > **English version:** [oauth.md](../../../en/guides/plugins/oauth.md)
 
-**Dateien:** `aifred/lib/oauth/broker.py`, `aifred/lib/oauth/google.py`
+**Datei:** `aifred/lib/oauth/broker.py`
 
-Generischer OAuth 2.0 Broker für alle Google-Plugins und künftige Provider. Verwaltet Token-Speicherung (Fernet-verschlüsselt), CSRF-Schutz über State-Parameter und automatischen Token-Refresh 60 Sekunden vor Ablauf.
+Generischer OAuth-2.0-Broker des Kerns für jedes Plugin, das sich über OAuth anmeldet. Verwaltet die Token-Speicherung (Fernet-verschlüsselt), den CSRF-Schutz über den State-Parameter und den automatischen Token-Refresh 60 Sekunden vor Ablauf. Einen Anbieter (Provider) kennt er nicht: Den bringt das Plugin mit (seit Paket 8a, 02.12.2026; vorher lag der Google-Anbieter im Kern).
 
 ## Architektur
 
 | Datei | Aufgabe |
 |-------|---------|
-| `aifred/lib/oauth/broker.py` | Generischer Broker: Provider-Registry, Token-Storage, Auto-Refresh |
-| `aifred/lib/oauth/google.py` | Google OAuth2 Provider (Calendar, Contacts, Drive, Tasks) |
-| `data/oauth_tokens.json` | Verschlüsselte Token-Datei (ein Eintrag pro Provider) |
+| `aifred/lib/oauth/broker.py` | Generischer Broker: `OAuthProvider` (Schnittstelle), Token-Storage, Auto-Refresh, State der laufenden Anmeldung |
+| `<plugin>/oauth.py` (Beispiel: `aifred/plugins/tools/google_suite/oauth.py`) | Der Anbieter des Plugins |
+| `data/oauth_tokens.json` | Verschlüsselte Token-Datei (ein Eintrag pro Anbieter, Schlüssel `OAuthProvider.name`) |
 | `data/oauth_encryption_key.bin` | Fernet-Key — auto-generiert beim ersten Start, Rechte 0o600 |
 
 **Token-Sicherheit:** Jeder Provider-Token wird individuell Fernet-verschlüsselt. Die JSON-Datei zeigt die Struktur (Provider-Namen als Keys), aber alle Werte sind ohne den Key unlesbar.
 
-**CSRF-Schutz:** State-Token mit 10-Minuten-TTL. Nach Ablauf oder unbekanntem State wird der Callback abgelehnt.
+**CSRF-Schutz:** State-Token mit 10-Minuten-TTL. Zum State merkt sich der Broker den Anbieter und die `redirect_uri`, mit der die Anmeldung begann; nach Ablauf, bei unbekanntem State oder einem Callback-Pfad eines anderen Anbieters wird der Callback abgelehnt.
 
-**Auto-Refresh:** `get_token()` prüft den Ablaufzeitpunkt und erneuert den Token transparent, falls er in weniger als 60 Sekunden abläuft.
+**Auto-Refresh:** `get_token(provider)` prüft den Ablaufzeitpunkt und erneuert den Token transparent, falls er in weniger als 60 Sekunden abläuft. Lehnt der Anbieter den Refresh-Token ab (400/401), meldet `OAuthGrantRevoked`, dass nur neues Verbinden hilft; Token und Plugin bleiben, wie sie sind.
+
+## Was ein Plugin meldet
+
+| Hook | Typ | Bedeutung |
+|------|-----|-----------|
+| `oauth_provider` | `OAuthProvider` | Der Anbieter: `name` (Schlüssel der Tokens und Pfad des Callbacks), `label` (wie die Oberfläche ihn nennt: „Mit {label} verbinden“), `has_client()` (Client-ID und -Secret gesetzt), `get_auth_url`, `exchange_code`, `refresh` |
+| `aggregated_scopes()` | `list[str]` | Die Berechtigungen, die eine Anmeldung anfordert (z. B. die der eingeschalteten Dienste) |
+| `oauth_grant_current(granted)` | `bool` | Ob die erteilten Berechtigungen für die aktuellen Einstellungen reichen; fehlt der Hook, genügt jede Verbindung |
+
+Ein Plugin mit `oauth_provider` bekommt im Einstellungsfenster den Knopf zum Verbinden und Trennen (`plugin_admin.form`, `oauth_link`, `oauth_disconnect`). Seine Werkzeuge holen den Token mit `oauth_broker.get_token(<sein Anbieter>)`.
 
 ## API Endpoints
 
 | Endpoint | Method | Beschreibung |
 |----------|--------|-------------|
-| `/api/oauth/{provider}/auth-url` | GET | Auth-URL generieren. Query-Parameter: `redirect_uri`, `scopes` (kommagetrennt) |
-| `/api/oauth/{provider}/callback` | GET | OAuth-Callback — wird automatisch von Google aufgerufen nach Login |
-| `/api/oauth/{provider}/status` | GET | Verbindungsstatus prüfen (`connected: true/false`) |
-| `/api/oauth/{provider}/` | DELETE | Token löschen / Verbindung trennen |
+| `/api/plugins/{name}/oauth-link?origin=…` | GET | Anmeldeseite des Anbieters für das Plugin (`{url}`), zurück an `<origin>/api/oauth/<anbieter>/callback`; leer ohne Client-Zugangsdaten |
+| `/api/oauth/{provider}/callback` | GET | OAuth-Callback — ruft der Anbieter nach der Anmeldung auf (ohne Login-Cookie erreichbar) |
+| `/api/plugins/{name}/oauth` | DELETE | Token löschen / Verbindung trennen |
 
-`{provider}` ist aktuell immer `google`.
+Ob ein Plugin verbunden ist und ob ihm Rechte fehlen, steht in `GET /api/plugins/{name}/form` (`connected`, `rights_missing`) und in der Werkzeugliste (`needs_connection`).
 
-### Beispiel: Auth-URL generieren
+**Hinweis:** Manche Anbieter (z. B. Google) stellen einen Refresh-Token nur einmal aus. Alle benötigten Scopes müssen bei der Anmeldung angefordert werden (`aggregated_scopes`); ein nachträglich eingeschalteter Dienst braucht eine neue Anmeldung.
 
-```bash
-curl "http://localhost:8002/api/oauth/google/auth-url?redirect_uri=https://example.com:8443/api/oauth/google/callback&scopes=https://www.googleapis.com/auth/calendar,https://www.googleapis.com/auth/contacts"
-```
+## Neuen Anbieter in einem Plugin
 
-### Beispiel: Status prüfen
-
-```bash
-curl http://localhost:8002/api/oauth/google/status
-# {"provider": "google", "connected": true}
-```
-
-### Beispiel: Verbindung trennen
-
-```bash
-curl -X DELETE http://localhost:8002/api/oauth/google/
-```
-
-## Verfügbare Google Scopes
-
-| Konstante in `google.py` | Scope-URL | Beschreibung |
-|--------------------------|-----------|-------------|
-| `SCOPES_CALENDAR` | `auth/calendar` | Kalender lesen und schreiben |
-| `SCOPES_CONTACTS` | `auth/contacts` | Kontakte lesen und schreiben |
-| `SCOPES_DRIVE_READONLY` | `auth/drive.readonly` | Drive nur lesen |
-| `SCOPES_TASKS` | `auth/tasks` | Google Tasks |
-| `SCOPES_PROFILE` | `openid`, `userinfo.email`, `userinfo.profile` | Benutzerprofil |
-
-**Hinweis:** Google stellt einen Refresh-Token nur einmal aus. Alle benötigten Scopes müssen beim ersten Auth-Flow angegeben werden. Ein nachträgliches Hinzufügen erfordert einen neuen OAuth-Flow.
-
-## Neuen Provider hinzufügen
-
-1. Neue Datei anlegen, z.B. `aifred/lib/oauth/myprovider.py`
-2. Klasse von `OAuthProvider` ableiten und drei Methoden implementieren:
+1. Im Plugin-Ordner eine Datei anlegen, z. B. `oauth.py`, und eine Klasse von `OAuthProvider` ableiten:
    ```python
+   from ....lib.oauth.broker import OAuthProvider, TokenSet
+
    class MyProvider(OAuthProvider):
        name = "myprovider"
+       label = "My Provider"
 
+       def has_client(self) -> bool: ...
        def get_auth_url(self, scopes: list[str], redirect_uri: str, state: str) -> str: ...
        async def exchange_code(self, code: str, redirect_uri: str) -> TokenSet: ...
        async def refresh(self, token_set: TokenSet) -> TokenSet: ...
+
+   MY_PROVIDER = MyProvider()
    ```
-3. Provider beim Start registrieren (z.B. in `aifred/app_startup.py`):
-   ```python
-   from aifred.lib.oauth.myprovider import MyProvider
-   from aifred.lib.oauth.broker import oauth_broker
-   oauth_broker.register(MyProvider())
-   ```
-4. Der Broker erstellt automatisch die API-Endpoints unter `/api/oauth/myprovider/...`
+2. Im Plugin melden: `oauth_provider: ClassVar[OAuthProvider] = MY_PROVIDER`, dazu `aggregated_scopes()` und bei Bedarf `oauth_grant_current()`.
+3. Den Callback `<Adresse von AIfred>/api/oauth/myprovider/callback` beim Anbieter eintragen. Weitere Endpunkte braucht es nicht.
+
+Beispiel: das Plugin [Google Suite](google-suite.md).

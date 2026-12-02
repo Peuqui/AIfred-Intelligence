@@ -138,7 +138,7 @@ async def trigger_agent(request: AgentTriggerRequest, background_tasks: Backgrou
 
 @api_app.get("/oauth/{provider}/callback", response_class=HTMLResponse, include_in_schema=False)
 async def oauth_callback(provider: str, request: Request, code: str = "", state: str = "", error: str = "") -> HTMLResponse:
-    """OAuth 2.0 callback endpoint.  Google redirects here after user login."""
+    """OAuth 2.0 callback endpoint: the provider of a plugin (``oauth_provider``) redirects here after the sign-in."""
     from ..oauth import oauth_broker
 
     if error:
@@ -155,10 +155,10 @@ async def oauth_callback(provider: str, request: Request, code: str = "", state:
         )
 
     try:
-        await oauth_broker.handle_callback(state, code, expected_provider=provider)
+        signed_in = await oauth_broker.handle_callback(state, code, expected_provider=provider)
         return HTMLResponse(
             f"<html><body style='font-family:sans-serif;padding:2rem'>"
-            f"<h2>{t('oauth_connected_title', provider=_html.escape(provider.capitalize()))}</h2>"
+            f"<h2>{t('oauth_connected_title', provider=_html.escape(signed_in.label))}</h2>"
             f"<p>{t('oauth_connected_text')}</p>"
             "</body></html>"
         )
@@ -168,33 +168,6 @@ async def oauth_callback(provider: str, request: Request, code: str = "", state:
             f"<html><body><h2>{t('oauth_error_title')}</h2><p>{_html.escape(str(exc))}</p></body></html>",
             status_code=400,
         )
-
-
-@api_app.get("/oauth/{provider}/status")
-async def oauth_status(provider: str) -> dict:
-    """Check whether a provider is connected (tokens stored)."""
-    from ..oauth import oauth_broker
-    return {"provider": provider, "connected": oauth_broker.is_connected(provider)}
-
-
-@api_app.get("/oauth/{provider}/auth-url")
-async def oauth_auth_url(provider: str, redirect_uri: str, scopes: str = "") -> dict:
-    """Generate an authorization URL to start the OAuth flow.
-
-    ``scopes``: comma-separated list of OAuth scopes.
-    ``redirect_uri``: the callback URL (must match Google Cloud Console registration).
-    """
-    from ..oauth import oauth_broker
-    scope_list = [s.strip() for s in scopes.split(",") if s.strip()]
-    return {"auth_url": oauth_broker.get_auth_url(provider, scope_list, redirect_uri)}
-
-
-@api_app.delete("/oauth/{provider}")
-async def oauth_disconnect(provider: str) -> dict:
-    """Remove stored tokens for a provider."""
-    from ..oauth import oauth_broker
-    await oauth_broker.disconnect(provider)
-    return {"provider": provider, "disconnected": True}
 
 
 # ============================================================

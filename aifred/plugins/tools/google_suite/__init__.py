@@ -17,8 +17,10 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from ....lib.function_calling import Tool
+from ....lib.oauth.broker import OAuthProvider
 from ....lib.plugin_base import CredentialField, PluginContext, load_plugin_i18n
 from ....lib.plugin_modules import READ, ModuleAccess, module_credential_fields
+from .oauth import GOOGLE
 
 SETTINGS_PREFIX = "GOOGLE"
 # The key of the plugin's document source (drive/source.py); the registry reads it without the plugin being on.
@@ -85,7 +87,7 @@ class GooglePlugin:
     # (get_tool_plugin matches plugin.name against it). A mismatch makes the
     # plugin invisible to the UI (no gear/lightbulb, OAuth connect unreachable).
     name: str = "google_suite"
-    oauth_provider: str = "google"
+    oauth_provider: ClassVar[OAuthProvider] = GOOGLE
     document_source_key: ClassVar[str] = DOCUMENT_SOURCE_KEY
 
     # ── Settings ────────────────────────────────────────────────
@@ -136,13 +138,12 @@ class GooglePlugin:
 
     def is_available(self) -> bool:
         """Connected, with a right for every service that is switched on."""
-        from ....lib.credential_broker import broker
-        if not broker.get("google", "client_id"):
+        if not GOOGLE.has_client():
             return False
         from ....lib.oauth.broker import oauth_broker
-        if not oauth_broker.is_connected("google"):
+        if not oauth_broker.is_connected(GOOGLE.name):
             return False
-        return self.oauth_grant_current(oauth_broker.granted_scopes("google"))
+        return self.oauth_grant_current(oauth_broker.granted_scopes(GOOGLE.name))
 
     def oauth_grant_current(self, granted: list[str]) -> bool:
         """True when Google granted every right the switched-on services

@@ -14,7 +14,8 @@ PLUGIN_DIR = str(Path(__file__).resolve().parent)
 
 async def _get_token() -> str:
     from ....lib.oauth.broker import oauth_broker
-    token = await oauth_broker.get_token("google")
+    from .oauth import GOOGLE
+    token = await oauth_broker.get_token(GOOGLE)
     if not token:
         raise RuntimeError("Google is not connected. Authorize it in the settings first.")
     return token

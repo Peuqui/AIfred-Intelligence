@@ -1,4 +1,8 @@
-"""Generic OAuth 2.0 broker: provider registry, token storage, auto-refresh.
+"""Generic OAuth 2.0 broker: token storage, auto-refresh, the state of a pending sign-in.
+
+A provider (``OAuthProvider``) belongs to the plugin that signs in with it: the plugin reports it as
+``oauth_provider`` and hands it to the broker where the provider's own work is needed (the sign-in page, the code
+exchange, a refresh). The broker knows no provider by name and keeps no list of them.
 
 Token storage: data/oauth_tokens.json
   Each provider's token is Fernet-encrypted individually so the file is
@@ -29,7 +33,6 @@ from cryptography.fernet import Fernet
 
 from ..atomic_write import write_text_atomic
 from ..config import DATA_DIR
-from ..user_error import Missing
 
 logger = logging.getLogger(__name__)
 
@@ -65,11 +68,20 @@ class TokenSet:
 
 
 class OAuthProvider(ABC):
-    """Protocol every OAuth provider must implement."""
+    """Protocol every OAuth provider must implement. ``name``: the key of its tokens and the path of its callback
+    (``/api/oauth/<name>/callback``); ``label``: how the UI names it."""
 
     @property
     @abstractmethod
     def name(self) -> str: ...
+
+    @property
+    @abstractmethod
+    def label(self) -> str: ...
+
+    @abstractmethod
+    def has_client(self) -> bool:
+        """The provider's client credentials are set (without them there is no sign-in page)."""
 
     @abstractmethod
     def get_auth_url(self, scopes: list[str], redirect_uri: str, state: str) -> str: ...
@@ -87,41 +99,34 @@ class OAuthBroker:
     """
 
     def __init__(self) -> None:
-        self._providers: dict[str, OAuthProvider] = {}
-        # state_token → (provider_name, expiry_ts, redirect_uri)
+        # state_token → (provider, expiry_ts, redirect_uri)
         # redirect_uri MUST be identical at auth-url generation and token exchange,
-        # otherwise Google rejects with 400. Storing it here removes the need to
+        # otherwise the provider rejects the exchange (400). Storing it here removes the need to
         # reconstruct it in the callback (which is unreliable behind a reverse proxy).
-        self._pending: dict[str, tuple[str, float, str]] = {}
+        self._pending: dict[str, tuple[OAuthProvider, float, str]] = {}
         # Serialises token read-modify-write across concurrent refreshes
-        # (e.g. Calendar + Drive in the same request). Without this, two
+        # (e.g. two tools of one plugin in the same request). Without this, two
         # parallel refreshes can clobber each other's refresh_token.
         self._token_lock = asyncio.Lock()
-
-    def register(self, provider: OAuthProvider) -> None:
-        self._providers[provider.name] = provider
-        logger.info("OAuth provider registered: %s", provider.name)
 
     # ------------------------------------------------------------------
     # Called by Settings UI / API to initiate a new connection
     # ------------------------------------------------------------------
 
-    def get_auth_url(self, provider_name: str, scopes: list[str], redirect_uri: str) -> str:
+    def get_auth_url(self, provider: OAuthProvider, scopes: list[str], redirect_uri: str) -> str:
         """Generate an authorization URL.  State token is stored for CSRF check."""
-        if provider_name not in self._providers:
-            raise Missing("unknown_oauth_provider", provider=provider_name)
         state = secrets.token_urlsafe(32)
-        self._pending[state] = (provider_name, time.time() + _STATE_TTL_SECONDS, redirect_uri)
+        self._pending[state] = (provider, time.time() + _STATE_TTL_SECONDS, redirect_uri)
         self._purge_expired_states()
-        return self._providers[provider_name].get_auth_url(scopes, redirect_uri, state)
+        return provider.get_auth_url(scopes, redirect_uri, state)
 
     async def handle_callback(
         self, state: str, code: str, expected_provider: str | None = None
-    ) -> str:
-        """Exchange authorization code for tokens.  Returns provider name.
+    ) -> OAuthProvider:
+        """Exchange authorization code for tokens.  Returns the provider the sign-in was started for.
 
         The redirect_uri used in the token exchange is the one we recorded
-        when the auth URL was created — Google requires byte-for-byte match.
+        when the auth URL was created — the provider requires a byte-for-byte match.
 
         If ``expected_provider`` is given (typically the URL-path segment of
         the callback), it must equal the provider stored with the state —
@@ -131,37 +136,36 @@ class OAuthBroker:
         entry = self._pending.pop(state, None)
         if entry is None:
             raise ValueError("Unknown or expired OAuth state — restart the login flow")
-        provider_name, expiry, redirect_uri = entry
+        provider, expiry, redirect_uri = entry
         if time.time() > expiry:
             raise ValueError("OAuth state expired — restart the login flow")
-        if expected_provider is not None and expected_provider != provider_name:
+        if expected_provider is not None and expected_provider != provider.name:
             raise ValueError(
                 f"OAuth provider mismatch: callback path '{expected_provider}' "
-                f"vs. state provider '{provider_name}'"
+                f"vs. state provider '{provider.name}'"
             )
-        provider = self._providers[provider_name]
         token_set = await provider.exchange_code(code, redirect_uri)
         async with self._token_lock:
-            _save_token(provider_name, token_set)
-        logger.info("OAuth tokens stored for provider: %s", provider_name)
-        return provider_name
+            _save_token(provider.name, token_set)
+        logger.info("OAuth tokens stored for provider: %s", provider.name)
+        return provider
 
     # ------------------------------------------------------------------
     # Called by plugins at runtime
     # ------------------------------------------------------------------
 
-    async def get_token(self, provider_name: str) -> str:
+    async def get_token(self, provider: OAuthProvider) -> str:
         """Return a valid access token, refreshing transparently if expired."""
         async with self._token_lock:
-            token_set = _load_token(provider_name)
+            token_set = _load_token(provider.name)
             if token_set is None:
                 raise RuntimeError(
-                    f"Not connected to {provider_name} — "
+                    f"Not connected to {provider.name} — "
                     "complete the OAuth flow in AIfred settings first"
                 )
             # Refresh 60 s before actual expiry to avoid mid-request failures
             if time.time() >= token_set.expiry - 60:
-                token_set = await self._refresh_locked(provider_name, token_set)
+                token_set = await self._refresh_locked(provider, token_set)
             return token_set.access_token
 
     def is_connected(self, provider_name: str) -> bool:
@@ -171,30 +175,6 @@ class OAuthBroker:
         """The scopes the provider granted the stored token (empty when not connected)."""
         token_set = _load_token(provider_name)
         return [] if token_set is None else list(token_set.scopes)
-
-    async def verify_connection(self, provider_name: str) -> bool:
-        """Prove the stored grant is still valid via a forced refresh roundtrip.
-
-        ``is_connected`` only checks that a token file exists — a grant the
-        user revoked at the provider (e.g. Google security settings) still
-        looks "connected". This forces a refresh-token exchange: the provider
-        either issues a fresh access token (grant valid → tokens saved,
-        True) or definitively rejects it (False).
-
-        Transport errors and provider-side failures (unreachable, 5xx)
-        propagate to the caller — "could not verify" is not the same as
-        "revoked" and must not be presented as disconnected.
-        """
-        async with self._token_lock:
-            token_set = _load_token(provider_name)
-            if token_set is None:
-                return False
-            try:
-                await self._refresh_locked(provider_name, token_set)
-            except OAuthGrantRevoked:
-                return False
-            logger.debug("OAuth verify OK for provider: %s", provider_name)
-            return True
 
     async def disconnect(self, provider_name: str) -> None:
         async with self._token_lock:
@@ -208,7 +188,7 @@ class OAuthBroker:
     # Internal helpers
     # ------------------------------------------------------------------
 
-    async def _refresh_locked(self, provider_name: str, token_set: TokenSet) -> TokenSet:
+    async def _refresh_locked(self, provider: OAuthProvider, token_set: TokenSet) -> TokenSet:
         """Refresh and store the tokens; the caller holds ``_token_lock``.
 
         A provider that rejects the refresh token (invalid_grant: revoked,
@@ -218,20 +198,18 @@ class OAuthBroker:
         as they are: an error is reported, nothing is switched off (a vanishing
         toolkit would also break the prompt prefix cache).
         """
-        if provider_name not in self._providers:
-            raise RuntimeError(f"Provider {provider_name} not registered")
         try:
-            refreshed = await self._providers[provider_name].refresh(token_set)
+            refreshed = await provider.refresh(token_set)
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code not in _GRANT_REJECTED_STATUS:
                 raise
             logger.warning(
                 "OAuth provider %s rejected the refresh token (%s) — reconnect required",
-                provider_name, exc.response.status_code,
+                provider.name, exc.response.status_code,
             )
-            raise OAuthGrantRevoked(provider_name) from exc
-        _save_token(provider_name, refreshed)
-        logger.debug("OAuth token refreshed for provider: %s", provider_name)
+            raise OAuthGrantRevoked(provider.name) from exc
+        _save_token(provider.name, refreshed)
+        logger.debug("OAuth token refreshed for provider: %s", provider.name)
         return refreshed
 
     def _purge_expired_states(self) -> None:

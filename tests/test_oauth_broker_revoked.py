@@ -24,6 +24,13 @@ class _FakeProvider(OAuthProvider):
     def name(self) -> str:
         return "fake"
 
+    @property
+    def label(self) -> str:
+        return "Fake"
+
+    def has_client(self) -> bool:
+        return True
+
     def get_auth_url(self, scopes: list[str], redirect_uri: str, state: str) -> str:
         return ""
 
@@ -44,44 +51,29 @@ def storage(tmp_path, monkeypatch):
     monkeypatch.setattr(broker_module, "_TOKENS_FILE", tmp_path / "tokens.json")
 
 
-def _broker_with_expired_token(status: int | None) -> OAuthBroker:
-    broker = OAuthBroker()
-    broker.register(_FakeProvider(status))
+def _expired_token() -> OAuthBroker:
     broker_module._save_token("fake", TokenSet("old", "refresh", time.time() - 10, []))
-    return broker
+    return OAuthBroker()
 
 
 @pytest.mark.parametrize("status", [400, 401])
 def test_rejected_refresh_is_reported_but_keeps_the_plugin(storage, status):
-    broker = _broker_with_expired_token(status)
+    broker = _expired_token()
     with pytest.raises(OAuthGrantRevoked, match="Do not retry"):
-        asyncio.run(broker.get_token("fake"))
+        asyncio.run(broker.get_token(_FakeProvider(status)))
     assert broker.is_connected("fake") is True
 
 
 @pytest.mark.parametrize("status", [429, 503])
 def test_server_failure_keeps_connection(storage, status):
-    broker = _broker_with_expired_token(status)
+    broker = _expired_token()
     with pytest.raises(httpx.HTTPStatusError):
-        asyncio.run(broker.get_token("fake"))
+        asyncio.run(broker.get_token(_FakeProvider(status)))
     assert broker.is_connected("fake") is True
 
 
 def test_successful_refresh_stores_token(storage):
-    broker = _broker_with_expired_token(None)
-    assert asyncio.run(broker.get_token("fake")) == "fresh"
+    broker = _expired_token()
+    assert asyncio.run(broker.get_token(_FakeProvider(None))) == "fresh"
     stored = broker_module._load_token("fake")
     assert stored is not None and stored.access_token == "fresh"
-
-
-def test_verify_connection_rejected_reports_invalid(storage):
-    broker = _broker_with_expired_token(400)
-    assert asyncio.run(broker.verify_connection("fake")) is False
-    assert broker.is_connected("fake") is True
-
-
-def test_verify_connection_server_failure_propagates(storage):
-    broker = _broker_with_expired_token(503)
-    with pytest.raises(httpx.HTTPStatusError):
-        asyncio.run(broker.verify_connection("fake"))
-    assert broker.is_connected("fake") is True

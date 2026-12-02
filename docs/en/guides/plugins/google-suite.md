@@ -22,7 +22,7 @@ Google Calendar, Contacts, Tasks, and Drive via OAuth 2.0. Orchestrator plugin w
 5. Choose a level per service in the plugin settings (Plugin Manager → gear; default: all four "Read"), save
 6. In the same window **Connect to Google** → Google login → consent → done. AIfred requests the permissions of the services switched on.
 
-The API route (`GET /api/oauth/google/auth-url?redirect_uri=…&scopes=…`) remains for scripts; it must then request the permissions of all services switched on (see the table below), otherwise the plugin stays off. `GET /api/oauth/google/status` only reports whether a token is stored, not whether it lacks rights.
+The plugin brings its provider itself (`aifred/plugins/tools/google_suite/oauth.py`, reported as `oauth_provider`); `GET /api/plugins/google_suite/oauth-link?origin=…` gives the sign-in page with the permissions of every service switched on, `GET /api/plugins/google_suite/form` reports whether rights are missing (`rights_missing`).
 
 ## Services and levels
 

@@ -120,7 +120,7 @@ class PluginForm(BaseModel):
     fields: list[FormField]
     tables: list[FormTable]
     status: list[FormStatus] = Field(description="Read-only lists of what the plugin knows at run time (read again: GET status)")
-    oauth_provider: str
+    oauth_provider: str = Field(description="How the UI names the plugin's sign-in provider (OAuth); empty without one")
     connected: bool
     rights_missing: bool = Field(description="Connected, but a service switched on since needs a new consent")
 
