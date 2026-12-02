@@ -431,7 +431,7 @@ The switch "Horarium paused" on the Jobs page holds all jobs by schedule. The st
 
 **API** (`lib/api/jobs.py`): `GET /api/jobs` returns `{paused, jobs}` (the page reads both from one answer); `PUT /api/jobs/paused`
 with `{"paused": true|false}` answers `{paused}`. The page shows a visible notice at the top; the "Run now" buttons stay
-visible, greyed out.
+visible, greyed out; the next appointment is greyed out with "paused – skipped if still within the pause".
 
 ---
 

@@ -164,7 +164,8 @@ gelesen über `scheduler.horarium_paused`.
   nächsten an, der laufende läuft zu Ende. „Jetzt ausführen“ antwortet 409 (`error_horarium_paused`).
 - **Bleibt:** Die Chat-Werkzeuge und die Seite funktionieren, Jobs anlegen, ändern und löschen geht weiter. Die Seite zeigt
   oben einen sichtbaren Hinweis („Horarium ist pausiert – keine Jobs laufen …“); die Knöpfe „Jetzt ausführen“ bleiben
-  sichtbar, ausgegraut.
+  sichtbar, ausgegraut. Die Spalte „Nächste“ zeigt den Termin ausgegraut mit dem Text „pausiert – entfällt, falls noch
+  in der Pause“.
 - **Ende der Pause:** Die Termine, die in die Pause fielen, entfallen, ohne Lauf und ohne Eintrag im Laufprotokoll
   (`JobStore.lapse_missed_runs`): Ein wiederkehrender Job läuft zum nächsten regulären Termin (oder endet, wenn der nach seinem
   Ende liegt), ein einmaliger ist aus. Nichts wird nachgeholt, wie beim Wiedereinschalten eines einzelnen Jobs. „Weitermachen“

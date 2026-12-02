@@ -159,7 +159,8 @@ through `scheduler.horarium_paused`.
 - **Paused:** The loop starts no job by schedule. It asks before each job; a pause set during a run holds back the next
   one, the running one runs to its end. "Run now" answers 409 (`error_horarium_paused`).
 - **Stays:** The chat tools and the page keep working; creating, changing and deleting jobs goes on. The page shows a
-  visible notice at the top ("Horarium is paused – no jobs run …"); the "Run now" buttons stay visible, greyed out.
+  visible notice at the top ("Horarium is paused – no jobs run …"); the "Run now" buttons stay visible, greyed out. The column
+  "Next" shows the appointment greyed out with the text "paused – skipped if still within the pause".
 - **End of the pause:** The appointments that fell into the pause lapse, without a run and without an entry in the run log
   (`JobStore.lapse_missed_runs`): a recurring job runs at its next regular appointment (or ends, if that lies after its
   end), a one-shot job is off. Nothing is made up, as when a single job is switched on again. Going on without a prior pause

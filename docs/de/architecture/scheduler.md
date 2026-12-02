@@ -434,7 +434,8 @@ Der Schalter „Horarium pausiert“ auf der Jobs-Seite hält alle Jobs nach Pla
 
 **API** (`lib/api/jobs.py`): `GET /api/jobs` liefert `{paused, jobs}` (die Seite liest beides aus einer Antwort);
 `PUT /api/jobs/paused` mit `{"paused": true|false}` antwortet `{paused}`. Die Seite zeigt oben einen sichtbaren Hinweis, die
-Knöpfe „Jetzt ausführen“ bleiben sichtbar, ausgegraut.
+Knöpfe „Jetzt ausführen“ bleiben sichtbar, ausgegraut; der nächste Termin steht ausgegraut mit „pausiert – entfällt, falls
+noch in der Pause“.
 
 ---
 
