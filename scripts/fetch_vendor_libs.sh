@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Holt die lokal gespiegelten JS-Visualisierungs-Bibliotheken nach assets/vendor/.
 #
-# Warum lokal: render_html rendert nur noch mit hart blockiertem externem Netz
-# (fail-closed, siehe plugins/tools/sandbox/browser_render.py) — Modell-Visualisierungen dürfen keine
+# Warum lokal: Seiten, die ein Werkzeug im Chat rendert, laufen mit hart blockiertem externem Netz
+# (fail-closed) — Modell-Visualisierungen dürfen keine
 # externen CDNs mehr laden. Diese Libs werden über localhost (assets/vendor, vom Server
 # unter /vendor ausgeliefert) und bleiben damit nutzbar. Fehlt eine Lib, hier ergänzen.
 #

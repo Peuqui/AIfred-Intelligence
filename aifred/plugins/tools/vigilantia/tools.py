@@ -498,7 +498,7 @@ class VigilantiaPlugin:
                 requested_urls,
             )
             from ....lib.vision_prewarm import get_active_vlm_model
-            from ....lib.vision_routing import camera_describer
+            from ....lib.vision_routing import plugin_image_describer
             from ....lib.vision_utils import folder_file_path
 
             urls = requested_urls(image_urls)
@@ -564,7 +564,7 @@ class VigilantiaPlugin:
                 # Wer beschreibt (SSOT vision_routing): Kamerabilder nach Regel B — der Agent ruft im Auftrag des
                 # Users, darf also verdrängen.
                 fields = await describe_pictures(
-                    frames, actual_prompt, lambda: camera_describer(get_active_vlm_model() or "", explicit=True),
+                    frames, actual_prompt, lambda: plugin_image_describer(get_active_vlm_model() or "", explicit=True),
                     what=resolve_source_label(source_id) if source_id else "image", tool="vigilantia_analyze",
                 )
             except NotDescribed as refusal:

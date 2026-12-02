@@ -87,7 +87,7 @@ descriptions of 10 to 28 min on 2026-11-16, the camera description waited behind
 it only text. No describer is chosen there. In a debate or the Symposion no agent gets the image; all read the
 same description, and the choice is rule A.
 
-**Rule B — `camera_describer(vlm_model, explicit=…)`** (Vigilantia watcher,
+**Rule B — `plugin_image_describer(vlm_model, explicit=…)`** (Vigilantia watcher,
 event analysis, bulk, every camera picture in the plugin's tool `vigilantia_analyze`, with or without `source_id`):
 
 1. The first entry of the list switched on that can right now: a model of another machine (answers, not

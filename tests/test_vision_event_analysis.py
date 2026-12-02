@@ -74,7 +74,7 @@ def test_the_describing_target_follows_the_vision_llm_of_the_main_settings(monke
         return SimpleNamespace(text="a person at the door", model="m")
 
     monkeypatch.setattr(vision_routing, "settings_model", lambda role: "Vision-LLM-27B" if role == "vision" else "")
-    monkeypatch.setattr(vision_routing, "camera_describer", describer)
+    monkeypatch.setattr(vision_routing, "plugin_image_describer", describer)
     monkeypatch.setattr(vision_routing, "describe_via", describe_via)
     monkeypatch.setattr(vision_event_analysis, "build_vlm_prompt", lambda *args, **kwargs: "p")
     frame = SimpleNamespace(image_bytes=b"x")
@@ -98,7 +98,7 @@ def test_without_a_vision_llm_the_describer_list_still_describes(monkeypatch):
         return SimpleNamespace(text="a parcel on the step", model="Aragon/Remote-VL-visiond")
 
     monkeypatch.setattr(vision_routing, "settings_model", lambda role: "")
-    monkeypatch.setattr(vision_routing, "camera_describer", describer)
+    monkeypatch.setattr(vision_routing, "plugin_image_describer", describer)
     monkeypatch.setattr(vision_routing, "describe_via", describe_via)
     monkeypatch.setattr(vision_event_analysis, "build_vlm_prompt", lambda *args, **kwargs: "p")
     frame = SimpleNamespace(image_bytes=b"x")

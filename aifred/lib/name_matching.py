@@ -12,7 +12,7 @@ import difflib
 import re
 
 _NOT_LETTERS = re.compile(r"[\W_]+")
-# The parts of a name: words, camel case humps, numbers ("FreeEchoDot2": Free Echo Dot 2).
+# The parts of a name: words, camel case humps, numbers ("KitchenSpeaker2": Kitchen Speaker 2).
 _NAME_PART = re.compile(r"[A-ZÄÖÜ]?[a-zäöüß]+|[A-ZÄÖÜ]+(?![a-zäöüß])|\d+")
 
 _VOWELS = "AEIJOUY"

@@ -15,7 +15,7 @@ The main AIfred service: one process (`venv/bin/python -m aifred.server`) on por
 API, the Vue interface (`frontend/dist`, built by `scripts/build-frontend.sh`) and the folders.
 
 - Waits for Ollama and ChromaDB (soft dependency, see Notes)
-- `KillMode=control-group`: a stop also ends its child processes (the face worker)
+- `KillMode=control-group`: a stop also ends its child processes (a plugin's worker processes)
 - Automatic restart on failure, logging via journald
 
 ### 3. `aifred-bibliothek.service` (optional)

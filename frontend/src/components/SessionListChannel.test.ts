@@ -32,20 +32,20 @@ async function opened(rows: ReturnType<typeof row>[]) {
 }
 
 test("a channel's session shows its emoji, named for screen readers, and the title without the channel's name", async () => {
-  const wrapper = await opened([row("a", "FreeEcho.2 Buero-Puck-2 · Agent-Orc", "freeecho2", "FreeEcho.2", "🎤")]);
+  const wrapper = await opened([row("a", "Sprechanlage Flur-2 · Agent-Orc", "intercom", "Sprechanlage", "🎤")]);
   const icon = wrapper.find(".channel");
   expect(icon.text()).toBe("🎤");
-  expect(icon.attributes("aria-label")).toBe("FreeEcho.2");
-  expect(wrapper.find(".name").text()).toBe("Buero-Puck-2 · Agent-Orc");
+  expect(icon.attributes("aria-label")).toBe("Sprechanlage");
+  expect(wrapper.find(".name").text()).toBe("Flur-2 · Agent-Orc");
 });
 
 test("the whole stored title is the entry's tooltip", async () => {
-  const wrapper = await opened([row("a", "FreeEcho.2 Buero-Puck-2 · Agent-Orc", "freeecho2", "FreeEcho.2", "🎤")]);
-  expect(wrapper.find("button.entry").attributes("title")).toBe("FreeEcho.2 Buero-Puck-2 · Agent-Orc");
+  const wrapper = await opened([row("a", "Sprechanlage Flur-2 · Agent-Orc", "intercom", "Sprechanlage", "🎤")]);
+  expect(wrapper.find("button.entry").attributes("title")).toBe("Sprechanlage Flur-2 · Agent-Orc");
 });
 
 test("a title that does not begin with the channel's name stays whole", async () => {
-  const wrapper = await opened([row("a", "Wochenplan besprechen", "telegram", "Telegram", "✈️")]);
+  const wrapper = await opened([row("a", "Wochenplan besprechen", "chat", "Chat", "✈️")]);
   expect(wrapper.find(".channel").text()).toBe("✈️");
   expect(wrapper.find(".name").text()).toBe("Wochenplan besprechen");
 });

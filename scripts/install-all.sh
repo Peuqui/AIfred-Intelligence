@@ -1353,7 +1353,7 @@ echo "AIfred needs at least one whitelist user so someone can register"
 echo "in the web UI. Without this entry registration rejects every"
 echo "username — the UI loads but no one gets in."
 echo "This first user also owns the sessions the Message Hub creates"
-echo "(Telegram, Discord, e-mail, FreeEcho.2, scheduler) — MESSAGE_HUB_OWNER."
+echo "(its channels and the scheduler) — MESSAGE_HUB_OWNER."
 echo ""
 
 # Tracking flag for the final summary (health check reads it).

@@ -1,6 +1,6 @@
 """Message Hub — Background worker management for channel listeners.
 
-Manages the lifecycle of channel workers (IMAP listener, Discord bot, etc.).
+Manages the lifecycle of channel workers (each channel's listener).
 Workers run in a **separate thread** with their own asyncio event loop,
 completely independent of the server's main event loop. This prevents UI
 operations (session reloads, polling) from blocking channel processing.
@@ -187,7 +187,7 @@ class MessageHub:
     async def _end_workers_then_loop(self) -> None:
         """Runs in the hub loop: the workers end first, then the loop stops.
 
-        A worker's own shutdown still needs the loop and the tasks of its library (Telegram's updater.stop() waits for
+        A worker's own shutdown still needs the loop and the tasks of its library (a chat library's updater waits for
         its update fetcher). Stopping the loop right away let the cleanup in ``_thread_main`` cancel those tasks while
         the workers were still shutting down (26.11.2026: "Fetching updates was aborted due to CancelledError()").
         """

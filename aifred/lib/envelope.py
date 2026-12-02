@@ -1,7 +1,7 @@
 """Envelope types for the Message Hub.
 
 Channel-agnostic message representations. Every inbound message from any
-channel (email, Discord, Telegram, Signal) is normalised into an
+channel is normalised into an
 InboundMessage before reaching the AIfred engine. Replies go out as
 OutboundMessage — the channel plugin converts back to the native format.
 """
@@ -19,9 +19,9 @@ AUDIO_TYPES = ("notification", "alarm")
 class InboundMessage:
     """Normalised incoming message from any channel."""
 
-    channel: str        # "email", "discord", "telegram", "signal"
+    channel: str        # the channel's name
     channel_id: str     # Thread-ID, Channel-ID, Conversation-ID
-    sender: str         # E-Mail address, Discord user, Telegram user
+    sender: str         # the sender as the channel names it (an address, a user)
     text: str           # Plain-text message content
     timestamp: datetime
     metadata: dict = field(default_factory=dict)   # Channel-specific extras

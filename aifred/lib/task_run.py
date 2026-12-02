@@ -352,7 +352,7 @@ class TaskSession:
         footer = performance_footer_text(pipeline_result.metadata_dict) if pipeline_result is not None else ""
 
         # The transcript, then everything the sub-agent's own tools produced for
-        # the bubble (nested transcripts, sources, generated pages, camera images,
+        # the bubble (nested transcripts, sources, generated pages, a plugin's images,
         # VLM descriptions): one artifact list for the caller's turn, shown where
         # the caller delegated, exactly as if the caller's tools had produced it.
         transcript_artifact = BubbleArtifact(KIND_COLLAPSIBLE, {

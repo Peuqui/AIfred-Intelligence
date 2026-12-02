@@ -306,8 +306,8 @@ def _vision_probe_image_b64() -> str:
 
     A gradient (not a flat color) so the JPEG has realistic structure.
     The CLIP compute buffer scales with image resolution, not content —
-    probing at the worst-case camera resolution allocates the same
-    buffers a real 4K camera frame would.
+    probing at the worst-case resolution allocates the same
+    buffers a real 4K frame would.
     """
     import base64
     from io import BytesIO

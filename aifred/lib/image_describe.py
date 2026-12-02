@@ -2,7 +2,7 @@
 
 What the conversation holds itself (an upload of the user, a picture a file tool prepared, a screenshot or plot a
 tool made) is described here, with every plugin off too. Who describes is the Regel A of ``vision_routing``
-(``image_describer``), the one rule for pictures as text. A plugin that has pictures of its own (a camera) describes
+(``image_describer``), the one rule for pictures as text. A plugin that has pictures of its own describes
 them with its own tool; this tool reaches only the core's folders of the session (``vision_utils.conversation_file_path``,
 VI7), never a plugin's folder.
 

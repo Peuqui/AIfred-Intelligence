@@ -383,7 +383,7 @@ class ToolPlugin(Protocol):
     (``lib/gpu_release.gpu_release_items``), on or off. A name two plugins report is an error.
 
     **Optional** ``needs_image_model: bool``: while the plugin is on it needs the image model at any moment (a tool that
-    looks at a camera in the middle of an answer): the core holds the image model's space on the cards
+    looks at a live picture in the middle of an answer): the core holds the image model's space on the cards
     (``lib/image_model.space_held``). How the image model stays is the core's setting, not the plugin's.
 
     **Optional** ``document_source`` / ``document_source_key``: a source of the documents page
@@ -397,6 +397,10 @@ class ToolPlugin(Protocol):
     **Optional** ``side_channels: list[SideChannel]``: chats the plugin keeps under a channel name of its own, e.g. the
     chat its alerts land in (``AlertEvent.producer`` is the channel of their session); the session list and the bubbles
     show their emoji and name, on or off (``message_processor.channel_emoji``, ``channel_display_label``).
+
+    **Optional** ``reading_proxy_hosts: tuple[str, ...]``: hosts of a reading proxy the plugin's tools fetch through
+    (``https://<host>/<address>`` reads the page ``<address>``); the core counts such an address as the page it stands
+    for (``url_utils.strip_reader_proxy``, on or off).
 
     **Optional** ``oauth_provider: OAuthProvider``: the sign-in provider the plugin brings (``lib/oauth/broker.py``;
     the core knows none of its own). The plugin's settings window then offers to connect and disconnect

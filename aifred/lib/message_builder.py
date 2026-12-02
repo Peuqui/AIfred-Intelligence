@@ -233,7 +233,7 @@ def image_marker(image_urls: Sequence[str]) -> str:
 def build_autonomous_history_entry(
     channel: str, text: str, image_urls: Sequence[str] = (), speaker: str | None = None,
 ) -> dict[str, str]:
-    """llm_history entry for an event that came in on its own (e.g. a camera alert).
+    """llm_history entry for an event that came in on its own (e.g. a plugin's alert).
     Role ``assistant`` without an agent label: every perspective sees it as a
     labelled message from someone else, never as its own words or the user's.
     ``speaker`` set: another agent speaks (named message); unset: the channel alone

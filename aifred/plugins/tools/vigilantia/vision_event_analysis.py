@@ -91,7 +91,7 @@ async def analyze_frames_with_vlm(
     explicit: bool,
 ) -> tuple[str, str]:
     """SSoT-VLM-Call für Vigilantia: Prompt assemblieren (build_vlm_prompt),
-    den Beschreiber nach Regel B wählen (``vision_routing.camera_describer``)
+    den Beschreiber nach Regel B wählen (``vision_routing.plugin_image_describer``)
     und die Frames durch ``analyze_sequence`` schicken. ``explicit`` = der
     User hat ausdrücklich gebeten (darf das Chat-LLM verdrängen).
 
@@ -101,7 +101,7 @@ async def analyze_frames_with_vlm(
     die Beschreibung hängt."""
     from ....lib.vision_analyzer import analyze_sequence
     from ....lib.vision_prewarm import get_active_vlm_model
-    from ....lib.vision_routing import camera_describer, describe_via
+    from ....lib.vision_routing import describe_via, plugin_image_describer
 
     if not frames:
         raise ValueError("analyze_frames_with_vlm requires at least one frame")
@@ -113,7 +113,7 @@ async def analyze_frames_with_vlm(
         headcount=headcount,
     )
     result = await describe_via(
-        lambda: camera_describer(get_active_vlm_model() or "", explicit=explicit),
+        lambda: plugin_image_describer(get_active_vlm_model() or "", explicit=explicit),
         # Vigilantia describes outside any turn (watcher, alerts, Casus, bulk): a hold ends it, it never waits.
         lambda describer: analyze_sequence(frames, prompt, while_held="refuse", model=describer.model),
     )

@@ -390,7 +390,7 @@ def ref_label(ref: EngineRef) -> str:
 
 
 def single_engine_ref(engine_key: str, unit: str) -> EngineRef:
-    """The entry a task speaks with first (audiobook: see :func:`narration_refs` for the whole list).
+    """The entry a task speaks with first (a long reading: see :func:`narration_refs` for the whole list).
 
     ``engine_key`` set: that engine, where AIfred's list has it (active entry, its host), else on
     this machine. Empty: the topmost active entry of the list. The browser entry cannot be
@@ -417,7 +417,7 @@ def single_engine_ref(engine_key: str, unit: str) -> EngineRef:
 
 
 def narration_refs(engine_key: str, unit: str) -> list[EngineRef]:
-    """The list a long task (audiobook) sends: with ``engine_key`` just that engine (pinned by the
+    """The list a long task (a long reading) sends: with ``engine_key`` just that engine (pinned by the
     caller), else every active entry of AIfred's list in order, so the service steps to the next one
     like in any reading. All entries read in ``unit``.
 

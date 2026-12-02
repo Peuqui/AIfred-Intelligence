@@ -673,7 +673,7 @@ class DocumentStore:
         await asyncio.to_thread(self._collection.delete, where={"filename": filename})
 
         # Batched Embedding + Upsert.
-        # Bei grossen Dokumenten (z.B. Schlachter-Bibel mit ~2686 Chunks) wuerde
+        # Bei grossen Dokumenten (z.B. ein Buch mit ~2700 Chunks) wuerde
         # ein einzelner Embedding-Call >90 s dauern. In der Zeit kommen keine
         # WS-Heartbeats durch (unter Reflex killte granian den Worker als unresponsive
         # → Index-Loop tot). Mit Batches a 64 Chunks dauert jeder Call ~3-4 s und

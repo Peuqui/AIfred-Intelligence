@@ -204,7 +204,7 @@ def _derive_reserved_split(
     (``first_in_class`` und base>0), gilt dort als greedy randvoll gepackt
     und nimmt KEINEN Spill auf — ein zusätzlicher Layer dort riskiert den
     Load-Peak, den nur die grobe Gewichts-Schätzung nicht sehen kann
-    (Kamera-VLM-8B-Kombis: 16→17 auf der RTX 8000 = OOM). Mit echter
+    (Bildmodell-8B-Kombis: 16→17 auf der RTX 8000 = OOM). Mit echter
     ``base_remaining_free``-Messung entfällt der Deckel: Die Messung IST
     bereits der wahre Rest-Platz, first_in_class ist dort kein Proxy mehr
     nötig — und bei >1 Karte pro Klasse (z.B. 3× V100) ist first_in_class

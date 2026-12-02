@@ -95,7 +95,7 @@ class Tool:
     outbound_channel: str = ""  # The channel it sends on, empty if it sends nothing (see may_send_outbound)
     owner_gated: bool = False  # Admitted by in_owner_context, not by the tier
     read_only: bool = False  # Changes nothing above tier 0: the tier rates the data, not the effect
-    # Looks at the world anew each call (a camera, its event log): the same answer again is news ("still nothing"), not a
+    # Looks at the world anew each call (a live source, an event log): the same answer again is news ("still nothing"), not a
     # loop, so the unchanged-result breaker leaves it alone; a model waiting for an event asks again and again.
     observes: bool = False
     # The raw result is bulk (a page's text, up to tens of thousands of characters) the model needs but a reader of a
@@ -134,7 +134,7 @@ class ToolKit:
     tools: list[Tool] = field(default_factory=list)
     _session_id: str = ""   # Audit context
     _agent_id: str = ""     # Audit context (which agent acted — 9+ configurable)
-    _source: str = ""       # Audit context (browser/email/discord/…)
+    _source: str = ""       # Audit context (browser, a channel's name, …)
     _max_tier: int = 4      # Resolved max tier for this context
     _call_count: int = 0    # Chain depth counter, one per ToolKit: in chat one ToolKit per request, in a plan one per part (run and reminder share it)
     # Addresses the tools of this toolkit reported as read (``{"read": [...]}``), normalized (url_utils).

@@ -88,7 +88,7 @@ class OllamaEmbeddingFunction(EmbeddingFunction[Documents]):
         """Generate embeddings — GPU for index mode, CPU for query mode.
 
         Timeout scales with batch size — large docs (e.g. the Goldschmidt
-        Talmud Sanhedrin at ~1.4 MB) easily push a single embed call past
+        a text of ~1.4 MB) easily push a single embed call past
         any fixed limit, especially on CPU. We allocate roughly 2 s per
         input chunk on CPU and 0.3 s on GPU, with a 120 s floor for tiny
         calls. A real hang still surfaces (the client raises ReadTimeout)

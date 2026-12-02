@@ -477,7 +477,7 @@ async def prepare_agent_toolkit(
         memory_enabled: Include memory tools (store_memory)
         session_id: If set, memories from this session are excluded (already in chat history)
         max_tier: Maximum security tier for tools in this context
-        source: Origin of the request (browser/email/discord/cron/webhook)
+        source: Origin of the request (browser, a channel's name, cron, webhook)
         trust: Owner verdict of the sender (resolve_trust_label); gates the
             memory context and tools together with source (in_owner_context)
 

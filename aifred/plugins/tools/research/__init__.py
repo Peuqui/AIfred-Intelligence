@@ -28,7 +28,7 @@ from ....lib.plugin_base import (
 )
 from ....lib.security import TIER_READONLY
 from ....lib.url_utils import strip_reader_proxy
-from .config import SEARXNG_URL_DEFAULT, SEARXNG_URL_KEY, WEB_FETCH_WATCH_PART_CHARS
+from .config import READER_PROXY_HOST, SEARXNG_URL_DEFAULT, SEARXNG_URL_KEY, WEB_FETCH_WATCH_PART_CHARS
 
 def carried_part(url: str, model_input: str) -> str:
     """The longest part of ``url`` (path piece, parameter value, fragment) that could carry data out, empty when
@@ -143,6 +143,8 @@ def get_research_tools(
 @dataclass
 class ResearchPlugin:
     name: str = "research"
+    # A reading proxy's prefix is no part of a page's identity (lib/url_utils.strip_reader_proxy).
+    reading_proxy_hosts: tuple[str, ...] = (READER_PROXY_HOST,)
 
     @property
     def credential_fields(self) -> list[CredentialField]:

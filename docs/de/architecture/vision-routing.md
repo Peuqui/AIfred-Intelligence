@@ -91,7 +91,7 @@ Screenshot-Beschreibungen von 10 bis 28 min am 16.11.2026, die Kamerabeschreibun
 gäbe ihm nur Text. Dort wird kein Beschreiber gewählt. In einer Debatte oder im Symposion bekommt kein Agent das
 Bild; alle lesen dieselbe Beschreibung, und die Wahl ist Regel A.
 
-**Regel B — `camera_describer(vlm_model, explicit=…)`** (Vigilantia-Watcher,
+**Regel B — `plugin_image_describer(vlm_model, explicit=…)`** (Vigilantia-Watcher,
 Event-Analyse, Bulk, jedes Kamerabild im Werkzeug `vigilantia_analyze` des Plugins, mit oder ohne `source_id`):
 
 1. Der erste eingeschaltete Eintrag der Liste, der jetzt kann: ein Modell eines anderen Rechners (antwortet,

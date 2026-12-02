@@ -122,7 +122,7 @@ def note_source_read(entries: list[dict[str, Any]], url: str, tool: str) -> None
 
 
 def vision_image_urls(artifacts: list[BubbleArtifact]) -> list[str]:
-    """All camera image URLs the artifacts show, in turn order."""
+    """All image URLs the picture artifacts of the turn show (a plugin's tool), in turn order."""
     return [
         url
         for artifact in artifacts
@@ -203,7 +203,7 @@ def render_bubble(
 
     Thinking and other tag blocks are rendered as collapsibles. One view for
     every channel: a session shows the same bubble whether the browser or the
-    Message Hub (scheduler, e-mail, ...) produced the turn. Camera images are
+    Message Hub (scheduler, a channel, ...) produced the turn. A tool's images are
     shown by their artifacts; the text keeps its own image references for the
     conversation history, so they are hidden here.
     """

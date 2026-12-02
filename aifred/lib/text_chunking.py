@@ -1,10 +1,10 @@
-"""Text chunking helpers — shared by the plugins that hand text to DeepL or
-a TTS engine and by the message channels.
+"""Text chunking helpers — shared by the plugins that hand text to a translation
+service or a TTS engine and by the message channels.
 
 - :func:`split_paragraph_chunks`: at blank-line paragraph boundaries,
-  never mid-sentence (DeepL, TTS engines).
+  never mid-sentence (a translation service, TTS engines).
 - :func:`split_message`: at line boundaries into a hard length cap
-  (Telegram 4096, Discord 2000 — channel message limits).
+  (a chat channel's message limit, e.g. 2000 or 4096 characters).
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def split_message(text: str, max_length: int) -> list[str]:
 
     Bevorzugt Umbrüche an Zeilengrenzen (zerreißt keine Wörter/Codeblöcke
     mitten in der Zeile, wenn ein Umbruch existiert). Liefert nie leere
-    Chunks — Telegram/Discord lehnen leere Nachrichten mit einem
+    Chunks — Chat-Dienste lehnen leere Nachrichten mit einem
     API-Fehler ab (traf z.B. Caption-Overflow, der mit ``\\n`` begann).
     """
     if not text:
@@ -80,7 +80,7 @@ def split_paragraph_chunks(text: str, limit: int) -> list[str]:
     "aus einem neuen / Kümmer sich um …"). Ein einzelner Absatz über dem
     Limit wird an SATZGRENZEN weitergeteilt — ohne diesen Fallback ging
     z. B. ein Whisper-Transkript ohne Leerzeilen (163 min = ein einziger
-    Riesen-"Absatz") als EIN Chunk raus und DeepL antwortete mit 413
+    Riesen-"Absatz") als EIN Chunk raus und der Übersetzungsdienst antwortete mit 413
     Payload Too Large (beobachtet 2026-08-13).
     """
     paragraphs = text.split("\n\n")

@@ -277,7 +277,7 @@ def _announce(engine: str) -> AnnounceVoice:
 @api_app.get("/speech/announce/{engine}", response_model=AnnounceVoice, tags=["Speech"])
 async def speech_announce(engine: str) -> AnnounceVoice:
     """The voice announcements and messages no agent sends speak with on ``engine`` (an announcement from outside,
-    camera and system alerts, on every channel that speaks)."""
+    a plugin's and the system's alerts, on every channel that speaks)."""
     return await asyncio.to_thread(_announce, engine)
 
 

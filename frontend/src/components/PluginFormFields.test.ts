@@ -1,6 +1,6 @@
 // A plugin's settings form: the dialog has a width of its own, a field that is no credential tells the browser not to
 // fill it (a password manager wrote the login's user name into the port), a number field is a number input that still
-// sends text, and the plugin's status list (the pucks connected now) shows with an empty state and a refresh button.
+// sends text, and the plugin's status list (the devices connected now) shows with an empty state and a refresh button.
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -17,7 +17,7 @@ const field = (key: string, extra: Record<string, unknown> = {}) => ({
   key, label: key, tooltip: "", placeholder: "", password: false, group: "", width: 1, options: [], value: "", is_set: false, number: null, ...extra,
 });
 const devices = (rows: Record<string, string | boolean>[]) => ({
-  key: "devices", label: "Verbundene Pucks", hint: "Was die Liste zeigt.", empty: "Kein Puck verbunden.",
+  key: "devices", label: "Verbundene Geräte", hint: "Was die Liste zeigt.", empty: "Kein Gerät verbunden.",
   columns: [
     { key: "room", label: "Raum", is_time: false },
     { key: "address", label: "IP-Adresse", is_time: false },
@@ -27,7 +27,7 @@ const devices = (rows: Record<string, string | boolean>[]) => ({
   rows,
 });
 const form = (status: ReturnType<typeof devices>[] = []) => ({
-  plugin: "freeecho2", title: "FreeEcho.2", oauth_provider: "", connected: false, rights_missing: false, tables: [], status,
+  plugin: "intercom", title: "Sprechanlage", oauth_provider: "", connected: false, rights_missing: false, tables: [], status,
   fields: [
     field("FREEECHO2_PORT", { value: "9777", number: { minimum: 1, maximum: 65535, integer: true } }),
     field("FREEECHO2_INTERCOM_ROOM_SIMILARITY", { value: "0.75", number: { minimum: 0, maximum: 1, integer: false } }),
@@ -39,7 +39,7 @@ const wohnzimmer = { room: "wohnzimmer", address: "192.168.0.42", since: "2026-1
 
 async function opened(described = form()) {
   api.mockResolvedValueOnce(described);
-  const wrapper = mount(PluginForm, { props: { plugin: "freeecho2" } });
+  const wrapper = mount(PluginForm, { props: { plugin: "intercom" } });
   await flushPromises();
   return wrapper;
 }
@@ -80,9 +80,9 @@ test("Save sends the number field as text", async () => {
   expect(JSON.parse(api.mock.calls.at(-1)![1].body).values.FREEECHO2_PORT).toBe("9800");
 });
 
-test("the status list shows its explanation and a row per puck, the time in local time, the flag as yes or no", async () => {
+test("the status list shows its explanation and a row per device, the time in local time, the flag as yes or no", async () => {
   const wrapper = await opened(form([devices([wohnzimmer])]));
-  expect(wrapper.text()).toContain("Verbundene Pucks");
+  expect(wrapper.text()).toContain("Verbundene Geräte");
   expect(wrapper.text()).toContain("Was die Liste zeigt.");
   const cells = wrapper.findAll(".status tbody .cell-value").map((cellOf) => cellOf.text());
   expect(cells[0]).toBe("wohnzimmer");
@@ -115,9 +115,9 @@ test("an empty cell stays an empty value (its column name still shows on a card)
   expect(cellOf.find(".cell-value").text()).toBe("");
 });
 
-test("no puck connected: the empty text instead of the table", async () => {
+test("no device connected: the empty text instead of the table", async () => {
   const wrapper = await opened(form([devices([])]));
-  expect(wrapper.text()).toContain("Kein Puck verbunden.");
+  expect(wrapper.text()).toContain("Kein Gerät verbunden.");
   expect(wrapper.find(".status table").exists()).toBe(false);
 });
 
@@ -126,7 +126,7 @@ test("the refresh button reads the list again", async () => {
   api.mockResolvedValueOnce([devices([{ ...wohnzimmer, busy: false }])]);
   await wrapper.find(".status-head button").trigger("click");
   await flushPromises();
-  expect(api.mock.calls.at(-1)![0]).toBe("plugins/freeecho2/status");
+  expect(api.mock.calls.at(-1)![0]).toBe("plugins/intercom/status");
   expect(wrapper.findAll(".status tbody tr")).toHaveLength(1);
   expect(wrapper.findAll(".status tbody .cell-value")[3]!.text()).toBe("plugin_status_no");
 });

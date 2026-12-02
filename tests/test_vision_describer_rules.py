@@ -1,4 +1,4 @@
-"""Regel A (image_describer) und Regel B (camera_describer) aus vision_routing."""
+"""Regel A (image_describer) und Regel B (plugin_image_describer) aus vision_routing."""
 
 import pytest
 from fake_gpu_orc import FakeGpuOrc, install_fake_gpu_orc
@@ -7,7 +7,7 @@ from aifred.lib import config, gpu_orc_client, vision_routing, vision_utils, vis
 from aifred.lib.calibration import llamaswap_io
 from aifred.lib.vision_routing import (
     NoVisionModelError,
-    camera_describer,
+    plugin_image_describer,
     image_describer,
     sees_images_itself,
 )
@@ -91,7 +91,7 @@ def test_chat_blind_main_without_vision_llm_raises(world):
 
 def test_camera_vlm_fits_beside_loaded_model(world):
     world(fits=True, loaded=[MAIN_SEEING])
-    d = camera_describer(VLM, explicit=False)
+    d = plugin_image_describer(VLM, explicit=False)
     assert (d.model, d.evicts_chat_model) == (VISIOND, False)
 
 
@@ -99,7 +99,7 @@ def test_camera_aifreds_own_seeing_model_describes_when_vlm_does_not_fit(world, 
     world(fits=False, loaded=[MAIN_SEEING])
     monkeypatch.setattr(config, "get_effective_model_from_settings",
                         lambda role: f"{VISION_LLM}-tts" if role == "vision" else MAIN_SEEING)
-    d = camera_describer(VLM, explicit=False)
+    d = plugin_image_describer(VLM, explicit=False)
     assert (d.model, d.evicts_chat_model) == (MAIN_SEEING, False)
 
 
@@ -111,7 +111,7 @@ def test_camera_says_which_describers_it_skipped(world, monkeypatch):
                         lambda role: f"{VISION_LLM}-tts" if role == "vision" else MAIN_SEEING)
     said: list[str] = []
     monkeypatch.setattr(vision_routing, "debug", said.append)
-    camera_describer(VLM, explicit=False)
+    plugin_image_describer(VLM, explicit=False)
     assert len(said) == 1
     assert f"describing with {MAIN_SEEING}" in said[0]
     assert "local: VLM 'Small-VL-4B-visiond' needs 9488 MiB" in said[0]
@@ -121,7 +121,7 @@ def test_camera_says_nothing_when_the_first_describer_works(world, monkeypatch):
     world(fits=True, loaded=[MAIN_SEEING])
     said: list[str] = []
     monkeypatch.setattr(vision_routing, "debug", said.append)
-    camera_describer(VLM, explicit=False)
+    plugin_image_describer(VLM, explicit=False)
     assert said == []
 
 
@@ -129,18 +129,18 @@ def test_camera_never_uses_another_sessions_seeing_model(world):
     """14.11.2026: a seeing model of another session (vllm-research's test model) is no "main model"."""
     world(fits=False, loaded=[MAIN_SEEING])   # AIfred's own model is MAIN, which is not loaded
     with pytest.raises(NoVisionModelError):
-        camera_describer(VLM, explicit=False)
+        plugin_image_describer(VLM, explicit=False)
 
 
 def test_camera_automatic_never_evicts(world):
     world(fits=False, loaded=[MAIN])
     with pytest.raises(NoVisionModelError):
-        camera_describer(VLM, explicit=False)
+        plugin_image_describer(VLM, explicit=False)
 
 
 def test_camera_explicit_request_evicts_with_vision_llm(world):
     world(fits=False, loaded=[MAIN])
-    d = camera_describer(VLM, explicit=True)
+    d = plugin_image_describer(VLM, explicit=True)
     assert (d.model, d.evicts_chat_model) == (f"{VISION_LLM}-tts", True)
 
 
@@ -148,7 +148,7 @@ def test_camera_other_visiond_describer_does_not_count_as_seeing_main(world):
     other = f"{VISION_LLM}-visiond"
     world(fits=False, loaded=[other, MAIN], visiond_for={VLM: VISIOND, VISION_LLM: other})
     with pytest.raises(NoVisionModelError):
-        camera_describer(VLM, explicit=False)
+        plugin_image_describer(VLM, explicit=False)
 
 
 # ── Platzierung (fitting_visiond) ────────────────────────────────────
@@ -158,37 +158,37 @@ GPU0, GPU1 = f"{VISIOND}-gpu0", f"{VISIOND}-gpu1"
 
 def test_placement_home_preferred_when_it_fits(world):
     world(fits={VISIOND: True, GPU0: True}, placements=[GPU0], free={VISIOND: 9000, GPU0: 20000})
-    assert camera_describer(VLM, explicit=False).model == VISIOND
+    assert plugin_image_describer(VLM, explicit=False).model == VISIOND
 
 
 def test_placement_on_another_card_when_home_is_full(world):
     world(fits={GPU0: True, GPU1: True}, placements=[GPU0, GPU1], loaded=[MAIN],
           free={GPU0: 9300, GPU1: 12000})
-    d = camera_describer(VLM, explicit=False)
+    d = plugin_image_describer(VLM, explicit=False)
     assert (d.model, d.evicts_chat_model) == (GPU1, False)
 
 
 def test_loaded_placement_is_reused(world):
     world(fits=False, placements=[GPU0, GPU1], loaded=[MAIN, GPU0])
-    assert camera_describer(VLM, explicit=False).model == GPU0
+    assert plugin_image_describer(VLM, explicit=False).model == GPU0
 
 
 def test_no_placement_fits_automatic_path_raises(world):
     world(fits=False, placements=[GPU0, GPU1], loaded=[MAIN])
     with pytest.raises(NoVisionModelError):
-        camera_describer(VLM, explicit=False)
+        plugin_image_describer(VLM, explicit=False)
 
 
 def test_camera_without_visiond_profile_keeps_model_unchanged(world):
     world(visiond_for={})
-    d = camera_describer("qwen3-vl:4b", explicit=False)
+    d = plugin_image_describer("qwen3-vl:4b", explicit=False)
     assert (d.model, d.evicts_chat_model) == ("qwen3-vl:4b", False)
 
 
 def test_camera_llamaswap_model_without_visiond_never_evicts_automatically(world):
     world(visiond_for={}, loaded=[MAIN])
     with pytest.raises(NoVisionModelError):
-        camera_describer(VLM, explicit=False)
+        plugin_image_describer(VLM, explicit=False)
 
 
 # ── Ein Sprachmodell lädt ────────────────────────────────────────────
@@ -202,19 +202,19 @@ def test_no_describer_is_loaded_while_a_main_model_loads(world):
 
 def test_loaded_describer_keeps_working_while_a_main_model_loads(world):
     world(fits=True, loaded=[VISIOND, MAIN], loading=MAIN)
-    assert camera_describer(VLM, explicit=False).model == VISIOND
+    assert plugin_image_describer(VLM, explicit=False).model == VISIOND
 
 
 def test_automatic_camera_path_names_the_loading_model(world):
     world(fits=True, loading=MAIN)
     with pytest.raises(NoVisionModelError, match=MAIN):
-        camera_describer(VLM, explicit=False)
+        plugin_image_describer(VLM, explicit=False)
 
 
 def test_explicit_request_does_not_evict_a_loading_model(world):
     world(fits=True, loading=MAIN)
     with pytest.raises(NoVisionModelError, match=MAIN):
-        camera_describer(VLM, explicit=True)
+        plugin_image_describer(VLM, explicit=True)
 
 
 def test_chat_image_does_not_evict_a_loading_model(world):

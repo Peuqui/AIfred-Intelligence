@@ -2,7 +2,7 @@
 
 ``analyze_sequence`` führt nur aus; WER beschreibt, entscheiden die Aufrufer
 über ``vision_routing`` (Regel A ``image_describer``, Regel B
-``camera_describer``). Dispatch rein über das übergebene Modell:
+``plugin_image_describer``). Dispatch rein über das übergebene Modell:
 
 * Lädt es laut llama-swap-Config einen eigenen Vision-Encoder (SSOT
   ``vision_utils.has_native_vision`` — llama.cpp und vLLM, also auch die
@@ -73,9 +73,8 @@ def downscale_for_vlm(image_bytes: bytes, max_pixels: int) -> bytes:
 
     Das VLM braucht für die Szenenbeschreibung keine volle Sensor-Auflösung;
     weniger Pixel = weniger Vision-Tokens (dynamische VLMs wie Qwen-VL
-    skalieren ~linear), ohne dass die Beschreibung leidet. Die
-    Gesichtserkennung läuft auf einem eigenen Pfad am Vollbild und ist von
-    diesem Downscale nicht betroffen. ``max_pixels <= 0`` deaktiviert das
+    skalieren ~linear), ohne dass die Beschreibung leidet. Wer das Vollbild
+    für etwas anderes braucht, nimmt es vor diesem Downscale. ``max_pixels <= 0`` deaktiviert das
     Skalieren komplett."""
     if max_pixels <= 0:
         return image_bytes
@@ -115,11 +114,11 @@ async def analyze_sequence(
     Reihenfolge ans VLM gegeben.
 
     ``max_pixels`` deckelt jedes Frame auf diese Gesamtpixelzahl (SSOT:
-    ``downscale_for_vlm``). Default ist das Ziel für Kamerabilder
-    (``VISION_VLM_MAX_PIXELS``, ~2,1 MP) — schnell, für Überwachung
+    ``downscale_for_vlm``). Default ist das Ziel für laufend beschriebene Bilder
+    (``VISION_VLM_MAX_PIXELS``, ~2,1 MP) — schnell, für eine Szenenbeschreibung
     ausreichend. ``max_pixels <= 0`` schaltet den Downscale ab (volle
-    Auflösung); das nutzt ein bewusster Tool-Call (``describe_image``, das
-    Beschreiben eines Kamerabilds), wenn der User echte Detailanalyse will.
+    Auflösung); das nutzt ein bewusster Tool-Call (``describe_image`` oder das
+    Werkzeug eines Plugins), wenn der User echte Detailanalyse will.
 
     ``while_held``: was geschieht, solange jemand die Karten hält (GPU-Orc ``/hold``, SSOT ``gpu_hold``), vor jeder
     Anfrage an den Beschreiber: ``"wait"`` (im Zug: der Zug wartet sichtbar) oder ``"refuse"`` (außerhalb eines

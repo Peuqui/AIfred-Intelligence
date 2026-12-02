@@ -2,7 +2,7 @@
 
 The model sends JSON; nothing in this module guesses. A value that is not in
 the documented form raises :class:`InvalidValue` with a message the model can
-act on, instead of being coerced into something it did not mean (Firebird,
+act on, instead of being coerced into something it did not mean (a database,
 for one, reads "10/11/2026" as October 11th and accepts "TOMORROW").
 """
 

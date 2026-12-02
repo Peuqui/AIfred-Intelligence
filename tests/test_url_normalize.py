@@ -37,6 +37,17 @@ def test_these_are_different_addresses(a: str, b: str) -> None:
     assert normalize_url(a) != normalize_url(b)
 
 
+def test_the_reading_proxy_is_the_plugins(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The core knows no reading proxy (Paket 8a): the research plugin reports its own (``reading_proxy_hosts``);
+    without a plugin that reports one, the proxy's address is an address of its own."""
+    from aifred.lib import plugin_registry
+    from aifred.plugins.tools.research import plugin as research
+
+    assert research.reading_proxy_hosts == ("r.jina.ai",)
+    monkeypatch.setattr(plugin_registry, "tool_plugins_on_or_off", list)
+    assert normalize_url("https://r.jina.ai/https://shop.test/produkt/a?id=1") != SAME
+
+
 def test_only_a_leading_www_goes() -> None:
     assert normalize_url("https://awww.shop.test/") == "awww.shop.test"
     assert normalize_url("https://shop.www.test/") == "shop.www.test"

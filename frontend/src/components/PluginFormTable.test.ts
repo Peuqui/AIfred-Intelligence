@@ -14,7 +14,7 @@ const { default: PluginForm } = await import("./PluginForm.vue");
 const { ApiError } = await import("../api/client");
 
 const form = (rows: Record<string, string | number>[]) => ({
-  plugin: "freeecho2", title: "FreeEcho.2", fields: [], status: [], oauth_provider: "", connected: false, rights_missing: false,
+  plugin: "intercom", title: "Sprechanlage", fields: [], status: [], oauth_provider: "", connected: false, rights_missing: false,
   tables: [{
     key: "voice_routes", label: "Sprach-Weichen", hint: "Was eine Weiche ist.", rows,
     columns: [
@@ -27,7 +27,7 @@ const orc = { name: "orc", timeout_seconds: 10 };
 
 async function opened(rows = [orc]) {
   api.mockResolvedValueOnce(form(rows));
-  const wrapper = mount(PluginForm, { props: { plugin: "freeecho2" } });
+  const wrapper = mount(PluginForm, { props: { plugin: "intercom" } });
   await flushPromises();
   return wrapper;
 }
@@ -61,7 +61,7 @@ test("add and edit: Save sends the rows, the number as a number", async () => {
   api.mockResolvedValueOnce(form([]));
   await button(wrapper, "cred_save").trigger("click");
   await flushPromises();
-  expect(api.mock.calls.at(-1)![0]).toBe("plugins/freeecho2/form");
+  expect(api.mock.calls.at(-1)![0]).toBe("plugins/intercom/form");
   expect(sentTables()).toEqual([{ name: "orc", timeout_seconds: 20 }, { name: "hermes", timeout_seconds: 2.5 }]);
   expect(wrapper.emitted("saved")).toHaveLength(1);
 });

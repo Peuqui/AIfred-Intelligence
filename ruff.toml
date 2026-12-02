@@ -26,7 +26,6 @@ ignore = ["DTZ001", "DTZ005", "DTZ006", "DTZ011"]
 # In __init__.py stehen Importe bewusst als Re-Exports; ihre Reihenfolge registriert Routen und Plugins.
 "**/__init__.py" = ["F401", "I001"]
 "aifred/backends/base.py" = ["I001"]
-"aifred/lib/audio_channels/freeecho2.py" = ["I001"]
 "aifred/lib/calibration/llamaswap_io.py" = ["I001"]
 "aifred/lib/formatting.py" = ["I001"]
 "aifred/lib/pipeline_registry.py" = ["I001"]

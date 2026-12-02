@@ -5,7 +5,7 @@ and context. Which model it is, is not set here: the Vision-LLM of the main sett
 
 Its space is held (the calibration plans the main model beside it, the ``-vlm-<key>`` variants) when this setting asks
 for it (``reserve``) or a tool plugin that is on needs the image model at any moment (``needs_image_model``, e.g. a tool
-that looks at a camera in the middle of an answer): one rule, no second switch for the same thing. Always loaded
+that looks at a live picture in the middle of an answer): one rule, no second switch for the same thing. Always loaded
 (``live``) takes effect only while the space is held (:func:`live_in_effect`): it loads at the server's start and when
 it comes into effect, and it is unloaded when it goes out of effect (:func:`follow_live`, after a change of the setting
 and after every plugin switch).
@@ -108,9 +108,9 @@ def plugins_needing_it() -> list[ToolPlugin]:
 def space_held() -> bool:
     """Whether the image model's space on the cards is held: the setting asks for it or a plugin that is on needs it.
 
-    Why a need and not a watcher: a tool that looks at a camera runs in the middle of an answer, so the describer and
-    the main model must fit side by side at that moment; swapping the big main model out would take minutes. A camera
-    watcher (the armed eye) needs the same slot, which the need already holds, and the mode only decides whether the
+    Why a need and not a watcher: a tool that looks at a live picture runs in the middle of an answer, so the describer
+    and the main model must fit side by side at that moment; swapping the big main model out would take minutes. A
+    plugin's background watcher needs the same slot, which the need already holds, and the mode only decides whether the
     model sits in it all the time (live) or loads on demand. The chat's images need no held space: the describer list
     takes whoever can describe right now (lib/vision_routing)."""
     return image_model().reserve or bool(plugins_needing_it())

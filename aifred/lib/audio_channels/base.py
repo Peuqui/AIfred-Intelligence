@@ -93,7 +93,7 @@ class AudioOutputChannel(Protocol):
         ...
 
     async def stop_player(self, target_id: str, ctx: PluginContext | None = None) -> bool:
-        """Beende nur die Wiedergabe des Players (Musik, Hörbuch, Stream, Ordner-Warteschlange); Sprachausgabe
+        """Beende nur die Wiedergabe des Players (Musik, Stream, Warteschlange); Sprachausgabe
         am Target läuft weiter. ``stop`` bleibt der Stopp-Befehl für alles."""
         ...
 

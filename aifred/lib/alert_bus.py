@@ -1,6 +1,6 @@
 """Generic proactive alert pipeline — producer- and channel-agnostic core.
 
-Producers (a camera plugin, the system, the scheduler, …) emit a neutral :class:`AlertEvent`: text, the files that
+Producers (a plugin, the system, the scheduler, …) emit a neutral :class:`AlertEvent`: text, the files that
 go with it (:class:`~aifred.lib.envelope.Attachment`, each with its own label), the pictures its session shows, and
 optionally their own describer. The :class:`AlertDispatcher` matches it against central :class:`AlertRule`s,
 throttles (dedup by key + quiet hours), and delivers to the rule's sinks. The core reads nothing of the producer

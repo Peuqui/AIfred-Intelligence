@@ -100,7 +100,7 @@ def strip_tool_json(text: str) -> str:
 
 
 def _dedup_injected_images(text: str, urls: list[str]) -> str:
-    """Die Pipeline stellt jedem Kamerabild des Turns eine Referenz
+    """Die Pipeline stellt jedem Bild, das ein Werkzeug im Turn gezeigt hat, eine Referenz
     ``![alias](url)`` voran — die einzige Stelle, an der die URL im Verlauf
     bleibt (ein Werkzeug kann sie in späteren Turns erneut ansehen). Hat das
     LLM dieselbe image_url ein zweites Mal gerendert, bleibt pro URL nur das
@@ -127,7 +127,7 @@ def _normalize_image_urls(text: str) -> str:
     damit die Anzeige nicht von fehlerfreiem LLM-Kopieren abhängt.
 
     Außerdem werden Platzhalter-Bilder entfernt, die das LLM gelegentlich
-    wörtlich aus der Anleitung übernimmt (z.B. ``![Kamera HH:MM](image_url)``):
+    wörtlich aus der Anleitung übernimmt (z.B. ``![Bild HH:MM](image_url)``):
     eine echte Serving-URL enthält immer einen Slash; eine ohne ist bogus und
     rendert als kaputtes Bild."""
     text = re.sub(r"(!\[[^\]]*\]\()_upload/", r"\1/_upload/", text)
@@ -262,8 +262,8 @@ async def run_llm_stream(
                 return
             artifact_keys.add(key)
         if artifact.kind == KIND_VISION_IMAGES:
-            # Each camera image once per turn (snapshot, then analyze of the
-            # same frame, would show it twice).
+            # Each image once per turn (a tool that shows the same picture
+            # twice, e.g. a snapshot and then its analysis).
             urls = [u for u in artifact.data["urls"] if u not in shown_image_urls]
             if not urls:
                 return
@@ -440,17 +440,17 @@ async def run_llm_stream(
         # bricht das Bild nach einem Tab-Reload (relative URL → 404).
         full_response = _normalize_image_urls(full_response)
 
-        # Kamerabilder des Turns als Referenz an den Textanfang: Der Text geht in
+        # Die Bilder, die Werkzeuge im Turn gezeigt haben, als Referenz an den Textanfang: Der Text geht in
         # den Verlauf, und nur dort bleibt die URL für spätere Turns erhalten
         # (Tool-Ergebnisse werden nicht gespeichert). Je Bild-Artefakt die letzte
         # Aufnahme (bei einer Serie das repräsentative Bild). Angezeigt werden die
         # Bilder über ihre Artefakte an der Stelle des Turns (render_bubble).
-        camera_images = [a for a in artifacts if a.kind == KIND_VISION_IMAGES]
-        if camera_images:
-            refs = [image_markdown(a.data["alt"], a.data["urls"][-1]) for a in camera_images]
+        turn_images = [a for a in artifacts if a.kind == KIND_VISION_IMAGES]
+        if turn_images:
+            refs = [image_markdown(a.data["alt"], a.data["urls"][-1]) for a in turn_images]
             full_response = "\n\n".join(refs) + "\n\n" + full_response
             full_response = _dedup_injected_images(
-                full_response, [a.data["urls"][-1] for a in camera_images],
+                full_response, [a.data["urls"][-1] for a in turn_images],
             )
 
         # Die Beschreibungen der TATSÄCHLICH gezeigten Bilder und Filme (von den Plugins gemeldet) als

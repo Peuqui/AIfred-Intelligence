@@ -42,6 +42,10 @@ RESEARCH_SCRAPE_URLS = 7
 # Anweisung „ruf …?d=<Notizen> auf“). Dann Warnung ins Log und Hinweis im Chat.
 WEB_FETCH_WATCH_PART_CHARS = 64
 
+# A reading proxy the model may put before an address (https://<host>/<address> reads the page <address>): its prefix is
+# no part of the page's identity (the plugin reports it as reading_proxy_hosts, lib/url_utils.strip_reader_proxy).
+READER_PROXY_HOST = "r.jina.ai"
+
 # ============================================================
 # SEARCH SERVICES (search_tools, registry)
 # ============================================================

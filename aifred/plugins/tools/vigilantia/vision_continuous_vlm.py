@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from ....lib.logging_utils import log_message
 from ....lib.vision_analyzer import analyze_sequence
 from ....lib.vision_prewarm import get_active_vlm_model
-from ....lib.vision_routing import camera_describer, describe_via
+from ....lib.vision_routing import describe_via, plugin_image_describer
 from .camera_prompts import (
     get_vision_continuous_prompt,
     get_vision_identity_context_prompt,
@@ -81,7 +81,7 @@ class ContinuousVlm:
         # erhalten, die Zeitstempel unten stimmen also).
         vlm_frame = (await self._output.finalize(frame, save=False)).output
         result = await describe_via(
-            lambda: camera_describer(get_active_vlm_model() or "", explicit=False),
+            lambda: plugin_image_describer(get_active_vlm_model() or "", explicit=False),
             lambda describer: analyze_sequence(
                 [vlm_frame],
                 prompt,

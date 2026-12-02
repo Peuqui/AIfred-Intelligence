@@ -96,7 +96,7 @@ def hold_refusal(client: GpuOrcClient | None) -> UserError | None:
 # The session of every wait in progress, by a token of the wait (its turn is held back and does not work on the cards).
 # The work report to GPU-Orc (gpu_orc_work) does not count the turns of these sessions: while a hold waits for running
 # work to end, the waiting turn itself must not be that work, or GPU-Orc never clears and the turn waits forever. By
-# session, not by wait: a wait outside any turn (an embedding, a camera image in the background) must not take away the
+# session, not by wait: a wait outside any turn (an embedding, a plugin's image in the background) must not take away the
 # work of a turn that really runs, and two waits of one turn count once. No lock: setting and popping a key and
 # ``dict.copy`` are single steps under the GIL, also across the threads of ``wait_until_free_blocking``.
 _waiting: dict[object, str] = {}

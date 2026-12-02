@@ -1,4 +1,4 @@
-"""Gemeinsame Parser-Primitiva für Schrift-Referenz-Plugins (Bibelstellen, jüdische Quellen).
+"""Gemeinsame Parser-Primitiva für Plugins, die Stellenangaben in Texten auflösen (Buch Kapitel:Vers).
 
 Minimal-Kern (Entscheidung Peuqui 2026-08-12, „Option 2"): NUR die
 wirklich identischen, fehleranfälligen Bausteine — Namens-Normalisierung

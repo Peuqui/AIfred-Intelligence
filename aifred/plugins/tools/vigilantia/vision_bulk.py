@@ -119,7 +119,7 @@ async def run_bulk_describe(
 
     ``since`` / ``until`` (datetimes) scope the work to a time window — the
     on-demand chat hook passes the queried span. ``limit=None`` (default)
-    describes everything in scope. Who describes is the describer list (``vision_routing.camera_describer``), asked
+    describes everything in scope. Who describes is the describer list (``vision_routing.plugin_image_describer``), asked
     for every occurrence; when nobody can, the run stops there (``no_describer``) instead of failing every other one.
     ``progress_cb`` / ``cancel_cb`` are optional — headless callers pass neither.
     """

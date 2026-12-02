@@ -992,7 +992,7 @@ async def _verify_and_refine(
                         # the ctx-limiting card and move the layer to the
                         # highest-ceiling destination — even upstream onto a big
                         # card, the move the downstream-only cascade structurally
-                        # cannot make (the 140.800-vs-114.944 gap of the camera's VLM,
+                        # cannot make (the 140.800-vs-114.944 gap of the image model,
                         # which IS the lock_split VLM variant 17:18:8:9:9).
                         #
                         # This only ever RAISES the measured ceiling, so it

@@ -69,13 +69,13 @@ test("a folder plays track after track and marks each one completed", async () =
 });
 
 test("the spoken reply pauses the track, which goes on afterwards", async () => {
-  media.handle("media", track("Hörbuch/x.mp3"));
+  media.handle("media", track("Archiv/x.mp3"));
   await flush();
   played.length = 0;
   speaking.value = true;
   await nextTick();
   expect(player().paused).toBe(true);
-  expect(saved.at(-1)).toMatchObject({ state_key: "Hörbuch/x.mp3", completed: false });
+  expect(saved.at(-1)).toMatchObject({ state_key: "Archiv/x.mp3", completed: false });
   speaking.value = false;
   await nextTick();
   await flush();

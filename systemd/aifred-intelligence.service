@@ -32,7 +32,7 @@ Environment="PYTHONUNBUFFERED=1"
 # `sudo systemctl edit aifred-intelligence` (survives re-installs).
 # ─────────────────────────────────────────────────────────────────
 # One process serves the API, the built Vue app (frontend/dist, scripts/build-frontend.sh) and the folders.
-# KillMode=control-group also ends its child processes (the face worker).
+# KillMode=control-group also ends its child processes (a plugin's worker processes).
 ExecStart=__PROJECT_DIR__/venv/bin/python -m aifred.server
 Restart=always
 KillMode=control-group

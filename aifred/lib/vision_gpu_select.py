@@ -47,7 +47,7 @@ aktuellen Bestückung ab. Es wird **nicht** „immer V100" hartkodiert.
 GPU-Indexierung ist **PCI_BUS_ID-stabil** (entspricht ``nvidia-smi``-
 Reihenfolge), damit Werte zwischen Reboots und Subprozessen
 reproduzierbar sind. Über ``CUDA_DEVICE_ORDER=PCI_BUS_ID`` in den
-Subprozessen (Ollama-Service, InsightFace-Loader) wird der Index dann
+Subprozessen (Ollama-Service, Arbeitsprozesse von Plugins) wird der Index dann
 auch in den Workern korrekt zugeordnet.
 """
 
@@ -86,7 +86,7 @@ def list_gpus() -> list[GpuInfo]:
     ``nvidia-smi`` (PCI_BUS_ID).
 
     Bei Fehlen von pynvml oder NVIDIA-Treiber: leere Liste — die Caller
-    behandeln das gracefully (CPU-Fallback in InsightFace, Ollama nutzt
+    behandeln das gracefully (CPU-Fallback im Arbeitsprozess eines Plugins, Ollama nutzt
     seine eigene Default-Wahl).
     """
     try:
@@ -262,8 +262,8 @@ def resolve_gpu_id(setting: int | str | None) -> int | None:
     * ``None``   — returns ``None`` (caller decides on CPU fallback)
 
     Returns ``None`` if ``"auto"`` was requested but no GPU is available —
-    Caller handles fallback (e.g. ``["CPUExecutionProvider"]`` for
-    InsightFace).
+    Caller handles fallback (e.g. ``["CPUExecutionProvider"]`` of an
+    ONNX runtime).
     """
     if setting is None:
         return None

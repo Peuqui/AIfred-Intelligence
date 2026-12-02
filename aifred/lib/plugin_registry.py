@@ -337,14 +337,14 @@ def _reload_tools() -> None:
 
     The plugins' modules stay loaded (a plugin is imported on or off anyway, ``tool_plugins_on_or_off``). Until
     01.12.2026 every switch of any tool plugin removed all of them from ``sys.modules``: the next import built a
-    second copy of each plugin's module state (a camera's watcher and frame hub, the face worker, the player) beside
+    second copy of each plugin's module state (its watchers, worker processes, players) beside
     the one the mounted endpoints and the running parts still held. What a plugin switched off must stop, it stops
     itself (``on_switched_off``, its background parts); new code of a plugin takes effect after a restart.
 
     Tool plugins only: the channels stay as they are, their listeners keep running. Until
     06.11.2026 this reloaded the channels too and cancelled their hub workers, which nothing
-    started again — every switch in the Plugin Manager took every channel (mail, Telegram, Discord,
-    the speaking ones, AI-Connect) off the air until the next restart. Channels go on and off through their own
+    started again — every switch in the Plugin Manager took every channel off the air until the next
+    restart. Channels go on and off through their own
     toggles (``channel_toggles``), which start and stop their workers.
     """
     _forget_tool_lists()

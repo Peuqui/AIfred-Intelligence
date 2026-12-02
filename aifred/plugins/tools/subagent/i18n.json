@@ -16,8 +16,8 @@
     "en": "Allowed tiers"
   },
   "subagent_cred_allowed_tiers_tooltip": {
-    "de": "Welche Werkzeug-Stufen ein Sub-Agent nutzen darf.\n\nVorgabe 0+2:\n• 0 — lesen, recherchieren\n• 2 — Dateien schreiben, Sandbox\n\nNicht enthalten:\n• 1 — Senden\n• 3 — Löschen\n\nSenden bleibt beim Hauptagenten.",
-    "en": "Which tool tiers a sub-agent may use.\n\nDefault 0+2:\n• 0 — read, research\n• 2 — write files, sandbox\n\nNot included:\n• 1 — send\n• 3 — delete\n\nSending stays with the main agent."
+    "de": "Welche Werkzeug-Stufen ein Sub-Agent nutzen darf.\n\nVorgabe 0+2:\n• 0 — lesen, recherchieren\n• 2 — Dateien schreiben, Code ausführen\n\nNicht enthalten:\n• 1 — Senden\n• 3 — Löschen\n\nSenden bleibt beim Hauptagenten.",
+    "en": "Which tool tiers a sub-agent may use.\n\nDefault 0+2:\n• 0 — read, research\n• 2 — write files, run code\n\nNot included:\n• 1 — send\n• 3 — delete\n\nSending stays with the main agent."
   },
   "subagent_cred_delegate_others": {
     "de": "Sub-Agent als anderer Hauptagent",

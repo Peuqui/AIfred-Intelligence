@@ -227,38 +227,38 @@ def local(monkeypatch):
 def test_camera_images_go_to_the_first_entry_that_can(box, local):
     local(f"Box/{BIG}", LOCAL, MAIN)
     box["models"] = [(BIG, True)]
-    assert vision_routing.camera_describer("Local-VL", explicit=False) == Describer(f"Box/{BIG}", False)
+    assert vision_routing.plugin_image_describer("Local-VL", explicit=False) == Describer(f"Box/{BIG}", False)
 
 
 def test_a_machine_that_is_off_hands_on_to_the_next_entry(box, local):
     local(f"Box/{BIG}", LOCAL, MAIN)
     box.update(reachable=False, models=[(BIG, True)])
-    assert vision_routing.camera_describer("Local-VL", explicit=False) == Describer("Local-VL-visiond", False)
+    assert vision_routing.plugin_image_describer("Local-VL", explicit=False) == Describer("Local-VL-visiond", False)
 
 
 def test_a_second_model_of_the_same_machine_takes_over_when_the_first_does_not_fit(box, local):
     local(f"Box/{BIG}", f"Box/{SMALL}", LOCAL)
     box["models"] = [(BIG, False), (SMALL, True)]  # the big one never measured, the small one loaded
-    assert vision_routing.camera_describer("Local-VL", explicit=False) == Describer(f"Box/{SMALL}", False)
+    assert vision_routing.plugin_image_describer("Local-VL", explicit=False) == Describer(f"Box/{SMALL}", False)
 
 
 def test_a_switched_off_entry_is_passed_over(box, local):
     local(f"Box/{BIG}", LOCAL, off=(f"Box/{BIG}",))
     box["models"] = [(BIG, True)]
-    assert vision_routing.camera_describer("Local-VL", explicit=False) == Describer("Local-VL-visiond", False)
+    assert vision_routing.plugin_image_describer("Local-VL", explicit=False) == Describer("Local-VL-visiond", False)
 
 
 def test_the_main_model_entry_takes_camera_images_when_it_sees(box, local, monkeypatch):
     local(MAIN, LOCAL)
     monkeypatch.setattr(vision_routing, "loaded_seeing_profile", lambda: "Big-Seeing-Main")
-    assert vision_routing.camera_describer("Local-VL", explicit=False) == Describer("Big-Seeing-Main", False)
+    assert vision_routing.plugin_image_describer("Local-VL", explicit=False) == Describer("Big-Seeing-Main", False)
 
 
 def test_nothing_on_the_list_can_and_no_explicit_request_means_no_description(box, local):
     local(f"Box/{BIG}", LOCAL, off=(LOCAL,))
     box["reachable"] = False
     with pytest.raises(vision_routing.NoVisionModelError, match="does not answer"):
-        vision_routing.camera_describer("Local-VL", explicit=False)
+        vision_routing.plugin_image_describer("Local-VL", explicit=False)
 
 
 def test_a_blind_main_model_hands_images_to_the_list(box, local):

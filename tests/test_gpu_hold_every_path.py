@@ -267,7 +267,7 @@ def test_the_retry_after_an_empty_answer_is_checked_too(orc, seen, described, mo
 def test_vigilantia_under_a_hold_ends_like_no_describer_free(orc, seen, described, monkeypatch) -> None:
     """The burst's description (background, refuse): no crash, no hidden drop, the info line of "no describer free"."""
     orc.held = dict(HOLD)
-    monkeypatch.setattr(vision_routing, "camera_describer", lambda _model, *, explicit: Describer(DESCRIBER, evicts_chat_model=False))
+    monkeypatch.setattr(vision_routing, "plugin_image_describer", lambda _model, *, explicit: Describer(DESCRIBER, evicts_chat_model=False))
     monkeypatch.setattr("aifred.lib.vision_prewarm.get_active_vlm_model", lambda: "Small-VL-4B")
 
     async def cluster(_ids: Any, **_kw: Any) -> str:

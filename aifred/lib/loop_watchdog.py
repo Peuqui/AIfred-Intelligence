@@ -1,6 +1,6 @@
 """Watchdog for the server's event loop.
 
-The server runs every request, every camera and every model stream on ONE loop thread. A call there that waits
+The server runs every request, every picture stream and every model stream on ONE loop thread. A call there that waits
 (a file, a socket, a lock) without ``await`` stops the whole page: nothing is answered until it returns, then
 everything comes at once. The log shows the freeze but not the line that causes it.
 

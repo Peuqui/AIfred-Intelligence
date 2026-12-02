@@ -84,7 +84,7 @@ def senders_verified(source: str) -> bool:
     """Whether every message from ``source`` comes from a sender the owner admitted by a mark the sender cannot choose:
     a core source of ``VERIFIED_CORE_SOURCES``, a channel that reports ``verified_senders``. Per source, not per
     message: on a channel where a sender can pass for another (e-mail's From), not even the owner's message counts. A
-    plugin asks it before it offers what only the owner's own may see (camera pictures)."""
+    plugin asks it before it offers what only the owner's own may see (pictures it keeps)."""
     if source in VERIFIED_CORE_SOURCES:
         return True
     from .plugin_registry import get_channel

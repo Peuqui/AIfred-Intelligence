@@ -27,13 +27,13 @@ class Route:
 
 
 # InboundMessage.metadata key a chat channel sets when the user answers a
-# specific earlier message (Telegram reply, Discord reply): the route of that
+# specific earlier message (a reply in a chat service): the route of that
 # message wins over the chat's route.
 REPLY_TO_MESSAGE_KEY = "reply_to_message_key"
 
 
 def message_route_key(chat_id: str | int, message_id: str | int) -> str:
-    """Route key of one sent message in a chat channel (Telegram, Discord).
+    """Route key of one sent message in a chat channel.
     Email threads route by Message-ID; chats by chat id, and a reply to one
     specific bot message by this key."""
     return f"msg:{chat_id}:{message_id}"

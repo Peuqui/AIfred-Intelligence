@@ -1,7 +1,7 @@
 """The server's shutdown as an event the endless streams end on.
 
 uvicorn waits for every open response before it leaves (and before the lifespans end), and an event stream or a
-camera's picture stream never ends by itself: one open tab kept the service in its stop until systemd killed it after
+plugin's picture stream never ends by itself: one open tab kept the service in its stop until systemd killed it after
 90 s (09.11.2026). ``serve`` runs uvicorn so that its shutdown first sets the event; every endless stream goes through
 ``until_shutdown``.
 """

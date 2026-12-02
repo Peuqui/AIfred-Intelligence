@@ -34,10 +34,10 @@ test("the event \"plugins\" loads the sources anew", async () => {
   const docs = useDocuments();
   await docs.loadSources();
   expect(docs.sources.map((source) => source.key)).toEqual([LOCAL, "cloud_files"]);
-  offered = [info(LOCAL), info("cloud_files"), info("google_drive")];
+  offered = [info(LOCAL), info("cloud_files"), info("drive_files")];
   resourceChanged("plugins");
   await settle();
-  expect(docs.sources.map((source) => source.key)).toEqual([LOCAL, "cloud_files", "google_drive"]);
+  expect(docs.sources.map((source) => source.key)).toEqual([LOCAL, "cloud_files", "drive_files"]);
 });
 
 test("the open source is gone after a switch off: back to the local folder", async () => {
@@ -54,7 +54,7 @@ test("the open source is gone after a switch off: back to the local folder", asy
 
 test("another source stays open while a different one goes away", async () => {
   const docs = useDocuments();
-  offered = [info(LOCAL), info("cloud_files"), info("google_drive")];
+  offered = [info(LOCAL), info("cloud_files"), info("drive_files")];
   await docs.loadSources();
   docs.source = "cloud_files";
   offered = [info(LOCAL), info("cloud_files")];

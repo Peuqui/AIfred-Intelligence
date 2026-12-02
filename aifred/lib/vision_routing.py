@@ -3,8 +3,8 @@
 * :func:`image_describer` — Regel A (Bild als Text: blindes Hauptmodell, Debatte, Symposion, Bildschirmfotos gerenderter Seiten,
   die Bilder einer Unterhaltung in ``describe_image``): die Liste vor dem sehenden Hauptmodell. Direkt zum Modell geht ein
   Bild nur im Zug eines einzelnen sehenden Agenten (:func:`sees_images_itself`).
-* :func:`camera_describer` — Regel B (Kamerabilder eines Plugins: Watcher,
-  Alarme, Ereignisliste, Nachbeschreiben, das Werkzeug der Kamera).
+* :func:`plugin_image_describer` — Regel B (die eigenen Bilder eines Plugins: was es im Hintergrund beobachtet, seine
+  Meldungen, seine Ereignislisten, sein Werkzeug).
 * :func:`eviction_notice` — die Ansage, bevor ein Bildpfad das Chat-LLM
   verdrängt.
 
@@ -221,7 +221,7 @@ def settings_model(role: str) -> str:
 
 def loaded_seeing_profile() -> str | None:
     """AIfreds eingestelltes Modell (in jeder Variante), wenn es geladen ist und selbst sieht — nie das
-    Profil einer anderen Sitzung (14.11.2026: nachts wurden Kamerabilder mit dem
+    Profil einer anderen Sitzung (14.11.2026: nachts wurden Bilder eines Plugins mit dem
     GLM-Testmodell der Messreihe eines Nachbarprojekts beschrieben, rund 30 Anfragen). ``None`` sonst."""
     from .config import get_effective_model_from_settings
     from .vision_utils import has_native_vision
@@ -269,9 +269,9 @@ def _local_describer(vlm_model: str, *, side_channel: bool) -> tuple[Describer |
     return None, f"'{vlm_model}' has no -visiond profile and would evict the chat model"
 
 
-def _from_list(vlm_model: str, *, camera: bool) -> tuple[Describer | None, str]:
+def _from_list(vlm_model: str, *, plugin_images: bool) -> tuple[Describer | None, str]:
     """Der erste eingeschaltete Eintrag der Beschreiber-Liste (lib/describer_list), der jetzt
-    beschreiben kann; sonst ``(None, die Gründe)``. ``camera``: Regel B — der Eintrag „Hauptmodell“
+    beschreiben kann; sonst ``(None, die Gründe)``. ``plugin_images``: Regel B — der Eintrag „Hauptmodell“
     gilt (bei Regel A ist das Hauptmodell schon vorher dran) und ein Ollama-VLM geht über den
     Seitenkanal."""
     from .describer_list import LOCAL, MAIN, stored
@@ -287,7 +287,7 @@ def _from_list(vlm_model: str, *, camera: bool) -> tuple[Describer | None, str]:
         if not entry.enabled:
             continue
         if entry.source == MAIN:
-            if not camera:
+            if not plugin_images:
                 continue
             seeing = loaded_seeing_profile()
             if seeing is not None:
@@ -297,7 +297,7 @@ def _from_list(vlm_model: str, *, camera: bool) -> tuple[Describer | None, str]:
             if not vlm_model:
                 skipped.append(f"{entry.source}: no VLM is set for {machine_name()}")
                 continue
-            describer, reason = _local_describer(vlm_model, side_channel=camera)
+            describer, reason = _local_describer(vlm_model, side_channel=plugin_images)
             if describer is not None:
                 return chosen(describer)
             skipped.append(f"{entry.source}: {reason}")
@@ -326,7 +326,7 @@ def image_describer(main_model: str) -> Describer:
     Bild ausdrücklich geschickt, es darf also verdrängen). Dass ein einzelner Agent ein Bild direkt bekommt, ist
     nicht Sache dieser Wahl: das entscheidet der Zug (``turn_service``) mit :func:`sees_images_itself`."""
     from .vision_prewarm import get_active_vlm_model
-    describer, reason = _from_list(get_active_vlm_model() or "", camera=False)
+    describer, reason = _from_list(get_active_vlm_model() or "", plugin_images=False)
     if describer is not None:
         return describer
     if sees_images_itself(main_model):
@@ -334,8 +334,8 @@ def image_describer(main_model: str) -> Describer:
     return _vision_llm_describer(f"main model '{main_model}' cannot see; {reason}")
 
 
-def camera_describer(vlm_model: str, *, explicit: bool) -> Describer:
-    """Regel B (Kamerabilder eines Plugins: Watcher, Alarme, Türsteher).
+def plugin_image_describer(vlm_model: str, *, explicit: bool) -> Describer:
+    """Regel B (die eigenen Bilder eines Plugins: was es im Hintergrund beobachtet, seine Meldungen, sein Werkzeug).
 
     Der erste eingeschaltete Eintrag der Beschreiber-Liste (lib/describer_list),
     der jetzt beschreiben kann: ein Modell eines anderen Rechners (antwortet,
@@ -349,7 +349,7 @@ def camera_describer(vlm_model: str, *, explicit: bool) -> Describer:
     Listeneintrag). Automatische Pfade verdrängen nie → ``NoVisionModelError``,
     das Bild geht ohne Beschreibung raus und lässt sich nachträglich beschreiben.
     """
-    describer, reason = _from_list(vlm_model, camera=True)
+    describer, reason = _from_list(vlm_model, plugin_images=True)
     if describer is not None:
         return describer
     if not explicit:

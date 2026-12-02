@@ -4,7 +4,7 @@ An entry is a source with a switch:
 
 * ``"<machine>/<model>"`` — a model of another machine (lib/remote_describers),
 * :data:`LOCAL` — this machine's describer: the Vision-LLM of the main settings, via its ``-visiond`` profile
-  (or the optional Ollama side channel for camera images),
+  (or the optional Ollama side channel for a plugin's images),
 * :data:`MAIN` — the loaded model, when it sees itself.
 
 The list shown and saved is always matched with what is there now: the stored order and switches; sources

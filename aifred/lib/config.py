@@ -631,12 +631,11 @@ NUM_CTX_MANUAL_MAX = 2097152
 #
 # WARUM 2,1 MP (seit 2026-08-23, vorher 0,8 MP): Die Beschreibungen sollen
 # Personen-Details liefern (Kleidungsart, Aufschriften, Bandagen) — bei
-# 0,8 MP gingen die verloren. 2,1 MP lässt den 1080p-Tele-Snap (2,07 MP,
-# die Subjekt-Ansicht) UNANGETASTET durch und halbiert nur das 4K-Weitwinkel
+# 0,8 MP gingen die verloren. 2,1 MP lässt ein 1080p-Bild (2,07 MP)
+# UNANGETASTET durch und halbiert nur ein 4K-Bild
 # auf ~1080p — mehr Pixel bringen bei Qwen-VL für die Beschreibung kaum
-# noch Detail, kosten aber linear Tokens. Die Gesichtserkennung läuft
-# komplett SEPARAT auf dem Vollbild (eigener Pfad im Watcher, eigener
-# Crop-Store) und ist von diesem Downscale NICHT betroffen.
+# noch Detail, kosten aber linear Tokens. Wer das Vollbild für etwas
+# anderes braucht, nimmt es vor diesem Downscale.
 #
 # Gemessen qwen3-vl-4b/Ollama: ~985 Vision-Tokens je MP (linear). 2,07 MP
 # ≈ 2.045 tk/Frame; bei VISION_DESCRIBE_MAX_FRAMES=10 also ~20.500 Token
@@ -644,7 +643,7 @@ NUM_CTX_MANUAL_MAX = 2097152
 VISION_VLM_MAX_PIXELS = 2_100_000
 
 # Fixer ``num_ctx`` für ALLE VLM-Anfragen (Chat-Pfad + Pfad der
-# Kamerabilder). Keine Calibration, kein Manual-Override — einfach ein
+# Bilder eines Plugins). Keine Calibration, kein Manual-Override — einfach ein
 # vernünftiger Wert, der für die typischen Vision-Use-Cases reicht.
 #
 # Token-Bedarf je Bild — gemessen für qwen3-vl-4b über Ollama, ~985 tk/MP
@@ -749,12 +748,12 @@ VISION_DESCRIBE_REPEAT_LAST_N = 128
 #                aber NUR Titel+Body, nicht das Bild
 #   "vlm"      — das aktive VLM beschreibt den Alert-Frame (ein VLM-Call,
 #                Einzelbild über VISION_VLM_MAX_PIXELS), die Beschreibung
-#                geht in den Alert-Body. So weiß die Telegram-Meldung was
+#                geht in den Alert-Body. So weiß die Meldung im Kanal, was
 #                tatsächlich auf dem Foto ist.
 #   "vlm+llm"  — VLM beschreibt das Bild UND AIfred formuliert daraus den
 #                finalen Text (ein VLM- + ein LLM-Call). Bildverständnis +
-#                natürliche Sprache. Beim VLM-Call wird das Kamera-Briefing
-#                (prompt_context) als Kontext vorangestellt.
+#                natürliche Sprache. Beim VLM-Call wird der Kontext, den der
+#                Erzeuger mitgibt, vorangestellt.
 # Pro Regel über das Feld "compose" in alert_rules.json überschreibbar.
 ALERT_COMPOSE_DEFAULT = "template"
 
@@ -883,7 +882,7 @@ LLAMACPP_CALIBRATION_PRECISION = 256  # Token step size for context binary searc
 # eines pauschalen VRAM-Zuschlags (früher LLAMACPP_VISION_VRAM_RESERVE)
 # schickt die Verify-Probe ein synthetisches Testbild in dieser Auflösung
 # — der Vision-Bedarf ist damit real gemessen (Probe-first, 2026-07-07).
-# 4K = Worst Case der Kamera-Frames.
+# 4K = Worst Case der beschriebenen Bilder.
 LLAMACPP_VISION_PROBE_RESOLUTION = (3840, 2160)
 
 # Extra headroom added on top of the stress-prewarm-measured VLM peak
@@ -1235,7 +1234,6 @@ SCHEDULER_HISTORY_RUNS = 10            # runs stored per job (the page shows the
 SCHEDULER_CHECK_INTERVAL_SECONDS = 60     # how often the scheduler looks for due jobs
 SCHEDULER_WEBHOOK_TIMEOUT_SECONDS = 30   # a job's webhook POST gives up after this long
 PLAN_PART_TIMEOUT_SECONDS = env_int("PLAN_PART_TIMEOUT_SECONDS", 1800)  # one plan part (run + reminder) fails after this long; a hanging part blocked the serial scheduler loop and so every job (30 min ≈ 3x the average part, run 155: 4 parts in 33:47 min)
-READER_PROXY_HOST = "r.jina.ai"          # reading proxy: https://<host>/<address> is the page <address> (not part of its identity, lib/url_utils.py)
 SCHEDULER_JOBS_FOLDER = "jobs"         # documents folder with one folder per job: its notes and the data it keeps (lib/job_notes.py)
 # File endings of the data tables a job keeps in its folder: when one lies there, the run is told to compute what it needs from
 # it with a script it keeps beside it (prompts/<lang>/scheduler/notes_data.txt); the notes prompts ask for CSV.
@@ -1260,7 +1258,7 @@ DOCUMENT_CHUNK_SIZE = 800           # Tokens per chunk. With bge-m3 (8192 token
                                      # Larger chunks = richer semantic embeddings.
 DOCUMENT_CHUNK_OVERLAP = 80         # Overlap between chunks (tokens, ~10% of chunk)
 DOCUMENT_EMBED_BATCH_SIZE = 64      # Chunks pro Embed-API-Call beim Indexieren.
-                                     # Wenn die ganze Datei (z.B. 2686 Bibel-Chunks)
+                                     # Wenn die ganze Datei (z.B. 2686 Chunks eines Buchs)
                                      # in einem einzigen Ollama-Call landet, dauert
                                      # der >90 s und blockiert den Event-Loop
                                      # (unter Reflex killte granian den Worker, kein WS-Heartbeat). Mit 64er-Batches
@@ -1422,7 +1420,7 @@ UI_FONT_SIZE_SMALL = "0.85rem"
 CHAT_OUTPUT_DIR = DATA_DIR / "chat_output"
 # Max size of a file a channel *_send tool may attach. Guards against a
 # huge generated or uploaded file stalling the send or hitting provider limits
-# (bot APIs: 50 MB, most SMTP: ~25 MB). env-overridable.
+# (chat bots: 50 MB, most mail servers: ~25 MB). env-overridable.
 OUTBOUND_ATTACHMENT_MAX_BYTES = int(os.environ.get("OUTBOUND_ATTACHMENT_MAX_BYTES", str(20 * 1024 * 1024)))
 
 # ============================================================

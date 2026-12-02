@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 def get_active_vlm_model() -> str | None:
     """The image model of this machine: the Vision-LLM of the main settings (``settings.json``,
     ``backend_models[<backend>]["vision"]``), the one source of every reader (describer list, chat images, and a
-    plugin's cameras). ``None`` if no Vision-LLM is set. Whether its space on the cards is held is a question of its
+    plugin's images). ``None`` if no Vision-LLM is set. Whether its space on the cards is held is a question of its
     own (``image_model.space_held``): the chat's describer needs no plugin."""
     from .vision_routing import settings_model
     return settings_model("vision") or None

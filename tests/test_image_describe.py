@@ -68,7 +68,7 @@ def describer(monkeypatch: pytest.MonkeyPatch) -> list[str]:
                               duration_ms=200.0, metadata={"stats": stats})
 
     monkeypatch.setattr(vision_routing, "image_describer", rule_a)
-    monkeypatch.setattr(vision_routing, "camera_describer", rule_b)
+    monkeypatch.setattr(vision_routing, "plugin_image_describer", rule_b)
     monkeypatch.setattr(vision_analyzer, "analyze_sequence", analyze)
     return seen
 

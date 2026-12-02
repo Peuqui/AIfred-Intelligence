@@ -706,7 +706,7 @@ def local_media_path(media: "str | None") -> "str | None":
     """Lokaler Dateipfad, wenn ``media`` auf eine existierende Datei zeigt.
 
     http(s)-URLs und fehlende/nicht existente Pfade → None. SSOT für die
-    Attachment-Zustellung der Message-Channels (telegram/discord hielten
+    Attachment-Zustellung der Message-Channels (zwei Chat-Kanäle hielten
     vorher je eine zeichengleiche Kopie).
     """
     if not media or media.startswith(("http://", "https://")):
@@ -732,7 +732,7 @@ def resolve_outbound_attachment(
     """Resolve an attachment reference for a channel ``*_send`` tool → file.
 
     SSOT for the outbound-attachment path across ALL channel plugins
-    (telegram, discord, email, …): the plugin only decides HOW to attach the
+    (chat, mail, …): the plugin only decides HOW to attach the
     resulting file to its protocol (photo vs document vs MIME part). Returns
     ``(path, None)`` on success or ``(None, error_message)`` — the message is
     handed back to the LLM verbatim so it understands why the attach failed.
