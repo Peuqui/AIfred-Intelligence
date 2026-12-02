@@ -25,7 +25,7 @@ Generischer OAuth-2.0-Broker des Kerns für jedes Plugin, das sich über OAuth a
 
 | Hook | Typ | Bedeutung |
 |------|-----|-----------|
-| `oauth_provider` | `OAuthProvider` | Der Anbieter: `name` (Schlüssel der Tokens und Pfad des Callbacks), `label` (wie die Oberfläche ihn nennt: „Mit {label} verbinden“), `has_client()` (Client-ID und -Secret gesetzt), `get_auth_url`, `exchange_code`, `refresh` |
+| `oauth_provider` | `OAuthProvider` | Der Anbieter: `name` (Schlüssel der Tokens und Pfad des Callbacks), `label` (wie die Oberfläche ihn nennt: „Mit {label} verbinden“), `has_client()` (die Client-ID ist gesetzt; ohne sie gibt es keine Anmeldeseite, ein fehlendes Secret zeigt sich erst beim Tausch des Codes), `get_auth_url`, `exchange_code`, `refresh` |
 | `aggregated_scopes()` | `list[str]` | Die Berechtigungen, die eine Anmeldung anfordert (z. B. die der eingeschalteten Dienste) |
 | `oauth_grant_current(granted)` | `bool` | Ob die erteilten Berechtigungen für die aktuellen Einstellungen reichen; fehlt der Hook, genügt jede Verbindung |
 
@@ -35,7 +35,7 @@ Ein Plugin mit `oauth_provider` bekommt im Einstellungsfenster den Knopf zum Ver
 
 | Endpoint | Method | Beschreibung |
 |----------|--------|-------------|
-| `/api/plugins/{name}/oauth-link?origin=…` | GET | Anmeldeseite des Anbieters für das Plugin (`{url}`), zurück an `<origin>/api/oauth/<anbieter>/callback`; leer ohne Client-Zugangsdaten |
+| `/api/plugins/{name}/oauth-link?origin=…` | GET | Anmeldeseite des Anbieters für das Plugin (`{url}`), zurück an `<origin>/api/oauth/<anbieter>/callback`; leer ohne Client-ID |
 | `/api/oauth/{provider}/callback` | GET | OAuth-Callback — ruft der Anbieter nach der Anmeldung auf (ohne Login-Cookie erreichbar) |
 | `/api/plugins/{name}/oauth` | DELETE | Token löschen / Verbindung trennen |
 

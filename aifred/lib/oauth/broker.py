@@ -81,7 +81,8 @@ class OAuthProvider(ABC):
 
     @abstractmethod
     def has_client(self) -> bool:
-        """The provider's client credentials are set (without them there is no sign-in page)."""
+        """The provider has its client ID (without it there is no sign-in page; a missing secret shows only at the
+        code exchange)."""
 
     @abstractmethod
     def get_auth_url(self, scopes: list[str], redirect_uri: str, state: str) -> str: ...

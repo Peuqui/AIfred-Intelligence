@@ -471,7 +471,7 @@ async def save_form(name: str, values: dict[str, str], tables: dict[str, list[Ta
 
 def oauth_link(name: str, origin: str) -> str:
     """The provider's sign-in page for the plugin, back to ``origin`` (the page's own address); "" without the
-    provider's client credentials. ``Missing`` for a plugin without OAuth."""
+    provider's client ID (``OAuthProvider.has_client``). ``Missing`` for a plugin without OAuth."""
     from .oauth import oauth_broker
 
     plugin, _fields, _is_channel = _plugin(name)

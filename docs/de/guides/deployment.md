@@ -694,7 +694,7 @@ welche Karte belegt. GPU-Orc bittet die Dienste über deren eigene Schnittstelle
 (`POST /gpu/release` der Suiten, das Entladen von llama-swap) und prüft das Ergebnis nach (Status und
 Speicher je Karte); er beendet nie selbst einen Prozess.
 
-- **Installation:** `install-all.sh` (Schritt 2g) klont das Repository neben AIfred (oder
+- **Installation:** `install-all.sh` (Schritt 2f) klont das Repository neben AIfred (oder
   `GPU_ORC_DIR` aus `.env`), führt dessen `deploy/install.sh` aus (eigene virtuelle Umgebung, Befehl
   `gpu-orc`, erste Konfiguration) und fragt, ob die System-Unit `gpu-orc@<Benutzer>` mit Polkit-Regel
   eingerichtet werden soll (ein sudo-Schritt, `deploy/switch-to-system-unit.sh`: dann startet sie beim

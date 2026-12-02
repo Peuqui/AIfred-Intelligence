@@ -687,7 +687,7 @@ which card. GPU-Orc asks the services to let go through their own interfaces (`P
 the suites, llama-swap's unload) and checks the result (status and memory per card); it never ends a
 process itself.
 
-- **Installation:** `install-all.sh` (step 2g) clones the repository next to AIfred (or `GPU_ORC_DIR`
+- **Installation:** `install-all.sh` (step 2f) clones the repository next to AIfred (or `GPU_ORC_DIR`
   from `.env`), runs its `deploy/install.sh` (own virtual environment, command `gpu-orc`, first
   configuration) and asks whether to install the system unit `gpu-orc@<user>` with the polkit rule
   (one sudo step, `deploy/switch-to-system-unit.sh`: it then starts at boot without a login, and you

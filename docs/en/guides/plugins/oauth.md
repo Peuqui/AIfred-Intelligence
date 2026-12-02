@@ -25,7 +25,7 @@ The core's generic OAuth 2.0 broker for every plugin that signs in through OAuth
 
 | Hook | Type | Meaning |
 |------|------|---------|
-| `oauth_provider` | `OAuthProvider` | The provider: `name` (key of its tokens and path of its callback), `label` (how the UI names it: "Connect to {label}"), `has_client()` (client ID and secret set), `get_auth_url`, `exchange_code`, `refresh` |
+| `oauth_provider` | `OAuthProvider` | The provider: `name` (key of its tokens and path of its callback), `label` (how the UI names it: "Connect to {label}"), `has_client()` (the client ID is set; without it there is no sign-in page, a missing secret shows only at the code exchange), `get_auth_url`, `exchange_code`, `refresh` |
 | `aggregated_scopes()` | `list[str]` | The permissions a sign-in requests (e.g. those of the services switched on) |
 | `oauth_grant_current(granted)` | `bool` | Whether the granted permissions suffice for the current settings; without the hook any connection does |
 
@@ -35,7 +35,7 @@ A plugin with `oauth_provider` gets the connect and disconnect button in its set
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/plugins/{name}/oauth-link?origin=…` | GET | The provider's sign-in page for the plugin (`{url}`), back to `<origin>/api/oauth/<provider>/callback`; empty without client credentials |
+| `/api/plugins/{name}/oauth-link?origin=…` | GET | The provider's sign-in page for the plugin (`{url}`), back to `<origin>/api/oauth/<provider>/callback`; empty without a client ID |
 | `/api/oauth/{provider}/callback` | GET | OAuth callback — called by the provider after the sign-in (reachable without the login cookie) |
 | `/api/plugins/{name}/oauth` | DELETE | Delete tokens / disconnect |
 

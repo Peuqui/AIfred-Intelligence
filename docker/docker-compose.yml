@@ -46,8 +46,9 @@ services:
     container_name: aifred-searxng
     restart: unless-stopped
     ports:
-      # Loopback only — AIfred reaches SearXNG via localhost:8888 for web
-      # research; no remote consumer. Keeps the internal search instance off the LAN.
+      # Loopback only — AIfred reaches SearXNG via 127.0.0.1:8888 for web research (the setting
+      # "SearXNG address" of the web search plugin, empty = this address; change both together);
+      # no remote consumer. Keeps the internal search instance off the LAN.
       - "127.0.0.1:8888:8080"
     volumes:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro

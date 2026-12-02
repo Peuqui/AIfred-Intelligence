@@ -46,10 +46,12 @@ docker compose restart
 
 **Port already in use?**
 ```bash
-# Change port in compose.yml:
+# Change port in docker-compose.yml (stays on the loopback):
 ports:
-  - "8889:8080"  # instead of 8888
+  - "127.0.0.1:8889:8080"  # instead of 8888
 ```
+Then set the same address in the settings of the web search plugin (Plugin Manager → gear → SearXNG address,
+e.g. `http://127.0.0.1:8889`); AIfred asks `http://127.0.0.1:8888` when it is empty.
 
 **Container not running?**
 ```bash
