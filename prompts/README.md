@@ -15,7 +15,8 @@ prompts/
 │   ├── scheduler/         # prompts of scheduled jobs
 │   ├── document_tools/    # instructions of the core's document tools, one file per tool (+ _intro, a+b workflows)
 │   ├── horarium_tools/    # instructions of the core's Horarium tools (same layout as document_tools/)
-│   ├── vision/            # the vision agent's files: image analysis, screenshots of the chat output, camera events
+│   ├── task_plan/         # texts of the task plan: coverage line, parts, the entry tool's messages, the report
+│   ├── vision/            # the vision agent's files: image analysis, screenshots of the chat output, the description added to an alert
 │   ├── calibration/       # en/ only: the calibration agent (system prompt and building blocks)
 │   └── automatik/         # en/ only: intent detection (always asked in English)
 └── tools/                 # tool descriptions + parameter schemas of the toolsets in aifred/lib (memory tools,
@@ -28,8 +29,7 @@ The plugins keep their own prompts next to their code: `aifred/plugins/<kind>/<p
 (tool descriptions in `tools/`, instructions for the model in `<lang>/`). A channel plugin also
 holds the framing of its incoming messages in `<lang>/context/inbound.txt` and its other notes in
 `<lang>/messages/` (loaded by `plugin_base.load_plugin_prompt`). A tool plugin's prompts of the same kind lie in
-sub-folders as well: the research plugin's result notes in `<lang>/notes/`, the sandbox plugin's notes on a run's result in `en/notes/` and its URL ranking in
-`en/ranking/url_ranking.txt`, Vigilantia's camera prompts in `<lang>/camera/`.
+sub-folders of its own `prompts/` as well (for example `<lang>/notes/` and `<lang>/modules/`; text that the model gets in English only lies in `en/` alone).
 
 Which file belongs to which agent and role (`identity`, `personality`, `reminder`,
 `memory_context`) is set in `data/agents.json` (`prompts` of each agent). What an agent is to do
@@ -58,14 +58,14 @@ In the debate modes the task of a seat (`debate/`) is the situation of the speak
 none (its tasks come as the question after the history). The seats are described by
 `shared/multi_agent_roles` (tribunal, auto-consensus), `shared/multi_agent_roles_critique`
 (critical review: author and critic, no judge) or `shared/multi_agent_roles_review` (Recensio),
-chosen per mode in `turn_debate._DEBATE_MODES`.
+chosen per mode in `turn_debate._MODE_ROLES`.
 
 ## Agent Prompts
 
 | Agent | Files |
 |-------|-------|
 | `aifred`, `sokrates`, `salomo`, `hal`, `codine`, `pater`, `rabbi` | `identity`, `personality`, `reminder` (style reminder), `memory_context` |
-| `vision` | no agent folder: the 16 files under `vision/` that the image model really gets (listed in its entry in `agents.json`), no identity and no personality |
+| `vision` | no agent folder: the 16 files under `vision/` (nine of them listed in its entry in `agents.json`, the others loaded by name), no identity and no personality |
 | `agent-template` | `identity`, `personality`, `reminder`, `memory_context` (a new agent's base prompts, its name filled in) |
 
 ## Debate Prompts (`debate/`)
@@ -105,7 +105,7 @@ is chosen by the code (`debate_seats.round_rules`) and goes into `{round_rules}`
 | `utility/chat_title.txt` | Chat title (`{user_message}`, `{ai_response}`) |
 | `utility/session_memory.txt`, `utility/session_memory_user.txt` | Session summary for the agent's memory |
 | `scheduler/*.txt` | Frame, delivery notes, run history and notes of a scheduled job |
-| `vision/*.txt` | Image analysis tasks, screenshots of the chat output, camera events and their context |
+| `vision/*.txt` | Image analysis tasks, screenshots of the chat output, the description added to an alert |
 | `en/calibration/*.txt` | The calibration agent (EN only): `system.txt` and its building blocks (`start`, `ctx_reduction_*`, `projection_*`, `hybrid_disabled`, `hardware_gpu*`) |
 | `en/automatik/intent_detection.txt` | Intent, addressee, language and mode switch of a message (EN only; `{user_query}`, `{agent_list}`) |
 
@@ -118,7 +118,7 @@ from aifred.lib.prompt_loader import agent_system_prompt, conversation_situation
 # list of the tools the call has (here the agent's own list; empty = no tool layer, there is no "all")
 system_prompt = agent_system_prompt(
     "aifred", conversation_situation("de"), "de",
-    answer_channel="browser", external=False, tools=["web_search", "read_file"], memory=True,
+    answer_channel="browser", external=False, tools=["read_file", "search_documents"], memory=True,
 )
 
 # One prompt file with placeholders (prompts/<lang>/<name>.txt)

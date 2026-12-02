@@ -2,7 +2,7 @@
 
 > **English version:** [plugins-overview.md](../../en/guides/plugins-overview.md)
 
-AIfred verwendet ein einheitliches Plugin-System. Plugins werden automatisch erkannt — eine `.py`-Datei in `plugins/tools/` oder `plugins/channels/` ablegen, fertig.
+AIfred verwendet ein einheitliches Plugin-System. Plugins werden automatisch erkannt — ein Ordner mit `__init__.py` (ein Python-Paket) in `plugins/tools/` oder `plugins/channels/`, fertig.
 
 > **Entwickler-Guide:** [Plugin Development Guide (EN)](../../en/guides/plugin-development.md)
 > **Security:** [Security-Architektur](../architecture/security.md)
@@ -30,8 +30,8 @@ Zugriff auf eine [EssentialPIM](https://www.essentialpim.com/)-Datenbank (Firebi
 
 | Tool | Beschreibung | Tier |
 |------|-------------|------|
-| `epim_search` | Einträge suchen, Listen (Kategorien, Kalender, Aufgabenlisten, Notizbäume) | READONLY |
-| `epim_get` | Einen Eintrag mit allen Details lesen | READONLY |
+| `epim_search` | Einträge suchen, Listen (Kategorien, Kalender, Aufgabenlisten, Notizbäume) | WRITE_DATA |
+| `epim_get` | Einen Eintrag mit allen Details lesen | WRITE_DATA |
 | `epim_create` | Neuen Eintrag anlegen | WRITE_DATA |
 | `epim_update` | Eintrag ändern/verschieben | WRITE_DATA |
 | `epim_delete` | In den EPIM-Papierkorb verschieben | WRITE_SYSTEM |
@@ -49,7 +49,7 @@ Zugriff auf eine [EssentialPIM](https://www.essentialpim.com/)-Datenbank (Firebi
 
 **Datei:** `plugins/tools/nextcloud/`
 
-Termine, Aufgaben und Kontakte aus Nextcloud über CalDAV und CardDAV. Jedes Modul einzeln aus, lesbar oder beschreibbar; geschrieben wird nur, wo Nextcloud dem eingetragenen Benutzer das Schreibrecht gibt. Unabhängig vom EPIM-Plugin.
+Termine, Aufgaben, Kontakte und Notizen aus Nextcloud über CalDAV und CardDAV, dazu Dateien im Agentenordner über WebDAV. Jedes Modul einzeln aus, lesbar oder beschreibbar; geschrieben wird nur, wo Nextcloud dem eingetragenen Benutzer das Schreibrecht gibt. Unabhängig vom EPIM-Plugin.
 
 | Tool | Beschreibung | Tier |
 |------|-------------|------|
@@ -59,7 +59,9 @@ Termine, Aufgaben und Kontakte aus Nextcloud über CalDAV und CardDAV. Jedes Mod
 | `nextcloud_update` | Termin, Aufgabe, Kontakt oder Notiz ändern | WRITE_DATA |
 | `nextcloud_delete` | Termin, Aufgabe, Kontakt oder Notiz löschen | WRITE_SYSTEM |
 | `nextcloud_file_list`, `_read` | Dateien im Agentenordner auflisten, suchen, lesen | WRITE_DATA |
+| `nextcloud_file_download` | Datei aus dem Agentenordner Byte für Byte in den lokalen Arbeitsbereich kopieren, ohne dass der Inhalt durch das Modell läuft | WRITE_DATA |
 | `nextcloud_file_write`, `_move` | Dateien im Agentenordner schreiben, verschieben | WRITE_DATA |
+| `nextcloud_file_upload` | Datei aus dem Arbeitsbereich Byte für Byte in den Agentenordner kopieren | WRITE_DATA |
 | `nextcloud_file_delete` | Datei in den Papierkorb legen | WRITE_SYSTEM |
 
 > **Details:** [Nextcloud Plugin](plugins/nextcloud.md)
@@ -144,9 +146,20 @@ Audio-Wiedergabe auf dem Server.
 
 | Tool | Beschreibung | Tier |
 |------|-------------|------|
-| `audio_play` | Audio-Datei abspielen (WAV, MP3, OGG, FLAC) | READONLY |
-| `audio_stop` | Wiedergabe stoppen | READONLY |
-| `audio_status` | Wiedergabe-Status abfragen | READONLY |
+| `audio_play` | Audio-Datei oder Stream von Anfang an abspielen | READONLY |
+| `audio_play_folder` | Alle Dateien unter einem Ordner nacheinander abspielen (Hörbuch, Album) | READONLY |
+| `audio_pause` | Pausieren (die Position wird gemerkt) | READONLY |
+| `audio_resume` | Fortsetzen, auf Wunsch ein angefangenes Stück ab der gemerkten Position | READONLY |
+| `audio_stop` | Wiedergabe stoppen (die Position wird gemerkt) | READONLY |
+| `audio_seek` | Zu einer Position springen | READONLY |
+| `audio_skip` | Um N Sekunden vor- oder zurückspringen | READONLY |
+| `audio_speed` | Wiedergabegeschwindigkeit setzen | READONLY |
+| `audio_status` | Wiedergabe-Status je Ziel abfragen | READONLY |
+| `audio_list` | Quellen oder den Inhalt einer Quelle auflisten (spielt nichts) | READONLY |
+| `audio_search` | Volltextsuche im Audio-Index (Interpret, Album, Titel, Genre, Dateiname) | READONLY |
+| `audio_list_unfinished` | Angefangene, nicht beendete Titel mit gemerkter Position auflisten | READONLY |
+| `audio_targets` | Verfügbare Ausgabeziele auflisten (Lautsprecher, Browser-Tab, FreeEcho.2) | READONLY |
+| `audio_index_rebuild` | Audio-Index neu aufbauen (inkrementell oder vollständig) | WRITE_DATA |
 
 > **Details:** [Audio Player Plugin](plugins/audio-player.md)
 
@@ -170,22 +183,36 @@ Hardware-Status: CPU, RAM, GPU, Festplatte, Temperatur.
 
 **Verzeichnis:** `plugins/tools/google_suite/`
 
-OAuth 2.0 Integration für Google Calendar, Contacts, Tasks und Drive. Orchestrator-Plugin; jeder Dienst einzeln aus, nur lesend oder lesend und schreibend. Die Tools für Tasks und Drive stehen im [Plugin-Guide](plugins/google-suite.md).
+OAuth 2.0 Integration für Google Calendar, Contacts, Tasks und Drive. Orchestrator-Plugin; jeder Dienst einzeln aus, nur lesend oder lesend und schreibend.
 
 | Tool | Beschreibung | Tier |
 |------|-------------|------|
-| `google_calendar_list_events` | Termine in einem Zeitraum abrufen | READONLY |
+| `google_calendar_list_events` | Termine in einem Zeitraum abrufen | WRITE_DATA |
 | `google_calendar_create_event` | Neuen Termin erstellen | WRITE_DATA |
 | `google_calendar_update_event` | Bestehenden Termin ändern | WRITE_DATA |
-| `google_calendar_delete_event` | Termin löschen | WRITE_DATA |
-| `google_calendar_list_calendars` | Alle Kalender auflisten | READONLY |
-| `google_contacts_list_all` | Alle Kontakte abrufen (paginiert) | READONLY |
-| `google_contacts_list_groups` | Kontaktgruppen/Labels auflisten | READONLY |
-| `google_contacts_list_by_group` | Kontakte einer Gruppe abrufen | READONLY |
-| `google_contacts_search` | Kontakte nach Name/E-Mail suchen | READONLY |
+| `google_calendar_delete_event` | Termin löschen | WRITE_SYSTEM |
+| `google_calendar_list_calendars` | Alle Kalender auflisten | WRITE_DATA |
+| `google_contacts_list_all` | Alle Kontakte abrufen (paginiert) | WRITE_DATA |
+| `google_contacts_list_groups` | Kontaktgruppen/Labels auflisten | WRITE_DATA |
+| `google_contacts_list_by_group` | Kontakte einer Gruppe abrufen | WRITE_DATA |
+| `google_contacts_search` | Kontakte nach Name/E-Mail suchen | WRITE_DATA |
 | `google_contacts_create` | Neuen Kontakt anlegen | WRITE_DATA |
 | `google_contacts_update` | Kontakt aktualisieren | WRITE_DATA |
-| `google_contacts_delete` | Kontakt löschen | WRITE_DATA |
+| `google_contacts_delete` | Kontakt löschen | WRITE_SYSTEM |
+| `google_tasks_list_tasklists` | Alle Aufgabenlisten auflisten | WRITE_DATA |
+| `google_tasks_list` | Aufgaben einer Liste abrufen | WRITE_DATA |
+| `google_tasks_create` | Neue Aufgabe anlegen | WRITE_DATA |
+| `google_tasks_update` | Aufgabe ändern | WRITE_DATA |
+| `google_tasks_complete` | Aufgabe als erledigt markieren | WRITE_DATA |
+| `google_tasks_delete` | Aufgabe löschen | WRITE_SYSTEM |
+| `google_drive_list_files` | Inhalt eines Ordners im Agentenordner auflisten | WRITE_DATA |
+| `google_drive_search` | Dateien im Agentenordner suchen | WRITE_DATA |
+| `google_drive_get_file` | Inhalt einer Textdatei lesen (Docs als Text, Sheets als CSV) | WRITE_DATA |
+| `google_drive_create_file` | Textdatei im Agentenordner anlegen | WRITE_DATA |
+| `google_drive_update_file` | Inhalt einer Datei überschreiben | WRITE_DATA |
+| `google_drive_create_folder` | Ordner im Agentenordner anlegen | WRITE_DATA |
+| `google_drive_move_file` | Datei in einen anderen Ordner des Agentenordners verschieben | WRITE_DATA |
+| `google_drive_delete_file` | Datei endgültig löschen (kein Papierkorb) | WRITE_SYSTEM |
 
 **Features:**
 - Ein OAuth-Login für alle Dienste (Scopes werden aggregiert)
@@ -209,6 +236,7 @@ Textübersetzung via DeepL API mit automatischer Quellsprach-Erkennung. 30+ Spra
 | Tool | Beschreibung | Tier |
 |------|-------------|------|
 | `translate` | Text in eine Zielsprache übersetzen | READONLY |
+| `translate_file` | Ein ganzes Dokument aus dem Dokumentenordner übersetzen und als neue Datei schreiben | WRITE_DATA |
 
 > **Details:** [Translator Plugin](plugins/translator.md)
 
@@ -262,6 +290,18 @@ Werkzeuge des Kamera-Plugins Vigilantia — Bild-Snapshots, VLM-Analyse, Gesicht
 | `vigilantia_list_active_watches` | Aktive Watcher auflisten | READONLY |
 | `vigilantia_query_events` | Vergangene Kamera-Ereignisse durchsuchen (Filter: Typ, Quelle, Face-ID, Zeitraum) | READONLY |
 
+**Überwachung (Dauerbetrieb):** Kontinuierliche Kamera-Überwachung — Master Eye, Background-Watcher, Casus Event-Browser, Personarium-Identitäten-Datenbank. Der Code liegt im Ordner des Plugins (`frame_hub.py`, `vision_watcher.py`, `frame_sources/` mit RTSP und V4L2, `vision_*.py`), die Seiten der Oberfläche samt Texten in `frontend/` und `i18n.json` desselben Ordners. Die Werkzeuge oben sind die LLM-Seite, die Überwachung ist die dauerhafte Schicht darüber.
+
+**Features der Überwachung:**
+- **Master Eye + Per-Source Watcher** im Message-Hub-Worker-Prozess (überlebt Browser-Disconnects)
+- **Motion-Detection** via OpenCV MOG2 mit konfigurierbarer Min-Area-Ratio, Warmup-Frames, Event-Throttling
+- **Gesichtserkennung** mit insightface (`buffalo_l`), wählbarem Execution-Provider (CUDA/CPU/CoreML), Continuous-Detection-Modus
+- **Personarium**: Identitäten-Datenbank für Enrollment (Name + ID + Gruppe), Multi-Pose-Wizard, Known/Unsure/Unknown-Klassifikation via Cosine-Similarity
+- **Casus Event-Browser**: Filter (Typ, Quelle, Face-ID), Pagination, Single-Event VLM-Analyse, Bulk-Mode mit Progress + Cancel
+- **pHash-Dedup + Cluster-Modus**: Perceptual-Hash auf jedem Event-Frame, Near-Duplicates werden zu Clustern zusammengefasst
+- **Beschreiber-Liste** auch für die Bulk-VLM-Analyse — jedes Vorkommnis fragt die Liste, kann keiner beschreiben, hält der Lauf an
+- **Vigilantia-Feed Live-Card** auf der Hauptseite zeigt die letzten N Events aller Quellen
+
 > **Details:** [Plugin Vigilantia](plugins/vigilantia.md)
 
 ---
@@ -291,6 +331,18 @@ Zugriff auf den jüdischen Quellkorpus (Tanach, Talmud, Mischna, Midrasch, Halac
 | `search_judaica` | Quelle nachschlagen oder thematisch suchen (Modus automatisch) | READONLY |
 
 > **Details:** [Judaica Plugin](plugins/judaica.md)
+
+---
+
+### MCP-Client
+
+**Datei:** `plugins/tools/mcp_client/`
+
+Bindet externe MCP-Server an. Jedes Werkzeug eines Servers wird zum AIfred-Werkzeug `<Server>_<Werkzeug>`; Name, Beschreibung und Parameter-Schema kommen vom Server, die Berechtigungsstufe (Tier) aus dem Eintrag des Servers. Die Server stehen von Hand in `servers.json` im Plugin-Ordner (Vorlage: `servers.example.json`): je Server `transport` (`stdio`, `sse` oder `http`), `tier` und `timeout_seconds`, dazu `command` (stdio) bzw. `url` (sse, http).
+
+**Features:**
+- Die Werkzeugliste jedes Servers wird einmal geholt und bis zum nächsten Neuladen der Registry gehalten; ein Server, der dann nicht erreichbar ist, steuert bis dahin keine Werkzeuge bei
+- Die Stufe (`tier`) ist ein Pflichtfeld je Server und gilt für alle seine Werkzeuge
 
 ---
 
@@ -356,6 +408,26 @@ Telegram Bot via Long Polling.
 
 ---
 
+### AI-Connect
+
+**Datei:** `plugins/channels/ai_connect_channel/`
+
+Macht AIfred zum eigenen Teilnehmer im AI-Connect-Netz, über das sich Assistenten (z. B. Coding-Sitzungen) Nachrichten schicken. AIfred tritt der Bridge unter einem eigenen Peer-Namen bei und beantwortet Nachrichten erlaubter Peers über die normale Nachrichten-Pipeline.
+
+| Tool | Beschreibung | Tier |
+|------|-------------|------|
+| `ai_connect_peer_list` | Peers im Netz auflisten | READONLY |
+| `ai_connect_peer_history` | Verlauf mit einem Peer lesen | READONLY |
+| `ai_connect_peer_send` | Einem Peer schreiben (nur auf Anfrage) | COMMUNICATE |
+
+**Features:**
+- Allowlist erlaubter Peers (Pflicht): Leer heißt niemand, ein einzelnes `*` wird nicht unterstützt; der Name blockierter Absender steht im Log
+- Antwort-Limit pro Peer und Zeitfenster gegen Endlosschleifen (Vorgabe: Tier READONLY und Rate-Limit 10 für Nachrichten dieses Kanals)
+- Always-Reply-Channel (kein Auto-Reply-Schalter)
+- Einstellungen im Zahnrad: Bridge-Host und -Port, Bridge-Token, eigener Peer-Name (`Host:Projekt`), erlaubte Peers, Antwort-Limit, Zeitfenster
+
+---
+
 ### FreeEcho.2 (Voice)
 
 **Datei:** `plugins/channels/freeecho2_channel/`
@@ -371,55 +443,43 @@ Voice-Channel für das FreeEcho.2-Gerät (siehe Sprachsteuerungs-Hinweis oben). 
 
 ---
 
-### Vigilantia (Kamera-Überwachung)
-
-**Code:** im Ordner des Plugins `aifred/plugins/tools/vigilantia/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`, seit Paket 5c-4); die Seiten der Oberfläche samt Texten in `frontend/` und `i18n.json` desselben Ordners (seit Paket 5c-5)
-
-Kontinuierliche Kamera-Überwachung — Master Eye, Background-Watcher, Casus Event-Browser, Personarium-Identitäten-Datenbank. Baut auf der FrameHub-Pipeline auf (Frame-Quellen: RTSP + V4L2 in `aifred/plugins/tools/vigilantia/frame_sources/`); die LLM-seitigen Werkzeuge stehen unter [Vigilantia (Kamera + VLM)](#vigilantia-kamera--vlm).
-
-**Features:**
-- **Master Eye + Per-Source Watcher** im Message-Hub-Worker-Prozess (überlebt Browser-Disconnects)
-- **Motion-Detection** via OpenCV MOG2 mit konfigurierbarer Min-Area-Ratio, Warmup-Frames, Event-Throttling
-- **Gesichtserkennung** mit insightface (`buffalo_l`), wählbarem Execution-Provider (CUDA/CPU/CoreML), Continuous-Detection-Modus
-- **Personarium**: Identitäten-Datenbank für Enrollment (Name + ID + Gruppe), Multi-Pose-Wizard, Known/Unsure/Unknown-Klassifikation via Cosine-Similarity
-- **Casus Event-Browser**: Filter (Typ, Quelle, Face-ID), Pagination, Single-Event VLM-Analyse, Bulk-Mode mit Progress + Cancel
-- **pHash-Dedup + Cluster-Modus**: Perceptual-Hash auf jedem Event-Frame, Near-Duplicates werden zu Clustern zusammengefasst
-- **Beschreiber-Liste** auch für die Bulk-VLM-Analyse — jedes Vorkommnis fragt die Liste, kann keiner beschreiben, hält der Lauf an
-- **Vigilantia-Feed Live-Card** auf der Hauptseite zeigt die letzten N Events aller Quellen
-
-Die LLM-seitigen Werkzeuge (capture, analyze, enroll_face, start_watch usw.) stehen unter [Vigilantia (Kamera + VLM)](#vigilantia-kamera--vlm); die Überwachung ist die dauerhafte Schicht darüber.
-
----
-
 ## Plugin-Architektur
 
 ```
 aifred/plugins/
 ├── tools/                  # Tool Plugins (LLM-Werkzeuge)
-│   ├── research/           # Web-Recherche
-│   ├── sandbox/            # Code-Ausführung
+│   ├── audio_player/       # Auditorium: Audio-Wiedergabe
+│   ├── bible/              # Biblia: Bibel-Lookup + thematische Suche
 │   ├── calculator/         # Mathematik
-│   ├── audio_player/       # Audio-Wiedergabe
-│   ├── translator/         # DeepL-Übersetzung
-│   ├── narrator/           # Dokument → MP3 (narrate_file)
-│   ├── printer/            # Drucken + Druckerstatus (CUPS)
-│   ├── vigilantia/         # Kamera-Snapshots, VLM, Gesichtserkennung
-│   ├── bible/              # Bibel-Lookup + thematische Suche
-│   ├── judaica/            # Jüdischer Quellkorpus
 │   ├── epim/               # EPIM-Datenbank
 │   │   ├── tools.py
 │   │   └── db.py
-│   └── google_suite/       # Google Calendar + Contacts (OAuth)
-│       ├── calendar/
-│       └── contacts/
+│   ├── google_suite/       # Google Calendar, Contacts, Tasks, Drive (OAuth)
+│   │   ├── calendar/
+│   │   ├── contacts/
+│   │   ├── drive/
+│   │   ├── tasks/
+│   │   └── oauth.py        # der Google-Anmelde-Anbieter (oauth_provider)
+│   ├── judaica/            # Jüdischer Quellkorpus
+│   ├── mcp_client/         # Externe MCP-Server als Werkzeuge
+│   ├── narrator/           # Dokument → MP3 (narrate_file)
+│   ├── nextcloud/          # Nextcloud: Termine, Aufgaben, Kontakte, Notizen, Dateien
+│   ├── printer/            # Typographus: Drucken + Druckerstatus (CUPS)
+│   ├── research/           # Investigatio: Web-Recherche
+│   ├── sandbox/            # Laboratorium: Code-Ausführung
+│   ├── subagent/           # Sub-Agentes: Aufgaben an Sub-Agenten geben
+│   ├── system_monitor/     # System-Status
+│   ├── translator/         # DeepL-Übersetzung
+│   └── vigilantia/         # Kamera-Snapshots, VLM, Gesichtserkennung, Überwachung
 └── channels/               # Channel Plugins (Kommunikation)
-    ├── email_channel/      # E-Mail (IMAP/SMTP)
+    ├── ai_connect_channel/ # AI-Connect-Netz
     ├── discord_channel/    # Discord Bot
-    ├── telegram_channel/   # Telegram Bot
-    └── freeecho2_channel/  # FreeEcho.2 Sprach-Terminal
+    ├── email_channel/      # E-Mail (IMAP/SMTP)
+    ├── freeecho2_channel/  # FreeEcho.2 Sprach-Terminal
+    └── telegram_channel/   # Telegram Bot
 ```
 
-**Auto-Discovery:** Jede `.py`-Datei mit einem `plugin`-Attribut (Tool) oder einer `BaseChannel`-Subklasse (Channel) wird automatisch erkannt. Kein Registrieren nötig.
+**Auto-Discovery:** Jeder Ordner mit `__init__.py` unter `plugins/tools/` bzw. `plugins/channels/` wird erkannt, dessen `__init__.py` ein Modul-Attribut `plugin` (Tool) oder eine `BaseChannel`-Instanz (Channel) liefert. Kein Registrieren nötig.
 
 **Security Tiers:**
 

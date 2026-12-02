@@ -71,7 +71,13 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   Prompts der Kern-Werkzeuge, ohne Ausnahme: die Ausnahmelisten `STILL_NAMED` und `STILL_NAMED_IN_CODE` sind mit
   Paket 7 leer geworden und entfallen; ein
   Fremdwort, das wie ein Plugin heißt, nimmt `FOREIGN_PHRASES` in seiner engsten Wendung aus, z. B. `sandbox="allow-scripts"`,
-  nie das bloße Wort). Pilot: der Vorleser.
+  nie das bloße Wort). Seit Paket 8a (02.12.2026) auch außerhalb von `aifred/lib`: Umgebungsvariablen eines Plugins
+  (was sein Code liest, die Schlüssel seines Formulars; die des Kerns heißen `AIFRED_…`) nennt der Kern nirgends
+  (`aifred` ohne Plugins, `scripts`, `systemd`, `docker`, `.env.example`); ein Kern-Text, den nur ein Plugin benutzt,
+  gehört in dessen `i18n.json` (Ausnahme: das Vokabular `error_source_*` der Kern-Schnittstelle `DocumentSourceError`);
+  jedes Plugin nennt seine Fremdnamen (Anbieter, Dienste, Protokolle, Anzeigename als Kanal) in `foreign_names.json`
+  seines Ordners, der Kern nennt keinen davon als eigenes Wort. Ein Plugin bringt seine Hilfsskripte in `scripts/`
+  seines Ordners mit. Pilot: der Vorleser.
 - **Abschalten = Markierung, nie Verschieben** (seit 06.11.2026): Der Plugin-Manager
   legt `.disabled` in den Ordner des Plugins (gitignoriert, gilt nur auf diesem
   Rechner); die Registry lädt es dann nicht. Der Code bleibt unter `plugins/tools/`
@@ -121,7 +127,7 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
 - **E-Mail** - `email` (AIfreds Postfach), `email_readonly` (privates Postfach), Anhänge über die Parser des Dokumenten-Index, Scans über den Bildbeschreiber. Die Suche läuft über einen lokalen Index je Postfach (`email_channel/mail_index.py`, unter `~/.cache/aifred/mail_index`, außerhalb der Sicherung), weil der Mailserver nur ganze Wörter findet
 - **Multi-Backend Support** - llama.cpp und vLLM (beide via llama-swap), Ollama, Cloud-APIs
 - **Thinking Mode** - Chain-of-Thought für Qwen3 Modelle
-- **Message Hub** *(WIP)* - Background-Worker für externe Kanäle (E-Mail, Discord, Telegram, Signal). Architektur: [docs/de/architecture/message-hub.md](docs/de/architecture/message-hub.md)
+- **Message Hub** *(WIP)* - Background-Worker für externe Kanäle (E-Mail, Discord, Telegram, FreeEcho.2, AI-Connect). Architektur: [docs/de/architecture/message-hub.md](docs/de/architecture/message-hub.md)
 
 ---
 
@@ -141,7 +147,6 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   - `message_hub.py` - Message Hub Worker-Management
   - `envelope.py` - InboundMessage/OutboundMessage Dataclasses
   - `routing_table.py` - SQLite Routing Table (Kanal → Session)
-  - `imap_listener.py` - IMAP IDLE Listener (Background Worker)
   - `message_processor.py` - Processing Pipeline (Message → Engine → Reply)
   - `embeddings.py` - bge-m3-Embedding-Function für die ChromaDB-Collections
   - `document_search_index.py` - Suche über jeden Abschnitt: Vektorabstand + Wortindex, zusammengeführt nach Rang

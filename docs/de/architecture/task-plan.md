@@ -77,7 +77,7 @@ legt sie in die Menge, sie sind nie ein Ergebnis. Gelesene Seiten melden nur die
 ausgelesen hat. Bei einem Eintrag mit Status `gefunden` normalisiert `plan_record` die angegebene Quelle und vergleicht
 sie mit der Menge. `normalize_url` lässt das Schema weg (http und https gelten gleich), schreibt den Host klein, entfernt
 ein führendes `www.` und einen abschließenden Schrägstrich des Pfades und das Fragment, behält aber die Query, und es
-schneidet das Präfix des Lese-Proxys `https://r.jina.ai/` ab, sodass die eingebettete Adresse zählt. Nicht gezählt wird,
+schneidet das Präfix eines Lese-Proxys ab, den ein Plugin meldet (`reading_proxy_hosts`; das Plugin research nennt `r.jina.ai`, also `https://r.jina.ai/`), sodass die eingebettete Adresse zählt. Nicht gezählt wird,
 was ein Werkzeug nicht meldet: Abrufe aus der Sandbox (ein Python-Skript, das eine Seite lädt) tauchen nie in der Menge
 auf. Die Menge gehört zum Werkzeugkasten des Sub-Agenten; die Nachforderung nutzt denselben, bereits gelesene Seiten
 bleiben also gültig.

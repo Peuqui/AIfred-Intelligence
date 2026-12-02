@@ -23,8 +23,8 @@ from ....lib.plugin_base import (
     PluginContext,
     load_plugin_i18n,
     load_tool_description,
-    plugin_text,
     load_tool_parameters,
+    plugin_text,
 )
 from ....lib.security import TIER_READONLY
 from ....lib.url_utils import strip_reader_proxy

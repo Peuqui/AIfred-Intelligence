@@ -29,10 +29,10 @@ gemeinsames Gedächtnis über Dateien im Dokumentenordner.
 |---|---|---|
 | Plugin-Protokoll `ToolPlugin`, `PluginContext` | `aifred/lib/plugin_base.py` | Das Plugin ist ein gewöhnliches Tool-Plugin, Kontext liefert Agent, Sprache, Session, State, `max_tier`, `source` |
 | Werkzeugkasten pro Agent `prepare_agent_toolkit` | `aifred/lib/agent_memory.py` | Baut den Werkzeugkasten des Sub-Agenten, inklusive Tier-Filter und Agent-Whitelist |
-| Ereignis-Pipeline `run_llm_stream` | `aifred/lib/llm_pipeline.py` | Führt den Sub-Agenten aus, mit eigenem Werkzeugkasten; Modell, Kontext und Temperatur kommen über dieselben Helfer wie im Browser-Turn (`multi_agent`) und im Zug des Servers (`turn_service`, Vue-Chat und Message Hub). `call_llm` kam nicht in Frage, weil es den Persona-Reminder in die Nutzernachricht einbaut |
-| Tool-Schleife mit Guards | `aifred/backends/base.py`, `aifred/lib/function_calling.py` | Der Sub-Agent bekommt sie geschenkt: Kettentiefe, Schleifenbrecher, Kontext-Wächter, erzwungene Schlussrunde |
+| Ereignis-Pipeline `run_llm_stream` | `aifred/lib/llm_pipeline.py` | Führt den Sub-Agenten aus, mit eigenem Werkzeugkasten; Modell, Kontext und Temperatur kommen über dieselben Helfer wie im Zug des Servers (`turn_service`, Vue-Chat und Message Hub) |
+| Tool-Schleife mit Guards | `aifred/backends/tool_loop.py`, `aifred/lib/function_calling.py` | Der Sub-Agent bekommt sie geschenkt: Kettentiefe, Schleifenbrecher, Kontext-Wächter, erzwungene Schlussrunde |
 | Async-Generator-Executor mit `progress`-Ereignissen | `function_calling.py`, Präzedenz `research` | Das Delegations-Werkzeug streamt Fortschritt in die Statuszeile, ohne den Bericht zu blockieren |
-| Aufklappbare Blöcke | `aifred/lib/formatting.py`, `llm_pipeline.PipelineResult` | Der innere Ablauf wird wie die Recherche-Quellen als HTML neben dem Text in die Bubble gehängt |
+| Aufklappbare Blöcke | `aifred/lib/bubble.py`, `aifred/lib/formatting.py`, `llm_pipeline.PipelineResult` | Der innere Ablauf wird wie die Recherche-Quellen als HTML neben dem Text in die Bubble gehängt |
 | Token-Schätzung ignoriert `<details>` | `aifred/lib/context_manager.py` | Der Ablauf-Block kostet in der History nichts und geht nie ans Modell |
 | Prompt-Schichten und Plugin-Anleitungen | `aifred/lib/prompt_loader.py`, `plugin_base.load_plugin_instructions` | Der Sub-Agent bekommt einen schlanken Prompt, gebaut von `agent_system_prompt` (`answers_user=False`) aus Rahmen, Werkzeug-Anleitungen und `disciplines`; der Aufrufer bekommt eine Anleitung, wann Delegieren sinnvoll ist und was in die Übergabe gehört |
 | Debug-Bus mit `session_scope` | `aifred/lib/debug_bus.py` | Debug-Zeilen des Sub-Agenten landen in derselben Session, ContextVar-basiert und damit verschachtelungssicher |
@@ -124,7 +124,7 @@ bekommt sie auch über einen Sub-Agenten nicht.
 4. Ausführung über `run_llm_stream` mit dem eigenen Werkzeugkasten; Modell,
    Sampling, Thinking und Kontextgröße aus dem Tuning des Aufrufers
    beziehungsweise des gewählten Agenten, über dieselben Helfer wie bei jedem
-   seiner Turns (`resolve_run_params` in `task_run.py` bündelt Browser- und Hub-Pfad).
+   seiner Turns (`resolve_run_params` in `task_run.py` bündelt Modell, Kontext und Temperatur).
 5. Während der Ausführung yieldet der Executor `progress`-Ereignisse: welche
    Werkzeuge der Sub-Agent gerade ruft. Die Statuszeile zeigt also
    „Codine (Sub-Agent) ruft read_file auf“, nicht den inneren Text.
@@ -179,8 +179,7 @@ würde Dinge festschreiben, die niemand im Gespräch gesehen hat.
 
 ## Der Lauf in der lib: `TaskSession`
 
-Der eigentliche Lauf liegt nicht im Plugin, sondern in `aifred/lib/task_run.py` (bis Paket 6a, 01.12.2026,
-`lib/subagent_run.py` mit `SubagentSession`; der neutrale Name zeigt, dass er Kern ist), weil ihn zwei Aufrufer
+Der eigentliche Lauf liegt nicht im Plugin, sondern in `aifred/lib/task_run.py` (der neutrale Name zeigt, dass er Kern ist), weil ihn zwei Aufrufer
 brauchen: das Plugin (`delegate_task`, `run_task_plan`) und die Plan-Engine ([Aufgabenpläne](task-plan.md)), die ihn
 für jeden Teil eines Plans startet. Die Lib importiert kein Plugin; was dem Plugin gehört (erlaubte Tiers,
 Rekursionstiefe), kommt als Parameter herein: `TaskSession(ctx, allowed_tiers=…, depth=…, target_agent=…, task=…,
@@ -237,9 +236,9 @@ meldet es über `tool_bubble` (`ToolBubble`); aus einem Ergebnis liest der Kern 
 `llm_pipeline` sammelt sie in `PipelineResult.artifacts`,
 jedes mit einem Anker an der Stelle des Turns, an der sein Werkzeug lief.
 `render_bubble` ist die eine Stelle, die Text und Artefakte in Turn-Reihenfolge
-zur Bubble macht; Browser-Pfad (`multi_agent`), `call_llm` und der Zug des Servers
-(`turn_service`, auch für den Message Hub) nutzen sie. Der Hub zeigt keine Tag-Blöcke wie Denkprozess oder
-VLM-Beschreibung, die übrigen Artefakte schon.
+zur Bubble macht; der Zug des Servers (`turn_service`, für Vue-Chat und Message Hub) und der
+Scheduler (`scheduler.py`) nutzen sie. Eine Ansicht für jeden Weg: Eine Sitzung zeigt dieselbe Bubble, ob der Zug
+aus dem Browser oder aus dem Message Hub kam.
 
 Ein Werkzeug liefert Artefakte als Ereignis `artifacts`; die Tool-Schleife
 reicht es als `tool_artifacts` weiter. Der Sub-Agent nutzt genau diesen Weg:
@@ -273,10 +272,10 @@ ohne dass Codine ein neuer Agententyp wird.
 | `prompts/de/shared/task_run_frame.txt`, `prompts/en/shared/task_run_frame.txt` | neu, Rahmen für den Sub-Agenten |
 | `aifred/plugins/tools/subagent/settings.json` | entsteht beim ersten Speichern über das Zahnrad: erlaubte Tiers, Rekursionstiefe, Sub-Agent als anderer Hauptagent (`credential_fields`, nicht geheim) |
 | `aifred/lib/bubble.py` | Bubble-Artefakte und `render_bubble`, die eine Stelle für den Aufbau der Bubble |
-| `aifred/lib/function_calling.py`, `aifred/backends/base.py`, `aifred/lib/llm_pipeline.py` | Executor-Ereignis `artifacts` → `tool_artifacts` durch die Tool-Schleife, gesammelt mit Anker in `PipelineResult.artifacts` |
-| `aifred/lib/multi_agent.py`, `aifred/lib/llm_engine.py`, `aifred/lib/message_processor.py` | Bubble über `render_bubble` |
+| `aifred/lib/function_calling.py`, `aifred/backends/tool_loop.py`, `aifred/lib/llm_pipeline.py` | Executor-Ereignis `artifacts` → `tool_artifacts` durch die Tool-Schleife, gesammelt mit Anker in `PipelineResult.artifacts` |
+| `aifred/lib/turn_service.py`, `aifred/lib/scheduler.py` | Bubble über `render_bubble` |
 | `data/agents.json` | `delegate_task` und `run_task_plan` in die Whitelist der gewünschten Agenten |
-| `tests/test_subagent_plugin.py` | neu: Name gleich Ordnername, Werkzeug und Tier, Rekursionsfilter, Tier-Filter aus der Einstellung, Vererbung von `max_tier` und `source`, Memory aus, Ergebnis als Bericht, Block-Ereignis; `call_llm` gemockt |
+| `tests/test_subagent_plugin.py` | neu: Name gleich Ordnername, Werkzeug und Tier, Rekursionsfilter, Tier-Filter aus der Einstellung, Vererbung von `max_tier` und `source`, Memory aus, Ergebnis als Bericht, Block-Ereignis |
 | `docs/de/guides/plugins/subagent.md`, `docs/en/guides/plugins/subagent.md` | neu, Nutzerdoku in beiden Sprachen |
 | `README.md`, `README.de.md`, `docs/<lang>/guides/plugins-overview.md` | Eintrag im Abschnitt Multi-Agent System und in der Plugin-Übersicht, im selben Commit wie der Code |
 

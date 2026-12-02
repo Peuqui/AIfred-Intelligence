@@ -2,7 +2,7 @@
 
 > **Deutsche Version:** [plugins-overview.md](../../de/guides/plugins-overview.md)
 
-AIfred uses a unified plugin system. Plugins are auto-discovered — drop a `.py` file into `plugins/tools/` or `plugins/channels/`, done.
+AIfred uses a unified plugin system. Plugins are auto-discovered — a folder with an `__init__.py` (a Python package) in `plugins/tools/` or `plugins/channels/`, done.
 
 > **Developer Guide:** [Plugin Development Guide](plugin-development.md)
 > **Security:** [Security Architecture](../architecture/security.md)
@@ -30,8 +30,8 @@ Access to an [EssentialPIM](https://www.essentialpim.com/) database (Firebird 2.
 
 | Tool | Description | Tier |
 |------|-------------|------|
-| `epim_search` | Search entries, lists (categories, calendars, todo lists, note trees) | READONLY |
-| `epim_get` | Read one entry with all details | READONLY |
+| `epim_search` | Search entries, lists (categories, calendars, todo lists, note trees) | WRITE_DATA |
+| `epim_get` | Read one entry with all details | WRITE_DATA |
 | `epim_create` | Create a new entry | WRITE_DATA |
 | `epim_update` | Change/move an entry | WRITE_DATA |
 | `epim_delete` | Move to the EPIM trash | WRITE_SYSTEM |
@@ -49,7 +49,7 @@ Access to an [EssentialPIM](https://www.essentialpim.com/) database (Firebird 2.
 
 **File:** `plugins/tools/nextcloud/`
 
-Appointments, tasks and contacts from Nextcloud via CalDAV and CardDAV. Each module off, readable or writable on its own; writing only where Nextcloud grants the configured user the write right. Independent of the EPIM plugin.
+Appointments, tasks, contacts and notes from Nextcloud via CalDAV and CardDAV, plus files in the agent folder via WebDAV. Each module off, readable or writable on its own; writing only where Nextcloud grants the configured user the write right. Independent of the EPIM plugin.
 
 | Tool | Description | Tier |
 |------|-------------|------|
@@ -59,7 +59,9 @@ Appointments, tasks and contacts from Nextcloud via CalDAV and CardDAV. Each mod
 | `nextcloud_update` | Change an appointment, task, contact or note | WRITE_DATA |
 | `nextcloud_delete` | Delete an appointment, task, contact or note | WRITE_SYSTEM |
 | `nextcloud_file_list`, `_read` | List, search and read files in the agent folder | WRITE_DATA |
+| `nextcloud_file_download` | Copy a file from the agent folder into the local workspace byte for byte, without the content passing through the model | WRITE_DATA |
 | `nextcloud_file_write`, `_move` | Write and move files in the agent folder | WRITE_DATA |
+| `nextcloud_file_upload` | Copy a file from the workspace into the agent folder byte for byte | WRITE_DATA |
 | `nextcloud_file_delete` | Put a file into the trash bin | WRITE_SYSTEM |
 
 > **Details:** [Nextcloud Plugin](plugins/nextcloud.md)
@@ -144,9 +146,20 @@ Audio playback on the server.
 
 | Tool | Description | Tier |
 |------|------------|------|
-| `audio_play` | Play audio file (WAV, MP3, OGG, FLAC) | READONLY |
-| `audio_stop` | Stop playback | READONLY |
-| `audio_status` | Query playback status | READONLY |
+| `audio_play` | Play an audio file or stream from the beginning | READONLY |
+| `audio_play_folder` | Play all files below a folder one after another (audiobook, album) | READONLY |
+| `audio_pause` | Pause (the position is saved) | READONLY |
+| `audio_resume` | Resume, optionally an unfinished item from its saved position | READONLY |
+| `audio_stop` | Stop playback (the position is saved) | READONLY |
+| `audio_seek` | Seek to a position | READONLY |
+| `audio_skip` | Skip forward or backward by N seconds | READONLY |
+| `audio_speed` | Set the playback speed | READONLY |
+| `audio_status` | Query playback status per target | READONLY |
+| `audio_list` | List the sources or the items of a source (plays nothing) | READONLY |
+| `audio_search` | Full-text search in the audio index (artist, album, title, genre, file name) | READONLY |
+| `audio_list_unfinished` | List started, unfinished items with a saved position | READONLY |
+| `audio_targets` | List the available output targets (speakers, browser tab, FreeEcho.2) | READONLY |
+| `audio_index_rebuild` | Rebuild the audio index (incremental or full) | WRITE_DATA |
 
 > **Details:** [Audio Player Plugin](plugins/audio-player.md)
 
@@ -170,22 +183,36 @@ Hardware status: CPU, RAM, GPU, disk, temperature.
 
 **Directory:** `plugins/tools/google_suite/`
 
-OAuth 2.0 integration for Google Calendar, Contacts, Tasks and Drive. Orchestrator plugin; each service off, read only, or read and write. The Tasks and Drive tools are listed in the [plugin guide](plugins/google-suite.md).
+OAuth 2.0 integration for Google Calendar, Contacts, Tasks and Drive. Orchestrator plugin; each service off, read only, or read and write.
 
 | Tool | Description | Tier |
 |------|------------|------|
-| `google_calendar_list_events` | List events in a time range | READONLY |
+| `google_calendar_list_events` | List events in a time range | WRITE_DATA |
 | `google_calendar_create_event` | Create a new event | WRITE_DATA |
 | `google_calendar_update_event` | Update an existing event | WRITE_DATA |
-| `google_calendar_delete_event` | Delete an event | WRITE_DATA |
-| `google_calendar_list_calendars` | List all calendars | READONLY |
-| `google_contacts_list_all` | Retrieve all contacts (paginated) | READONLY |
-| `google_contacts_list_groups` | List contact groups/labels | READONLY |
-| `google_contacts_list_by_group` | Retrieve contacts in a group | READONLY |
-| `google_contacts_search` | Search contacts by name/email | READONLY |
+| `google_calendar_delete_event` | Delete an event | WRITE_SYSTEM |
+| `google_calendar_list_calendars` | List all calendars | WRITE_DATA |
+| `google_contacts_list_all` | Retrieve all contacts (paginated) | WRITE_DATA |
+| `google_contacts_list_groups` | List contact groups/labels | WRITE_DATA |
+| `google_contacts_list_by_group` | Retrieve contacts in a group | WRITE_DATA |
+| `google_contacts_search` | Search contacts by name/email | WRITE_DATA |
 | `google_contacts_create` | Create a new contact | WRITE_DATA |
 | `google_contacts_update` | Update a contact | WRITE_DATA |
-| `google_contacts_delete` | Delete a contact | WRITE_DATA |
+| `google_contacts_delete` | Delete a contact | WRITE_SYSTEM |
+| `google_tasks_list_tasklists` | List all task lists | WRITE_DATA |
+| `google_tasks_list` | Fetch the tasks of a list | WRITE_DATA |
+| `google_tasks_create` | Create a new task | WRITE_DATA |
+| `google_tasks_update` | Update a task | WRITE_DATA |
+| `google_tasks_complete` | Mark a task as completed | WRITE_DATA |
+| `google_tasks_delete` | Delete a task | WRITE_SYSTEM |
+| `google_drive_list_files` | List a folder of the agent folder | WRITE_DATA |
+| `google_drive_search` | Search files in the agent folder | WRITE_DATA |
+| `google_drive_get_file` | Read the content of a text file (Docs as text, Sheets as CSV) | WRITE_DATA |
+| `google_drive_create_file` | Create a text file in the agent folder | WRITE_DATA |
+| `google_drive_update_file` | Overwrite the content of a file | WRITE_DATA |
+| `google_drive_create_folder` | Create a folder in the agent folder | WRITE_DATA |
+| `google_drive_move_file` | Move a file to another folder of the agent folder | WRITE_DATA |
+| `google_drive_delete_file` | Permanently delete a file (no trash) | WRITE_SYSTEM |
 
 **Features:**
 - Single OAuth login for all services (scopes aggregated)
@@ -209,6 +236,7 @@ Text translation via DeepL API with automatic source language detection. 30+ lan
 | Tool | Description | Tier |
 |------|------------|------|
 | `translate` | Translate text to a target language | READONLY |
+| `translate_file` | Translate a whole document from the documents folder and write it as a new file | WRITE_DATA |
 
 > **Details:** [Translator Plugin](plugins/translator.md)
 
@@ -262,6 +290,18 @@ Tools of the camera plugin Vigilantia — image snapshots, VLM analysis, face re
 | `vigilantia_list_active_watches` | List currently active watchers | READONLY |
 | `vigilantia_query_events` | Search past camera events (filter by type, source, face id, time) | READONLY |
 
+**Surveillance (continuous operation):** Continuous camera surveillance — Master Eye, background watchers, Casus event browser, Personarium identity database. The code lives in the plugin's folder (`frame_hub.py`, `vision_watcher.py`, `frame_sources/` with RTSP and V4L2, `vision_*.py`), the pages of the interface with their texts in `frontend/` and `i18n.json` of the same folder. The tools above are the LLM side, the surveillance is the persistent layer on top.
+
+**Features of the surveillance:**
+- **Master Eye + per-source watchers** in the Message Hub worker process (survives browser disconnects)
+- **Motion detection** via OpenCV MOG2 with configurable min-area ratio, warmup frames, event throttling
+- **Face recognition** with insightface (`buffalo_l`), selectable execution provider (CUDA/CPU/CoreML), continuous-detection mode
+- **Personarium**: identity database for enrollment (name + ID + group), multi-pose wizard, known/unsure/unknown classification via cosine similarity
+- **Casus event browser**: filters (type, source, face ID), pagination, single-event VLM analysis, bulk mode with progress + cancel
+- **pHash dedup + cluster mode**: perceptual hash on every event frame, near-duplicates are collapsed into clusters
+- **Describer list** for bulk VLM analysis too — every occurrence asks the list; when none can describe, the run stops
+- **Vigilantia feed live card** on the main page shows the last N events across all sources
+
 > **Details:** [Vigilantia plugin](plugins/vigilantia.md)
 
 ---
@@ -291,6 +331,18 @@ Access to the Jewish source corpus (Tanakh, Talmud, Mishnah, Midrash, Halacha, c
 | `search_judaica` | Look up a source or search thematically (mode auto-selected) | READONLY |
 
 > **Details:** [Judaica Plugin](plugins/judaica.md)
+
+---
+
+### MCP Client
+
+**File:** `plugins/tools/mcp_client/`
+
+Connects external MCP servers. Every tool of a server becomes the AIfred tool `<server>_<tool>`; name, description and parameter schema come from the server, the permission tier from the server's entry. The servers are entered by hand in `servers.json` in the plugin folder (template: `servers.example.json`): per server `transport` (`stdio`, `sse` or `http`), `tier` and `timeout_seconds`, plus `command` (stdio) or `url` (sse, http).
+
+**Features:**
+- Each server's tool list is fetched once and kept until the registry is reloaded; a server that is unreachable then contributes no tools until the next reload
+- The `tier` is a required field per server and applies to all its tools
 
 ---
 
@@ -370,6 +422,26 @@ the log (`blocked message from <ID>`) — add it to the allowlist field.
 
 ---
 
+### AI-Connect
+
+**File:** `plugins/channels/ai_connect_channel/`
+
+Makes AIfred a participant in the AI-Connect network, through which assistants (e.g. coding sessions) exchange messages. AIfred joins the Bridge under a peer name of its own and answers messages of allowed peers through the normal message pipeline.
+
+| Tool | Description | Tier |
+|------|------------|------|
+| `ai_connect_peer_list` | List the peers in the network | READONLY |
+| `ai_connect_peer_history` | Read the conversation with a peer | READONLY |
+| `ai_connect_peer_send` | Write to a peer (on request only) | COMMUNICATE |
+
+**Features:**
+- Allowlist of peers (mandatory): empty means nobody, a bare `*` is not supported; the name of blocked senders appears in the log
+- Reply limit per peer and time window against endless loops (default: tier READONLY and rate limit 10 for messages on this channel)
+- Always-reply channel (no auto-reply toggle)
+- Settings in the gear: bridge host and port, bridge token, own peer name (`Host:Project`), allowed peers, reply limit, window
+
+---
+
 ### FreeEcho.2 (Voice)
 
 **File:** `plugins/channels/freeecho2_channel/`
@@ -393,55 +465,43 @@ only the literal "Off" does — fail-safe towards on.
 
 ---
 
-### Vigilantia (Camera Surveillance)
-
-**Code:** in the plugin's folder `aifred/plugins/tools/vigilantia/` (`frame_hub.py`, `vision_watcher.py`, `frame_sources/`, `vision_*.py`, since Paket 5c-4); the pages of the interface with their texts in `frontend/` and `i18n.json` of the same folder (since Paket 5c-5)
-
-Continuous camera surveillance — Master Eye, background watchers, Casus event browser, Personarium identity database. Built on the FrameHub pipeline (frame sources: RTSP + V4L2 in `aifred/plugins/tools/vigilantia/frame_sources/`); the LLM-side tools are under [Vigilantia (Camera + VLM)](#vigilantia-camera--vlm).
-
-**Features:**
-- **Master Eye + per-source watchers** in the Message Hub worker process (survives browser disconnects)
-- **Motion detection** via OpenCV MOG2 with configurable min-area ratio, warmup frames, event throttling
-- **Face recognition** with insightface (`buffalo_l`), selectable execution provider (CUDA/CPU/CoreML), continuous-detection mode
-- **Personarium**: identity database for enrollment (name + ID + group), multi-pose wizard, known/unsure/unknown classification via cosine similarity
-- **Casus event browser**: filters (type, source, face ID), pagination, single-event VLM analysis, bulk mode with progress + cancel
-- **pHash dedup + cluster mode**: perceptual hash on every event frame, near-duplicates are collapsed into clusters
-- **Describer list** for bulk VLM analysis too — every occurrence asks the list; when none can describe, the run stops
-- **Vigilantia feed live card** on the main page shows the last N events across all sources
-
-The LLM-side tools (capture, analyze, enroll_face, start_watch etc.) are under [Vigilantia (Camera + VLM)](#vigilantia-camera--vlm); the surveillance is the persistent layer on top.
-
----
-
 ## Plugin Architecture
 
 ```
 aifred/plugins/
 ├── tools/                  # Tool Plugins (LLM tools)
-│   ├── research/           # Web research
-│   ├── sandbox/            # Code execution
+│   ├── audio_player/       # Auditorium: audio playback
+│   ├── bible/              # Biblia: Bible lookup + thematic search
 │   ├── calculator/         # Math
-│   ├── audio_player/       # Audio playback
-│   ├── translator/         # DeepL translation
-│   ├── narrator/           # document → MP3 (narrate_file)
-│   ├── printer/            # printing + printer status (CUPS)
-│   ├── vigilantia/         # Camera snapshots, VLM, face recognition
-│   ├── bible/              # Bible lookup + thematic search
-│   ├── judaica/            # Jewish source corpus
 │   ├── epim/               # EPIM database
 │   │   ├── tools.py
 │   │   └── db.py
-│   └── google_suite/       # Google Calendar + Contacts (OAuth)
-│       ├── calendar/
-│       └── contacts/
+│   ├── google_suite/       # Google Calendar, Contacts, Tasks, Drive (OAuth)
+│   │   ├── calendar/
+│   │   ├── contacts/
+│   │   ├── drive/
+│   │   ├── tasks/
+│   │   └── oauth.py        # the Google sign-in provider (oauth_provider)
+│   ├── judaica/            # Jewish source corpus
+│   ├── mcp_client/         # External MCP servers as tools
+│   ├── narrator/           # document → MP3 (narrate_file)
+│   ├── nextcloud/          # Nextcloud: appointments, tasks, contacts, notes, files
+│   ├── printer/            # Typographus: printing + printer status (CUPS)
+│   ├── research/           # Investigatio: web research
+│   ├── sandbox/            # Laboratorium: code execution
+│   ├── subagent/           # Sub-Agentes: hand tasks to sub-agents
+│   ├── system_monitor/     # system status
+│   ├── translator/         # DeepL translation
+│   └── vigilantia/         # camera snapshots, VLM, face recognition, surveillance
 └── channels/               # Channel Plugins (communication)
-    ├── email_channel/      # Email (IMAP/SMTP)
+    ├── ai_connect_channel/ # AI-Connect network
     ├── discord_channel/    # Discord bot
-    ├── telegram_channel/   # Telegram bot
-    └── freeecho2_channel/  # FreeEcho.2 voice terminal
+    ├── email_channel/      # Email (IMAP/SMTP)
+    ├── freeecho2_channel/  # FreeEcho.2 voice terminal
+    └── telegram_channel/   # Telegram bot
 ```
 
-**Auto-Discovery:** Any `.py` file with a `plugin` attribute (Tool) or `BaseChannel` subclass (Channel) is auto-discovered. No registration needed.
+**Auto-Discovery:** Every folder with an `__init__.py` below `plugins/tools/` or `plugins/channels/` is discovered whose `__init__.py` provides a module attribute `plugin` (tool) or a `BaseChannel` instance (channel). No registration needed.
 
 **Security Tiers:**
 

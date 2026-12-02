@@ -74,7 +74,7 @@ set, they are never a result. Only the tools of the research plugin report pages
 address on success, `web_search` the addresses of the pages it actually read out. For an entry with status `gefunden`,
 `plan_record` normalizes the given source and compares it with the set. `normalize_url` drops the scheme (http and
 https count the same), lowercases the host, removes a leading `www.`, a trailing slash of the path and the fragment but
-keeps the query, and it cuts the prefix of the reading proxy `https://r.jina.ai/` so that the embedded address counts.
+keeps the query, and it cuts the prefix of a reading proxy a plugin reports (`reading_proxy_hosts`; the research plugin names `r.jina.ai`, i.e. `https://r.jina.ai/`) so that the embedded address counts.
 What a tool does not report does not count: retrievals from the sandbox (a Python script that loads a page) never appear in
 the set. The set belongs to the sub-agent's toolkit; the reminder uses the same one, so pages read earlier stay valid.
 
