@@ -31,7 +31,10 @@ docker compose down
 
 - `docker-compose.yml` - Docker Compose configuration
 - `settings.yml` - SearXNG settings (search engines, timeout, etc.)
-- `.env` - `SEARXNG_SECRET` and `SEARXNG_CONTACT_URL` (gitignored, created by `install.sh`)
+- `.env` - gitignored: `SEARXNG_SECRET` (generated once by `install.sh`) and `SEARXNG_CONTACT_URL`, the contact
+  address Wikimedia and OpenStreetMap require (`mailto:…` or a URL). The address you add by hand
+  (`install.sh` warns while it is missing); without it SearXNG leaves out wikipedia, wikidata and openstreetmap.
+  After changing `.env`: `docker compose up -d`.
 
 After changing `settings.yml`:
 ```bash

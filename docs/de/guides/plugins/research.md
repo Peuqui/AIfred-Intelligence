@@ -66,8 +66,8 @@ Backend und Modelle aus den Settings.
   (Zahnrad, `SEARXNG_URL` in seiner `settings.json`; leer = `http://127.0.0.1:8888`, der Port des Containers aus
   `searxng/docker-compose.yml` im Ordner des Plugins).
 - Installation: Das Plugin bringt sie mit (`requirements.txt`, `install.sh`, Schritt 2g von `install-all.sh`):
-  Playwrights Chromium und sein SearXNG als eigenes Compose-Projekt `aifred-searxng` in `searxng/` (Secret und
-  Kontaktadresse in `searxng/.env`).
+  Playwrights Chromium und sein SearXNG als eigenes Compose-Projekt `aifred-searxng` in `searxng/` (in
+  `searxng/.env` das Secret, von `install.sh` erzeugt, und die Kontaktadresse, von Hand eingetragen).
 - Beim Start des Servers nennt das Plugin im Log, welche Suchdienste eine Websuche fragt
   (`🔍 Web search services: …`).
 - Anzahl gescrapter URLs: `RESEARCH_SCRAPE_URLS = 7`; diese und die übrigen Konstanten der Pipeline

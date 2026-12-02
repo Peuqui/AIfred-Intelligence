@@ -33,12 +33,12 @@ INSTALL_SCRIPT = "install.sh"
 
 # ── The collector ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-def _collected(name: str) -> list[str]:
-    """What ``plugin_files <name>`` of scripts/plugin-files.sh lists, relative to the repository."""
+def _collected(name: str, root: Path = REPO) -> list[str]:
+    """What ``plugin_files <name>`` of scripts/plugin-files.sh lists in the tree ``root``, relative to it."""
     listed = subprocess.run(["bash", "-c", f'source "{PLUGIN_FILES}" && plugin_files "$1"', "-", name],
-                            env={"PROJECT_DIR": str(REPO), "PATH": "/usr/bin:/bin"},
+                            env={"PROJECT_DIR": str(root), "PATH": "/usr/bin:/bin"},
                             capture_output=True, text=True, check=True).stdout.splitlines()
-    return [str(Path(path).relative_to(REPO)) for path in listed]
+    return [str(Path(path).relative_to(root)) for path in listed]
 
 
 def _expected(name: str) -> list[str]:
@@ -54,6 +54,20 @@ def test_the_installer_collects_every_plugins_parts() -> None:
     assert _collected("requirements-nodeps.txt") == ["aifred/plugins/tools/vigilantia/requirements-nodeps.txt"]
     assert {"aifred/plugins/tools/research/install.sh", "aifred/plugins/tools/sandbox/install.sh",
             "aifred/plugins/tools/vigilantia/install.sh"} <= set(_collected(INSTALL_SCRIPT))
+
+
+def test_the_collector_takes_a_plugin_as_the_registry_does(tmp_path: Path) -> None:
+    """A package folder whose name does not start with "_" (lib/plugin_registry._plugin_dirs); a helper folder and a
+    folder without __init__.py are no plugin, their files are not installed."""
+    for folder, package in (("tools/zeta", True), ("channels/alpha_channel", True), ("tools/_helper", True),
+                            ("tools/loose", False)):
+        path = tmp_path / "aifred" / "plugins" / folder
+        path.mkdir(parents=True)
+        (path / "requirements.txt").write_text("x==1\n", encoding="utf-8")
+        if package:
+            (path / "__init__.py").write_text("", encoding="utf-8")
+    assert _collected("requirements.txt", tmp_path) == [
+        "aifred/plugins/channels/alpha_channel/requirements.txt", "aifred/plugins/tools/zeta/requirements.txt"]
 
 
 def test_the_core_has_no_requirements_of_a_plugin_left() -> None:

@@ -1240,7 +1240,8 @@ echo ""
 # Every plugin is installed (switching one off is the Plugin Manager's job). Its Python packages came with
 # step 2 (setup-python.sh); its install.sh runs here, sourced into this shell, in the order of plugin_files:
 # it uses the helpers above (install_one, verify_step, warn_step, ask, docker_run, docker_check) with
-# PLUGIN_DIR set to its folder, records what is missing through verify_step / warn_step and does not exit.
+# PLUGIN_DIR set to its folder, reports what is missing through verify_step / warn_step and does not exit. A failing
+# command in it does not end the installer (set +e); its outcome is what the plugin's own checks find.
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo -e "${BLUE}  Step 2g: The plugins' own parts${NC}"
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
@@ -1253,12 +1254,7 @@ for PLUGIN_INSTALL in "${PLUGIN_INSTALLS[@]}"; do
     set +e
     # shellcheck source=/dev/null
     source "$PLUGIN_INSTALL"
-    PLUGIN_STATUS=$?
     set -e
-    if [ "$PLUGIN_STATUS" -ne 0 ]; then
-        echo -e "   ${RED}❌ ${PLUGIN_INSTALL#"$PROJECT_DIR"/} ended with exit $PLUGIN_STATUS${NC}"
-        STEP_FAILURES+=("Plugin $(basename "$PLUGIN_DIR"): install.sh ended with exit $PLUGIN_STATUS — see its output above")
-    fi
     echo ""
 done
 step_summary "2g — Plugins"

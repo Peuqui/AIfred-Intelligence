@@ -7,8 +7,16 @@
 # Manager's job.
 
 # plugin_files <name> — the path of every plugin's file of that name, one per line, in a fixed order (the
-# plugin's folder path, byte-wise sorted: channels before tools, then by name).
+# plugin's folder path, byte-wise sorted: channels before tools, then by name). A plugin is what the plugin registry
+# takes for one (lib/plugin_registry._plugin_dirs): a package folder (__init__.py) under channels/ or tools/ whose
+# name does not start with "_".
 plugin_files() {
-    local name="$1"
-    find "$PROJECT_DIR/aifred/plugins" -mindepth 3 -maxdepth 3 -type f -name "$name" | LC_ALL=C sort
+    local name="$1" folder
+    for folder in "$PROJECT_DIR"/aifred/plugins/channels/*/ "$PROJECT_DIR"/aifred/plugins/tools/*/; do
+        folder="${folder%/}"
+        [[ "$(basename "$folder")" == _* ]] && continue
+        if [ -f "$folder/__init__.py" ] && [ -f "$folder/$name" ]; then
+            echo "$folder/$name"
+        fi
+    done | LC_ALL=C sort
 }

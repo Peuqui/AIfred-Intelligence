@@ -15,33 +15,25 @@ verify_step "bwrap (bubblewrap) callable" \
 echo ""
 
 # ── Playwright's Chromium ──
-# The browser binary (user context), then its system libraries (libnss3, libxkbcommon0, libasound2t64, …;
-# root). `playwright install-deps` knows the list per Playwright version on apt and dnf. Without them headless
-# Chromium does not start ("browser closed" in the logs).
-echo "🌐 Installing Playwright's Chromium..."
-if ! "$PROJECT_DIR/venv/bin/playwright" install chromium; then
-    echo -e "${YELLOW}⚠️  playwright install chromium failed — render_html cannot render pages.${NC}"
+# A real headless start is the check: it fails on a missing browser and on missing system libraries ('browser
+# closed unexpectedly'). Only when it fails: the browser binary (user context), then its system libraries
+# (libnss3, libxkbcommon0, libasound2t64, …; root; `playwright install-deps` knows the list per Playwright version
+# on apt and dnf). Another plugin may need the same browser and finds it installed then.
+CHROMIUM_STARTS="'$PROJECT_DIR/venv/bin/python' -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=True); b.close(); p.stop()'"
+if bash -c "$CHROMIUM_STARTS" &>/dev/null; then
+    echo -e "${GREEN}✅ Playwright's Chromium starts${NC}"
+else
+    echo "🌐 Installing Playwright's Chromium..."
+    "$PROJECT_DIR/venv/bin/playwright" install chromium
+    case "$PKG" in
+        apt|dnf) sudo "$PROJECT_DIR/venv/bin/playwright" install-deps chromium ;;
+        *)
+            echo -e "${YELLOW}ℹ️  install-deps is only natively supported by Playwright on apt/dnf.${NC}"
+            echo "   On macOS/Arch the required libs are usually already present; on 'browser closed' errors see"
+            echo "   https://playwright.dev/docs/browsers#install-system-dependencies"
+            ;;
+    esac
 fi
-case "$PKG" in
-    apt|dnf)
-        if ! sudo "$PROJECT_DIR/venv/bin/playwright" install-deps chromium; then
-            echo -e "${YELLOW}⚠️  playwright install-deps failed — render_html may not render pages.${NC}"
-        fi
-        ;;
-    *)
-        echo -e "${YELLOW}ℹ️  install-deps is only natively supported by Playwright on apt/dnf.${NC}"
-        echo "   On macOS/Arch the required libs are usually already present; on 'browser closed' errors see"
-        echo "   https://playwright.dev/docs/browsers#install-system-dependencies"
-        ;;
-esac
-echo -e "${BLUE}🔎 Verifying Playwright...${NC}"
-verify_step "playwright binary in venv" \
-    "[ -x '$PROJECT_DIR/venv/bin/playwright' ]" \
-    "re-run scripts/setup-python.sh"
-verify_step "Playwright Chromium browser installed" \
-    "ls $HOME/.cache/ms-playwright/chromium-*/chrome-linux64/chrome 2>/dev/null | head -1 | grep -q ." \
-    "venv/bin/playwright install chromium  (browser binary)"
-# A real headless launch catches missing system libraries ('browser closed unexpectedly').
-verify_step "Playwright Chromium launchable (system libs complete)" \
-    "'$PROJECT_DIR/venv/bin/python' -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=True); b.close(); p.stop()'" \
-    "sudo venv/bin/playwright install-deps chromium"
+verify_step "Playwright's Chromium starts (render_html)" \
+    "$CHROMIUM_STARTS" \
+    "venv/bin/playwright install chromium && sudo venv/bin/playwright install-deps chromium"
