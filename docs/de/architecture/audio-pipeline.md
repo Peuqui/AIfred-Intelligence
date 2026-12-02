@@ -24,7 +24,7 @@ weiter ausgebaut.
 | Browser-Keyboard-Shortcuts | ❌ Phase 3.0d | UI-Buttons im Player gibt es schon |
 | Room-Following | ⚠️ Phase 3.0e | `_resume` an einem FreeEcho.2 lädt dort das letzte unfertige Item; Stoppen am bisherigen Target fehlt |
 | YouTube-Plugin | ❌ Phase 2.0 (nach 3.0) | nicht implementiert |
-| Internet-Radio (HTTP-Streams) | ⚠️ | Infrastruktur ja, Streams in `settings.json` aktuell leer |
+| Internet-Radio (HTTP-Streams) | ⚠️ | Infrastruktur ja, Streams trägt man auf der Seite Audio ein (`settings.json` aktuell leer) |
 | Hörbuch-Auto-Pause (Wake-Word → Pause) | ⚠️ | Browser via `media_paused_for_tts` ja; FreeEcho.2: die TTS-Antwort ersetzt die Musik (Position via `consumed_ms`), kein automatisches Fortsetzen (Phase 4.0) |
 | Audio-Bus-Refactor (FreeEcho.2 = dumb sink) | ✅ Phase 5.0 | `AudioOrchestrator` pro Raum ([audio_orchestrator.py](../../../aifred/plugins/channels/freeecho2_channel/audio_orchestrator.py)), `audio_flag`-Frame; Firmware verarbeitet `audio_flag` |
 
@@ -473,7 +473,7 @@ Alle Tokens verarbeitet `_handle_command_token(token, room)` in
 |---|---|
 | Path-Traversal (`audio_play("/etc/passwd.wav")`) | Whitelist konfigurierter Pfade, `..` in Item-String wird abgelehnt. Items werden gegen die `sources`-Map resolved. |
 | SSRF via HTTP-Stream | LLM kennt keine raw URLs. URLs nur in Plugin-Config (User-pflegbar). `audio_play(item="swr3")` → Plugin resolved zu der konfigurierten URL. |
-| Internal-Network-Probing | Nicht implementiert: konfigurierte Stream-URLs werden nicht gegen private Adressbereiche geprüft (geplant: `127.*`, `10.*`, `192.168.*`, `172.16-31.*` blocken, mit expliziter Allowlist). Schutz bisher: URLs kommen nur aus der vom User gepflegten Config. |
+| Internal-Network-Probing | Nicht implementiert: konfigurierte Stream-URLs werden nicht gegen private Adressbereiche geprüft (geplant: `127.*`, `10.*`, `192.168.*`, `172.16-31.*` blocken, mit expliziter Allowlist). Schutz bisher: URLs trägt nur der User ein (Seite Audio oder `settings.json`), nie das LLM. |
 | Decoder-Lücken (manipulierte MP3) | mpv läuft als Subprocess mit User-Privilegien. `apt update` regelmäßig. Optional: `firejail`/`bwrap`-Sandboxing. |
 | DOS via Stream | mpv-Argumente `--demuxer-max-bytes=512MiB`, `--network-timeout=30` (`audio_manager.py`, `freeecho2_channel/audio_stream.py`). Ein Dauer-Limit gibt es nicht. |
 | Prompt-Injection aus externen Kanälen | Steuer-Tools werden nur für `browser`/`freeecho2` gelistet (`_CONTROL_SOURCES`). |
@@ -537,15 +537,16 @@ zigtausenden Files notwendig.
 
 **Aufwand:** ~3 h.
 
-### ⚠️ Phase 2.1 — Internet-Radio (Infrastruktur done, leer)
+### ⚠️ Phase 2.1 — Internet-Radio (Infrastruktur done, Eintragen auf der Seite Audio)
 
-`http_stream`-Source-Type ist seit Phase 1.0 voll implementiert. Aber:
-in der ausgelieferten `settings.json` sind aktuell **keine** Streams
-eingetragen. Sobald der User welche reinträgt (oder die UI dafür eine
-Default-Liste anbietet), funktioniert es out-of-the-box.
+`http_stream`-Source-Type ist seit Phase 1.0 voll implementiert. In der
+ausgelieferten `settings.json` sind **keine** Streams eingetragen. Der User trägt
+sie auf der Seite Audio ein (Box „Audio-Quellen“, Zeile „Stream hinzufügen“:
+Name und http(s)-Adresse, `POST /api/audio/streams`) und löscht sie dort wieder
+(`DELETE /api/audio/sources/{label}`); die Einträge landen in `sources` der
+`settings.json`.
 
-**TODO:** Beispiel-Streams in der Plugin-Settings-UI als „Quick-Add"-
-Buttons anbieten (SWR3, DLF, BBC, …).
+**TODO:** Beispiel-Streams als „Quick-Add"-Buttons anbieten (SWR3, DLF, BBC, …).
 
 ### Phase 3.0 — FreeEcho.2-Output + Channel-Refactor (vor Phase 2)
 

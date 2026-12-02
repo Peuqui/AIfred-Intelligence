@@ -97,7 +97,10 @@ seine Positionsmeldungen gehen nirgends hin.
 `player_settings.py`):
 
 - `sources` — Radio-Streams (`type: "http_stream"`, `url`, optional
-  `audio_type`). Lokale Ordner stehen nicht hier: Jeder Ordner oder Symlink unter
+  `audio_type`); der Schlüssel ist das Label, es darf kein `/` enthalten. Die Box
+  „Audio-Quellen“ auf der Seite Audio trägt Streams ein und löscht sie
+  (Name und http(s)-Adresse; ein schon vergebener Name wird abgelehnt), von Hand geht
+  es ebenso. Lokale Ordner stehen nicht hier: Jeder Ordner oder Symlink unter
   `data/media/audio/` (`config.MEDIA_AUDIO_DIR`) ist eine Quelle.
 - `picker.root` — die Sandbox, aus der neue Quellen kommen (Standard
   `config.AUDIO_PICKER_ROOT_DEFAULT`, `/mnt`).
@@ -113,8 +116,8 @@ Weitere Werte stehen in `config.py` des Plugins (Aufräumen fertiger Positionen
 nach 7 Tagen, Abgleich des Index alle 24 h, Pre-Roll und Speicher-Takt im
 Browser).
 
-Quellen und Sandbox stellt die Box „Audio-Quellen“ auf der Seite Audio ein
-(`frontend/AudioSources.vue`, Steckplatz `audio-sections`); neue Ordner und Links
+Quellen (Ordner und Streams) und Sandbox stellt die Box „Audio-Quellen“ auf der Seite
+Audio ein (`frontend/AudioSources.vue`, Steckplatz `audio-sections`); neue Ordner und Links
 legt der Dateiauswähler im Bereich `audio` an, den das Plugin als `file_areas`
 meldet.
 
@@ -122,7 +125,7 @@ meldet.
 
 | Hook | Datei | Wofür |
 |------|-------|-------|
-| `api` → `PluginApi(router)` | `api.py` | `GET /api/audio/file`, `POST /api/audio/position`, `GET`/`POST /api/audio/sources`, `DELETE /api/audio/sources/{label}`, `POST`/`DELETE /api/audio/sources/{label}/index`, `PUT /api/audio/settings`, `POST /api/sessions/{id}/media` (Login-Cookie; bei aus 409) |
+| `api` → `PluginApi(router)` | `api.py` | `GET /api/audio/file`, `POST /api/audio/position`, `GET`/`POST /api/audio/sources`, `POST /api/audio/streams`, `DELETE /api/audio/sources/{label}` (Ordner und Stream), `POST`/`DELETE /api/audio/sources/{label}/index`, `PUT /api/audio/settings`, `POST /api/sessions/{id}/media` (Login-Cookie; bei aus 409) |
 | `media_library` | `library.py` | Positionen und Fortsetzen für die Kanäle (`lib/media_library.py`) |
 | `file_areas` | `__init__.py` | Der Bereich `audio` des Dateiauswählers: die Sandbox der Quellen (bei aus 409) |
 | `background_parts()` | `audio_state.py`, `audio_index.py` | Nächtliches Aufräumen fertiger Positionen, Abgleich des Index |

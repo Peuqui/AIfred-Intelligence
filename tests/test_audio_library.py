@@ -15,7 +15,7 @@ from starlette.testclient import TestClient
 
 from aifred.plugins.tools.audio_player import audio_index as audio_index_module
 from aifred.plugins.tools.audio_player import audio_library, config, player_settings
-from aifred.lib.user_error import Missing
+from aifred.lib.user_error import Conflict, Invalid, Missing
 
 
 class _Index:
@@ -72,12 +72,56 @@ def test_a_folder_of_the_sandbox_becomes_a_source_and_nothing_leads_outside(worl
     assert not (world["media"] / "escape").exists()
 
 
+def test_a_folder_named_like_a_stream_gets_a_number_instead_of_being_hidden(world: dict) -> None:
+    (world["sandbox"] / "Radio").mkdir()
+    assert audio_library.add_source("Radio") == "Radio_2"       # the stream "Radio" would hide a folder of its name
+    assert {source.label: source.type for source in audio_library.sources()}["Radio_2"] == "local_folder"
+
+
 def test_only_a_known_source_is_removed_and_its_target_stays(world: dict) -> None:
-    for unknown in ("Radio", "../mnt", "nothing"):
+    for unknown in ("../mnt", "nothing"):
         with pytest.raises(KeyError):
             audio_library.remove_source(unknown)
     assert audio_library.remove_source("Musik") == 12
     assert not (world["media"] / "Musik").exists() and (world["sandbox"] / "Musik" / "Jazz").is_dir()
+
+
+def test_a_stream_is_added_with_a_trimmed_name_and_address(world: dict) -> None:
+    assert audio_library.add_stream("  swr3 ", " https://liveradio.swr.de/swr3 ") == "swr3"
+    saved = json.loads(world["settings"].read_text())
+    assert saved["sources"]["swr3"] == {"type": "http_stream", "url": "https://liveradio.swr.de/swr3"}
+    assert saved["sources"]["Radio"]["url"] == "http://radio/x" and saved["picker"]["root"] == str(world["sandbox"])   # the rest stays
+    assert {source.label: source.type for source in audio_library.sources()}["swr3"] == "http_stream"
+
+
+def test_a_stream_without_a_usable_name_or_address_is_refused_and_nothing_is_written(world: dict) -> None:
+    before = world["settings"].read_text()
+    for label, url in (("", "http://x/y"), ("   ", "http://x/y"), ("a/b", "http://x/y"), ("ok", ""), ("ok", "ftp://x/y"),
+                       ("ok", "x/y"), ("ok", "http://"), ("ok", "https:///path")):
+        with pytest.raises(Invalid) as refusal:
+            audio_library.add_stream(label, url)
+        assert refusal.value.message("de") and refusal.value.message("en")     # every reason has its text in both languages
+    assert world["settings"].read_text() == before
+
+
+def test_a_stream_cannot_take_the_name_of_a_folder_or_another_stream(world: dict) -> None:
+    before = world["settings"].read_text()
+    for taken in ("Musik", "Radio"):
+        with pytest.raises(Conflict) as refusal:
+            audio_library.add_stream(taken, "http://x/y")
+        assert taken in refusal.value.message("de") and taken in refusal.value.message("en")
+    assert world["settings"].read_text() == before
+
+
+def test_a_stream_is_removed_from_the_settings_without_an_index(world: dict) -> None:
+    assert audio_library.remove_source("Radio") == 0
+    saved = json.loads(world["settings"].read_text())
+    assert saved["sources"] == {} and saved["picker"]["root"] == str(world["sandbox"])
+    assert (world["media"] / "Musik").is_symlink() and world["index"].counts == {"Musik": 12}
+    with pytest.raises(KeyError):
+        audio_library.remove_source("Radio")
+    with pytest.raises(KeyError):
+        audio_library.clear_index("Radio")
 
 
 def test_the_settings_are_checked_before_they_are_written(world: dict, tmp_path: Path) -> None:
@@ -124,12 +168,27 @@ def test_the_sources_over_the_api(client: TestClient, world: dict) -> None:
     added = client.post("/audio/sources", json={"path": "Hörbücher"})
     assert added.status_code == 201 and "Hörbücher" in added.json()["message"]
     assert client.post("/audio/sources", json={"path": "escape"}).status_code == 422
-    assert client.delete("/audio/sources/Radio").status_code == 404
+    assert client.delete("/audio/sources/nothing").status_code == 404
     assert client.delete("/audio/sources/Musik/index").json()["message"] == "🗑️ Musik: 12 Index-Einträge gelöscht"
     assert client.put("/audio/settings", json={"picker_root": "relative/path"}).status_code == 422
     outside = str(world["sandbox"].parent / "outside")
     assert client.put("/audio/settings", json={"picker_root": outside}).json()["picker_root"] == outside
     assert client.put("/audio/settings", json={"tts_list_max": 7}).status_code == 422     # the cut of lists is the speech's now
+
+
+def test_streams_over_the_api(client: TestClient, world: dict) -> None:
+    added = client.post("/audio/streams", json={"label": "swr3", "url": "https://liveradio.swr.de/swr3"})
+    assert added.status_code == 201 and "swr3" in added.json()["message"]
+    assert [source["label"] for source in client.get("/audio/sources").json()["sources"]] == ["Musik", "Radio", "swr3"]
+    assert client.post("/audio/streams", json={"label": "swr3", "url": "http://x/y"}).status_code == 409     # the name is taken
+    assert client.post("/audio/streams", json={"label": "Musik", "url": "http://x/y"}).status_code == 409
+    for bad in ({"label": "", "url": "http://x/y"}, {"label": "a/b", "url": "http://x/y"}, {"label": "ok", "url": "ftp://x/y"}):
+        assert client.post("/audio/streams", json=bad).status_code == 422
+    assert client.post("/audio/streams", json={"label": "ok", "url": "http://x/y", "extra": 1}).status_code == 422
+    removed = client.delete("/audio/sources/swr3")
+    assert removed.status_code == 200 and "swr3" in removed.json()["message"]
+    assert client.delete("/audio/sources/swr3").status_code == 404
+    assert [source["label"] for source in client.get("/audio/sources").json()["sources"]] == ["Musik", "Radio"]
 
 
 def test_off_means_off_for_everything_only_the_player_uses(client: TestClient, world: dict, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -141,6 +200,7 @@ def test_off_means_off_for_everything_only_the_player_uses(client: TestClient, w
     assert client.get("/audio/sources").status_code == 409
     assert client.put("/audio/settings", json={"picker_root": "/"}).status_code == 409
     assert client.post("/audio/sources", json={"path": "Hörbücher"}).status_code == 409
+    assert client.post("/audio/streams", json={"label": "swr3", "url": "http://x/y"}).status_code == 409
     assert client.post("/sessions/any/media", json={"action": "pause"}).status_code == 409
     assert client.get("/files/audio/info").status_code == 409      # its file area: the sandbox of the sources
     monkeypatch.setattr(plugin_registry, "is_plugin_enabled", lambda name: True)

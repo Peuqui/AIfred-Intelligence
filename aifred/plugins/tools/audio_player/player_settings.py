@@ -1,7 +1,7 @@
 """The player's settings.json: the one place it is read and written, and the source map built from it.
 
-The streams (``sources``, ``type: http_stream``), the resume rules (``resume``), the default target (``targets``) and
-the sandbox new sources come from (``picker.root``). Read by the tools, the endpoints, the library and the sinks of the
+The internet streams (``sources``, ``type: http_stream``; added and removed on the audio page, audio_library.py), the
+resume rules (``resume``), the default target (``targets``) and the sandbox new sources come from (``picker.root``). Read by the tools, the endpoints, the library and the sinks of the
 plugin itself; nobody outside the plugin reads the file (a channel asks the core, ``lib/media_library.py``).
 """
 

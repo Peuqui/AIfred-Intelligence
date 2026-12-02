@@ -1,7 +1,7 @@
 // The player's box on the audio page, as the build gathers it from this folder (the place "audio-sections"): it is
 // there only while the plugin is on and follows the switch live: off, it is gone and asks for nothing (its endpoints
 // answer 409 then); on, it reads the sources; on again after off, it reads them anew.
-import { flushPromises, mount } from "@vue/test-utils";
+import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { PluginOverview } from "@core/api/types";
@@ -23,7 +23,13 @@ const { useSettings } = await import("@core/stores/settings");
 
 const overview = (on: boolean): PluginOverview =>
   ({ tools: [{ name: "audio_player", label: "Player", enabled: on }], channels: [], tiers: [] }) as unknown as PluginOverview;
-const library = { sources: [{ label: "Musik", type: "local_folder", target: "/x", is_symlink: true, indexed: 3 }], picker_root: "/mnt", indexing: "", message: "" };
+const library = {
+  sources: [
+    { label: "Musik", type: "local_folder", target: "/x", is_symlink: true, indexed: 3 },
+    { label: "swr3", type: "http_stream", target: "https://radio/swr3", is_symlink: false, indexed: 0 },
+  ],
+  picker_root: "/mnt", indexing: "", message: "",
+};
 const answers: Record<string, unknown> = {
   "speech/list": { rows: [], service_error: "" },
   "speech/choices": { engines: [{ id: "edge", label: "Edge" }], units: [], languages: [], speeds: [], pitches: [], service_error: "" },
@@ -105,9 +111,49 @@ test("every button of a source says in words what it does, not only in a tooltip
   usePlugins().overview = overview(true);
   const wrapper = mountPage();
   await flushPromises();
-  const buttons = wrapper.findAll(".sources .entry button");
-  expect(buttons.map((button) => button.text())).toEqual([
+  const folder = wrapper.findAll(".sources .entry")[0]!;
+  expect(folder.findAll("button").map((button) => button.text())).toEqual([
     "audio_player.audio_source_index", "audio_player.audio_source_index_force_short",
     "audio_player.audio_source_clear_short", "audio_player.audio_source_remove_short",
   ]);
+});
+
+test("a stream has only the remove button (no index), asked first with its own words, and is removed by the one endpoint", async () => {
+  usePlugins().overview = overview(true);
+  const wrapper = mountPage();
+  await flushPromises();
+  const stream = wrapper.findAll(".sources .entry")[1]!;
+  expect(stream.text()).toContain("swr3");
+  expect(stream.findAll("button").map((button) => button.text())).toEqual(["audio_player.audio_source_remove_short"]);
+  await stream.find("button").trigger("click");
+  expect(stream.find(".confirm").text()).toBe("audio_player.audio_source_remove_confirm_stream");
+  api.mockClear();
+  await stream.findAll("button")[0]!.trigger("click");
+  await flushPromises();
+  expect(api).toHaveBeenCalledWith("audio/sources/swr3", { method: "DELETE" });
+});
+
+test("the stream line sends name and address to audio/streams, is greyed out while one is empty and is cleared after success", async () => {
+  usePlugins().overview = overview(true);
+  const wrapper = mountPage();
+  await flushPromises();
+  const line = wrapper.find(".sources .stream");
+  expect(line.find("label").text()).toBe("audio_player.audio_stream_add_title");
+  const [name, address] = line.findAll("input") as [DOMWrapper<HTMLInputElement>, DOMWrapper<HTMLInputElement>];
+  const button = line.find("button");
+  expect(button.attributes("disabled")).toBeDefined();
+  await name.setValue("kiosk");
+  expect(button.attributes("disabled")).toBeDefined();
+  await address.setValue("https://radio.example/kiosk");
+  expect(button.attributes("disabled")).toBeUndefined();
+  api.mockClear();
+  api.mockImplementation((path: string) => Promise.resolve(path === "audio/streams" ? { message: "ok" } : answers[path]));
+  await button.trigger("click");
+  await flushPromises();
+  expect(api).toHaveBeenCalledWith("audio/streams", { method: "POST", body: JSON.stringify({ label: "kiosk", url: "https://radio.example/kiosk" }) });
+  expect(api).toHaveBeenCalledWith("audio/sources");                      // read anew
+  expect(name.element.value).toBe("");
+  expect(address.element.value).toBe("");
+  expect(wrapper.find(".sources .notice").text()).toBe("ok");
+  expect(wrapper.find(".sources .stream + p.hint").text()).toBe("audio_player.audio_stream_help");   // visible text, no tooltip
 });

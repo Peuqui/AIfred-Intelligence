@@ -4,8 +4,8 @@
     "en": "Auditorium"
   },
   "plugin_description": {
-    "de": "Spielt Musik, Hörbücher und Internetradio aus Ordnern und Streams, die in den Plugin-Einstellungen eingetragen sind. AIfred kann Titel suchen, ganze Ordner abspielen, pausieren, spulen, die Geschwindigkeit ändern und Unfertiges an der gespeicherten Stelle fortsetzen. Die Wiedergabe läuft im Browser-Tab, an einem FreeEcho.2-Raum oder am Server.",
-    "en": "Plays music, audiobooks and internet radio from folders and streams entered in the plugin settings. AIfred can search titles, play whole folders, pause, seek, change the speed and continue unfinished items from the saved position. Playback runs in the browser tab, in a FreeEcho.2 room or on the server."
+    "de": "Spielt Musik, Hörbücher und Internetradio aus Ordnern und Streams, die auf der Seite Audio eingetragen werden (ebenso die Sandbox, aus der neue Ordner kommen). AIfred kann Titel suchen, ganze Ordner abspielen, pausieren, spulen, die Geschwindigkeit ändern und Unfertiges an der gespeicherten Stelle fortsetzen. Die Wiedergabe läuft im Browser-Tab, an einem FreeEcho.2-Raum oder am Server.",
+    "en": "Plays music, audiobooks and internet radio from folders and streams entered on the Audio page (as is the sandbox new folders come from). AIfred can search titles, play whole folders, pause, seek, change the speed and continue unfinished items from the saved position. Playback runs in the browser tab, in a FreeEcho.2 room or on the server."
   },
   "audio_index_running": {
     "de": "⏳ Lese {source} ein …",
@@ -20,8 +20,8 @@
     "en": "Audio sources"
   },
   "audio_sources_help": {
-    "de": "Jeder Ordner unter data/media/audio/ ist eine Quelle (meist ein Symlink auf einen Ordner der Sandbox), dazu die Streams der Plugin-Einstellungen. Der Index hält die Tags für die Suche des Players.",
-    "en": "Every folder under data/media/audio/ is a source (mostly a symlink to a folder of the sandbox), plus the streams of the plugin's settings. The index holds the tags the player searches."
+    "de": "Jeder Ordner unter data/media/audio/ ist eine Quelle (meist ein Symlink auf einen Ordner der Sandbox), dazu die Internet-Streams, die hier eingetragen sind. Der Index hält die Tags für die Suche des Players; Streams haben keinen Index.",
+    "en": "Every folder under data/media/audio/ is a source (mostly a symlink to a folder of the sandbox), plus the internet streams entered here. The index holds the tags the player searches; streams have no index."
   },
   "audio_source_add": {
     "de": "＋ Ordner als Quelle",
@@ -59,6 +59,10 @@
     "de": "„{source}“ entfernen? Der Ordner, auf den sie zeigt, bleibt.",
     "en": "Remove “{source}”? The folder it points to stays."
   },
+  "audio_source_remove_confirm_stream": {
+    "de": "„{source}“ entfernen?",
+    "en": "Remove “{source}”?"
+  },
   "audio_source_stream": {
     "de": "Stream — kein Index",
     "en": "Stream — no index"
@@ -75,6 +79,10 @@
     "de": "✅ Neue Quelle „{source}“. Mit „Einlesen“ kommen ihre Tags in den Index.",
     "en": "✅ New source “{source}”. “Read” puts its tags into the index."
   },
+  "audio_stream_added": {
+    "de": "✅ Neuer Stream „{source}“.",
+    "en": "✅ New stream “{source}”."
+  },
   "audio_source_removed": {
     "de": "🗑️ „{source}“ entfernt, {count} Index-Eintrag gelöscht",
     "en": "🗑️ “{source}” removed, {count} index entry deleted"
@@ -90,6 +98,26 @@
   "audio_source_cleared_plural": {
     "de": "🗑️ {source}: {count} Index-Einträge gelöscht",
     "en": "🗑️ {source}: {count} index entries deleted"
+  },
+  "audio_stream_add_title": {
+    "de": "Stream hinzufügen",
+    "en": "Add a stream"
+  },
+  "audio_stream_label_placeholder": {
+    "de": "Name (z. B. swr3)",
+    "en": "Name (e.g. swr3)"
+  },
+  "audio_stream_url_placeholder": {
+    "de": "Adresse (http:// oder https://)",
+    "en": "Address (http:// or https://)"
+  },
+  "audio_stream_add": {
+    "de": "Stream eintragen",
+    "en": "Add the stream"
+  },
+  "audio_stream_help": {
+    "de": "Der Name ist, was man dem Player sagt („Spiele swr3“); er darf kein „/“ enthalten und keiner anderen Quelle gehören. Ein Stream mit gleichem Namen wie ein Ordner würde ihn überdecken, deshalb wird er abgelehnt.",
+    "en": "The name is what one tells the player (“Play swr3”); it may not contain a “/” or belong to another source. A stream named like a folder would hide it, so it is refused."
   },
   "audio_settings_root": {
     "de": "Sandbox für neue Quellen",
@@ -182,6 +210,26 @@
   "error_no_audio_source": {
     "de": "„{source}“ ist keine Audio-Quelle mit lokalem Ordner.",
     "en": "“{source}” is no audio source with a local folder."
+  },
+  "error_unknown_audio_source": {
+    "de": "Es gibt keine Audio-Quelle „{source}“.",
+    "en": "There is no audio source “{source}”."
+  },
+  "error_stream_label_empty": {
+    "de": "Der Stream braucht einen Namen.",
+    "en": "The stream needs a name."
+  },
+  "error_stream_label_slash": {
+    "de": "Der Name „{label}“ darf kein „/“ enthalten.",
+    "en": "The name “{label}” may not contain a “/”."
+  },
+  "error_stream_url_invalid": {
+    "de": "„{url}“ ist keine Stream-Adresse: sie muss mit http:// oder https:// beginnen und einen Rechner nennen.",
+    "en": "“{url}” is no stream address: it must begin with http:// or https:// and name a host."
+  },
+  "error_source_label_taken": {
+    "de": "Eine Quelle „{label}“ gibt es schon.",
+    "en": "A source “{label}” exists already."
   },
   "error_indexing_running": {
     "de": "Die Quelle „{source}“ wird gerade eingelesen.",

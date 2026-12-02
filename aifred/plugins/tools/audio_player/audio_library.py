@@ -1,9 +1,9 @@
 """The player's sources for every interface (its part of the audio page, frontend/AudioSources.vue): every source
-(a folder under data/media/audio/, mostly a symlink, or a stream of the plugin's settings) with how many files its index
-holds; a folder of the picker's sandbox added as a source, a source taken out, its index read anew (a run of the
-server, one at a time) or emptied; the plugin's setting the page changes: the sandbox (picker.root).
+(a folder under data/media/audio/, mostly a symlink, or an internet stream kept in settings.json) with how many files
+its index holds; a folder of the picker's sandbox or a stream added as a source, a source taken out, its index read
+anew (a run of the server, one at a time) or emptied; the plugin's setting the page changes: the sandbox (picker.root).
 
-Only a label the source map knows is taken out or indexed (a page can name anything); a new source must resolve
+Only a label the source map knows is taken out or indexed (a page can name anything); a new folder source must resolve
 inside the sandbox, so no symlink chain leads /api/audio/file outside it.
 """
 
@@ -14,6 +14,7 @@ import logging
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from ....lib.plugin_base import plugin_text
 from ....lib.user_error import Conflict, Invalid, Missing
@@ -51,6 +52,16 @@ def _local_folder(label: str) -> dict[str, Any]:
     return dict(cfg)
 
 
+def _known_source(label: str) -> dict[str, Any]:
+    """The source map's entry of any source (folder or stream); KeyError for a label it does not know."""
+    from .player_settings import build_configured_source_map
+
+    cfg = build_configured_source_map().get(label)
+    if cfg is None:
+        raise Missing("unknown_audio_source", catalog=PLUGIN_DIR, source=label)
+    return dict(cfg)
+
+
 def picker_root() -> str:
     from .config import AUDIO_PICKER_ROOT_DEFAULT
     from .player_settings import load_player_settings
@@ -72,9 +83,11 @@ def change_settings(*, root: str) -> None:
 
 def add_source(rel_path: str) -> str:
     """A folder of the sandbox as a new source: a symlink under data/media/audio/ named after it (a number added
-    while the name is taken). Returns the label. ValueError for no folder or one that resolves outside the sandbox."""
+    while the name is taken, by a folder or a stream: a stream of the same name would hide it). Returns the label.
+    ValueError for no folder or one that resolves outside the sandbox."""
     from ....lib.file_browser import resolve
     from .config import MEDIA_AUDIO_DIR
+    from .player_settings import build_configured_source_map
 
     root = picker_root()
     folder = resolve(root, rel_path)
@@ -87,21 +100,54 @@ def add_source(rel_path: str) -> str:
         raise Invalid("leads_outside_area", path=rel_path) from error
     base = folder.name or "source"
     label, number = base, 1
-    while (MEDIA_AUDIO_DIR / label).exists() or (MEDIA_AUDIO_DIR / label).is_symlink():
+    taken = build_configured_source_map()
+    while label in taken or (MEDIA_AUDIO_DIR / label).exists() or (MEDIA_AUDIO_DIR / label).is_symlink():
         number += 1
         label = f"{base}_{number}"
     (MEDIA_AUDIO_DIR / label).symlink_to(folder)
     return label
 
 
+def add_stream(label: str, url: str) -> str:
+    """An internet stream as a new source (``sources`` in settings.json, no index). Returns the label. ValueError for
+    an empty label, one with a "/" (the resolver splits an item there) or a URL that is no http(s) address;
+    Conflict when a folder or a stream has the label already."""
+    from .player_settings import (
+        build_configured_source_map,
+        load_player_settings,
+        save_player_settings,
+    )
+
+    label, url = label.strip(), url.strip()
+    if not label:
+        raise Invalid("stream_label_empty", catalog=PLUGIN_DIR)
+    if "/" in label:
+        raise Invalid("stream_label_slash", catalog=PLUGIN_DIR, label=label)
+    address = urlsplit(url)
+    if address.scheme not in ("http", "https") or not address.netloc:
+        raise Invalid("stream_url_invalid", catalog=PLUGIN_DIR, url=url)
+    if label in build_configured_source_map():
+        raise Conflict("source_label_taken", catalog=PLUGIN_DIR, label=label)
+    settings = load_player_settings()
+    settings.setdefault("sources", {})[label] = {"type": "http_stream", "url": url}
+    save_player_settings(settings)
+    return label
+
+
 def remove_source(label: str) -> int:
-    """Take a known source out (its symlink or folder under data/media/audio/, never what a symlink points to) with
-    its index; returns how many index entries went. KeyError for a label the source map does not know."""
+    """Take a known source out; returns how many index entries went. A folder: its symlink or folder under
+    data/media/audio/ (never what a symlink points to) with its index. A stream: its entry in settings.json (it has no
+    index, so 0). KeyError for a label the source map does not know."""
     from .audio_index import audio_index
     from .audio_sources import remove_local_source
     from .config import MEDIA_AUDIO_DIR
+    from .player_settings import load_player_settings, save_player_settings
 
-    _local_folder(label)
+    if _known_source(label).get("type") == "http_stream":
+        settings = load_player_settings()
+        del settings["sources"][label]
+        save_player_settings(settings)
+        return 0
     remove_local_source(MEDIA_AUDIO_DIR, label)
     return audio_index.remove_source(label)
 

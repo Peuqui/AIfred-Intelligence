@@ -95,7 +95,10 @@ position reports go nowhere.
 `player_settings.py`):
 
 - `sources` — radio streams (`type: "http_stream"`, `url`, optional
-  `audio_type`). Local folders are not listed here: every folder or symlink under
+  `audio_type`); the key is the label and may not contain a `/`. The "Audio sources"
+  box on the audio page adds and deletes streams (a name and an http(s) address; a
+  name that is taken is refused), editing the file by hand works as well. Local
+  folders are not listed here: every folder or symlink under
   `data/media/audio/` (`config.MEDIA_AUDIO_DIR`) is a source.
 - `picker.root` — the sandbox new sources come from (default
   `config.AUDIO_PICKER_ROOT_DEFAULT`, `/mnt`).
@@ -109,8 +112,8 @@ position reports go nowhere.
 Further values live in the plugin's `config.py` (finished positions removed
 after 7 days, index sync every 24 h, pre-roll and save interval in the browser).
 
-Sources and sandbox are set in the "Audio sources" box on the audio page
-(`frontend/AudioSources.vue`, slot `audio-sections`); new folders and links are
+Sources (folders and streams) and sandbox are set in the "Audio sources" box on the
+audio page (`frontend/AudioSources.vue`, slot `audio-sections`); new folders and links are
 made by the file requester in the area `audio`, which the plugin reports as
 `file_areas`.
 
@@ -118,7 +121,7 @@ made by the file requester in the area `audio`, which the plugin reports as
 
 | Hook | File | Purpose |
 |------|------|---------|
-| `api` → `PluginApi(router)` | `api.py` | `GET /api/audio/file`, `POST /api/audio/position`, `GET`/`POST /api/audio/sources`, `DELETE /api/audio/sources/{label}`, `POST`/`DELETE /api/audio/sources/{label}/index`, `PUT /api/audio/settings`, `POST /api/sessions/{id}/media` (login cookie; 409 while off) |
+| `api` → `PluginApi(router)` | `api.py` | `GET /api/audio/file`, `POST /api/audio/position`, `GET`/`POST /api/audio/sources`, `POST /api/audio/streams`, `DELETE /api/audio/sources/{label}` (folder and stream), `POST`/`DELETE /api/audio/sources/{label}/index`, `PUT /api/audio/settings`, `POST /api/sessions/{id}/media` (login cookie; 409 while off) |
 | `media_library` | `library.py` | Positions and resuming for the channels (`lib/media_library.py`) |
 | `file_areas` | `__init__.py` | The file requester's area `audio`: the sources' sandbox (409 while off) |
 | `background_parts()` | `audio_state.py`, `audio_index.py` | Nightly clean-out of finished positions, index sync |

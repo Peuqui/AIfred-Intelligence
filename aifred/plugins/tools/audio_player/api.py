@@ -187,8 +187,8 @@ async def audio_position(req: AudioPositionRequest):
 
 
 # ── The sources and the sandbox (lib: audio_library.py) ─────────────────────────────────────────────────────────
-# Every source with its index count, a folder of the sandbox added, a source removed (only a label the source map
-# knows), its index read anew (a run of the server, one at a time) or emptied; the sandbox.
+# Every source with its index count, a folder of the sandbox or a stream added, a source removed (only a label the
+# source map knows), its index read anew (a run of the server, one at a time) or emptied; the sandbox.
 
 
 class AudioSourceRow(BaseModel):
@@ -209,6 +209,12 @@ class AudioLibrary(BaseModel):
 class AudioSourceAdd(BaseModel):
     model_config = ConfigDict(extra="forbid")
     path: str = Field(description="The folder, relative to the sandbox")
+
+
+class AudioStreamAdd(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(description="The stream's name (no '/', not a source's already)")
+    url: str = Field(description="The stream's http:// or https:// address")
 
 
 class AudioIndexStart(BaseModel):
@@ -251,10 +257,21 @@ async def audio_source_add(adding: AudioSourceAdd) -> AudioDone:
     return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_source_added", source=label))
 
 
+@router.post("/audio/streams", response_model=AudioDone, status_code=201, tags=["Audio"])
+async def audio_stream_add(adding: AudioStreamAdd) -> AudioDone:
+    """An internet stream as a new source (kept in the player's settings.json); 422 for an empty name, one with a '/'
+    or an address that is no http(s) URL, 409 for a name a source has already."""
+    from .audio_library import add_stream
+
+    label = await asyncio.to_thread(add_stream, adding.label, adding.url)
+    log_message(f"🔊 Audio stream {label!r} → {adding.url.strip()!r}")
+    return AudioDone(message=plugin_text(PLUGIN_DIR, "audio_stream_added", source=label))
+
+
 @router.delete("/audio/sources/{label}", response_model=AudioDone, tags=["Audio"])
 async def audio_source_remove(label: str) -> AudioDone:
-    """Take a source out with its index (the folder a symlink points to stays); 404 for a label the source map does
-    not know."""
+    """Take a folder or a stream out, a folder with its index (the folder a symlink points to stays); 404 for a label
+    the source map does not know."""
     from .audio_library import remove_source
 
     removed = await asyncio.to_thread(remove_source, label)
