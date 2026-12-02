@@ -231,8 +231,11 @@ def test_run_now_is_refused_while_the_horarium_pauses(client: TestClient, store:
 
 
 def test_the_pause_switch_takes_a_bool_only(client: TestClient) -> None:
+    """The control first: the endpoint itself answers (a route /jobs/{job_id} would refuse "paused" with 422 too)."""
+    assert client.put("/jobs/paused", json={"paused": True}).status_code == 200
     assert client.put("/jobs/paused", json={"paused": True, "extra": 1}).status_code == 422
     assert client.put("/jobs/paused", json={}).status_code == 422
+    assert client.put("/jobs/paused", json={"paused": False}).json() == {"paused": False}
 
 
 def test_run_now_unknown_job_returns_404(client: TestClient) -> None:

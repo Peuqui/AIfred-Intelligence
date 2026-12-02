@@ -7,7 +7,8 @@ import type { JobOptions, JobRow } from "../api/types";
 import { resourceChanged } from "../lib/resourceChanges";
 
 let options: JobOptions;
-const api = vi.fn(async (path: string) => (path === "jobs/options" ? options : []));
+// The list in the server's form (GET /jobs: whether the Horarium pauses, the jobs).
+const api = vi.fn(async (path: string) => (path === "jobs/options" ? options : path === "jobs" ? { paused: false, jobs: [] } : {}));
 vi.mock("../api/client", () => ({ ApiError: class extends Error {}, api: (path: string) => api(path) }));
 vi.mock("../i18n", () => ({ t: (key: string, values?: { channel?: string }) => (values?.channel ? `${key}:${values.channel}` : key) }));
 vi.mock("./ModalDialog.vue", () => ({ default: { template: "<div><slot /></div>" } }));

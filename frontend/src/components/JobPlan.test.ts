@@ -5,7 +5,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { JobOptions, JobRow } from "../api/types";
 
-const api = vi.fn(async (path: string, _init?: { method?: string; body?: string }): Promise<unknown> => (path === "jobs/preview" ? { next_run: "2099-01-01T08:00" } : []));
+const api = vi.fn(async (path: string, _init?: { method?: string; body?: string }): Promise<unknown> =>
+  path === "jobs/preview" ? { next_run: "2099-01-01T08:00" } : path === "jobs" ? { paused: false, jobs: [] } : {});
 vi.mock("../api/client", () => ({ ApiError: class extends Error {}, api: (path: string, init?: { method?: string; body?: string }) => api(path, init) }));
 vi.mock("../i18n", () => ({ t: (key: string) => key, tCount: (key: string) => key }));
 vi.mock("./ModalDialog.vue", () => ({ default: { template: "<div><slot /></div>" } }));
