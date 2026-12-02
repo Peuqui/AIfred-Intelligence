@@ -39,7 +39,7 @@ def logged(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def _search(*apis: _Api, queries: tuple[str, ...] = ("Wetter Berlin",)) -> dict:
-    tool = MultiAPISearchTool()
+    tool = MultiAPISearchTool("http://127.0.0.1:1")
     tool.apis = list(apis)
     return tool.execute_multi_query(list(queries))
 

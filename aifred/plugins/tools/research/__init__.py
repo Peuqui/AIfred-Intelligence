@@ -19,10 +19,16 @@ from urllib.parse import parse_qsl, urlparse
 from ....lib.function_calling import Tool
 from ....lib.i18n import t
 from ....lib.model_input import model_input_text
-from ....lib.plugin_base import PluginContext, load_plugin_i18n, load_tool_description, load_tool_parameters
+from ....lib.plugin_base import (
+    CredentialField,
+    PluginContext,
+    load_plugin_i18n,
+    load_tool_description,
+    load_tool_parameters,
+)
 from ....lib.security import TIER_READONLY
 from ....lib.url_utils import strip_reader_proxy
-from .config import WEB_FETCH_WATCH_PART_CHARS
+from .config import SEARXNG_URL_DEFAULT, SEARXNG_URL_KEY, WEB_FETCH_WATCH_PART_CHARS
 
 def carried_part(url: str, model_input: str) -> str:
     """The longest part of ``url`` (path piece, parameter value, fragment) that could carry data out, empty when
@@ -137,6 +143,30 @@ def get_research_tools(
 @dataclass
 class ResearchPlugin:
     name: str = "research"
+
+    @property
+    def credential_fields(self) -> list[CredentialField]:
+        """The address of the self-hosted SearXNG (settings.json); the keys of Tavily and Brave stay in the .env."""
+        return [CredentialField(env_key=SEARXNG_URL_KEY, label_key="research_cred_searxng_url",
+                                placeholder=SEARXNG_URL_DEFAULT)]
+
+    def _load_settings(self) -> dict[str, str]:
+        from ....lib.plugin_base import load_plugin_settings
+        return load_plugin_settings(__file__)
+
+    def _save_settings(self, settings: dict[str, str]) -> None:
+        from ....lib.plugin_base import save_plugin_settings
+        from .registry import reset_tool_registry
+        save_plugin_settings(__file__, settings)
+        reset_tool_registry()
+
+    async def on_startup(self) -> None:
+        """Names the search services a web search asks at the server's start (off: nothing)."""
+        from ....lib.logging_utils import log_message
+        from ....lib.plugin_registry import is_plugin_enabled
+        from .registry import search_service_names
+        if is_plugin_enabled(self.name):
+            log_message(f"🔍 Web search services: {', '.join(search_service_names())}")
 
     def is_available(self) -> bool:
         return True

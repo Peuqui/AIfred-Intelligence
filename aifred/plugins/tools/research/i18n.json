@@ -10,5 +10,9 @@
   "web_fetch_watch_notice": {
     "de": "Wachhund: Ein Agent ruft {host} mit einem auffällig langen Adressteil ({chars} Zeichen) auf, der dem Agenten vorher nirgends vorlag (weder in deiner Nachricht noch im Auftrag oder in Ergebnissen seiner Werkzeuge). Darin könnten mitgeschickte Daten stecken. Abgerufen wird trotzdem; prüf bitte, ob das zu deinem Auftrag passt.",
     "en": "Watchdog: an agent is fetching {host} with an unusually long address part ({chars} characters) that the agent had not been given anywhere before (neither in your message nor in the task or in the results of its tools). It could carry data out. The page is fetched anyway; please check whether this fits your request."
+  },
+  "research_cred_searxng_url": {
+    "de": "SearXNG-Adresse",
+    "en": "SearXNG address"
   }
 }

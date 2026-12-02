@@ -253,10 +253,10 @@ class SearXNGSearchTool(BaseTool):
     - Unlimited (self-hosted)
     - Privacy-focused (no tracking)
     - Meta-Search (queries Google/Bing/DDG)
-    - Setup: docker run -p 8888:8080 searxng/searxng
+    - Address: the plugin's setting SEARXNG_URL (config.py)
     """
 
-    def __init__(self, base_url: str = "http://localhost:8888"):
+    def __init__(self, base_url: str):
         super().__init__()
         self.name = "SearXNG"
         self.description = "Self-Hosted Meta-Search (Unlimited)"
@@ -339,10 +339,7 @@ class MultiAPISearchTool(BaseTool):
     3. Brave Search (2,000/month) - Privacy-focused, good quality
     """
 
-    def __init__(self,
-                 brave_key: str | None = None,
-                 tavily_key: str | None = None,
-                 searxng_url: str = "http://localhost:8888"):
+    def __init__(self, searxng_url: str):
         super().__init__()
         self.name = "Multi-API Search"
         self.description = "3-Tier Fallback Search"
@@ -361,17 +358,17 @@ class MultiAPISearchTool(BaseTool):
         logger.info("✅ SearXNG enabled (Primary, self-hosted)")
 
         # Tavily (Fallback 1) - AI-optimized snippets, good actuality
-        if tavily_key or os.getenv('TAVILY_API_KEY'):
+        if os.getenv('TAVILY_API_KEY'):
             try:
-                self.apis.append(TavilySearchTool(tavily_key))
+                self.apis.append(TavilySearchTool())
                 logger.info("✅ Tavily AI enabled (Fallback 1)")
             except (APIKeyMissingError, ValueError, RuntimeError) as e:
                 logger.warning(f"⚠️ Tavily AI could not be initialized: {e}")
 
         # Brave (Fallback 2)
-        if brave_key or os.getenv('BRAVE_API_KEY'):
+        if os.getenv('BRAVE_API_KEY'):
             try:
-                self.apis.append(BraveSearchTool(brave_key))
+                self.apis.append(BraveSearchTool())
                 logger.info("✅ Brave Search API enabled (Fallback 2)")
             except (APIKeyMissingError, ValueError, RuntimeError) as e:
                 logger.warning(f"⚠️ Brave Search API could not be initialized: {e}")

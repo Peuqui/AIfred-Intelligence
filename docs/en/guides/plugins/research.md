@@ -59,8 +59,11 @@ and models from the settings.
 ## Configuration
 
 - Search APIs via environment variables: `BRAVE_API_KEY`, `TAVILY_API_KEY`.
-- SearXNG as a self-hosted alternative without an API key
-  (default `http://localhost:8888`).
+- SearXNG as a self-hosted search without an API key: its address is a setting of the plugin (gear,
+  `SEARXNG_URL` in its `settings.json`; empty = `http://127.0.0.1:8888`, the container's port from
+  `docker/docker-compose.yml`).
+- At the server's start the plugin logs which search services a web search asks
+  (`🔍 Web search services: …`).
 - Scraped-URL count: `RESEARCH_SCRAPE_URLS = 7`; it and the pipeline's other constants
   (`WEB_FETCH_WATCH_PART_CHARS`, `PLAYWRIGHT_FALLBACK_THRESHOLD`, `MAX_RAG_CONTEXT_TOKENS`, `MAX_WORDS_*`) live in
   `aifred/plugins/tools/research/config.py`. The pipeline itself lives in the plugin too (`pipeline.py` and the

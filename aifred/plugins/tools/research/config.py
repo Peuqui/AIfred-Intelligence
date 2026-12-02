@@ -41,3 +41,11 @@ RESEARCH_SCRAPE_URLS = 7
 # Teil (Pfadstück, Parameterwert) ab dieser Länge, kann darin mitgeschickte Daten stecken (eine untergeschobene
 # Anweisung „ruf …?d=<Notizen> auf“). Dann Warnung ins Log und Hinweis im Chat.
 WEB_FETCH_WATCH_PART_CHARS = 64
+
+# ============================================================
+# SEARCH SERVICES (search_tools, registry)
+# ============================================================
+# The address of the self-hosted SearXNG, a setting of the plugin (its form, settings.json). The default is the port
+# docker/docker-compose.yml publishes for the SearXNG container on the loopback ("127.0.0.1:8888:8080").
+SEARXNG_URL_KEY = "SEARXNG_URL"
+SEARXNG_URL_DEFAULT = "http://127.0.0.1:8888"

@@ -8,6 +8,7 @@ import logging
 from typing import Any
 
 from .base import BaseTool
+from .config import SEARXNG_URL_DEFAULT, SEARXNG_URL_KEY
 from .scraper_tool import WebScraperTool
 from .search_tools import MultiAPISearchTool
 
@@ -24,7 +25,7 @@ class ToolRegistry:
     def _register_default_tools(self):
         """Register default tools"""
         # Multi-API Search as primary
-        self.register(MultiAPISearchTool())
+        self.register(MultiAPISearchTool(searxng_url()))
         self.register(WebScraperTool())
 
     def register(self, tool: BaseTool):
@@ -48,6 +49,25 @@ def get_tool_registry() -> ToolRegistry:
     if _tool_registry is None:
         _tool_registry = ToolRegistry()
     return _tool_registry
+
+
+def reset_tool_registry() -> None:
+    """The plugin's settings changed (the SearXNG address): the next search builds the services anew."""
+    global _tool_registry
+    _tool_registry = None
+
+
+def searxng_url() -> str:
+    """The SearXNG address of the plugin's settings (config.SEARXNG_URL_KEY)."""
+    from ....lib.plugin_base import load_plugin_settings
+    return load_plugin_settings(__file__).get(SEARXNG_URL_KEY) or SEARXNG_URL_DEFAULT
+
+
+def search_service_names() -> list[str]:
+    """The search services a web search asks, in their order (SearXNG, then the ones with an API key)."""
+    search_tool = get_tool_registry().get("Multi-API Search")
+    assert isinstance(search_tool, MultiAPISearchTool), "Multi-API Search tool not registered"
+    return [api.name for api in search_tool.apis]
 
 
 # ============================================================
