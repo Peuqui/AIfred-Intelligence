@@ -38,11 +38,7 @@ def _load_non_scrapable_domains() -> set[str]:
 
     domains: set[str] = set()
 
-    if not NON_SCRAPABLE_DOMAINS_FILE.exists():
-        log_message(f"⚠️ Non-scrapable domains file not found: {NON_SCRAPABLE_DOMAINS_FILE}")
-        _non_scrapable_domains_cache = domains
-        return domains
-
+    # The list is shipped with the plugin: a missing file is a broken install and fails loudly here.
     with open(NON_SCRAPABLE_DOMAINS_FILE, 'r', encoding='utf-8') as f:
         for line in f:
             line = line.strip()
