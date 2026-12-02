@@ -639,3 +639,34 @@ def test_a_foreign_name_is_found_only_as_a_word(tmp_path: Path, monkeypatch: pyt
     assert _found(names, [path]) == []
     path.write_text("Brave Search via https://r.jina.ai/x", encoding="utf-8")
     assert len(_found(names, [path])) == 2
+
+
+# c) The import check above, for the core outside aifred/lib (Paket 8a): the package's own modules (aifred/*.py,
+# aifred/backends) and the helper scripts (scripts/). A helper that needs a plugin's machinery lives in the plugin's
+# scripts/ folder (Paket 8a moved build_bible, the Judaica helpers and scan_loudness there).
+def _core_modules_outside_lib() -> list[tuple[str, ast.Module]]:
+    """``relative path below aifred/`` (or ``scripts/…``) with its tree, for every module of the core outside lib."""
+    modules = [*sorted(CORE_AIFRED.glob("*.py")), *sorted((CORE_AIFRED / "backends").rglob("*.py"))]
+    found = [(str(path.relative_to(CORE_AIFRED)), ast.parse(path.read_text(encoding="utf-8"))) for path in modules]
+    found += [(str(path.relative_to(ROOT)), ast.parse(path.read_text(encoding="utf-8")))
+              for path in sorted((ROOT / "scripts").rglob("*.py"))]
+    return found
+
+
+def test_no_core_module_outside_lib_imports_a_plugin() -> None:
+    modules = _core_modules_outside_lib()
+    assert {"server.py", "backends/tool_loop.py", "scripts/bibliothek_server.py"} <= {relative for relative, _ in modules}
+    importing = sorted(
+        relative for relative, tree in modules
+        if any(name == "aifred.plugins" or name.startswith("aifred.plugins.")
+               for name in _imported_modules(relative, tree, ("aifred",)))
+    )
+    assert importing == [], importing
+
+
+def test_the_import_check_outside_lib_sees_relative_imports() -> None:
+    """``from .plugins…`` in aifred/*.py and ``from ..plugins…`` in aifred/backends resolve to ``aifred.plugins``."""
+    assert _imported_modules("server.py", ast.parse("from .plugins.tools import research\n"), ("aifred",)) == [
+        "aifred.plugins.tools"]
+    assert _imported_modules("backends/tool_loop.py", ast.parse("from ..plugins import x\n"), ("aifred",)) == [
+        "aifred.plugins"]
