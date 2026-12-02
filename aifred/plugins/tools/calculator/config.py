@@ -20,3 +20,7 @@ SIGNIFICANT_DIGITS = 15
 # English weekday names of calculate_date, Monday first (datetime.weekday()). Not strftime("%A"): that follows the
 # locale of the process.
 WEEKDAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+# Longest unit expression convert_units takes. Real ones are a few characters ("kg*m/s**2"); pint needs about half a
+# second to reject a 5000-character one, which is no use to anyone.
+MAX_UNIT_TEXT_CHARS = 200

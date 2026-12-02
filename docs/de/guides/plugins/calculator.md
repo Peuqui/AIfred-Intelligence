@@ -4,7 +4,7 @@
 
 **Datei:** `aifred/plugins/tools/calculator/`
 
-Exaktes Rechnen und Datumsrechnung für Agenten ohne Python-Sandbox; Sprachmodelle verrechnen sich bei langen Zahlen
+Exaktes Rechnen, Datumsrechnung und Einheitenumrechnung für Agenten ohne Python-Sandbox; Sprachmodelle verrechnen sich bei langen Zahlen
 und Datumsangaben. Der Ausdruck wird über das `ast`-Modul von Python geparst und Knoten für Knoten gegen eine
 Freigabeliste ausgewertet — kein `eval()`, kein `sympy.sympify`, kein Attributzugriff, keine Keyword-Argumente,
 keine Lambdas, keine Comprehensions. Aufrufbar ist nur, was in `functions.py` (`FUNCTIONS`, `CONSTANTS`) steht.
@@ -15,8 +15,9 @@ keine Lambdas, keine Comprehensions. Aufrufbar ist nur, was in `functions.py` (`
 |------|-------------|------|
 | `calculate` | Mathematischen Ausdruck exakt auswerten | READONLY |
 | `calculate_date` | Datumsrechnung: Wochentag und Kalenderdaten, Abstand zweier Daten, Tage/Wochen/Monate/Jahre addieren | READONLY |
+| `convert_units` | Einheiten umrechnen (pint), besonders US/imperial ↔ metrisch | READONLY |
 
-Beide tragen `checks_work`: Der Prüfer der Rezension (Censor) behält sie.
+Alle drei tragen `checks_work`: Der Prüfer der Rezension (Censor) behält sie.
 
 ### Parameter (`calculate`)
 
@@ -98,13 +99,58 @@ Uhrzeit, keine Zeitzonen, keine Feiertage. Ergebnis als JSON:
 `today` ist das lokale Datum des Servers (`date.today()`). Ungültige Eingaben (unmögliches Datum, unbekannte
 Operation, fehlendes `other_date`, Ergebnis außerhalb der Jahre 1 bis 9999) kommen als JSON-Fehlerobjekt zurück.
 
+## `convert_units`
+
+Rechnet Einheiten um, vor allem US/imperial ↔ metrisch (Kubikzoll, Gallonen, Unzen, psi, foot-pound, °F …), mit
+[pint](https://pint.readthedocs.io) (`requirements.txt` des Plugins: `pint==0.26.2`). Parameter: `value` (Zahl),
+`from_unit`, `to_unit` (pint-Schreibweise: `cubic_inch`, `in**3`, `liter`, `degF`, `km/h`, `kg*m/s**2`).
+
+`value` ist ein JSON-Zahlentyp, kein String: Das liefern Modelle bei einer Größe am zuverlässigsten, und pint rechnet ohnehin
+mit Faktoren, ein String brächte keine Genauigkeit. Ein Text, `true`, `null`, `nan` oder `inf` ist ein Fehler. Eine Dezimalzahl
+gilt, wie sie geschrieben wurde (`0.1` ist 1/10, nicht der nächste Double).
+
+Ergebnis als JSON: `{"value": 100, "from_unit": "degree_Fahrenheit", "to_unit": "degree_Celsius", "result": 37.7777777777778}`.
+Die Einheiten stehen so, wie pint sie verstanden hat (voller Name, Potenzen als `inch ** 3`), `result` hat 15 signifikante
+Stellen (`config.SIGNIFICANT_DIGITS`), eine ganze Zahl steht ohne Nachkommastelle.
+
+- **Exakt:** Die UnitRegistry rechnet mit `non_int_type=Fraction`. Mit Floats bliebe Rauschen (`0 degC` → `31.999999999999993`
+  degF, `1 in**3` → `16.387063999999995` ml), das die Rundung auf 15 Stellen nicht immer beseitigt. Preis: pint kann eine
+  Einheit mit Exponent dann nicht selbst ausgeben (sein Format scheitert an `Fraction`), deshalb schreiben
+  `unit_name` und `_dimension` in `units.py` die Namen selbst (`kilogram * meter / second ** 2`).
+- **Eine Registry je Prozess** (`units.registry()`, `functools.cache`), nicht je Aufruf: Aufbau rund 0,13 s, `import pint`
+  rund 0,15 s; beides erst beim ersten Aufruf (`pint` wird in `__init__.py` nicht beim Laden importiert, `calculate` hängt
+  nicht daran). Danach kostet eine Umrechnung rund 0,04 ms. `cache_folder=None`: pints Platten-Cache (flexcache) bleibt
+  aus, nichts wird nach `~/.cache` geschrieben.
+- **Mehrdeutige Namen** (in `prompts/tools/convert_units.txt` erklärt, das Ergebnis nennt den Namen, der gerechnet wurde):
+  `gallon`, `pint`, `quart`, `cup`, `fluid_ounce` sind US; britisch heißen sie `imperial_gallon`, `imperial_pint`,
+  `imperial_quart`, `imperial_cup`, `imperial_fluid_ounce`. `ounce` ist die Gewichtsunze, `ton` die kurze US-Tonne (2000 lb);
+  `long_ton` die britische, `metric_ton`/`tonne` die metrische. `Gal` ist das Galileo (Beschleunigung), `mil` ein Winkel.
+- **Temperaturen:** `degC`, `degF`, `kelvin` sind absolute Temperaturen (`Quantity(value, unit)` statt Multiplikation,
+  sonst ginge `100 degF → degC` nicht); eine Differenz heißt `delta_degC`, `delta_degF`.
+- **Fehler** als JSON `{"error": …}`: unbekannte Einheit (`UndefinedUnitError`), unverträgliche Dimensionen (die Meldung
+  nennt beide: `incompatible dimensions length → mass ('m' → 'kg')`), Syntaxfehler, leere Einheit (pint hielte `""` für
+  „dimensionslos“), ein Wert, der keine endliche Zahl ist. Gefangen werden `pint.PintError`, `ValueError` und
+  `ArithmeticError` (`units.UNIT_ERRORS`).
+- **Sicherheit:** pint parst den Einheitenausdruck mit eigenem Tokenizer und Auswerter (`pint/pint_eval.py`:
+  `plain_tokenizer`, `build_eval_tree`, `EvalTreeNode.evaluate` ruft nur die Operatoren aus `_BINARY_OPERATOR_MAP`;
+  `pint/util.py`: `ParserHelper.eval_token` macht aus einer Zahl `int`/`float`, aus einem Namen einen Registry-Lookup).
+  Auf dem Weg gibt es kein `eval`, `exec` oder `compile`, ein Ausdruck führt also keinen Code aus (Attribute, Aufrufe,
+  `__import__`, Lambda werden als Syntaxfehler abgelehnt). Er kann den Dienst aber lahmlegen: pint rechnet die Zahlen darin
+  als Python-Ganzzahlen, `10**10**10 m` kehrt nie zurück (gemessen: hängt über 3 s, Abbruch per Alarm), ebenso eine Potenz
+  einer Einheit mit Faktor (`(m*10)**999999999`). Deshalb lässt `units.check_expression` denselben Baum zuerst einmal mit
+  beschränkter Arithmetik laufen (ein Einheitenname zählt dabei als 2, die Potenz ist die des Rechners, `functions.power`,
+  Grenze `MAX_RESULT_BITS`); das lehnt es in Mikrosekunden ab. Ein Einheitenausdruck hat höchstens `MAX_UNIT_TEXT_CHARS`
+  (200) Zeichen (pint brauchte für 5000 Zeichen eine halbe Sekunde zum Ablehnen). Daher sind Potenzen einer Einheit ab
+  etwa `m**14000` ausgeschlossen. pints Syntaxfehler kommen zum Teil als `AssertionError` oder `tokenize.TokenError`; diese
+  fängt nur `check_expression` und macht daraus einen `ValueError`.
+
 ## Beschreibungen
 
 Die Beschreibungen und Parameter für das Modell stehen in `prompts/tools/` (`calculate.txt`,
-`calculate.params.json`, `calculate_date.txt`, `calculate_date.params.json`), nicht im Code. Anleitungs-Fragmente
+`calculate.params.json`, `calculate_date.txt`, `calculate_date.params.json`, `convert_units.txt`, `convert_units.params.json`), nicht im Code. Anleitungs-Fragmente
 unter `prompts/<de|en>/` hat das Plugin nicht.
 
 ## Konfiguration
 
-Keine Einstellungen, keine Abhängigkeiten, keine API-Keys — das Plugin ist immer verfügbar. Die Konstanten in
-`config.py` (Größengrenze, Dezimalstellen, signifikante Stellen, Wochentagsnamen) sind Code, keine Einstellungen.
+Keine Einstellungen, keine API-Keys — das Plugin ist immer verfügbar. Einzige Abhängigkeit: `pint` (`requirements.txt` im Plugin-Ordner, nur für `convert_units`). Die Konstanten in
+`config.py` (Größengrenze, Dezimalstellen, signifikante Stellen, Wochentagsnamen, Länge eines Einheitenausdrucks) sind Code, keine Einstellungen.

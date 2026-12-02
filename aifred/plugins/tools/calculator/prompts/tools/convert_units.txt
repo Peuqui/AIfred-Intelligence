@@ -1,0 +1,17 @@
+Convert a quantity from one unit to another (imperial/US and metric, and all the usual physical units) instead of using remembered conversion factors. The result has 15 significant digits. The answer names the units exactly as they were understood: check that they are the ones you meant.
+
+Units are written as in pint: a name with underscores (cubic_inch, foot_pound), a symbol (psi, mph, kWh), or a product/quotient/power: in**3, mile/hour, kg*m/s**2, m^2. Plural names work (inches, pounds). `value` is a plain number; put everything else in the unit.
+
+AMBIGUOUS NAMES, the main source of wrong answers. These are what the plain names mean:
+- gallon, pint, quart, cup, fluid_ounce: US (gallon = 3.785 l, fluid_ounce = 29.57 ml). British: imperial_gallon (4.546 l), imperial_pint, imperial_quart, imperial_fluid_ounce, imperial_cup, imperial_gill.
+- ounce (oz) is the WEIGHT ounce (28.35 g), fluid_ounce (floz) the volume. pound (lb) is mass, pound_force (lbf) a force.
+- ton is the short US ton (2000 lb, 907 kg). British: long_ton (1016 kg). Metric: metric_ton or tonne (1000 kg).
+- Gal is the galileo (an acceleration), not the gallon: write gallon or gal. mil is an angle; the thousandth of an inch is thou.
+- Horsepower: hp is the mechanical (imperial) horsepower, 745.7 W. The German "PS" is metric_horsepower (735.5 W); the symbol PS itself means petasiemens (an electrical unit), never write it.
+- Energy and torque: foot_pound (ft_lb) is the unit of work/torque; psi is pound_force_per_square_inch (a pressure).
+
+Temperatures: degC, degF, kelvin (or celsius, fahrenheit) are absolute temperatures: 100 degF to degC is 37.78. A temperature DIFFERENCE is delta_degC, delta_degF (10 delta_degC = 18 delta_degF).
+
+Examples: 1 cubic_inch to milliliter (16.387); 350 in**3 to liter; 2 imperial_gallon to liter; 60 mile/hour to km/hour; 32 psi to bar; 100 foot_pound to joule; 100 degF to degC.
+
+Only a conversion between units of the same kind works; otherwise the error names both dimensions (length → mass). For arithmetic with the result use calculate.

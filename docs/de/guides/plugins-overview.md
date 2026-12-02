@@ -134,6 +134,7 @@ Mathematische Berechnungen.
 |------|-------------|------|
 | `calculate` | Mathematische Ausdrücke exakt berechnen (Funktionen, Brüche, Statistik) | READONLY |
 | `calculate_date` | Datumsrechnung: Wochentag, Abstand zweier Daten, Tage/Monate/Jahre addieren | READONLY |
+| `convert_units` | Einheiten umrechnen (pint), besonders US/imperial ↔ metrisch | READONLY |
 
 > **Details:** [Calculator Plugin](plugins/calculator.md)
 

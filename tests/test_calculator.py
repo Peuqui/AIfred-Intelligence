@@ -229,8 +229,8 @@ def test_the_limit_is_the_size_python_can_still_write_out() -> None:
 
 # --- the plugin ---
 
-def test_the_plugin_offers_both_tools_as_read_only_and_checking_work() -> None:
-    assert list(TOOLS) == ["calculate", "calculate_date"]
+def test_the_plugin_offers_its_tools_as_read_only_and_checking_work() -> None:
+    assert list(TOOLS) == ["calculate", "calculate_date", "convert_units"]
     for tool in TOOLS.values():
         assert tool.tier == 0
         assert tool.checks_work

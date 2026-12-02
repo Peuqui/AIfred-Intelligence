@@ -1,0 +1,2 @@
+# The calculator's own packages (installed with the core's by scripts/setup-python.sh; pinned like them)
+pint==0.26.2            # convert_units: unit conversion (units.py); it pulls flexcache, flexparser

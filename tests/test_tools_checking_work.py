@@ -17,9 +17,9 @@ from aifred.plugins.tools.sandbox import plugin as sandbox
 # The censor's tools as config.RECENSIO_CENSOR_TOOLS named them until Paket 6a.
 BEFORE = {"read_file", "search_in_file", "list_files", "execute_code", "render_html",
           "web_search", "web_fetch", "calculate", "describe_image", "read_memory"}
-# The calculator's second tool (02.12.2026): it computes from its arguments and changes nothing, so
-# the censor keeps it like calculate.
-WITH_CALCULATE_DATE = BEFORE | {"calculate_date"}
+# The calculator's other tools (02.12.2026): they compute from their arguments and change nothing, so the censor keeps
+# them like calculate.
+WITH_CALCULATOR_TOOLS = BEFORE | {"calculate_date", "convert_units"}
 CTX = PluginContext(agent_id="aifred", lang="de", session_id="a" * 32, max_tier=TIER_ADMIN, source="browser", trust="owner")
 
 
@@ -36,13 +36,13 @@ def _tools(*plugins: object) -> list[Tool]:
 
 def test_with_every_plugin_on_the_censor_keeps_the_same_tools_as_before() -> None:
     kit = ToolKit(tools=[*_tools(sandbox, research, calculator), *_core_tools()])
-    assert WITH_CALCULATE_DATE <= {tool.name for tool in kit.tools}           # all of them on offer
-    assert {tool.name for tool in kit.for_checking().tools} == WITH_CALCULATE_DATE
+    assert WITH_CALCULATOR_TOOLS <= {tool.name for tool in kit.tools}           # all of them on offer
+    assert {tool.name for tool in kit.for_checking().tools} == WITH_CALCULATOR_TOOLS
 
 
 def test_a_plugin_off_takes_its_tools_away_without_an_error() -> None:
     kit = ToolKit(tools=[*_tools(sandbox, calculator), *_core_tools()])
-    assert {tool.name for tool in kit.for_checking().tools} == WITH_CALCULATE_DATE - {"web_search", "web_fetch"}
+    assert {tool.name for tool in kit.for_checking().tools} == WITH_CALCULATOR_TOOLS - {"web_search", "web_fetch"}
 
 
 def test_a_tool_of_any_plugin_that_checks_work_comes_along_and_a_name_alone_does_not() -> None:

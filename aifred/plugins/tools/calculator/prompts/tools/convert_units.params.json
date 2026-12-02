@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "value": {
+      "type": "number",
+      "description": "The quantity to convert, as a plain number (e.g. 350 or 16.5), without unit"
+    },
+    "from_unit": {
+      "type": "string",
+      "description": "The unit of `value` (e.g. 'cubic_inch', 'in**3', 'psi', 'degF', 'mile/hour', 'foot_pound', 'imperial_gallon')"
+    },
+    "to_unit": {
+      "type": "string",
+      "description": "The unit to convert to (e.g. 'liter', 'milliliter', 'bar', 'degC', 'km/hour', 'joule')"
+    }
+  },
+  "required": [
+    "value",
+    "from_unit",
+    "to_unit"
+  ]
+}

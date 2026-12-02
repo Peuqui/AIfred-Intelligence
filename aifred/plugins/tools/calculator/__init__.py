@@ -1,4 +1,5 @@
-"""Calculator plugin — exact mathematical expressions (``calculate``) and calendar arithmetic (``calculate_date``)."""
+"""Calculator plugin — exact mathematical expressions (``calculate``), calendar arithmetic (``calculate_date``) and
+unit conversion (``convert_units``)."""
 
 import json
 from dataclasses import dataclass
@@ -54,6 +55,21 @@ class CalculatorPlugin:
                 return json.dumps({"error": f"Cannot calculate_date '{operation} {date}': {e}"})
             return json.dumps(result, ensure_ascii=False)
 
+        async def _execute_units(value: float, from_unit: str, to_unit: str) -> str:
+            """Convert a quantity between units with pint."""
+            # pint is imported here, not at the top: the registry costs 0.2 s of import and 0.13 s of building,
+            # and calculate must not depend on it.
+            from ....lib.logging_utils import log_message
+            from .units import UNIT_ERRORS, convert
+
+            log_message(f"📏 convert_units: {value} {from_unit} -> {to_unit}")
+            try:
+                result = convert(value, from_unit, to_unit)
+            except UNIT_ERRORS as e:
+                log_message(f"❌ convert_units failed: {e}")
+                return json.dumps({"error": f"Cannot convert {value} '{from_unit}' to '{to_unit}': {e}"})
+            return json.dumps(result, ensure_ascii=False)
+
         return [
             Tool(
                 name="calculate",
@@ -75,6 +91,16 @@ class CalculatorPlugin:
                 ),
                 executor=_execute_date,
             ),
+            Tool(
+                name="convert_units",
+                # Like calculate: a pure conversion of its arguments, nothing changes, a reviewer can check a
+                # converted figure.
+                checks_work=True,
+                tier=TIER_READONLY,
+                description=load_tool_description(__file__, "convert_units"),
+                parameters=load_tool_parameters(__file__, "convert_units"),
+                executor=_execute_units,
+            ),
         ]
 
     def get_prompt_instructions(self, lang: str, granted_tools: set[str]) -> str:
@@ -87,6 +113,8 @@ class CalculatorPlugin:
             return f"🔢 {tool_args.get('expression', '')}"
         if tool_name == "calculate_date":
             return f"📅 {tool_args.get('operation', '')} {tool_args.get('date', '')} {tool_args.get('other_date', '')}".strip()
+        if tool_name == "convert_units":
+            return f"📏 {tool_args.get('value', '')} {tool_args.get('from_unit', '')} → {tool_args.get('to_unit', '')}"
         return ""
 
 
