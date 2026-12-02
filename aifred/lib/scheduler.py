@@ -123,6 +123,14 @@ def job_problem(schedule_type: str, payload: dict[str, Any], ends_at: str = "") 
     # Without a model run there is no session to review a fixed text in.
     if payload.get("fixed_text") and not (delivery == "announce" and payload.get("channel")):
         return Invalid("fixed_text_needs_announce")
+    channel = payload.get("channel", "")
+    if delivery == "announce" and channel:
+        # Checked when the job is made or changed, not first at its run: a channel that is not switched on (or a
+        # placeholder a model copied) would only fail at the job's time, with nobody watching.
+        on = [name for name, _channel in delivery_channels()]
+        if channel not in on:
+            return Invalid("job_channel_not_on", channel=channel, allowed=", ".join(on)) if on else Invalid(
+                "job_channel_none_on", channel=channel)
     if payload.get("audio_type", "notification") not in AUDIO_TYPES:
         return Invalid("unknown_audio_type", value=payload["audio_type"], allowed=", ".join(AUDIO_TYPES))
     if any(key in payload for key in PLAN_KEYS):

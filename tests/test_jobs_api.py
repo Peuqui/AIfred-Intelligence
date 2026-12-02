@@ -238,6 +238,14 @@ def test_the_pause_switch_takes_a_bool_only(client: TestClient) -> None:
     assert client.put("/jobs/paused", json={"paused": False}).json() == {"paused": False}
 
 
+def test_a_job_on_a_channel_that_is_off_is_refused(client: TestClient) -> None:
+    """K4 (Paket 7): the channel is checked when the job is made, not first at its run."""
+    refused = client.post("/jobs", json={**CRON, "delivery": "announce", "channel": "discord", "recipient": "123"})
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == t("error_job_channel_not_on").format(channel="discord", allowed="freeecho2, telegram")
+    assert client.post("/jobs", json={**CRON, "delivery": "announce", "channel": "telegram", "recipient": "123"}).status_code == 201
+
+
 def test_run_now_unknown_job_returns_404(client: TestClient) -> None:
     refused = client.post("/jobs/9999/run")
     assert refused.status_code == 404 and refused.json()["detail"] == t("error_no_job").format(job=9999)

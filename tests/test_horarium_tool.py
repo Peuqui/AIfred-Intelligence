@@ -28,9 +28,11 @@ def ctx():
 
 
 @pytest.fixture(autouse=True)
-def temp_job_store(tmp_path, monkeypatch):
-    """Use a temp database and a temp workspace for all tests."""
+def temp_job_store(tmp_path, monkeypatch, channels_on):
+    """Use a temp database and a temp workspace for all tests; the channels the tests deliver on are switched on (a job's
+    channel must be, job_problem)."""
     import aifred.lib.scheduler as sched
+    channels_on("email", "freeecho2", "telegram")
     monkeypatch.setattr("aifred.lib.file_manager.DOCUMENTS_DIR", tmp_path / "documents")
     sched._job_store = sched.JobStore(tmp_path / "test_jobs.db")
     yield
@@ -733,3 +735,45 @@ class TestKeepsNotes:
         for lang, phrase in (("de", "fragst du"), ("en", "ask")):
             assert "keeps_notes" in HORARIUM.instructions(lang, {"horarium_create"})
             assert phrase in HORARIUM.instructions(lang, {"horarium_create"})
+
+
+class TestTheChannelIsCheckedWhenTheJobIsMade:
+    """K4 (Paket 7): a job's channel must be switched on when the job is created or changed (job_problem); before, a
+    placeholder a model copied or a channel that is off failed only at the job's time, with nobody watching."""
+
+    @staticmethod
+    def _create(ctx, channel: str) -> dict[str, Any]:
+        tools = {tool.name: tool for tool in horarium_tools(ctx)}
+        return json.loads(_run(tools["horarium_create"].executor(
+            name="x", schedule_type="interval", schedule_expr="3600", message="m", keeps_notes=False,
+            delivery="announce", channel=channel,
+        )))
+
+    def test_a_placeholder_or_a_channel_that_is_off_is_refused_in_english(self, ctx):
+        for channel in ("<Kanal aus der Liste>", "discord"):
+            data = self._create(ctx, channel)
+            assert data == {"error": t("error_job_channel_not_on", lang="en", channel=channel,
+                                       allowed="email, freeecho2, telegram")}
+        assert get_job_store().list_all() == []
+
+    def test_with_no_channel_on_it_says_so(self, ctx, channels_on):
+        channels_on()
+        assert self._create(ctx, "telegram") == {"error": t("error_job_channel_none_on", lang="en", channel="telegram")}
+
+    def test_a_channel_that_is_on_is_taken(self, ctx):
+        assert self._create(ctx, "telegram")["success"] is True
+
+    def test_update_to_a_channel_that_is_off_leaves_the_job(self, ctx):
+        job_id = self._create(ctx, "telegram")["job_id"]
+        update = next(tool for tool in horarium_tools(ctx) if tool.name == "horarium_update")
+        data = json.loads(_run(update.executor(job_id=job_id, channel="discord")))
+        assert "discord" in data["error"]
+        assert _stored_payload(job_id)["channel"] == "telegram"
+
+    @pytest.mark.parametrize("lang", ["de", "en"])
+    def test_the_instructions_show_no_placeholder_as_a_value(self, ctx, lang):
+        """An example call with channel="<…>" invites the model to copy it: the examples name the channel in words."""
+        import re
+
+        text = HORARIUM.instructions(lang, {tool.name for tool in horarium_tools(ctx)})
+        assert "horarium_create" in text and re.findall(r'="<[^"]*>"', text) == []

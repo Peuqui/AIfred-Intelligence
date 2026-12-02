@@ -42,7 +42,7 @@ turn, the legend, the system prompt and the status line read from it.
 | `keeps_notes` | yes | Whether the job keeps a file (Akte), a notes file in the workspace where it records what it needs to know in later runs. `true` when the job has to know something across runs (observations over weeks, price histories, items already used that must not repeat); `false` when every run fetches everything fresh (e.g. a daily overview from calendar and mail). If the user has not said and it is not clear, AIfred asks briefly before creating the job. The file also needs tier 2 and an agent with `read_file` and `write_file` |
 | `agent` | no | Agent to use (default: `aifred`) |
 | `delivery` | no | `review`, `announce`, `webhook` (default: `review`) |
-| `channel` | no | Target channel for `announce` (e.g. `telegram`, `discord`, `email`, `freeecho2`; on `freeecho2` the answer is read out loud in the rooms) |
+| `channel` | no | Target channel for `announce` (e.g. `telegram`, `discord`, `email`, `freeecho2`; on `freeecho2` the answer is read out loud in the rooms). Must be switched on when the job is created or changed, else the job is refused (`job_channel_not_on`) |
 | `recipient` | no | Recipient for `announce` (email address, etc.; for `freeecho2` a room, `@group` or `*` for all connected pucks, the default) |
 | `webhook_url` | no | URL for `webhook` delivery |
 | `fixed_text` | no | `true` = no model: `message` goes out word for word at the exact time. Needs `delivery` `announce`; excludes parts. For alarms and plain reminders |

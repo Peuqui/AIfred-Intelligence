@@ -43,7 +43,7 @@ Statuszeile lesen daraus.
 | `keeps_notes` | ja | Ob der Job eine Akte führt, eine Notizdatei im Arbeitsbereich, in der er festhält, was er bei späteren Läufen wissen muss. `true`, wenn der Job über Läufe hinweg etwas wissen muss (Beobachtungen über Wochen, Preisverläufe, schon Verwendetes, das sich nicht wiederholen soll); `false`, wenn jeder Lauf alles frisch holt (z. B. eine Tagesübersicht aus Kalender und Mails). Hat der Benutzer es nicht gesagt und ist es nicht eindeutig, fragt AIfred vor dem Anlegen kurz nach. Die Akte braucht zusätzlich die Stufe 2 und einen Agenten mit `read_file` und `write_file` |
 | `agent` | nein | Zu verwendender Agent (Standard: `aifred`) |
 | `delivery` | nein | `review`, `announce`, `webhook` (Standard: `review`) |
-| `channel` | nein | Zielkanal für `announce` (z.B. `telegram`, `discord`, `email`, `freeecho2`; auf `freeecho2` wird die Antwort in den Räumen vorgelesen) |
+| `channel` | nein | Zielkanal für `announce` (z.B. `telegram`, `discord`, `email`, `freeecho2`; auf `freeecho2` wird die Antwort in den Räumen vorgelesen). Muss beim Anlegen und Ändern eingeschaltet sein, sonst wird der Job abgelehnt (`job_channel_not_on`) |
 | `recipient` | nein | Empfänger für `announce` (E-Mail-Adresse usw.; bei `freeecho2` ein Raum, `@gruppe` oder `*` für alle verbundenen Pucks, Standard) |
 | `webhook_url` | nein | URL für `webhook`-Delivery |
 | `fixed_text` | nein | `true` = kein Modell: `message` geht wörtlich und pünktlich raus. Braucht `delivery` `announce`; schließt Teile aus. Für Wecker und einfache Erinnerungen |

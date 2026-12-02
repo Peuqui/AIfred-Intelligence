@@ -829,6 +829,8 @@
   "error_unknown_schedule_type": "Unknown schedule type: {value} (one of {allowed})",
   "error_unknown_delivery": "Unknown delivery: {value} (one of {allowed})",
   "error_fixed_text_needs_announce": "A fixed text needs the delivery 'announce' and a channel.",
+  "error_job_channel_not_on": "There is no channel “{channel}” or it is switched off; switched on: {allowed}.",
+  "error_job_channel_none_on": "There is no channel “{channel}” or it is switched off; no channel is switched on.",
   "error_unknown_audio_type": "Unknown chime: {value} (one of {allowed})",
   "error_plan_malformed": "The plan does not have the expected form: {where}",
   "error_plan_parts_with_fixed_text": "A fixed text and parts exclude each other.",

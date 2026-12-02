@@ -829,6 +829,8 @@
   "error_unknown_schedule_type": "Unbekannte Art des Zeitplans: {value} (möglich: {allowed})",
   "error_unknown_delivery": "Unbekannte Zustellung: {value} (möglich: {allowed})",
   "error_fixed_text_needs_announce": "Ein fester Text braucht die Zustellung als Ansage und einen Kanal.",
+  "error_job_channel_not_on": "Den Kanal „{channel}“ gibt es nicht oder er ist ausgeschaltet; eingeschaltet: {allowed}.",
+  "error_job_channel_none_on": "Den Kanal „{channel}“ gibt es nicht oder er ist ausgeschaltet; es ist kein Kanal eingeschaltet.",
   "error_unknown_audio_type": "Unbekannter Ton: {value} (möglich: {allowed})",
   "error_plan_malformed": "Der Plan hat nicht die erwartete Form: {where}",
   "error_plan_parts_with_fixed_text": "Ein fester Text und Teile schließen sich aus.",
