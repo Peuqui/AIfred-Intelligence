@@ -36,10 +36,10 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     session_storage._session_meta_cache.clear()
 
     (tmp_path / "vendor").mkdir()
-    (tmp_path / "vendor" / "three.min.js").write_text('var THREE={REVISION:"160"};var s="</script>";')
+    (tmp_path / "vendor" / "d3.min.js").write_text('var d3={version:"7"};var s="</script>";')
     output = tmp_path / "chat_output" / SESSION
     output.mkdir(parents=True)
-    (output / "page-1.html").write_text('<script src="/vendor/three.min.js"></script><p id="out">3D</p>')
+    (output / "page-1.html").write_text('<script src="/vendor/d3.min.js"></script><p id="out">3D</p>')
     (output / "plot-1.png").write_bytes(PLOT)
     foreign = tmp_path / "chat_output" / OTHER
     foreign.mkdir()
@@ -106,7 +106,7 @@ def test_an_output_page_comes_with_its_library_and_stays_isolated(world: Path) -
     start = page.index("<iframe srcdoc=")
     frame = page[start:page.index(">", page.index('sandbox="', start))]
     assert 'sandbox="allow-scripts"' in frame
-    assert "REVISION" in frame and "/vendor/three.min.js" not in frame
+    assert "version" in frame and "/vendor/d3.min.js" not in frame
     assert "&lt;\\/script&gt;" in frame                            # the library's own "</script>" ends nothing
 
 

@@ -47,8 +47,8 @@ DATA_DIR = Path(os.environ.get("AIFRED_DATA_DIR", str(PROJECT_ROOT / "data")))
 # The JS libraries mirrored for the pages the agents generate (three.js, d3, plotly, chart.js): the server serves them under
 # VENDOR_URL, the render browser fulfils the same URLs from the folder. Generated HTML names them root-relative,
 # so one artifact works in the user's browser on any host and in the render browser.
-# three.min.js is three.js r160 (the last release with a classic script) without the line at its start that warned of
-# the deprecation: the render browser handed that warning to the model with every render.
+# three.js (with three-mesh-bvh, three-bvh-csg and Rapier) is there as ES modules only, offered through an import map
+# (scripts/check_vendor_imports.py holds it); the last classic three.js script was r160.
 VENDOR_DIR = PROJECT_ROOT / "assets" / "vendor"
 VENDOR_URL = "/vendor"
 

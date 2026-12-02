@@ -2,12 +2,12 @@
 
 Three kinds of loading are covered:
 
-* a classic library (``<script src="/vendor/three.min.js">``) is written into the page as script text;
+* a classic library (``<script src="/vendor/d3.min.js">``) is written into the page as script text;
 * ES modules (an import map, ``<script type="module">`` importing from it): every module of the page's import graph
-  (three.js, its add-ons, Rapier) is written in as Base64, and a small script at the place of the import map makes
-  object URLs of them and sets the import map. The specifiers inside the modules are rewritten to one name per file
-  (``vendor-module:three/addons/controls/OrbitControls.js``), because a relative import does not resolve from an
-  object URL;
+  (three.js, its add-ons, three-mesh-bvh, three-bvh-csg, Rapier) is written in as Base64, and a small script at the
+  place of the import map makes object URLs of them and sets the import map. The specifiers inside the modules are
+  rewritten to one name per file (``vendor-module:three/addons/controls/OrbitControls.js``), because a relative import
+  does not resolve from an object URL;
 * every other file the page names under /vendor/ (a model, a font: ``"/vendor/models/RobotExpressive/….glb"``) is
   written in as a ``data:`` URL in place of the path.
 """

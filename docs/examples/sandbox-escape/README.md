@@ -259,15 +259,18 @@ Damit ist Befund 1 geschlossen. Kosten null: die gängigen JS-Libs (Chart.js, D3
 Plotly, Three.js) liegen jetzt **lokal gespiegelt** unter `assets/vendor/`
 (via `scripts/fetch_vendor_libs.sh`) und werden über localhost ausgeliefert; die
 Tool-Prompts weisen das Modell an, diese statt externer CDNs zu nutzen.
-Three.js r160 liegt zusätzlich als ES-Modul mit Zusatzteilen (OrbitControls,
-Nachbearbeitung, lil-gui, stats ...) unter `assets/vendor/three/`, ebenfalls lokal
+Three.js (r187, seit 02.12.2026; das letzte klassische Skript r160 gibt es nicht mehr) liegt nur als
+ES-Modul mit Zusatzteilen (OrbitControls, Nachbearbeitung, lil-gui, stats ...) unter `assets/vendor/three/`, ebenfalls lokal
 und ohne CDN; eingebunden über eine Import-Map (`three` →
-`/vendor/three/three.module.min.js`, `three/addons/` → `/vendor/three/addons/`).
+`/vendor/three/three.module.js`, `three/addons/` → `/vendor/three/addons/`). Dazu
+three-mesh-bvh und three-bvh-csg (boolesche Operationen: Bohrungen, Fenster, Ausfräsungen; Import-Map-Namen
+`three-mesh-bvh` und `three-bvh-csg`).
 Dazu Schriften für 3D-Text (`assets/vendor/three/fonts/`, MgOpen) und eine freie Figur
 (`assets/vendor/models/RobotExpressive/`, CC0, mit 14 Animationen). Dazu die 3D-Physik-Engine Rapier (`assets/vendor/rapier/`, „compat“-Fassung mit eingebettetem
 WebAssembly, Import-Map-Name `rapier`). Bewusst nicht enthalten: WebGPU/Knoten-Materialien,
-große Wasm-Bibliotheken, Exporter, WebXR; die Physik-Beispiele von three.js fehlen, weil sie ihre
-Engine zur Laufzeit aus dem Netz laden.
+Bibliotheken mit Wasm oder Nachladen aus dem Netz, Exporter, WebXR; die Physik-Beispiele von three.js fehlen, weil sie ihre
+Engine zur Laufzeit aus dem Netz laden. Ob jeder Import jedes Moduls auflöst, prüft
+`scripts/check_vendor_imports.py` (nach jedem Holen und im Test `tests/test_vendor_modules.py`).
 Retrieval-Egress über render_html ist damit tot, self-contained Visualisierungen
 funktionieren weiter.
 

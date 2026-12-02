@@ -11,10 +11,10 @@ from aifred.lib.vendor_files import VendorFiles
 
 def test_a_library_may_be_read_from_any_origin(tmp_path: Path) -> None:
     (tmp_path / "three").mkdir()
-    (tmp_path / "three" / "three.module.min.js").write_text("export const REVISION = '160';")
+    (tmp_path / "three" / "three.module.js").write_text("export const REVISION = '187';")
     app = Starlette()
     app.mount("/vendor", VendorFiles(directory=str(tmp_path)))
-    response = TestClient(app).get("/vendor/three/three.module.min.js")
+    response = TestClient(app).get("/vendor/three/three.module.js")
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "*"
     assert response.headers["content-type"].startswith("text/javascript")

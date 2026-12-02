@@ -16,32 +16,40 @@ from aifred.lib.standalone_page import standalone_page
 SYSTEM_CHROME = "chrome"
 
 _MODULE_PAGE = """<!DOCTYPE html><html><head>
-<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/","rapier":"/vendor/rapier/rapier.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/","three-mesh-bvh":"/vendor/three-mesh-bvh/index.js","three-bvh-csg":"/vendor/three-bvh-csg/index.js","rapier":"/vendor/rapier/rapier.module.js"}}</script>
 </head><body><script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
+import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
 import RAPIER from "rapier";
 await RAPIER.init();
 const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
 const gltf = await new GLTFLoader().loadAsync("/vendor/models/RobotExpressive/RobotExpressive.glb");
 const font = await new FontLoader().loadAsync("/vendor/three/fonts/helvetiker_regular.typeface.json");
 const text = new TextGeometry("V8", { font, size: 1, depth: 0.2 }).attributes.position.count > 0;
-console.log("standalone: " + THREE.REVISION + " " + typeof OrbitControls + " " + gltf.animations.length + " " + text + " " + typeof world.step);
+const plate = new Brush(new THREE.BoxGeometry(2, 2, 2));
+const bore = new Brush(new THREE.CylinderGeometry(0.5, 0.5, 4, 32));
+plate.updateMatrixWorld();
+bore.updateMatrixWorld();
+const drilled = new Evaluator().evaluate(plate, bore, SUBTRACTION).geometry.attributes.position.count > 24;
+console.log("standalone: " + THREE.REVISION + " " + typeof OrbitControls + " " + gltf.animations.length + " " + text + " " + typeof world.step + " " + drilled);
 </script></body></html>"""
 
 
 def test_a_classic_library_is_written_into_the_page() -> None:
-    page = standalone_page('<script src="/vendor/three.min.js"></script><p>x</p>')
-    assert "/vendor/" not in page and "REVISION" in page and "<p>x</p>" in page
+    page = standalone_page('<script src="/vendor/d3.min.js"></script><p>x</p>')
+    assert "/vendor/" not in page and "d3js.org" in page and "<p>x</p>" in page
 
 
 def test_the_modules_of_a_page_and_their_files_are_written_into_it() -> None:
     page = standalone_page(_MODULE_PAGE)
     assert "/vendor/" not in page                      # no path to a server is left
     assert "vendor-module:three/addons/controls/OrbitControls.js" in page
+    # the bare imports inside the libraries (three-bvh-csg imports three and three-mesh-bvh) are written in as well
+    assert "vendor-module:three-mesh-bvh/index.js" in page and "vendor-module:three-bvh-csg/index.js" in page
     assert page.count('type="importmap"') == 0         # the import map is made by the script at its place
     assert "importmap" in page and "createObjectURL" in page
 
@@ -93,4 +101,4 @@ def test_the_standalone_page_runs_in_the_sandbox_frame_without_a_server(tmp_path
 
     asyncio.run(run())
     assert refused == []
-    assert [m for m in messages if m.startswith("log: standalone")] == ["log: standalone: 160 function 14 true function"], messages
+    assert [m for m in messages if m.startswith("log: standalone")] == ["log: standalone: 187 function 14 true function true"], messages

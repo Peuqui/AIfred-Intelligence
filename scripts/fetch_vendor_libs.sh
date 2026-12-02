@@ -12,35 +12,13 @@ set -euo pipefail
 VENDOR_DIR="$(cd "$(dirname "$0")/.." && pwd)/assets/vendor"
 mkdir -p "$VENDOR_DIR"
 
-# name|version|url  (Major-gepinnt via jsdelivr-npm; three exakt, da build/three.min.js
-# ab r161 entfällt)
+# Klassische Skript-Bibliotheken: name|version|url  (Major-gepinnt via jsdelivr-npm). three.js gibt es seit r161
+# nicht mehr als klassisches Skript, es kommt nur noch als ES-Modul (siehe unten).
 LIBS=(
   "chart.umd.min.js|4|https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"
   "d3.min.js|7|https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"
   "plotly.min.js|2|https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2/plotly.min.js"
-  "three.min.js|0.160.1|https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"
 )
-
-# three.min.js beginnt mit einer console.warn-Zeile ("Scripts build/three.js ... are
-# deprecated with r150+"). Sie ging mit jeder Render-Rückmeldung ans Modell; deshalb
-# wird die erste Zeile durch ein einzelnes "!" ersetzt (gültiges JS, das Komma am
-# Zeilenende der Originalzeile verkettet dann direkt mit dem Rest). Nur für frisch
-# geladene Dateien, passt die erste Zeile nicht, wird abgebrochen.
-strip_three_warning() {
-  python3 -I - "$1" <<'PYEOF' || exit 1
-import sys
-
-path = sys.argv[1]
-with open(path, encoding="utf-8") as handle:
-    content = handle.read()
-first_line, separator, rest = content.partition("\n")
-if not (first_line.startswith("console.warn('Scripts \"build/three.js\"") and first_line.endswith("),")):
-    print(f"  ❌ Erste Zeile von three.min.js hat sich geändert, Warnzeile nicht erkannt: {first_line[:80]!r}", file=sys.stderr)
-    sys.exit(1)
-with open(path, "w", encoding="utf-8") as handle:
-    handle.write("!" + separator + rest)
-PYEOF
-}
 
 for entry in "${LIBS[@]}"; do
   IFS='|' read -r name version url <<< "$entry"
@@ -52,9 +30,6 @@ for entry in "${LIBS[@]}"; do
   echo "↓ $name ($version) ← $url"
   tmp="$(mktemp)"
   if curl -fsSL "$url" -o "$tmp" && [ "$(wc -c < "$tmp")" -gt 10000 ]; then
-    if [ "$name" = "three.min.js" ]; then
-      strip_three_warning "$tmp"
-    fi
     mv "$tmp" "$dest"
     echo "  ✅ $(wc -c < "$dest") bytes"
   else
@@ -64,32 +39,36 @@ for entry in "${LIBS[@]}"; do
   fi
 done
 
-# three.js r160 als ES-Modul mit Zusatzteilen (OrbitControls, Nachbearbeitung, lil-gui ...)
-# aus dem npm-Tarball; Einbindung per Import-Map (siehe Prompt execute_code). Der Tarball
-# wird gegen dist.integrity der npm-Registry geprüft. Bewusst nicht kopiert: WebGPU/Knoten-
-# Materialien, große Wasm-Bibliotheken, Exporter, WebXR.
-THREE_MODULE="$VENDOR_DIR/three/three.module.min.js"
-if [ -s "$THREE_MODULE" ]; then
-  echo "✓ three/three.module.min.js (0.160.0) bereits vorhanden — übersprungen"
-else
-  echo "↓ three 0.160.0 (ES-Modul + Zusatzteile) ← registry.npmjs.org"
-  python3 -I - "$VENDOR_DIR/three" <<'PYEOF'
+# ES-Module aus npm-Tarballs, jeder gegen dist.integrity der Registry geprüft; Einbindung per Import-Map (siehe die
+# Werkzeugbeschreibung execute_code). Jedes Paket liegt in einem Ordner mit einer Datei VERSION: Weicht sie von der
+# gewünschten Version ab, wird der Ordner ersetzt (sonst bliebe eine ältere Fassung liegen).
+#   three            three.module.js + three.core.js (seit r160 nicht mehr minifiziert im Paket) und die Zusatzteile
+#                    (OrbitControls, Nachbearbeitung, lil-gui ...) unter addons/. Bewusst nicht kopiert: WebGPU- und
+#                    Knoten-Materialien (importieren three/webgpu oder three/tsl), Bibliotheken mit Wasm oder CDN-
+#                    Nachladen, Exporter, WebXR, Physik-Adapter. Die Liste steht unten in REMOVE.
+#   three-mesh-bvh   BVH-Beschleunigung (Voraussetzung von three-bvh-csg); ohne WebGPU-Teil und ohne Web-Worker
+#   three-bvh-csg    boolesche Operationen auf Netzen (Bohrungen, Fenster, Ausfräsungen); ohne Web-Worker
+#   rapier           3D-Physik-Engine (Apache-2.0) in der "compat"-Fassung: das WebAssembly steckt als base64 in der
+#                    einen Datei, es wird nichts nachgeladen
+# Danach muss jeder Import jedes Moduls auflösen (check_vendor_imports.py), sonst bricht es im Browser still ab.
+echo "↓ ES-Module (three, three-mesh-bvh, three-bvh-csg, rapier) ← registry.npmjs.org"
+python3 -I - "$VENDOR_DIR" <<'PYEOF'
 import base64
 import hashlib
 import json
-import re
 import shutil
 import sys
 import tarfile
 import tempfile
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 
-target = Path(sys.argv[1])
-META_URL = "https://registry.npmjs.org/three/0.160.0"
+vendor = Path(sys.argv[1])
+
 ADDON_DIRS = [
-    "animation", "cameras", "controls", "curves", "effects", "environments",
-    "geometries", "helpers", "interactive", "lights", "lines", "loaders",
+    "animation", "controls", "csm", "curves", "effects", "environments",
+    "geometries", "helpers", "interaction", "interactive", "lighting", "lights", "lines", "loaders",
     "materials", "math", "misc", "modifiers", "objects", "postprocessing",
     "renderers", "shaders", "textures", "utils",
 ]
@@ -97,109 +76,29 @@ LIB_FILES = [
     "fflate.module.js", "stats.module.js", "lil-gui.module.min.js",
     "tween.module.js", "potpack.module.js",
 ]
-# Brauchen Teile, die nicht mitkopiert werden (WebGPU, Wasm, Exporter ...)
+# Brauchen Teile, die nicht mitkopiert werden: three/webgpu und three/tsl, Wasm-Bibliotheken (libs/), Nachladen aus
+# einem CDN
 REMOVE = [
-    "renderers/common", "renderers/webgpu", "renderers/webgl", "renderers/webgl-legacy",
-    "loaders/KTX2Loader.js", "loaders/LottieLoader.js", "loaders/MMDLoader.js",
-    "loaders/MaterialXLoader.js", "loaders/TIFFLoader.js", "loaders/TTFLoader.js",
-    "loaders/VRMLLoader.js", "geometries/SDFGeometryGenerator.js", "objects/InstancedPoints.js",
+    "csm/CSMShadowNode.js",
+    "helpers/LightProbeGridHelper.js", "helpers/LightProbeHelperGPU.js", "helpers/TextureHelperGPU.js",
+    "lighting/ClusteredLighting.js", "lighting/DynamicLighting.js", "lighting/LightMapper.js",
+    "lighting/LightProbeGrid.js", "lighting/vxgi",
+    "lights/SunLightNode.js", "lights/SunShadowNode.js",
+    "lines/webgpu",
+    "loaders/GLTFGaussianSplatLoaderExtension.js", "loaders/KTX2Loader.js", "loaders/MaterialXLoader.js",
+    "loaders/SPZLoader.js", "loaders/TIFFLoader.js", "loaders/TTFLoader.js", "loaders/VRMLLoader.js",
+    "loaders/materialx",
+    "materials/LDrawConditionalLineNodeMaterial.js", "materials/WoodNodeMaterial.js",
+    "misc/ProgressiveLightMapGPU.js",
+    "modifiers/CurveModifierGPU.js", "modifiers/SimplifyModifier.js",
+    "objects/GaussianSplat.js", "objects/LensflareMesh.js", "objects/SkyMesh.js",
+    "objects/Water2Mesh.js", "objects/WaterMesh.js",
+    "utils/MeshletGeometryUtils.js", "utils/ShadowMapViewerGPU.js", "utils/WebGPUTextureUtils.js",
 ]
-
-
-def fail(message: str) -> None:
-    print(f"  ❌ {message}", file=sys.stderr)
-    sys.exit(1)
-
-
-def fetch(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=120) as response:
-        return response.read()
-
-
-meta = json.loads(fetch(META_URL))
-tarball = fetch(meta["dist"]["tarball"])
-
-integrity = meta["dist"]["integrity"]
-algorithm, _, expected = integrity.partition("-")
-if algorithm != "sha512":
-    fail(f"Unerwartetes Integritätsformat: {integrity}")
-actual = base64.b64encode(hashlib.sha512(tarball).digest()).decode()
-if actual != expected:
-    fail("Integritätsprüfung des three-Tarballs fehlgeschlagen — nichts geschrieben")
-
-work = Path(tempfile.mkdtemp())
-try:
-    archive = work / "three.tgz"
-    archive.write_bytes(tarball)
-    unpacked = work / "unpacked"
-    unpacked.mkdir()
-    with tarfile.open(archive) as tar:
-        tar.extractall(unpacked, filter="data")
-    package = unpacked / "package"
-    jsm = package / "examples" / "jsm"
-
-    target.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(package / "build" / "three.module.min.js", target / "three.module.min.js")
-    shutil.copy2(package / "LICENSE", target / "LICENSE")
-    addons = target / "addons"
-    for directory in ADDON_DIRS:
-        shutil.copytree(jsm / directory, addons / directory, dirs_exist_ok=True)
-    (addons / "libs").mkdir(parents=True, exist_ok=True)
-    for lib in LIB_FILES:
-        shutil.copy2(jsm / "libs" / lib, addons / "libs" / lib)
-    (addons / "capabilities").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(jsm / "capabilities" / "WebGL.js", addons / "capabilities" / "WebGL.js")
-    # Schriften für TextGeometry (MgOpen, frei weitergebbar, solange der Lizenztext dabei bleibt)
-    fonts = target / "fonts"
-    fonts.mkdir(parents=True, exist_ok=True)
-    for font in ["helvetiker_regular", "helvetiker_bold", "optimer_regular", "optimer_bold"]:
-        shutil.copy2(package / "examples" / "fonts" / f"{font}.typeface.json", fonts / f"{font}.typeface.json")
-    for notice in ["LICENSE", "README.md"]:
-        shutil.copy2(package / "examples" / "fonts" / notice, fonts / notice)
-finally:
-    shutil.rmtree(work, ignore_errors=True)
-
-for relative in REMOVE:
-    path = addons / relative
-    if path.is_dir():
-        shutil.rmtree(path)
-    else:
-        path.unlink(missing_ok=True)
-
-# Jeder relative Import muss auflösen, sonst bricht das Modul im Browser still ab
-import_pattern = re.compile(r"""from\s*(['"])(\.{1,2}/[^'"]+)\1""")
-unresolved = []
-for source in sorted(addons.rglob("*.js")):
-    for match in import_pattern.finditer(source.read_text(encoding="utf-8")):
-        if not (source.parent / match.group(2)).resolve().is_file():
-            unresolved.append(f"{source.relative_to(target)} → {match.group(2)}")
-if unresolved:
-    fail("Nicht auflösbare Imports:\n    " + "\n    ".join(unresolved))
-
-print(f"  ✅ three/ geschrieben, alle relativen Imports lösen auf ({len(list(addons.rglob('*.js')))} Dateien)")
-PYEOF
-fi
-
-# Rapier (3D-Physik-Engine, Apache-2.0) in der "compat"-Fassung: das WebAssembly steckt als base64 in der einen Datei,
-# es wird nichts nachgeladen. Aus dem npm-Tarball, gegen dist.integrity der Registry geprüft (nur Datei und Lizenz).
-RAPIER_MODULE="$VENDOR_DIR/rapier/rapier.module.js"
-if [ -s "$RAPIER_MODULE" ]; then
-  echo "✓ rapier/rapier.module.js (0.21.0) bereits vorhanden — übersprungen"
-else
-  echo "↓ rapier3d-compat 0.21.0 ← registry.npmjs.org"
-  python3 -I - "$VENDOR_DIR/rapier" <<'PYEOF'
-import base64
-import hashlib
-import json
-import shutil
-import sys
-import tarfile
-import tempfile
-import urllib.request
-from pathlib import Path
-
-target = Path(sys.argv[1])
-META_URL = "https://registry.npmjs.org/@dimforge/rapier3d-compat/0.21.0"
+# three-mesh-bvh and three-bvh-csg: the module sources below src/ without the type declarations; the WebGPU part (it
+# imports three/webgpu and three/tsl), the Web Worker files (a worker needs a file of its own, which a standalone
+# page does not have) and the templates the generated files come from are left out
+BVH_SKIP = ("webgpu", "workers")
 
 
 def fail(message: str) -> None:
@@ -212,44 +111,110 @@ def fetch(url: str) -> bytes:
         return response.read()
 
 
-meta = json.loads(fetch(META_URL))
-tarball = fetch(meta["dist"]["tarball"])
-algorithm, _, expected = meta["dist"]["integrity"].partition("-")
-if algorithm != "sha512" or base64.b64encode(hashlib.sha512(tarball).digest()).decode() != expected:
-    fail("Integritätsprüfung des rapier-Tarballs fehlgeschlagen — nichts geschrieben")
-
-work = Path(tempfile.mkdtemp())
-try:
-    (work / "rapier.tgz").write_bytes(tarball)
+def unpack_verified(registry_name: str, version: str, work: Path) -> Path:
+    meta = json.loads(fetch(f"https://registry.npmjs.org/{registry_name}/{version}"))
+    tarball = fetch(meta["dist"]["tarball"])
+    algorithm, _, expected = meta["dist"]["integrity"].partition("-")
+    if algorithm != "sha512" or base64.b64encode(hashlib.sha512(tarball).digest()).decode() != expected:
+        fail(f"Integritätsprüfung von {registry_name} {version} fehlgeschlagen — nichts geschrieben")
+    archive = work / "package.tgz"
+    archive.write_bytes(tarball)
     unpacked = work / "unpacked"
     unpacked.mkdir()
-    with tarfile.open(work / "rapier.tgz") as tar:
+    with tarfile.open(archive) as tar:
         tar.extractall(unpacked, filter="data")
-    target.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(unpacked / "package" / "dist" / "rapier.mjs", target / "rapier.module.js")
-    shutil.copy2(unpacked / "package" / "LICENSE", target / "LICENSE")
-finally:
-    shutil.rmtree(work, ignore_errors=True)
-print(f"  ✅ rapier/rapier.module.js geschrieben ({(target / 'rapier.module.js').stat().st_size} bytes)")
-PYEOF
-fi
+    return unpacked / "package"
 
-# Freie Figur (CC0 1.0, Tomás Laulhé/Quaternius; README des Ordners nennt die Lizenz): der Roboter aus den
-# three.js-Beispielen, am Tag r160 geholt und gegen die Git-Blob-Prüfsumme des Repositorys geprüft.
-ROBOT_DIR="$VENDOR_DIR/models/RobotExpressive"
-if [ -s "$ROBOT_DIR/RobotExpressive.glb" ]; then
-  echo "✓ models/RobotExpressive (CC0) bereits vorhanden — übersprungen"
-else
-  echo "↓ RobotExpressive (CC0) ← github.com/mrdoob/three.js (r160)"
-  python3 -I - "$ROBOT_DIR" <<'PYEOF'
+
+def copy_three(package: Path, target: Path) -> None:
+    jsm = package / "examples" / "jsm"
+    shutil.copy2(package / "build" / "three.module.js", target / "three.module.js")
+    shutil.copy2(package / "build" / "three.core.js", target / "three.core.js")
+    shutil.copy2(package / "LICENSE", target / "LICENSE")
+    addons = target / "addons"
+    for directory in ADDON_DIRS:
+        shutil.copytree(jsm / directory, addons / directory, dirs_exist_ok=True)
+    (addons / "libs").mkdir(parents=True, exist_ok=True)
+    for lib in LIB_FILES:
+        shutil.copy2(jsm / "libs" / lib, addons / "libs" / lib)
+    (addons / "capabilities").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(jsm / "capabilities" / "WebGL.js", addons / "capabilities" / "WebGL.js")
+    for relative in REMOVE:
+        path = addons / relative
+        if not path.exists():
+            fail(f"REMOVE nennt {relative}, in dieser Fassung gibt es das nicht mehr")
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+
+
+def copy_bvh(package: Path, target: Path) -> None:
+    source = package / "src"
+    for file in source.rglob("*.js"):
+        relative = file.relative_to(source)
+        if relative.parts[0] in BVH_SKIP or file.name.endswith(".template.js"):
+            continue
+        (target / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(file, target / relative)
+    shutil.copy2(package / "LICENSE", target / "LICENSE")
+
+
+def copy_rapier(package: Path, target: Path) -> None:
+    shutil.copy2(package / "dist" / "rapier.mjs", target / "rapier.module.js")
+    shutil.copy2(package / "LICENSE", target / "LICENSE")
+
+
+# folder, registry name, version, copy function
+PACKAGES: list[tuple[str, str, str, Callable[[Path, Path], None]]] = [
+    ("three", "three", "0.187.0", copy_three),
+    ("three-mesh-bvh", "three-mesh-bvh", "0.10.0", copy_bvh),
+    ("three-bvh-csg", "three-bvh-csg", "0.0.19", copy_bvh),
+    ("rapier", "@dimforge/rapier3d-compat", "0.21.0", copy_rapier),
+]
+
+for folder, registry_name, version, copy in PACKAGES:
+    target = vendor / folder
+    marker = target / "VERSION"
+    if marker.is_file() and marker.read_text(encoding="utf-8").strip() == version:
+        print(f"✓ {folder} ({version}) bereits vorhanden — übersprungen")
+        continue
+    print(f"↓ {registry_name} {version}")
+    work = Path(tempfile.mkdtemp())
+    try:
+        package = unpack_verified(registry_name, version, work)
+        if target.exists():
+            shutil.rmtree(target)
+        target.mkdir(parents=True)
+        copy(package, target)
+        marker.write_text(version + "\n", encoding="utf-8")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    print(f"  ✅ {folder}/ geschrieben ({sum(1 for _ in target.rglob('*') if _.is_file())} Dateien)")
+PYEOF
+python3 -I "$(dirname "$0")/check_vendor_imports.py" "$VENDOR_DIR"
+echo "✓ alle Importe der ES-Module lösen auf"
+
+# Freie Dateien aus dem three.js-Repository, am Tag der three-Fassung geholt (der npm-Tarball führt sie nicht mehr)
+# und gegen die Git-Blob-Prüfsumme des Repositorys geprüft:
+#   three/fonts: die Schriften für TextGeometry (MgOpen, frei weitergebbar, solange der Lizenztext dabei bleibt)
+#   models/RobotExpressive: die freie Figur (CC0 1.0, Tomás Laulhé/Quaternius; README des Ordners nennt die Lizenz),
+#                           der Roboter aus den three.js-Beispielen
+THREE_VERSION="$(cat "$VENDOR_DIR/three/VERSION")"
+python3 -I - "$VENDOR_DIR" "$THREE_VERSION" <<'PYEOF'
 import hashlib
 import json
 import sys
 import urllib.request
 from pathlib import Path
 
-target = Path(sys.argv[1])
-LIST_URL = "https://api.github.com/repos/mrdoob/three.js/contents/examples/models/gltf/RobotExpressive?ref=r160"
+vendor = Path(sys.argv[1])
+tag = "r" + sys.argv[2].split(".")[1]
+# folder below the vendor folder, folder in the repository, the files to take (None: all), the file that says it is there
+FOLDERS = [
+    ("three/fonts", "examples/fonts",
+     {"helvetiker_regular.typeface.json", "helvetiker_bold.typeface.json", "optimer_regular.typeface.json",
+      "optimer_bold.typeface.json", "LICENSE", "README.md"},
+     "helvetiker_regular.typeface.json"),
+    ("models/RobotExpressive", "examples/models/gltf/RobotExpressive", None, "RobotExpressive.glb"),
+]
 
 
 def fetch(url: str) -> bytes:
@@ -258,16 +223,26 @@ def fetch(url: str) -> bytes:
         return response.read()
 
 
-target.mkdir(parents=True, exist_ok=True)
-for item in json.loads(fetch(LIST_URL)):
-    data = fetch(item["download_url"])
-    if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != item["sha"]:
-        print(f"  ❌ Prüfsumme von {item['name']} stimmt nicht — nichts geschrieben", file=sys.stderr)
+for folder, repository_folder, names, marker in FOLDERS:
+    target = vendor / folder
+    if (target / marker).is_file():
+        print(f"✓ {folder} bereits vorhanden — übersprungen")
+        continue
+    print(f"↓ {folder} ← github.com/mrdoob/three.js ({tag})")
+    listing = json.loads(fetch(f"https://api.github.com/repos/mrdoob/three.js/contents/{repository_folder}?ref={tag}"))
+    items = [item for item in listing if item["type"] == "file" and (names is None or item["name"] in names)]
+    if names is not None and {item["name"] for item in items} != names:
+        print(f"  ❌ {folder}: erwartete Dateien fehlen in {tag}", file=sys.stderr)
         sys.exit(1)
-    (target / item["name"]).write_bytes(data)
-print(f"  ✅ models/RobotExpressive geschrieben ({sum(1 for _ in target.iterdir())} Dateien)")
+    target.mkdir(parents=True, exist_ok=True)
+    for item in items:
+        data = fetch(item["download_url"])
+        if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != item["sha"]:
+            print(f"  ❌ Prüfsumme von {item['name']} stimmt nicht — nichts geschrieben", file=sys.stderr)
+            sys.exit(1)
+        (target / item["name"]).write_bytes(data)
+    print(f"  ✅ {folder} geschrieben ({len(items)} Dateien)")
 PYEOF
-fi
 
 echo "Fertig. Vendor-Libs in: $VENDOR_DIR"
 ls -la "$VENDOR_DIR"

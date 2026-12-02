@@ -143,13 +143,14 @@ def test_render_with_actions(session_html):
 # ── the local libraries and the console the model gets ───────────
 
 def test_the_vendor_folder_is_read_with_its_sub_folders() -> None:
-    for path in ("/vendor/three.min.js", "/vendor/three/three.module.min.js", "/vendor/three/addons/controls/OrbitControls.js"):
+    for path in ("/vendor/three/three.module.js", "/vendor/three/three.core.js", "/vendor/three/addons/controls/OrbitControls.js",
+                 "/vendor/three-mesh-bvh/index.js", "/vendor/three-bvh-csg/index.js"):
         assert vendor_file(path) is not None, path
 
 
 @pytest.mark.parametrize("path", [
     "/vendor/../README.md", "/vendor/three/../../../etc/passwd", "/vendor/%2e%2e/%2e%2e/README.md",
-    "/vendor/three/nothing.js", "/vendor/three", "/elsewhere/three.min.js",
+    "/vendor/three/nothing.js", "/vendor/three", "/elsewhere/three.module.js",
 ])
 def test_a_path_that_leaves_the_vendor_folder_or_leads_to_nothing_is_no_library(path: str) -> None:
     assert vendor_file(path) is None
@@ -162,7 +163,7 @@ def test_the_drivers_hint_about_reading_the_canvas_does_not_reach_the_model() ->
 
 
 _MODULE_PAGE = """<!DOCTYPE html><html><body>
-<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -178,7 +179,35 @@ def test_a_page_loads_three_and_its_add_ons_as_local_modules(tmp_path, monkeypat
     fname = _write_html(out_root, _MODULE_PAGE)
     result = asyncio.run(render_html_in_browser(f"/_upload/chat_output/{SESSION}/{fname}", SESSION, wait_ms=500))
     assert result.error == "" and not result.timed_out
-    assert result.console_messages == ["log: modules: three 160, function"]
+    assert result.console_messages == ["log: modules: three 187, function"]
+
+
+_CSG_PAGE = """<!DOCTYPE html><html><body>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three-mesh-bvh":"/vendor/three-mesh-bvh/index.js","three-bvh-csg":"/vendor/three-bvh-csg/index.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
+const plate = new Brush(new THREE.BoxGeometry(4, 1, 4));
+const bore = new Brush(new THREE.CylinderGeometry(0.5, 0.5, 2, 48));
+bore.position.x = 1;
+plate.updateMatrixWorld();
+bore.updateMatrixWorld();
+const part = new Evaluator().evaluate(plate, bore, SUBTRACTION);
+const size = new THREE.Box3().setFromObject(part).getSize(new THREE.Vector3());
+console.log("csg: " + part.isMesh + ", " + part.geometry.attributes.position.count + ", " + size.toArray().join("x"));
+</script></body></html>"""
+
+
+@pytest.mark.skipif(_chrome_missing, reason="google-chrome not installed")
+def test_a_page_cuts_a_bore_with_the_local_csg_library(tmp_path, monkeypatch):
+    from aifred.lib import config
+    out_root = tmp_path / "chat_output"
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", out_root)
+    fname = _write_html(out_root, _CSG_PAGE)
+    result = asyncio.run(render_html_in_browser(f"/_upload/chat_output/{SESSION}/{fname}", SESSION, wait_ms=1000))
+    assert result.error == "" and not result.timed_out
+    assert len(result.console_messages) == 1 and result.console_messages[0].startswith("log: csg: true, "), result.console_messages
+    assert result.console_messages[0].endswith(", 4x1x4")      # the bore is inside the plate: its outline stays
 
 
 _PHYSICS_PAGE = """<!DOCTYPE html><html><body>
@@ -206,7 +235,7 @@ def test_a_page_runs_the_local_physics_engine(tmp_path, monkeypatch):
 
 
 _FIGURE_PAGE = """<!DOCTYPE html><html><body>
-<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module">
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
