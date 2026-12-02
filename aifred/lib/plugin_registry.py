@@ -456,6 +456,14 @@ def _plugin_dir(name: str) -> Path | None:
     return path if path in _plugin_dirs("tool") else None
 
 
+def files_of_tool_plugins_on(file_name: str) -> list[Path]:
+    """The file ``file_name`` in the folder of every tool plugin that is switched on and brings one, in the plugins'
+    order. Pure filesystem check (no plugin import): for a helper outside the server that reads what the plugins bring
+    (the Bibliothek's labels of a plugin's documents)."""
+    return [plugin_dir / file_name for plugin_dir in _plugin_dirs("tool")
+            if not _is_switched_off(plugin_dir) and (plugin_dir / file_name).is_file()]
+
+
 def is_plugin_enabled(name: str) -> bool:
     """True if the tool plugin exists and is not switched off.
 

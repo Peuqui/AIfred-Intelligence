@@ -260,7 +260,7 @@
   .hit .content { white-space: pre-wrap; font-size: 0.9rem; line-height: 1.55; }
   /* Quellen-Etikett unten rechts im Chunk-Block — kursiv, dezent, aber
      genug Kontrast um lesbar zu sein. Nutzt display_source vom Server
-     (gemappt aus filename via deploy/bibliothek/source_labels.json). */
+     (gemappt aus filename über die source_labels.json der eingeschalteten Plugins). */
   .hit .source-tag {
     display: block;
     text-align: right;
@@ -472,7 +472,7 @@
     <div class="field" style="flex:1; min-width:300px">
       <label>Anfrage</label>
       <input type="text" id="search-query" class="grow"
-             placeholder="z.B. Heiliger Geist  (oder exakte Phrase im Wortgenau-Modus)">
+             placeholder="z.B. fristlose Kündigung  (oder exakte Phrase im Wortgenau-Modus)">
     </div>
     <div class="field">
       <label>Folder (Prefix-Match)</label>
@@ -511,7 +511,7 @@
   <div class="row">
     <div class="field" style="flex:1">
       <label>Filter (Filename enth&auml;lt)</label>
-      <input type="text" id="overview-filter" placeholder="z.B. talmud" class="grow">
+      <input type="text" id="overview-filter" placeholder="z.B. berichte" class="grow">
     </div>
   </div>
   <table id="overview-docs">
@@ -530,7 +530,7 @@
         <input type="file" id="upload-file" required>
       </div>
       <div class="field" style="flex:1; min-width:200px">
-        <label>Zielordner (optional, z.B. judaica/notes oder leer = root)</label>
+        <label>Zielordner (optional, z.B. berichte/2026 oder leer = root)</label>
         <input type="text" id="upload-folder" placeholder="leer = data/documents/" class="grow">
       </div>
       <div class="field">
@@ -553,7 +553,7 @@
   <div class="row">
     <div class="field" style="flex:1; min-width:280px">
       <label>Filter</label>
-      <input type="text" id="manage-tree-filter" placeholder="z.B. talmud, schlachter" class="grow">
+      <input type="text" id="manage-tree-filter" placeholder="z.B. berichte, vertrag" class="grow">
     </div>
     <button class="secondary" id="manage-expand">Alle aufklappen</button>
     <button class="secondary" id="manage-collapse">Alle zuklappen</button>
@@ -637,16 +637,16 @@ function highlight(text, needle) {
   if (!needle) return escape(text);
   // Suchmaschinen-Konvention: "phrase mit spaces" wird als Entitaet gematcht
   // (Wortreihenfolge fix), bare Woerter einzeln. Beides case-insensitive.
-  // Deutsch hat starke Flexion ("heiliger" → "heilige", "Heiligen", "Geistes"),
+  // Deutsch hat starke Flexion ("fristlose" → "fristlosen", "Kündigungen"),
   // daher reduzieren wir lange Woerter (≥6 Zeichen) auf einen Stem (letzte
-  // zwei chars weg) und matchen mit ``\w*`` weiter — so faengt "heilig" alle
-  // Heilig*-Formen, "Geist" bleibt "Geist" und matcht "Geist", "Geister",
-  // "Geistes", "geistlich".
+  // zwei chars weg) und matchen mit ``\w*`` weiter — so faengt "fristlo" alle
+  // fristlos*-Formen, "Frist" bleibt "Frist" und matcht "Frist", "Fristen",
+  // "fristgerecht".
   const stem = w => w.length >= 6 ? w.slice(0, -2) : w;
   const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   const patterns = [];
-  // Quoted phrases: "heiliger geist" → Phrase-Pattern als ein Block (Wort-
+  // Quoted phrases: "fristlose kündigung" → Phrase-Pattern als ein Block (Wort-
   // reihenfolge fix). Die Einzelwoerter werden NICHT separat gehighlightet —
   // wenn der User die Phrase explizit mit "..." angefordert hat, gehoeren
   // sie als Einheit zusammen.

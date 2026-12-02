@@ -1,0 +1,11 @@
+{
+  "_comment": "How the Bibliothek (scripts/bibliothek_server.py) labels a hit from this plugin's documents: [prefix of the file name below data/documents/, label]; the longest matching prefix wins. Collected only while the plugin is on.",
+  "patterns": [
+    ["bibel/GuteNachricht/", "Bibel — Gute Nachricht"],
+    ["bibel/Schlachter/", "Bibel — Schlachter 1951"],
+    ["bibel/Luther/", "Bibel — Luther"],
+    ["bibel/Elberfelder/", "Bibel — Elberfelder"],
+    ["bibel/Einheitsuebersetzung/", "Bibel — Einheitsübersetzung"],
+    ["bibel/", "Bibel"]
+  ]
+}

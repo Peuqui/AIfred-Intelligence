@@ -71,51 +71,32 @@ def _store():
 
 
 # ─── Source-Label-Mapping ────────────────────────────────────────────
-# Per-Hit human-readable source label for the search UI. Loaded once at
-# startup from deploy/bibliothek/source_labels.json — first prefix-match
-# wins. Specific entries (e.g. "judaica/tanakh/tora/01_genesis") must
-# come before generic ones ("judaica/tanakh/tora/") in the JSON.
+# Per-Hit human-readable source label for the search UI. A plugin that brings documents of its own labels them in its
+# folder (``source_labels.json``: [prefix of the file name, label]); only the plugins switched on count, read anew for
+# every answer. The longest matching prefix wins.
 
-_SOURCE_LABELS_PATH = REPO_ROOT / "deploy" / "bibliothek" / "source_labels.json"
-
-
-def _load_source_labels() -> list[tuple[str, str]]:
-    if not _SOURCE_LABELS_PATH.exists():
-        return []
-    try:
-        data = json.loads(_SOURCE_LABELS_PATH.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return []
-    patterns = data.get("patterns", [])
-    return [
-        (str(p[0]), str(p[1]))
-        for p in patterns
-        if isinstance(p, list) and len(p) == 2
-    ]
+SOURCE_LABELS_FILE = "source_labels.json"
 
 
-_SOURCE_LABELS: list[tuple[str, str]] = _load_source_labels()
+def _source_labels() -> list[tuple[str, str]]:
+    from aifred.lib.plugin_registry import files_of_tool_plugins_on
+
+    labels = [(str(prefix), str(label)) for path in files_of_tool_plugins_on(SOURCE_LABELS_FILE)
+              for prefix, label in json.loads(path.read_text(encoding="utf-8"))["patterns"]]
+    return sorted(labels, key=lambda entry: len(entry[0]), reverse=True)
 
 
-def _display_source(filename: str) -> str:
-    """Return a human-readable source label for ``filename``.
-
-    First prefix-match in the JSON wins. Falls back to the raw filename
-    when nothing matches — better than empty.
-    """
-    if not filename:
-        return ""
-    for prefix, label in _SOURCE_LABELS:
-        if filename.startswith(prefix):
-            return label
-    return filename
+def _display_source(filename: str, labels: list[tuple[str, str]]) -> str:
+    """The label of the longest prefix of ``filename`` a plugin reports; the file name itself when none matches."""
+    return next((label for prefix, label in labels if filename.startswith(prefix)), filename)
 
 
 def _enrich_hits(hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Add ``display_source`` to each hit in-place. Returns the same list
     for chaining."""
+    labels = _source_labels()
     for h in hits:
-        h["display_source"] = _display_source(str(h.get("filename", "")))
+        h["display_source"] = _display_source(str(h.get("filename", "")), labels)
     return hits
 
 
@@ -255,7 +236,7 @@ def delete_document(filename: str, delete_file: bool = False) -> dict[str, Any]:
 class ReindexRequest(BaseModel):
     filename: str = Field(
         description="Relative path under data/documents/, e.g. "
-                    "'judaica/talmud/berakhot.txt'.",
+                    "'berichte/2026/maerz.txt'.",
     )
 
 
@@ -641,8 +622,8 @@ def _build_phrase_regex(query: str) -> re.Pattern[str] | None:
     last two characters as a heuristic stem, append ``\\w*``. Words ≥2 chars
     are joined by ``\\s+``. Returns None if the query is empty after filtering.
 
-    Example: "heiliger geist" → /heilig\\w*\\s+geist\\w*/i — matches
-    "Heiliger Geist", "heiligen Geistes", "heilige Geist", etc.
+    Example: "fristlose kündigung" → /fristlo\\w*\\s+kündigu\\w*/i — matches
+    "fristlose Kündigung", "fristlosen Kündigungen", etc.
     """
     words = [w for w in query.strip().split() if len(w) >= 2]
     if not words:
@@ -926,7 +907,7 @@ def clear_collection(name: str) -> dict[str, Any]:
     """Wipe all items from a collection. DB-only, no file-system touch.
 
     Refused for ``aifred_documents`` — that's the user's library and clearing
-    it would silently destroy the indexed bibel/judaica/kommentare data.
+    it would silently destroy every indexed document.
     Use folder-/file-level deletes for the documents collection instead.
     """
     if name == "aifred_documents":

@@ -77,8 +77,8 @@ curl -k https://example.com:8443/bibliothek/api/health        # über nginx
 ## CLI-Werkzeug (kein Deployment nötig)
 
 ```bash
-venv/bin/python scripts/bibliothek_search.py "Heiliger Geist" --folder bibel
-venv/bin/python scripts/bibliothek_search.py --grep "ewigen Gericht verfallen"
+venv/bin/python scripts/bibliothek_search.py "fristlose Kündigung" --folder vertraege
+venv/bin/python scripts/bibliothek_search.py --grep "ordentlich gekündigt"
 ```
 
 ## Rückbau

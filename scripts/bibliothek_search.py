@@ -3,18 +3,18 @@
 
 Two modes:
 - **semantic** (default): bge-m3 vector search, like the LLM agents see it.
-  Folder prefix-match (`--folder bibel` covers `bibel/Schlachter` and
-  `bibel/GuteNachricht`). Includes ±neighbor chunks per hit.
+  Folder prefix-match (`--folder berichte` covers `berichte/2025` and
+  `berichte/2026`). Includes ±neighbor chunks per hit.
 - **literal** (``--grep``): exact substring match across all chunk texts.
   Useful when you want to verify a precise wording (e.g. checking
   whether a quoted phrase actually appears in a translation).
 
 Examples:
-    venv/bin/python scripts/bibliothek_search.py "Heiliger Geist" \\
-        --folder bibel --n 10
-    venv/bin/python scripts/bibliothek_search.py --grep "ewigen Gericht verfallen"
-    venv/bin/python scripts/bibliothek_search.py --grep "Ruach Hakodesh" \\
-        --folder judaica/kommentare
+    venv/bin/python scripts/bibliothek_search.py "fristlose Kündigung" \\
+        --folder vertraege --n 10
+    venv/bin/python scripts/bibliothek_search.py --grep "ordentlich gekündigt"
+    venv/bin/python scripts/bibliothek_search.py --grep "Kündigungsfrist" \\
+        --folder berichte/2026
 
 Pipe-friendly with --json for tooling integration.
 """
@@ -94,7 +94,7 @@ def literal_search(
 
     # Page through to avoid the SQLite parameter wall on large collections.
     # Normalise whitespace on both sides — chunks come from PDFs with hard
-    # line breaks ("ewigen\nGericht verfallen") that a user query won't have.
+    # line breaks ("ordentlich\ngekündigt") that a user query won't have.
     needle_norm = " ".join(needle.lower().split())
     hits: list[dict[str, Any]] = []
     page = 5000
@@ -164,9 +164,9 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=textwrap.dedent("""
             Examples:
-              bibliothek_search "Heiliger Geist" --folder bibel --n 10
-              bibliothek_search --grep "ewigen Gericht verfallen"
-              bibliothek_search --grep "Ruach Hakodesh" --folder judaica/kommentare
+              bibliothek_search "fristlose Kündigung" --folder vertraege --n 10
+              bibliothek_search --grep "ordentlich gekündigt"
+              bibliothek_search --grep "Kündigungsfrist" --folder berichte/2026
         """),
     )
     p.add_argument("query", nargs="?", default=None,
@@ -174,8 +174,8 @@ def main() -> int:
     p.add_argument("--grep", "-g", metavar="STRING", default=None,
                    help="Literal-substring search instead of semantic")
     p.add_argument("--folder", "-f", default=None,
-                   help="Restrict to folder (prefix-match: 'bibel' covers "
-                        "'bibel/Schlachter' + 'bibel/GuteNachricht')")
+                   help="Restrict to folder (prefix-match: 'berichte' covers "
+                        "'berichte/2025' + 'berichte/2026')")
     p.add_argument("--n", "-n", type=int, default=10,
                    help="Max results (default: 10)")
     p.add_argument("--neighbor", type=int, default=1,
