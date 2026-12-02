@@ -114,6 +114,13 @@ async def describe_pictures(
     }
 
 
+def describe_image_status(tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
+    """The status line shown while the tool runs; "" for any other tool."""
+    from .i18n import t
+
+    return t(f"tool_{TOOL_NAME}", lang=lang) if tool_name == TOOL_NAME else ""
+
+
 def describe_image_tools(ctx: PluginContext) -> list[Tool]:
     """The tool for ``ctx``, in every source (e-mail, schedule and webhook too; Peuqui 01.12.2026): it reaches only the
     pictures of its own session, which the same sender brought in, and what the image model makes of them is text

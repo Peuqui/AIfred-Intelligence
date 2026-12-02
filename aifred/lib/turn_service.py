@@ -43,7 +43,6 @@ from . import session_events
 from .browser_push import LATEST_WINS_KINDS
 from .config import LLAMASWAP_BACKENDS, TURN_TOKEN_EVENT_INTERVAL_S
 from .debug_bus import debug, report_phase, session_scope
-from .image_describe import TOOL_NAME as DESCRIBE_IMAGE
 from .logging_utils import log_exception, log_message
 from .mode_lineups import (
     apply_config_changes,
@@ -1102,23 +1101,22 @@ def _tool_status(session_id: str, text: str) -> None:
     session_events.publish(session_id, "tool_status", {"text": text}, replaces=frozenset({"tool_status"}))
 
 
-# The status lines of the core's own tools (text keys; a core group can say its own, with the arguments:
-# core_tool_groups.core_tool_status); a plugin's tools have theirs from the plugin (get_ui_status).
-_CORE_TOOL_STATUS = {
+# The status lines of the memory tools (text keys), which are no core group; the core's groups say theirs themselves
+# (core_tool_groups.core_tool_status), a plugin's tools have theirs from the plugin (get_ui_status).
+_MEMORY_TOOL_STATUS = {
     "store_memory": "tool_memory", "update_memory": "tool_memory_update",
     "delete_memory": "tool_memory_delete", "read_memory": "tool_memory_read",
-    DESCRIBE_IMAGE: f"tool_{DESCRIBE_IMAGE}",
 }
 
 
 def _tool_call_status(tool_name: str, arguments: dict[str, Any], lang: str) -> str:
-    """The status line of a tool call: a core tool's own, else the first plugin's that describes it."""
+    """The status line of a tool call: a memory tool's, a core group's, else the first plugin's that describes it."""
     from .core_tool_groups import core_tool_status
     from .plugin_registry import discover_tools
 
-    if tool_name in _CORE_TOOL_STATUS:
+    if tool_name in _MEMORY_TOOL_STATUS:
         from .i18n import t
-        return t(_CORE_TOOL_STATUS[tool_name], lang=lang)
+        return t(_MEMORY_TOOL_STATUS[tool_name], lang=lang)
     status = core_tool_status(tool_name, arguments, lang)
     if status:
         return status

@@ -24,21 +24,21 @@ from typing import Any
 from .document_tools import document_tool_status, document_tools
 from .function_calling import Tool
 from .horarium_tools import horarium_tool_status, horarium_tools
-from .image_describe import describe_image_tools
+from .image_describe import describe_image_status, describe_image_tools
 from .plugin_base import PluginContext
 
 
 @dataclass(frozen=True)
 class CoreToolGroup:
     """``name_key``, ``description_key``: the core's texts of the group (editor, legend). ``tools``: the group's tools
-    for a context ([] where it offers none). ``instructions_area``: the folder of its instructions under
-    ``prompts/<lang>/`` ("" for none). ``status``: the status line of one of its calls ("" for another tool)."""
+    for a context ([] where it offers none). ``status``: the status line of one of its calls ("" for another tool).
+    ``instructions_area``: the folder of its instructions under ``prompts/<lang>/`` ("" for none)."""
 
     name_key: str
     description_key: str
     tools: Callable[[PluginContext], list[Tool]]
+    status: Callable[[str, dict[str, Any], str], str]
     instructions_area: str = ""
-    status: Callable[[str, dict[str, Any], str], str] | None = None
 
     def name(self, lang: str) -> str:
         from .i18n import t
@@ -61,14 +61,14 @@ class CoreToolGroup:
         return load_tool_instructions(PROMPTS_DIR, lang, granted_tools, lambda: instructed_tools(area), area)
 
 
-IMAGES = CoreToolGroup("tool_group_images", "tool_group_images_description", describe_image_tools)
+IMAGES = CoreToolGroup("tool_group_images", "tool_group_images_description", describe_image_tools, describe_image_status)
 DOCUMENTS = CoreToolGroup(
-    "tool_group_documents", "tool_group_documents_description", document_tools,
-    instructions_area="document_tools", status=document_tool_status,
+    "tool_group_documents", "tool_group_documents_description", document_tools, document_tool_status,
+    instructions_area="document_tools",
 )
 HORARIUM = CoreToolGroup(
-    "tool_group_horarium", "tool_group_horarium_description", horarium_tools,
-    instructions_area="horarium_tools", status=horarium_tool_status,
+    "tool_group_horarium", "tool_group_horarium_description", horarium_tools, horarium_tool_status,
+    instructions_area="horarium_tools",
 )
 
 # In this order in the editor (after the memory), in the toolkit, in the legend and in the system prompt (after the
@@ -92,6 +92,6 @@ def instructed_tools(area: str) -> frozenset[str]:
 def core_tool_status(tool_name: str, arguments: dict[str, Any], lang: str) -> str:
     """The status line of a call of a core group's tool; "" for any other tool."""
     for group in CORE_TOOL_GROUPS:
-        if group.status is not None and (status := group.status(tool_name, arguments, lang)):
+        if status := group.status(tool_name, arguments, lang):
             return status
     return ""

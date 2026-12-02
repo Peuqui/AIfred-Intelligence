@@ -99,3 +99,16 @@ def test_the_horarium_gets_its_instructions_and_status_lines_from_the_core() -> 
     assert core_tool_groups.HORARIUM.instructions("de", {"horarium_update"}) == intro
     assert core_tool_groups.HORARIUM.instructions("de", {"read_file"}) == ""
     assert core_tool_groups.core_tool_status("horarium_delete", {"job_id": 3}, "en") == "Deleting job 3"
+
+
+def test_every_core_group_says_its_status_line_itself(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The picture describer's line came from a table in turn_service beside the group: now each group brings its own,
+    and without the groups no core tool has one (the memory tools are no group and keep theirs)."""
+    from aifred.lib.i18n import t
+    from aifred.lib.turn_service import _tool_call_status
+
+    assert _tool_call_status("describe_image", {}, "de") == t("tool_describe_image", lang="de") != ""
+    monkeypatch.setattr(core_tool_groups, "CORE_TOOL_GROUPS", ())
+    monkeypatch.setattr(plugin_registry, "discover_tools", list)
+    assert [_tool_call_status(name, {}, "de") for name in ("describe_image", "read_file", "horarium_list")] == ["", "", ""]
+    assert _tool_call_status("store_memory", {}, "de") == t("tool_memory", lang="de")
