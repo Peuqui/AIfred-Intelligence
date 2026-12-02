@@ -114,6 +114,12 @@ class TestInvalid:
 
 
 class TestJobProblem:
+    @pytest.fixture(autouse=True)
+    def _channel_x_is_on(self, monkeypatch):
+        """The stand-in channel "x" of an announcement is switched on (job_problem checks the channel since Paket 7)."""
+        import aifred.lib.scheduler as scheduler
+        monkeypatch.setattr(scheduler, "delivery_channels", lambda: [("x", object())])
+
     def test_plan_in_a_job_is_checked(self):
         assert job_problem("cron", copy.deepcopy(VALID)) is None
         bad = _changed()
