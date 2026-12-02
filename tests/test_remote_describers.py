@@ -224,7 +224,7 @@ def local(monkeypatch):
     return order
 
 
-def test_camera_images_go_to_the_first_entry_that_can(box, local):
+def test_plugin_images_go_to_the_first_entry_that_can(box, local):
     local(f"Box/{BIG}", LOCAL, MAIN)
     box["models"] = [(BIG, True)]
     assert vision_routing.plugin_image_describer("Local-VL", explicit=False) == Describer(f"Box/{BIG}", False)
@@ -248,7 +248,7 @@ def test_a_switched_off_entry_is_passed_over(box, local):
     assert vision_routing.plugin_image_describer("Local-VL", explicit=False) == Describer("Local-VL-visiond", False)
 
 
-def test_the_main_model_entry_takes_camera_images_when_it_sees(box, local, monkeypatch):
+def test_the_main_model_entry_takes_plugin_images_when_it_sees(box, local, monkeypatch):
     local(MAIN, LOCAL)
     monkeypatch.setattr(vision_routing, "loaded_seeing_profile", lambda: "Big-Seeing-Main")
     assert vision_routing.plugin_image_describer("Local-VL", explicit=False) == Describer("Big-Seeing-Main", False)
@@ -479,7 +479,7 @@ def test_holding_and_releasing_goes_to_the_machines_gpu_orc(box):
 
 
 def test_the_main_model_entry_is_only_aifreds_own_model(monkeypatch):
-    """14.11.2026: at night Vigilantia described camera images with another session's loaded test model
+    """14.11.2026: at night a plugin's images were described with another session's loaded test model
     (vllm-research's GLM). "Main model" is AIfred's configured model, in any variant, loaded and seeing."""
     from aifred.lib import config, vision_utils, vlm_naming
 
