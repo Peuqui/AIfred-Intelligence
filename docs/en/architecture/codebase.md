@@ -101,7 +101,7 @@ AIfred-Intelligence/
 **Quality checks**
 ```bash
 ruff check aifred tests
-mypy aifred/ tests/ --python-executable venv/bin/python --ignore-missing-imports
+mypy aifred/ tests/ --python-executable venv/bin/python
 venv/bin/python -m pytest
 ```
 

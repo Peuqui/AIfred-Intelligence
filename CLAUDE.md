@@ -269,7 +269,7 @@ python3 -m py_compile aifred/DATEI.py
 ~/.venv/devtools/bin/ruff check aifred/DATEI.py
 
 # 3. Type-Checking mit mypy (Code und Tests, rund 50 s)
-~/.venv/devtools/bin/mypy aifred/ tests/ --python-executable venv/bin/python --ignore-missing-imports
+~/.venv/devtools/bin/mypy aifred/ tests/ --python-executable venv/bin/python
 ```
 
 **Mehrere Dateien auf einmal:**
