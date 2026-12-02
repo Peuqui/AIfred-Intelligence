@@ -76,12 +76,16 @@
     "en": "Read and write"
   },
   "epim_cred_deletion_sync": {
-    "de": "Löschungen nach Nextcloud übertragen",
-    "en": "Carry deletions over to Nextcloud"
+    "de": "Löschungen in die Groupware übertragen",
+    "en": "Carry deletions over to the groupware"
   },
   "epim_cred_deletion_sync_tooltip": {
-    "de": "Stündlich werden in EPIM gelöschte Termine, Kontakte und Aufgaben auch in Nextcloud gelöscht (Skript epim_deletions_to_nextcloud). Läuft nur mit eingeschalteten Plugins EPIM und Nextcloud.",
-    "en": "Hourly, appointments, contacts and tasks deleted in EPIM are deleted in Nextcloud too (script epim_deletions_to_nextcloud). Runs only with the EPIM and Nextcloud plugins on."
+    "de": "In EPIM gelöschte Termine, Kontakte und Aufgaben werden auch auf dem Server gelöscht, mit dem EPIM abgleicht. Den Server bietet ein anderes Plugin als Groupware an; ist keines an, tut der Abgleich nichts und sagt das im Log.",
+    "en": "Appointments, contacts and tasks deleted in EPIM are deleted on the server EPIM syncs with too. Another plugin offers that server as the groupware; with none on, the sync does nothing and says so in the log."
+  },
+  "epim_cred_deletion_sync_interval": {
+    "de": "Abgleich der Löschungen alle … Minuten",
+    "en": "Sync deletions every … minutes"
   },
   "epim_deletion_sync_on": {
     "de": "an",

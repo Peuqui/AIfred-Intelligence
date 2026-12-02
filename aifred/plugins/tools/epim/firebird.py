@@ -1,7 +1,7 @@
 """Embedded Firebird 2.5 for EPIM databases — the one place that loads the
 library and opens connections (used by the database layer, maintenance and
-scripts/epim_deletions_to_nextcloud.py; until Paket 6a the script had its own
-copy in the core, lib/firebird_embedded.py).
+the deletion sync, deletion_sync.py; until Paket 6a the sync, then a script, had
+its own copy in the core, lib/firebird_embedded.py).
 
 EssentialPIM stores its data in a Firebird 2.5 file (ODS 11.2). The embedded
 engine ships in ``lib/firebird25`` of the repository.
@@ -77,7 +77,7 @@ class RestoreError(RuntimeError):
 def restore(backup: Path, dest: Path) -> None:
     """Restore an EPIM backup file into the new file ``dest``, without EPIM's
     database triggers (see ``connect``). The one restore of the plugin: the
-    maintenance and scripts/epim_deletions_to_nextcloud.py use it.
+    maintenance and the deletion sync (deletion_sync.py) use it.
 
     Raises:
         RestoreError: the engine reported an error line

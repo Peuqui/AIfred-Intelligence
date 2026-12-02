@@ -50,6 +50,20 @@ Weitere Regeln, auch für beschreibbare Module:
 
 Die Arbeits-DB liegt auf Aragon (Windows). Das Skript `aragon/push-epim-to-mini.ps1` kopiert sie zum Mini, sobald EssentialPIM geschlossen ist (exklusives Öffnen schlägt sonst fehl). Auf dem Mini baut `install-mirror` die Kopie per Firebird-Sicherung und -Wiederherstellung neu auf, vergleicht die Datensatzzahl jeder Tabelle, setzt sie schreibgeschützt und tauscht sie atomar gegen die konfigurierte Datei; die vorige bleibt als `.previous`. Steht ein Modul auf Schreiben, verweigert `install-mirror`, damit AIfreds Änderungen nicht überschrieben werden.
 
+## Löschungen in die Groupware
+
+EPIMs Option „Gelöschte Einträge automatisch auf Gegenseite löschen“ bleibt beim Abgleich mit dem Server aus: In rund jedem vierten Lauf verliert EPIM beim Lesen Einträge, hält sie für auf dem Server gelöscht und löscht sie mit der Option bei sich. Der Server liefert dabei vollständig.
+
+Ohne die Option erreicht eine Löschung in EPIM den Server nicht. Das übernimmt der Hintergrundteil `epim_deletion_sync` des Plugins (`deletion_sync.py`): Er liest die neueste von EPIM selbst geschriebene Sicherung, nimmt alles, was seit dem letzten Lauf in den Papierkorb gekommen ist, und löscht es auf dem Server, solange EPIM keinen aktiven gleichen Eintrag hat. Termine brauchen genau einen nicht wiederkehrenden Treffer mit gleichem Titel und Beginn, Kontakte genau einen mit gleichem Namen (der Server hat für Kontakte womöglich keinen Papierkorb). Aufgaben stehen auf dem Server oft als Kopie in mehreren Listen: Es fallen alle mit gleichem Titel, aber höchstens eine je Liste. Serien und mehrdeutige Treffer werden nur gemeldet. Nicht abgedeckt sind Löschungen auf dem Server, die bleiben in EPIM stehen.
+
+Den Server erreicht er nur über den Kern: Ein anderes Plugin bietet ihn als Groupware an (Hook `groupware`, `lib/groupware.py`; heute die Termine, Kontakte und Aufgaben von Nextcloud), kein Plugin importiert das andere. Der Teil läuft, solange das Plugin an ist, sofort beim Start und danach alle `EPIM_DELETION_SYNC_INTERVAL_MINUTES` Minuten (Standard 60, wie der stündliche systemd-Timer bis Paket 8b). Ist das Plugin aus, läuft er nicht. Ein Lauf tut nichts und sagt im Log, warum, wenn die Einstellung „Löschungen in die Groupware übertragen“ aus ist, `data/epim/deletion_sync.json` fehlt oder kein Plugin eine Groupware anbietet (das Plugin der Cloud aus oder nicht da); melden zwei Plugins eine, scheitert er mit Fehler im Log.
+
+Einstellungen des Abgleichs stehen in `data/epim/deletion_sync.json` (`ssh_host`, `ssh_port`, `ssh_user`, `backup_dir`, `backup_glob`, `work_dir`, `max_deletions`, `notify_channel`, `notify_recipient`, `stop_subject`, `stop_text`), die Zeitmarke in `data/epim/deletion_sync_state.json`. Über `max_deletions` löscht ein Lauf nichts und benachrichtigt den Benutzer je Sicherung einmal. Ist der EPIM-Rechner aus, endet der Lauf sofort ohne Fehler, ist die Sicherung schon verarbeitet, passiert nichts. Eine Löschung erreicht den Server also mit der nächsten Sicherung, die EPIM schreibt. Den Plan eines Laufs zeigt, ohne etwas zu löschen, die Marke zu setzen oder jemanden zu benachrichtigen:
+
+```
+AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.tools.epim.deletion_sync
+```
+
 ## Konfiguration
 
 In den Plugin-Einstellungen (gespeichert in `aifred/plugins/tools/epim/settings.json`):
@@ -59,6 +73,8 @@ In den Plugin-Einstellungen (gespeichert in `aifred/plugins/tools/epim/settings.
 | `EPIM_DB_PATH` | Pfad zur `.epim`-Datei |
 | `EPIM_MODULE_CALENDAR`, `_CONTACTS`, `_NOTES`, `_TODOS` | `off`, `read` (Standard) oder `write` |
 | `EPIM_MODULE_PASSWORDS` | `off` (Standard), `read` (nur Titel) oder `write` |
+| `EPIM_DELETION_SYNC` | `on` (Standard) oder `off`: Löschungen in die Groupware übertragen |
+| `EPIM_DELETION_SYNC_INTERVAL_MINUTES` | Minuten zwischen zwei Läufen des Abgleichs (Standard 60) |
 
 Die eingebettete Firebird-Bibliothek liegt in `lib/firebird25/` (nicht versioniert).
 

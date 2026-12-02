@@ -62,13 +62,9 @@ Die Notizen-App speichert jede Notiz als Textdatei: Der Titel ist der Dateiname,
 - **Ändern:** `content` ersetzt den ganzen Text. Ein neuer Titel oder eine neue Kategorie verschiebt die Datei, das Ergebnis nennt die neue ID.
 - **Löschen:** Die Notiz kommt in den Papierkorb.
 
-## Löschungen aus EssentialPIM
+## Groupware für andere Plugins
 
-EPIMs Option „Gelöschte Einträge automatisch auf Gegenseite löschen“ bleibt beim Abgleich mit Nextcloud aus: In rund jedem vierten Lauf verliert EPIM beim Lesen Einträge, hält sie für auf dem Server gelöscht und löscht sie mit der Option bei sich. Der Server liefert dabei vollständig.
-
-Ohne die Option erreicht eine Löschung in EPIM Nextcloud nicht. Das übernimmt `scripts/epim_deletions_to_nextcloud.py`: Es liest die neueste von EPIM selbst geschriebene Sicherung, nimmt alles, was seit dem letzten Lauf in den Papierkorb gekommen ist, und löscht es in Nextcloud, solange EPIM keinen aktiven gleichen Eintrag hat. Termine brauchen genau einen nicht wiederkehrenden Treffer mit gleichem Titel und Beginn, Kontakte genau einen mit gleichem Namen (Nextcloud hat für Kontakte keinen Papierkorb). Aufgaben stehen in Nextcloud oft als Kopie in mehreren Listen: Es fallen alle mit gleichem Titel, aber höchstens eine je Liste. Serien und mehrdeutige Treffer werden nur gemeldet. Das Skript läuft stündlich per Timer, tut aber nichts (eine Logzeile), wenn das Plugin EPIM oder das Plugin Nextcloud aus ist oder die EPIM-Einstellung „Löschungen nach Nextcloud übertragen“ (Plugin-Verwaltung, Standard an) aus ist. Nicht abgedeckt sind Löschungen in Nextcloud, die bleiben in EPIM stehen.
-
-Einstellungen stehen in `data/epim/deletion_sync.json` (`ssh_host`, `ssh_port`, `ssh_user`, `backup_dir`, `backup_glob`, `work_dir`, `max_deletions`, `notify_channel`, `notify_recipient`, `stop_subject`, `stop_text`). Ohne `--apply` zeigt das Skript nur den Plan; über `max_deletions` löscht es nichts, benachrichtigt den Benutzer je Sicherung einmal und endet mit Fehlercode. Der Benutzer-Timer `systemd/aifred-epim-deletions.timer` startet es stündlich: Ist der EPIM-Rechner aus, endet der Lauf sofort ohne Fehler, ist die Sicherung schon verarbeitet, passiert nichts. Eine Löschung erreicht Nextcloud also mit der nächsten Sicherung, die EPIM schreibt.
+Termine, Kontakte und Aufgaben bietet das Plugin dem Kern als Groupware an (Hook `groupware`, `lib/groupware.py`), solange Adresse, Benutzer und App-Passwort eingetragen sind; was ein Modul nicht erlaubt (Lesen, Schreiben), lehnt der Store auch auf diesem Weg ab. Darüber trägt das Plugin EPIM Löschungen aus EssentialPIM nach, ohne dieses Plugin zu kennen (siehe [EPIM](epim.md#löschungen-in-die-groupware)). Ist das Plugin aus, bietet der Kern keine Groupware an, und der Abgleich sagt das im Log.
 
 ## Konfiguration
 

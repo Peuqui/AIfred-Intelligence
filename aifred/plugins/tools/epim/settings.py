@@ -1,6 +1,6 @@
-"""EPIM plugin settings — the single source for the database path and the
-access level of every module and whether the deletion sync to Nextcloud runs (``scripts/epim_deletions_to_nextcloud.py``
-reads it, with the plugin on or off).
+"""EPIM plugin settings — the single source for the database path, the
+access level of every module and whether and how often the deletion sync to the
+groupware runs (``deletion_sync.py``).
 
 All values live in the plugin's own ``settings.json`` (written by the plugin
 settings UI through ``EpimPlugin._save_settings``). Nothing else in AIfred
@@ -14,8 +14,11 @@ from ....lib.plugin_base import load_plugin_settings, save_plugin_settings
 from ....lib.plugin_modules import OFF, READ, ModuleAccess
 
 DB_PATH_KEY = "EPIM_DB_PATH"
-DELETION_SYNC_KEY = "EPIM_DELETION_SYNC"     # "on" | "off": the hourly carrying of deletions over to Nextcloud
+DELETION_SYNC_KEY = "EPIM_DELETION_SYNC"     # "on" | "off": carrying deletions over to the groupware
 DELETION_SYNC_VALUES = ("on", "off")
+DELETION_SYNC_INTERVAL_KEY = "EPIM_DELETION_SYNC_INTERVAL_MINUTES"
+# Hourly, as the systemd timer that started the sync until Paket 8b.
+DELETION_SYNC_INTERVAL_DEFAULT = 60
 SETTINGS_PREFIX = "EPIM"
 
 # EPIM's modules as this plugin offers them, with their default access.
@@ -34,6 +37,7 @@ class EpimSettings:
     db_path: Path | None
     modules: ModuleAccess = field(default_factory=lambda: ModuleAccess(dict(MODULE_DEFAULTS)))
     deletion_sync: bool = True
+    deletion_sync_interval_minutes: int = DELETION_SYNC_INTERVAL_DEFAULT
 
 
 def load_raw_settings() -> dict[str, str]:
@@ -57,4 +61,6 @@ def parse_settings(raw: dict[str, str]) -> EpimSettings:
         db_path=Path(path) if path else None,
         modules=ModuleAccess.parse(raw, SETTINGS_PREFIX, MODULE_DEFAULTS),
         deletion_sync=deletion_sync == "on",
+        # Empty is the default; the form's number rule keeps it a whole number of at least 1.
+        deletion_sync_interval_minutes=int(raw.get(DELETION_SYNC_INTERVAL_KEY) or DELETION_SYNC_INTERVAL_DEFAULT),
     )

@@ -1,6 +1,6 @@
 """The EPIM plugin restores a backup in one place (``firebird.restore``): the maintenance (rebuild, test fixture) and
-scripts/epim_deletions_to_nextcloud.py call it. Before Paket 6a there were three (the core's copy for the script and
-two in the maintenance)."""
+the deletion sync (``deletion_sync.py``, until Paket 8b a script in scripts/) call it. Before Paket 6a there were three
+(the core's copy for the script and two in the maintenance)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from aifred.plugins.tools.epim import firebird, maintenance
 
 REPO = Path(__file__).resolve().parent.parent
 CALLERS = (REPO / "aifred" / "plugins" / "tools" / "epim" / "maintenance.py",
-           REPO / "scripts" / "epim_deletions_to_nextcloud.py")
+           REPO / "aifred" / "plugins" / "tools" / "epim" / "deletion_sync.py")
 
 
 def _restore_calls(path: Path) -> list[str]:

@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 
 from ....lib.address_books import AddressBook
 from ....lib.function_calling import Tool
+from ....lib.groupware import Groupware
 from ....lib.plugin_base import (
     CredentialField,
     PluginContext,
@@ -105,6 +106,13 @@ class NextcloudPlugin:
         if store is None or not store.modules.can_read("contacts"):
             return None
         return NextcloudAddressBook(store)
+
+    @property
+    def groupware(self) -> Groupware | None:
+        """Appointments, contacts and tasks as the core's groupware (lib.groupware), while the server is set up; the
+        store itself refuses what a module's access level does not allow."""
+        from .store import get_store
+        return get_store()
 
     @property
     def document_source(self) -> Any:

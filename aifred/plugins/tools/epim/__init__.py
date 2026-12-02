@@ -1,6 +1,8 @@
 """EPIM database plugin (EssentialPIM). Every module — calendar, contacts,
 notes, todos, passwords — is switched off, readable or writable on its own
-in the plugin settings; tools and instructions follow those settings."""
+in the plugin settings; tools and instructions follow those settings. In the
+background it carries deletions made in EPIM over to the groupware
+(``deletion_sync.py``)."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,7 +10,9 @@ from typing import Any
 
 from ....lib.function_calling import Tool
 from ....lib.plugin_base import (
+    BackgroundPart,
     CredentialField,
+    NumberRange,
     PluginContext,
     plugin_dir_of,
     plugin_text,
@@ -16,6 +20,8 @@ from ....lib.plugin_base import (
 from ....lib.plugin_modules import module_credential_fields, module_instructions
 from .settings import (
     DB_PATH_KEY,
+    DELETION_SYNC_INTERVAL_DEFAULT,
+    DELETION_SYNC_INTERVAL_KEY,
     DELETION_SYNC_KEY,
     DELETION_SYNC_VALUES,
     MODULE_DEFAULTS,
@@ -55,7 +61,20 @@ class EpimPlugin:
                 default=DELETION_SYNC_VALUES[0],
                 options=[(value, f"epim_deletion_sync_{value}") for value in DELETION_SYNC_VALUES],
             ),
+            CredentialField(
+                env_key=DELETION_SYNC_INTERVAL_KEY,
+                label_key="epim_cred_deletion_sync_interval",
+                default=str(DELETION_SYNC_INTERVAL_DEFAULT),
+                number=NumberRange(1, integer=True),
+            ),
         ]
+
+    def background_parts(self) -> dict[str, BackgroundPart]:
+        """Carrying deletions over to the groupware, while the plugin is on (its own setting and whether a
+        groupware is there, each run checks itself)."""
+        from .deletion_sync import deletion_sync_task
+
+        return {"epim_deletion_sync": BackgroundPart(deletion_sync_task)}
 
     def _load_settings(self) -> dict[str, str]:
         return load_raw_settings()

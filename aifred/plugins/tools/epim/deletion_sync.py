@@ -1,23 +1,25 @@
-#!/usr/bin/env python3
-"""Carry deletions from EssentialPIM over to Nextcloud.
+"""Carry deletions from EssentialPIM over to the groupware EPIM syncs with.
 
 EPIM's option "delete on the other side" has to stay off: in about every fourth
 sync EPIM loses entries while reading them from the server, takes them for
 deleted there and deletes them locally. Without the option a deletion in EPIM
-never reaches Nextcloud, so this tool does that part from EPIM's recycle bin:
-appointments, contacts and tasks. Series are left alone, one deletion in
-Nextcloud would take every date of it.
+never reaches the server, so this does that part from EPIM's recycle bin:
+appointments, contacts and tasks. Series are left alone, one deletion on the
+server would take every date of it.
 
 It reads the newest backup EPIM wrote itself, a consistent file that does not
 need EPIM to be closed, and takes what entered the recycle bin since the last
 run. The first run only notes where the bin stands and deletes nothing. With the
 option off EPIM deletes nothing by itself, so all of this is the user's doing.
 
-    AIFRED_CLI_MODE=1 venv/bin/python scripts/epim_deletions_to_nextcloud.py           # shows the plan
-    AIFRED_CLI_MODE=1 venv/bin/python scripts/epim_deletions_to_nextcloud.py --apply   # deletes
+The plugin runs it as its background part ``epim_deletion_sync`` (while the
+plugin is on, every ``EPIM_DELETION_SYNC_INTERVAL_MINUTES``). The server is the
+groupware a plugin offers through the core (``lib.groupware``); with none on, a
+run does nothing but say so in the log, as it does while the plugin's setting
+"carry deletions over" is off or this file's settings are missing. To see the
+plan of a run without deleting anything:
 
-It does nothing (one log line) unless the EPIM and the Nextcloud plugin are on and the EPIM plugin's setting
-"carry deletions over to Nextcloud" is on (default on).
+    AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.tools.epim.deletion_sync
 
 Settings: data/epim/deletion_sync.json with ssh_host, ssh_port, ssh_user,
 backup_dir (on the EPIM machine), backup_glob (the working database only,
@@ -28,7 +30,6 @@ per backup: it runs unattended, and left unnoticed the stop would hold back ever
 later deletion too.
 """
 
-import argparse
 import asyncio
 import json
 import shlex
@@ -40,15 +41,17 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
-
-from aifred.lib.config import DATA_DIR
-from aifred.plugins.tools.epim import firebird
+from ....lib.config import DATA_DIR
+from ....lib.groupware import Groupware, groupware
+from ....lib.logging_utils import log_exception, log_message
+from . import firebird
+from .settings import load_epim_settings
 
 SETTINGS_FILE = DATA_DIR / "epim" / "deletion_sync.json"
 STATE_FILE = DATA_DIR / "epim" / "deletion_sync_state.json"
 SSH_CONNECTION_FAILED = 255
+
+Report = Callable[[str], None]
 
 
 @dataclass(frozen=True)
@@ -95,6 +98,16 @@ class EpimBin:
     newest: datetime
 
 
+@dataclass(frozen=True)
+class Stop:
+    """A run that stopped at ``max_deletions``: what the user is told about."""
+
+    settings: Settings
+    state: dict[str, Any]
+    remote: str
+    total: int
+
+
 def load_settings() -> Settings:
     raw = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
     return Settings(raw["ssh_host"], int(raw["ssh_port"]), raw["ssh_user"], raw["backup_dir"],
@@ -103,7 +116,7 @@ def load_settings() -> Settings:
 
 
 def _naive(value: date | datetime) -> datetime:
-    """Nextcloud gives all-day events as a date and others as aware local times;
+    """The groupware gives all-day events as a date and others as aware local times;
     EPIM stores naive local times."""
     if isinstance(value, datetime):
         return value.replace(tzinfo=None)
@@ -112,8 +125,8 @@ def _naive(value: date | datetime) -> datetime:
 
 def plan_deletions(deleted: list[EpimEntry], active: set[tuple[str, datetime]],
                    find: Callable[[EpimEntry], list[dict[str, Any]]]) -> Plan:
-    """Decide per deleted entry. Only an exact, single, non-recurring match in
-    Nextcloud is deleted, and only while EPIM holds no active entry like it."""
+    """Decide per deleted entry. Only an exact, single, non-recurring match on the
+    server is deleted, and only while EPIM holds no active entry like it."""
     plan = Plan()
     for entry in deleted:
         if entry.series:
@@ -136,7 +149,7 @@ def plan_deletions(deleted: list[EpimEntry], active: set[tuple[str, datetime]],
 
 def plan_contact_deletions(deleted: list[str], active: set[str],
                            find: Callable[[str], list[dict[str, Any]]]) -> Plan:
-    """A contact has only its name to go by and Nextcloud keeps no recycle bin for
+    """A contact has only its name to go by and the server may keep no recycle bin for
     contacts, so only a single contact of exactly this name is deleted."""
     plan = Plan()
     for name in dict.fromkeys(deleted):
@@ -158,7 +171,7 @@ def plan_contact_deletions(deleted: list[str], active: set[str],
 
 def plan_task_deletions(deleted: list[str], active: set[str],
                         find: Callable[[str], list[dict[str, Any]]]) -> Plan:
-    """EPIM keeps one task in several Nextcloud lists as separate objects, so all of
+    """EPIM keeps one task in several task lists of the server as separate objects, so all of
     them go: one per list. Two of the same title in one list are not copies."""
     plan = Plan()
     for title in dict.fromkeys(deleted):
@@ -178,7 +191,7 @@ def plan_task_deletions(deleted: list[str], active: set[str],
 
 def latest_backup(settings: Settings) -> str | None:
     """Path of the newest backup, None while the EPIM machine cannot be reached:
-    it is often off, and the next hourly run simply tries again."""
+    it is often off, and the next run simply tries again."""
     listing = f"ls -t {shlex.quote(settings.backup_dir)}/{settings.backup_glob}"
     result = subprocess.run(["ssh", "-p", str(settings.ssh_port), "-o", "ConnectTimeout=10",
                              f"{settings.ssh_user}@{settings.ssh_host}", listing],
@@ -236,72 +249,72 @@ def read_epim(path: Path, deleted_after: datetime | None) -> EpimBin:
         con.close()
 
 
-def _report(kind: str, plan: Plan) -> None:
-    print(f"{kind}, to delete in Nextcloud: {len(plan.delete)}")
-    print(f"{kind}, already gone there: {len(plan.already_gone)}")
-    print(f"{kind}, skipped, active again in EPIM: {len(plan.still_active)}")
-    print(f"{kind}, skipped, part of a series: {len(plan.series)}")
-    print(f"{kind}, skipped, several matches: {len(plan.ambiguous)}")
+def _report_plan(report: Report, kind: str, plan: Plan) -> None:
+    report(f"{kind}, to delete in the groupware: {len(plan.delete)}")
+    report(f"{kind}, already gone there: {len(plan.already_gone)}")
+    report(f"{kind}, skipped, active again in EPIM: {len(plan.still_active)}")
+    report(f"{kind}, skipped, part of a series: {len(plan.series)}")
+    report(f"{kind}, skipped, several matches: {len(plan.ambiguous)}")
     for title in sorted({entry.title for entry in plan.series + plan.ambiguous}):
-        print(f"  by hand: {title}")
+        report(f"  by hand: {title}")
 
 
-def notify_stop(settings: Settings, state: dict[str, Any], remote: str, total: int) -> None:
+async def notify_stop(stop: Stop) -> None:
     """Tell the user once per backup; the marker stays where it is. Undelivered, the
     next run tries again."""
-    if state.get("stop_notified") == remote:
+    if stop.state.get("stop_notified") == stop.remote:
         return
-    from aifred.lib.message_processor import announce_to_channel
-    from aifred.lib.tts_voices import Sender
+    from ....lib.message_processor import announce_to_channel
+    from ....lib.tts_voices import Sender
 
-    text = settings.stop_text.format(total=total, limit=settings.max_deletions)
-    delivered = asyncio.run(announce_to_channel(
+    settings = stop.settings
+    text = settings.stop_text.format(total=stop.total, limit=settings.max_deletions)
+    delivered = await announce_to_channel(
         settings.notify_channel, settings.notify_recipient, text, sender=Sender(settings.stop_subject, None),
         session_id=None, metadata={"subject": settings.stop_subject},
-    ))
+    )
     if delivered:
-        STATE_FILE.write_text(json.dumps({**state, "stop_notified": remote}), encoding="utf-8")
+        STATE_FILE.write_text(json.dumps({**stop.state, "stop_notified": stop.remote}), encoding="utf-8")
     else:
-        print(f"notification via {settings.notify_channel} not delivered, trying again next run")
+        log_message(f"EPIM deletion sync: notification via {settings.notify_channel} not delivered, trying again next run")
 
 
-def reason_not_to_run() -> str | None:
-    """Why this run does nothing: the EPIM plugin is off, the Nextcloud plugin it writes to is off, or the plugin's
-    setting "carry deletions over to Nextcloud" is off. None: it may run. (Off means off: the timer goes on, the
-    script does nothing.)"""
-    from aifred.lib.plugin_registry import is_plugin_enabled
-    from aifred.plugins.tools.epim.settings import load_epim_settings
-
-    if not is_plugin_enabled("epim"):
-        return "the EPIM plugin is off"
-    if not is_plugin_enabled("nextcloud"):
-        return "the Nextcloud plugin is off"
+def reason_not_to_run(server: Groupware | None) -> str | None:
+    """Why this run does nothing: the plugin's setting "carry deletions over" is off, this sync's settings file is
+    missing, or no plugin offers a groupware (``server`` None). None: it may run. While the plugin itself is off, its
+    background part does not run at all."""
     if not load_epim_settings().deletion_sync:
         return "the EPIM plugin's setting for the deletion sync is off"
+    if not SETTINGS_FILE.exists():
+        return f"not set up, {SETTINGS_FILE} is missing"
+    if server is None:
+        return "no plugin offers a groupware (appointments, contacts, tasks) to delete in"
     return None
 
 
-def run(apply: bool) -> int:
-    from aifred.plugins.tools.nextcloud import store as store_module
-
-    reason = reason_not_to_run()
-    if reason is not None:
-        print(f"deletion sync does nothing: {reason}")
-        return 0
+def run(apply: bool, report: Report) -> Stop | None:
+    """One run: read the newest backup, plan per entry and, with ``apply``, delete in the groupware and move the
+    marker on. Blocks (ssh, the restore, the server); what it says goes to ``report``. A run that exceeds
+    ``max_deletions`` deletes nothing and returns the :class:`Stop` to tell the user about."""
+    server = groupware()
+    reason = reason_not_to_run(server)
+    if server is None or reason is not None:
+        report(f"EPIM deletion sync does nothing: {reason}")
+        return None
     settings = load_settings()
     remote = latest_backup(settings)
     if remote is None:
-        print(f"{settings.ssh_host} not reachable, trying again next run")
-        return 0
+        report(f"EPIM deletion sync: {settings.ssh_host} not reachable, trying again next run")
+        return None
     state = json.loads(STATE_FILE.read_text(encoding="utf-8")) if STATE_FILE.exists() else {}
     if apply and state.get("backup") == remote:
-        print(f"nothing new: {Path(remote).name} is already processed")
-        return 0
-    print(f"backup: {Path(remote).name}")
+        report(f"EPIM deletion sync: nothing new, {Path(remote).name} is already processed")
+        return None
+    report(f"EPIM deletion sync, backup: {Path(remote).name}")
 
     deleted_after = datetime.fromisoformat(state["deleted_after"]) if "deleted_after" in state else None
     if deleted_after is None:
-        print("first run: the recycle bin as it stands is the starting point, nothing to delete")
+        report("first run: the recycle bin as it stands is the starting point, nothing to delete")
 
     backup, restored = fetch_restored(settings, remote)
     try:
@@ -310,43 +323,56 @@ def run(apply: bool) -> int:
         restored.unlink(missing_ok=True)
         backup.unlink(missing_ok=True)
 
-    store = store_module.get_store()
-    if store is None:
-        raise RuntimeError("Nextcloud is not configured")
-
     def find_event(entry: EpimEntry) -> list[dict[str, Any]]:
         assert entry.start is not None
         day = entry.start.date()
-        return store.events(day, day, entry.title)
+        return server.events(day, day, entry.title)
 
     plans = {
-        "events": (plan_deletions(epim_bin.events, epim_bin.active_events, find_event), store.delete_event),
+        "events": (plan_deletions(epim_bin.events, epim_bin.active_events, find_event), server.delete_event),
         "contacts": (plan_contact_deletions(epim_bin.contacts, epim_bin.active_contacts,
-                                            lambda name: store.contacts(name)), store.delete_contact),
+                                            lambda name: server.contacts(name)), server.delete_contact),
         "tasks": (plan_task_deletions(epim_bin.tasks, epim_bin.active_tasks,
-                                      lambda title: store.tasks(title, None)), store.delete_task),
+                                      lambda title: server.tasks(title, None)), server.delete_task),
     }
     for kind, (plan, _delete) in plans.items():
-        _report(kind, plan)
+        _report_plan(report, kind, plan)
     total = sum(len(plan.delete) for plan, _delete in plans.values())
     if total > settings.max_deletions:
-        print(f"STOPPED: {total} deletions exceed max_deletions ({settings.max_deletions}), nothing deleted")
-        if apply:
-            notify_stop(settings, state, remote, total)
-        return 1
+        report(f"STOPPED: {total} deletions exceed max_deletions ({settings.max_deletions}), nothing deleted")
+        return Stop(settings, state, remote, total)
     if apply:
         for kind, (plan, delete) in plans.items():
             for entry, object_id in plan.delete:
                 delete(object_id)
-                print(f"deleted {kind}: {entry.start or ''} {entry.title}")
+                report(f"deleted {kind}: {entry.start or ''} {entry.title}")
         STATE_FILE.write_text(json.dumps({"backup": remote, "deleted_after": epim_bin.newest.isoformat()}), encoding="utf-8")
-    return 0
+    return None
+
+
+async def deletion_sync_task() -> None:
+    """The plugin's background part: a run at once, then one every ``EPIM_DELETION_SYNC_INTERVAL_MINUTES`` (read
+    anew after each run). A run blocks, so it goes to a thread; a stop is told from here, on the server's loop."""
+    log_message("EPIM deletion sync started")
+    while True:
+        try:
+            stop = await asyncio.to_thread(run, True, log_message)
+            if stop is not None:
+                await notify_stop(stop)
+        except Exception as exc:  # noqa: BLE001 — the background part must not end; logged, the next run tries again
+            log_exception("EPIM deletion sync failed", exc)
+        await asyncio.sleep(load_epim_settings().deletion_sync_interval_minutes * 60)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--apply", action="store_true", help="delete in Nextcloud, otherwise only show the plan")
-    return run(parser.parse_args().apply)
+    """Show the plan of a run, nothing deleted, the marker untouched, nobody notified."""
+    from ....lib.plugin_registry import is_plugin_enabled
+    from . import plugin
+
+    if not is_plugin_enabled(plugin.name):
+        print("EPIM deletion sync does nothing: the EPIM plugin is off")
+        return 0
+    return 1 if run(apply=False, report=print) is not None else 0
 
 
 if __name__ == "__main__":

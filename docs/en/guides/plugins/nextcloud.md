@@ -62,13 +62,9 @@ The Notes app stores every note as a text file: the title is the file name, the 
 - **Changing:** `content` replaces the whole text. A new title or category moves the file; the result names the new ID.
 - **Deleting:** The note goes into the trash bin.
 
-## Deletions from EssentialPIM
+## Groupware for other plugins
 
-EPIM's option to delete entries on the other side stays off when syncing with Nextcloud: in about every fourth run EPIM loses entries while reading, takes them for deleted on the server and, with the option on, deletes them locally. The server delivers everything.
-
-Without the option a deletion in EPIM does not reach Nextcloud. `scripts/epim_deletions_to_nextcloud.py` does that part: it reads the newest backup EPIM wrote itself, takes what entered the recycle bin since the last run and deletes it in Nextcloud as long as EPIM holds no active entry like it. Events need exactly one non-recurring match with the same title and start, contacts exactly one with the same name (Nextcloud has no recycle bin for contacts). Tasks often stand in Nextcloud as copies in several lists: all with the same title go, but at most one per list. Series and ambiguous matches are only reported. An hourly timer starts it, but it does nothing (one log line) when the EPIM plugin or the Nextcloud plugin is off or the EPIM setting "Carry deletions over to Nextcloud" (plugin manager, default on) is off. Deletions made in Nextcloud are not covered, they stay in EPIM.
-
-Settings live in `data/epim/deletion_sync.json` (`ssh_host`, `ssh_port`, `ssh_user`, `backup_dir`, `backup_glob`, `work_dir`, `max_deletions`, `notify_channel`, `notify_recipient`, `stop_subject`, `stop_text`). Without `--apply` the script only shows the plan; above `max_deletions` it deletes nothing, tells the user once per backup and exits with an error code. The user timer `systemd/aifred-epim-deletions.timer` starts it hourly: with the EPIM machine off the run ends at once without an error, and a backup already processed changes nothing. A deletion reaches Nextcloud with the next backup EPIM writes.
+The plugin offers appointments, contacts and tasks to the core as the groupware (hook `groupware`, `lib/groupware.py`) while address, user and app password are filled in; what a module does not allow (reading, writing) the store refuses on this way too. Through it the EPIM plugin carries deletions from EssentialPIM over without knowing this plugin (see [EPIM](epim.md#deletions-to-the-groupware)). With the plugin off the core offers no groupware, and the sync says so in the log.
 
 ## Configuration
 

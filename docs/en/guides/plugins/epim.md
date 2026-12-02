@@ -50,6 +50,20 @@ Further rules, also for writable modules:
 
 The working database lives on Aragon (Windows). The script `aragon/push-epim-to-mini.ps1` copies it to the Mini once EssentialPIM is closed (the exclusive open fails otherwise). On the Mini, `install-mirror` rebuilds the copy with a Firebird backup and restore, compares the record count of every table, makes it read-only and atomically replaces the configured file; the previous one stays as `.previous`. With a writable module, `install-mirror` refuses, so AIfred's changes are not overwritten.
 
+## Deletions to the groupware
+
+EPIM's option to delete entries on the other side stays off when syncing with the server: in about every fourth run EPIM loses entries while reading, takes them for deleted on the server and, with the option on, deletes them locally. The server delivers everything.
+
+Without the option a deletion in EPIM does not reach the server. The plugin's background part `epim_deletion_sync` (`deletion_sync.py`) does that part: it reads the newest backup EPIM wrote itself, takes what entered the recycle bin since the last run and deletes it on the server as long as EPIM holds no active entry like it. Events need exactly one non-recurring match with the same title and start, contacts exactly one with the same name (the server may keep no recycle bin for contacts). Tasks often stand on the server as copies in several lists: all with the same title go, but at most one per list. Series and ambiguous matches are only reported. Deletions made on the server are not covered, they stay in EPIM.
+
+It reaches the server only through the core: another plugin offers it as the groupware (hook `groupware`, `lib/groupware.py`; today the appointments, contacts and tasks of Nextcloud), no plugin imports the other. The part runs while the plugin is on, at once at the start and then every `EPIM_DELETION_SYNC_INTERVAL_MINUTES` minutes (default 60, like the hourly systemd timer until Paket 8b). With the plugin off it does not run. A run does nothing and says why in the log when the setting "Carry deletions over to the groupware" is off, `data/epim/deletion_sync.json` is missing or no plugin offers a groupware (the cloud's plugin off or not there); if two plugins offer one, it fails with an error in the log.
+
+The sync's settings live in `data/epim/deletion_sync.json` (`ssh_host`, `ssh_port`, `ssh_user`, `backup_dir`, `backup_glob`, `work_dir`, `max_deletions`, `notify_channel`, `notify_recipient`, `stop_subject`, `stop_text`), its marker in `data/epim/deletion_sync_state.json`. Above `max_deletions` a run deletes nothing and tells the user once per backup. With the EPIM machine off the run ends at once without an error, and a backup already processed changes nothing. A deletion reaches the server with the next backup EPIM writes. The plan of a run, without deleting anything, moving the marker or notifying anyone:
+
+```
+AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.tools.epim.deletion_sync
+```
+
 ## Configuration
 
 In the plugin settings (stored in `aifred/plugins/tools/epim/settings.json`):
@@ -59,6 +73,8 @@ In the plugin settings (stored in `aifred/plugins/tools/epim/settings.json`):
 | `EPIM_DB_PATH` | Path to the `.epim` file |
 | `EPIM_MODULE_CALENDAR`, `_CONTACTS`, `_NOTES`, `_TODOS` | `off`, `read` (default) or `write` |
 | `EPIM_MODULE_PASSWORDS` | `off` (default), `read` (titles only) or `write` |
+| `EPIM_DELETION_SYNC` | `on` (default) or `off`: carry deletions over to the groupware |
+| `EPIM_DELETION_SYNC_INTERVAL_MINUTES` | Minutes between two runs of the sync (default 60) |
 
 The embedded Firebird library lives in `lib/firebird25/` (not versioned).
 

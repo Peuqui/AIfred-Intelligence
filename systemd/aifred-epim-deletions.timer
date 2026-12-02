@@ -1,9 +1,0 @@
-[Unit]
-Description=Hourly check for a new EPIM backup with deletions
-
-[Timer]
-OnCalendar=hourly
-Persistent=true
-
-[Install]
-WantedBy=timers.target
