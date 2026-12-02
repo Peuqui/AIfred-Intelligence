@@ -4,6 +4,8 @@ playwright==1.63.0      # render_html: the headless browser (the browser: instal
 # numpy, pandas, matplotlib, scipy, sklearn, seaborn, plotly)
 pandas==3.0.1
 scipy==1.18.1
+sympy==1.14.0          # symbolic math for execute_code (equations, derivatives, integrals, exact fractions)
+mpmath==1.3.0          # arbitrary-precision numbers (also sympy's own dependency)
 scikit-learn==1.8.0
 seaborn==0.13.2
 plotly==6.6.0

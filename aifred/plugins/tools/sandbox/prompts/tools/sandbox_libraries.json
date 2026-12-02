@@ -2,6 +2,8 @@
   "numpy": "numpy (arrays, math)",
   "pandas": "pandas (tables, CSV/Excel I/O)",
   "scipy": "scipy (scientific computing)",
+  "sympy": "sympy (symbolic math: solve equations, derivatives, integrals, exact fractions)",
+  "mpmath": "mpmath (arbitrary-precision numbers)",
   "sklearn": "scikit-learn (machine learning)",
   "matplotlib": "matplotlib (static plots; savefig also writes PDF)",
   "seaborn": "seaborn (statistical plots)",
