@@ -86,6 +86,7 @@
   "job_run_now_hint": "Startet den Auftrag sofort; seine Termine bleiben unverändert.",
   "jobs_paused_switch": "Horarium pausiert",
   "jobs_paused_notice": "Horarium ist pausiert – keine Jobs laufen. Termine in der Pause entfallen, „Jetzt ausführen“ ist gesperrt. Anlegen und Ändern geht weiter.",
+  "jobs_next_paused": "pausiert – entfällt, falls noch in der Pause",
   "agents_switch_title": "Ein- oder ausschalten: Abgeschaltet erscheint der Agent in keiner Wahl, und Jobs oder Kanäle, die ihn nennen, melden einen Fehler",
   "agents_base_hint": "Grundagent: immer an, nicht löschbar",
   "agents_switched_off": "Abgeschaltet",

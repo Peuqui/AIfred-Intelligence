@@ -86,6 +86,7 @@
   "job_run_now_hint": "Starts the job right away; its schedule stays untouched.",
   "jobs_paused_switch": "Horarium paused",
   "jobs_paused_notice": "Horarium is paused – no jobs run. Appointments during the pause are skipped, “Run now” is locked. Creating and changing jobs still works.",
+  "jobs_next_paused": "paused – skipped if still within the pause",
   "agents_switch_title": "Switch on or off: switched off, the agent appears in no choice, and jobs or channels naming it report an error",
   "agents_base_hint": "Base agent: always on, never deleted",
   "agents_switched_off": "Switched off",

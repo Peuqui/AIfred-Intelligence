@@ -111,6 +111,20 @@ describe("the pause of the Horarium", () => {
     expect((view.find("[data-test=pause-switch]").element as HTMLInputElement).checked).toBe(true);
   });
 
+  it("marks the next run as held, in text, while paused, and not while it goes on", async () => {
+    paused = true;
+    const view = mountView();
+    await answerAll();
+    const next = view.find("[data-test=next-run]");
+    expect(next.classes()).toContain("held");
+    expect(next.text()).toContain("2026-11-15 08:00");
+    expect(next.find(".held-mark").text()).toBe("jobs_next_paused");
+    paused = false;
+    const running = mountView();
+    await answerAll();
+    expect(running.find("[data-test=next-run]").find(".held-mark").exists()).toBe(false);
+  });
+
   it("shows no notice and lets a job run while the Horarium goes on", async () => {
     const view = mountView();
     await answerAll();

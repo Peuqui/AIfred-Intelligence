@@ -77,7 +77,9 @@ async function runNow(job: JobRow): Promise<void> {
           <td class="name">{{ job.name }}<span class="delivery">{{ t(`sched_delivery_${job.delivery}`) }}{{ job.channel ? ` · ${jobs.channelLabel(job.channel)}` : "" }}</span><span v-if="job.parts.length" class="delivery" data-test="plan-count">{{ tCount("jobs_plan_parts", job.parts.length) }}, {{ tCount("jobs_plan_positions", positionCount(job.parts)) }}</span></td>
           <td>{{ agentLabel.get(job.agent) ?? job.agent }}</td>
           <td><span class="type">{{ t(`sched_type_${job.schedule_type}`) }}</span> <code>{{ job.schedule_expr }}</code><span v-if="job.ends_at" class="until">{{ t("sched_until") }} {{ job.ends_at.replace("T", " ") }}</span></td>
-          <td class="stamp">{{ job.enabled ? when(job.next_run) : "–" }}</td>
+          <td class="stamp" :class="{ held: jobs.paused && job.enabled }" data-test="next-run">
+            {{ job.enabled ? when(job.next_run) : "–" }}<span v-if="jobs.paused && job.enabled" class="held-mark">{{ t("jobs_next_paused") }}</span>
+          </td>
           <td class="stamp">{{ when(job.last_run) }}</td>
           <td class="row-actions">
             <button class="run-now" :title="t('job_run_now_hint')" :aria-label="t('job_run_now')" :disabled="jobs.paused || running === job.job_id" @click="runNow(job)"><Play :size="16" /></button>
@@ -118,6 +120,9 @@ button { padding: 4px 8px; }
 .notice { margin: 0; color: var(--aifred-accent-amber); --icon-own: currentColor; }
 .paused { margin: 0; padding: 8px 10px; border: 1px solid var(--aifred-accent-amber); border-radius: 6px; color: var(--aifred-accent-amber); --icon-own: currentColor; }
 .pause-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; cursor: pointer; }
+/* While the Horarium pauses, the next run is held: an appointment that falls into the pause lapses (said in text). */
+.stamp.held { color: var(--aifred-text-muted); }
+.held-mark { display: block; font-size: 0.75rem; color: var(--aifred-accent-amber); }
 .row-actions button:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(1); }
 .empty { margin: 0; color: var(--aifred-text-muted); }
 .list { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
