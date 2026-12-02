@@ -1,1 +1,12 @@
-Evaluate a mathematical expression that the current task actually needs and return the exact result. Use this for any calculation instead of doing mental math. Supports: +, -, *, /, //, % and ** (power), with parentheses for grouping.
+Evaluate a mathematical expression that the current task actually needs and return the exact result. Use this for any calculation instead of doing mental math, especially with long numbers, percentages, powers, roots, and statistics over a list of values.
+
+Operators: + - * / // % ** and parentheses. Whole numbers are exact at any length (2**64 + 1 = 18446744073709551617). Decimal numbers and divisions are exact too: 0.1 + 0.2 gives 0.3. A result that is not a finite decimal comes as the exact fraction and its approximation: 1/3 gives "1/3 ≈ 0.333333333333333". Only an irrational function (sin, log, sqrt of a non-square) or a constant (pi, e, tau) gives a floating-point number with 15 significant digits.
+
+Functions: sqrt (exact for squares: sqrt(9/4) gives 1.5), isqrt, cbrt, exp, log (natural; log(x, base) with a base), log10, log2, sin, cos, tan, asin, acos, atan, atan2(y, x), sinh, cosh, tanh, degrees, radians, hypot, floor, ceil, round(x) or round(x, places) (an exact half goes to the even digit, banker's rounding: round(2.665, 2) gives 2.66, round(2.675, 2) gives 2.68), abs, factorial, comb(n, k), perm(n, k), gcd, lcm, min, max, sum. Constants: pi, e, tau.
+Angles are in radians: for degrees write sin(radians(30)).
+
+Statistics take a list or several values: mean, median, mode, stdev (sample), pstdev (population), variance (sample), pvariance (population), also min, max and sum. Example: mean([2, 4, 4, 4, 5, 5, 7, 9]). A list is allowed only there.
+
+Examples: 4832 * 0.17; (100 - 15) / 3; 2**100; 100 * 1.19**5; sqrt(2) * 10; round(1234.5678, 2); factorial(20); stdev([2, 4, 4, 4, 5, 5, 7, 9]); sin(radians(30)).
+
+Limits: a result larger than about 14000 bits (about 4200 digits) is refused, for example 9**9**9. There are no variables, no comparisons and no other functions.

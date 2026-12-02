@@ -1,0 +1,9 @@
+Calendar arithmetic on dates: use this instead of counting days, weeks, or months in your head, and to find the weekday of a date. Dates are ISO (YYYY-MM-DD) or "today" (the server's local date).
+
+operation "info": weekday (English name), ISO weekday (Monday = 1), ISO week and its year, day of the year, days in the month, whether it is a leap year.
+operation "difference": from `date` to `other_date`: days (negative if other_date is earlier), weeks and remaining days, and the calendar distance as years, months, and days (absolute, counted from the earlier date; a month that is too short counts to its last day).
+operation "add": `date` plus years, months, weeks, and days (each a whole number, negative to go back). Years and months are added first; if the target month is shorter, the day is cut to the month's last day and "clamped" is true (2026-01-31 + 1 month = 2026-02-28). The result comes with the weekday and the other facts of "info".
+
+Examples: info of 2026-12-24; difference between today and 2027-01-01; add 90 days to today; add 1 month and -2 weeks to 2026-01-31.
+
+The calendar is the proleptic Gregorian calendar, years 1 to 9999. It knows no time of day, time zones, or holidays; for a calculation with numbers only, use calculate.

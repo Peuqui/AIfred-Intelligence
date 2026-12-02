@@ -132,7 +132,8 @@ Mathematische Berechnungen.
 
 | Tool | Beschreibung | Tier |
 |------|-------------|------|
-| `calculate` | Mathematische Ausdrücke berechnen | READONLY |
+| `calculate` | Mathematische Ausdrücke exakt berechnen (Funktionen, Brüche, Statistik) | READONLY |
+| `calculate_date` | Datumsrechnung: Wochentag, Abstand zweier Daten, Tage/Monate/Jahre addieren | READONLY |
 
 > **Details:** [Calculator Plugin](plugins/calculator.md)
 

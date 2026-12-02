@@ -3,7 +3,7 @@
   "properties": {
     "expression": {
       "type": "string",
-      "description": "Mathematical expression (e.g. '4832 * 0.17')"
+      "description": "Mathematical expression (e.g. '4832 * 0.17', 'sqrt(144) + 2**10', 'mean([2, 4, 4, 4, 5, 5, 7, 9])', 'sin(radians(30))')"
     }
   },
   "required": [

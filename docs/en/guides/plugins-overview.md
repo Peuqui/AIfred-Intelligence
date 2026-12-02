@@ -132,7 +132,8 @@ Mathematical calculations.
 
 | Tool | Description | Tier |
 |------|------------|------|
-| `calculate` | Evaluate mathematical expressions | READONLY |
+| `calculate` | Evaluate mathematical expressions exactly (functions, fractions, statistics) | READONLY |
+| `calculate_date` | Date arithmetic: weekday, distance between dates, add days/months/years | READONLY |
 
 > **Details:** [Calculator Plugin](plugins/calculator.md)
 

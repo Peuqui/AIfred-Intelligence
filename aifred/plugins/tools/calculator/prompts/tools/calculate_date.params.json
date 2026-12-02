@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "properties": {
+    "operation": {
+      "type": "string",
+      "enum": [],
+      "description": "info (facts about `date`), difference (from `date` to `other_date`) or add (`date` plus years, months, weeks, days)"
+    },
+    "date": {
+      "type": "string",
+      "description": "The date as YYYY-MM-DD, or 'today'"
+    },
+    "other_date": {
+      "type": "string",
+      "description": "Second date as YYYY-MM-DD or 'today' (only for difference)"
+    },
+    "days": {
+      "type": "integer",
+      "description": "Days to add, negative to go back (only for add)"
+    },
+    "weeks": {
+      "type": "integer",
+      "description": "Weeks to add, negative to go back (only for add)"
+    },
+    "months": {
+      "type": "integer",
+      "description": "Calendar months to add, negative to go back (only for add)"
+    },
+    "years": {
+      "type": "integer",
+      "description": "Years to add, negative to go back (only for add)"
+    }
+  },
+  "required": [
+    "operation",
+    "date"
+  ]
+}
