@@ -1,0 +1,1 @@
+HTML document detected in STDOUT — the printed copy was dropped to save context. Write HTML to ONE .html FILE with a meaningful name instead, e.g. open("fibonacci.html", "w") — it is then embedded interactively in the chat and can be verified with the render_html tool. Re-run your code with the file write.

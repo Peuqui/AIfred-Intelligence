@@ -1,0 +1,1 @@
+The screenshot(s) are automatically displayed in the chat — the user already sees them. Do NOT emit them again in your answer: no markdown images ![...](...), no img tags, no URLs. Check the console messages above for JS errors; an automatic text description of each screenshot follows below.

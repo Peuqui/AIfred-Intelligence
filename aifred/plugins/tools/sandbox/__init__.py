@@ -20,7 +20,7 @@ from ....lib.config import VENDOR_URL
 from ....lib.function_calling import Tool
 from ....lib.i18n import t
 from ....lib.logging_utils import log_message
-from ....lib.plugin_base import PluginContext, load_tool_description, load_tool_parameters
+from ....lib.plugin_base import PluginContext, load_plugin_prompt, load_tool_description, load_tool_parameters
 from ....lib.security import TIER_WRITE_DATA
 from .config import SANDBOX_TIMEOUT_SECONDS
 
@@ -36,13 +36,10 @@ def _looks_like_html_document(text: str) -> bool:
     return head.startswith(("<!doctype html", "<html"))
 
 
-_HTML_IN_STDOUT_HINT = (
-    "HTML document detected in STDOUT — the printed copy was dropped to save "
-    "context. Write HTML to ONE .html FILE with a meaningful name instead, e.g. "
-    "open(\"fibonacci.html\", \"w\") — it "
-    "is then embedded interactively in the chat and can be verified with the "
-    "render_html tool. Re-run your code with the file write."
-)
+def _note(name: str) -> str:
+    """A note to the model on a tool's result: ``prompts/en/notes/<name>.txt`` (the results are English, as every
+    tool's answer to the model)."""
+    return load_plugin_prompt(__file__, f"notes/{name}", "en")
 
 
 def _available_libraries() -> str:
@@ -102,12 +99,9 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
         if result.stdout and _looks_like_html_document(result.stdout):
             # Educate instead of echoing ~5k tokens of markup back
             if result.html_urls:
-                parts.append(
-                    "STDOUT contained a full HTML document — dropped "
-                    "(your .html file was captured, see below)."
-                )
+                parts.append(_note("html_in_stdout_captured"))
             else:
-                parts.append(_HTML_IN_STDOUT_HINT)
+                parts.append(_note("html_in_stdout"))
         elif result.stdout:
             parts.append(f"STDOUT:\n{result.stdout}")
 
@@ -117,20 +111,12 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
         if result.html_urls:
             for html_url in result.html_urls:
                 parts.append(f"{OUTPUT_HTML_URL_MARKER}{html_url}")
-            parts.append("The interactive visualization is automatically embedded in the chat. Do NOT try to display it again. Just describe what was created.")
+            parts.append(_note("html_embedded"))
 
         if result.images:
             for img_url in result.images:
                 parts.append(f"{OUTPUT_IMAGE_URL_MARKER}{img_url}")
-            parts.append(
-                "The plot image is automatically displayed in the chat — the user "
-                "already sees it. Do NOT emit it again in your chat answer: no markdown "
-                "images ![...](...), no img tags, no base64, no URLs. Only when a "
-                "message to another medium (mail, report) must contain the image, "
-                "reference it with exactly the OUTPUT_IMAGE_URL above as "
-                "![alt](url) — never invent, shorten or change a URL. Just describe "
-                "the result."
-            )
+            parts.append(_note("plot_image_shown"))
 
         if result.exit_code != 0 and not result.timed_out:
             parts.append(f"EXIT CODE: {result.exit_code}")
@@ -190,13 +176,7 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
                 parts.append(
                     f"{VISION_FOCUS_MARKER}{' '.join(vision_focus.split())}"
                 )
-            parts.append(
-                "The screenshot(s) are automatically displayed in the chat — the "
-                "user already sees them. Do NOT emit them again in your answer: "
-                "no markdown images ![...](...), no img tags, no URLs. "
-                "Check the console messages above for JS errors; an automatic "
-                "text description of each screenshot follows below."
-            )
+            parts.append(_note("screenshot_shown"))
 
         return "\n\n".join(parts)
 

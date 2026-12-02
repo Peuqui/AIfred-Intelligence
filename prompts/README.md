@@ -28,7 +28,7 @@ The plugins keep their own prompts next to their code: `aifred/plugins/<kind>/<p
 (tool descriptions in `tools/`, instructions for the model in `<lang>/`). A channel plugin also
 holds the framing of its incoming messages in `<lang>/context/inbound.txt` and its other notes in
 `<lang>/messages/` (loaded by `plugin_base.load_plugin_prompt`). A tool plugin's prompts of the same kind lie in
-sub-folders as well: the research plugin's result notes in `<lang>/notes/` and its URL ranking in
+sub-folders as well: the research plugin's result notes in `<lang>/notes/`, the sandbox plugin's notes on a run's result in `en/notes/` and its URL ranking in
 `en/ranking/url_ranking.txt`, Vigilantia's camera prompts in `<lang>/camera/`.
 
 Which file belongs to which agent and role (`identity`, `personality`, `reminder`,

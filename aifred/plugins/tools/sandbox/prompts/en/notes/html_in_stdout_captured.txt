@@ -1,0 +1,1 @@
+STDOUT contained a full HTML document — dropped (your .html file was captured, see below).
