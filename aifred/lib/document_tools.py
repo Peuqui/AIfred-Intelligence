@@ -143,7 +143,7 @@ def _chroma_client():
 def document_tools(ctx: PluginContext) -> list[Tool]:
     """The tools for ``ctx``: all of them in an owner's context, none elsewhere. Which of them an agent gets, its
     tool list in agents.json decides (``agent_memory.prepare_agent_toolkit``)."""
-    # The documents folder is the owner's (Peuqui 22.11.2026): a foreign sender, an AI-Connect peer or a
+    # The documents folder is the owner's (Peuqui 22.11.2026): a foreign sender, another assistant or a
     # webhook gets no tool that reads it.
     if not in_owner_context(ctx.source, ctx.trust):
         return []

@@ -415,7 +415,7 @@ def agent_system_prompt(
     built, measuring the prompt before a turn, it is the agent's own list). ``memory``: the session is not
     incognito. ``seats``: a debate's seats, described by ``roles``. ``agent_id`` None: a sub-agent
     without a persona (no identity, reasoning, personality). ``answers_user`` False: the answer goes
-    to someone else than the user (a sub-agent's caller, a peer on AI-Connect) — no user prefix, output
+    to someone else than the user (a sub-agent's caller, another assistant on a channel) — no user prefix, output
     format, formatting rules, announcing or asking back.
     """
     return _merge_prompt_layers(
@@ -489,7 +489,7 @@ def _renders_markdown(answer_channel: str) -> bool:
 
 def answer_situation(source: str, lang: str) -> tuple[str, bool]:
     """The situation of the agent answering a turn from ``source`` and whether it answers the user: the
-    channel's own (AI-Connect: another assistant, not the user), else the user's conversation."""
+    channel's own (e.g. a channel whose sender is another assistant, not the user), else the user's conversation."""
     from .plugin_registry import get_channel
 
     channel = get_channel(source)

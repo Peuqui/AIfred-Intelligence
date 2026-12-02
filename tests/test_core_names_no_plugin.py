@@ -10,7 +10,10 @@ from __future__ import annotations
 import ast
 import json
 import re
+import sys
 from pathlib import Path
+
+import pytest
 
 LIB = Path(__file__).resolve().parent.parent / "aifred" / "lib"
 CHANNEL_PLUGINS = Path(__file__).resolve().parent.parent / "aifred" / "plugins" / "channels"
@@ -392,3 +395,232 @@ def test_the_core_theme_holds_no_plugins_colours() -> None:
     plugin_colours = {name for path in TOOL_PLUGINS.glob("*/theme.json")
                       for name in json.loads(path.read_text(encoding="utf-8"))}
     assert plugin_colours & COLORS.keys() == set()
+
+
+# ── Beyond aifred/lib (Paket 8a, 02.12.2026) ───────────────────────────────────────────────────────────────────────
+# The checks above read aifred/lib, the frontend and the core's prompts. A final review found plugins named where none
+# of them looked: the search keys of the research plugin printed by aifred/__init__.py, a core text only a plugin used,
+# Google's sign-in in lib/oauth, the reading proxy of the web search in config.py. The three checks below see them.
+
+ROOT = Path(__file__).resolve().parent.parent
+CORE_AIFRED = ROOT / "aifred"
+
+
+def _core_aifred_files() -> list[Path]:
+    """Every file of the core's package: aifred/ without its plugins (``__init__.py``, ``server.py``, ``theme.py``,
+    ``backends/``, ``lib/``)."""
+    return sorted(path for path in CORE_AIFRED.rglob("*") if path.is_file() and "__pycache__" not in path.parts
+                  and path.relative_to(CORE_AIFRED).parts[0] != "plugins")
+
+
+def _tree_files(*folders: str) -> list[Path]:
+    return sorted(path for folder in folders for path in (ROOT / folder).rglob("*")
+                  if path.is_file() and "__pycache__" not in path.parts)
+
+
+def _text(path: Path) -> str:
+    """The file's text; a binary file (an image, a compiled module) has none."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return ""
+
+
+def _found(names: dict[str, str], files: list[Path]) -> list[str]:
+    """``file: name (owner)`` for every name (→ the plugin it belongs to) that stands in a file as a word of its own."""
+    patterns = {name: re.compile(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])") for name in names}
+    return [f"{path.relative_to(ROOT)}: {name} ({names[name]})" for path in files for name, pattern in patterns.items()
+            if pattern.search(_text(path))]
+
+
+# a) A plugin's environment variables: what its code reads from the environment (os.getenv, os.environ.get/[…],
+# env_int) and the keys of its settings form (CredentialField.env_key). The core neither reads nor names them, in its
+# package, its helpers, its units, its containers or its .env.example. The core's own variables are named AIFRED_…
+# (AIFRED_CLI_MODE: a plugin's helper script sets it, the core's logging reads it): a plugin may use them. Not "every
+# name the core reads too": the core reading a plugin's key (aifred/__init__.py read BRAVE_API_KEY) is the finding.
+ENV_READERS = {"getenv", "env_int", "env_list"}
+CORE_ENVIRONMENT_PREFIX = "AIFRED_"
+
+
+def _is_environ(node: ast.expr) -> bool:
+    return (isinstance(node, ast.Attribute) and node.attr == "environ") or (isinstance(node, ast.Name) and node.id == "environ")
+
+
+def _environment_reads(path: Path) -> set[str]:
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant) \
+                and isinstance(node.args[0].value, str):
+            function = node.func
+            if (isinstance(function, ast.Name) and function.id in ENV_READERS) or (
+                    isinstance(function, ast.Attribute) and (function.attr in ENV_READERS or (
+                        function.attr in ("get", "pop", "setdefault") and _is_environ(function.value)))):
+                names.add(node.args[0].value)
+        elif isinstance(node, ast.Subscript) and _is_environ(node.value) and isinstance(node.slice, ast.Constant) \
+                and isinstance(node.slice.value, str):
+            names.add(node.slice.value)
+    return names
+
+
+def _plugin_environment() -> dict[str, str]:
+    """Every environment variable a plugin reads or offers in its form → the plugin, without the core's (AIFRED_…)."""
+    from aifred.lib import plugin_registry
+
+    owned: dict[str, str] = {}
+    for folder in _plugin_folders():
+        for path in folder.rglob("*.py"):
+            owned |= dict.fromkeys(_environment_reads(path), folder.name)
+    for plugin in [*plugin_registry.tool_plugins_on_or_off(), *plugin_registry.all_channels().values()]:
+        folder_name = type(plugin).__module__.split(".")[3]  # aifred.plugins.<kind>.<folder>[.<module>]
+        owned |= dict.fromkeys((field.env_key for field in getattr(plugin, "credential_fields", None) or []), folder_name)
+    return {name: owner for name, owner in owned.items() if not name.startswith(CORE_ENVIRONMENT_PREFIX)}
+
+
+def _core_environment_files() -> list[Path]:
+    return [*_core_aifred_files(), *_tree_files("scripts", "systemd", "docker"), ROOT / ".env.example"]
+
+
+def test_the_core_names_no_environment_variable_of_a_plugin() -> None:
+    names = _plugin_environment()
+    assert {"TAVILY_API_KEY", "BRAVE_API_KEY", "NEXTCLOUD_URL", "TELEGRAM_BOT_TOKEN"} <= names.keys()
+    assert names["TAVILY_API_KEY"] == "research" and names["TELEGRAM_BOT_TOKEN"] == "telegram_channel"
+    assert "AIFRED_CLI_MODE" not in names  # the core's, set by a plugin's helper script
+    assert _found(names, _core_environment_files()) == []
+
+
+def test_the_environment_check_sees_every_way_of_reading(tmp_path: Path) -> None:
+    path = tmp_path / "probe.py"
+    path.write_text('import os\nfrom os import environ\nos.getenv("A")\nos.environ.get("B", "")\nos.environ["C"]\n'
+                    'environ["D"]\nenv_int("E", 1)\nos.environ.setdefault("F", "1")\n', encoding="utf-8")
+    assert _environment_reads(path) == {"A", "B", "C", "D", "E", "F"}
+
+
+# b) A core text only a plugin uses belongs in the plugin's i18n.json (Paket 8a moved tool_search, tool_code_* and
+# error_announcement_not_delivered): a key the plugin names literally — ``t("key")``, a ``UserError`` without
+# ``catalog`` (its text is ``error_<key>``), ``t("key")`` in its frontend — that no file of the core names literally and
+# no key the core builds (CORE_KEY_PREFIXES) covers.
+CORE_KEY_PREFIXES = {
+    # The words of the core's interface of a document source: a source (a plugin's files) raises
+    # ``DocumentSourceError``/``UserError`` with them, the documents page shows them; the interface is the core's even
+    # while one plugin alone uses a word of it.
+    "error_source_": "lib/document_sources: the vocabulary of DocumentSourceError",
+}
+_TS_TEXT = re.compile(r"""\bt\(\s*["'`]([a-z0-9_]+)["'`]""")
+
+
+def _user_error_classes() -> set[str]:
+    """``UserError`` and every class that derives from it, in the core and the plugins."""
+    bases: dict[str, set[str]] = {}
+    for path in CORE_AIFRED.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ClassDef):
+                bases.setdefault(node.name, set()).update(
+                    base.id if isinstance(base, ast.Name) else getattr(base, "attr", "") for base in node.bases)
+    errors = {"UserError"}
+    while grown := {name for name, of in bases.items() if name not in errors and of & errors}:
+        errors |= grown
+    return errors
+
+
+def _texts_a_plugin_names(path: Path, errors: set[str]) -> set[str]:
+    if path.suffix != ".py":
+        return set(_TS_TEXT.findall(path.read_text(encoding="utf-8")))
+    keys: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if not (isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)):
+            continue
+        function = node.func
+        name = function.attr if isinstance(function, ast.Attribute) else getattr(function, "id", "")
+        if name == "t":
+            keys.add(node.args[0].value)
+        elif name in errors and not any(keyword.arg == "catalog" for keyword in node.keywords):
+            keys.add(f"error_{node.args[0].value}")
+    return keys
+
+
+def _core_code_text() -> str:
+    code = [path for path in _core_aifred_files() if path.suffix == ".py"]
+    code += [path for path in sorted(FRONTEND_SRC.rglob("*")) if path.suffix in (".ts", ".vue")
+             and str(path.relative_to(FRONTEND_SRC)) not in GENERATED]
+    return "\n".join(path.read_text(encoding="utf-8") for path in code)
+
+
+def _core_names_text(key: str, code: str) -> bool:
+    if re.search(rf"""["'`]{re.escape(key)}["'`]""", code):
+        return True
+    raised = key.removeprefix("error_")
+    return raised != key and re.search(rf"""["']{re.escape(raised)}["']""", code) is not None
+
+
+def _core_texts_only_plugins_use() -> dict[str, list[str]]:
+    core_keys = set(json.loads((LIB / "i18n" / "de.json").read_text(encoding="utf-8")))
+    errors = _user_error_classes()
+    used: dict[str, list[str]] = {}
+    for folder in _plugin_folders():
+        for path in sorted([*folder.rglob("*.py"), *folder.rglob("*.ts"), *folder.rglob("*.vue")]):
+            for key in _texts_a_plugin_names(path, errors) & core_keys:
+                used.setdefault(key, []).append(str(path.relative_to(PLUGINS)))
+    code = _core_code_text()
+    return {key: places for key, places in sorted(used.items())
+            if not _core_names_text(key, code) and not key.startswith(tuple(CORE_KEY_PREFIXES))}
+
+
+def test_no_core_text_is_only_a_plugins() -> None:
+    assert _core_texts_only_plugins_use() == {}
+
+
+def test_the_text_check_sees_what_a_plugin_names(tmp_path: Path) -> None:
+    """A plugin's ``t()``, its refusal without ``catalog`` (the core's ``error_<key>``) and its frontend's ``t()``;
+    a refusal with ``catalog`` is the plugin's own text."""
+    path = tmp_path / "probe.py"
+    path.write_text('t("a_key")\nMissing("gone", x=1)\nConflict("own", catalog=PLUGIN_DIR)\n', encoding="utf-8")
+    assert _texts_a_plugin_names(path, _user_error_classes()) == {"a_key", "error_gone"}
+    assert _TS_TEXT.findall('t("ok_key")\nt(`tick`)') == ["ok_key", "tick"]
+    assert {"DocumentSourceError", "Missing", "UpstreamFailed"} <= _user_error_classes()
+
+
+# d) Foreign names: what only a plugin knows of the world (a provider, a service, a protocol, a device, its display
+# name as a channel) stands in its folder's ``foreign_names.json``; the core names none of them, case-sensitive as a word
+# of its own. Not plain words ("Google", "email"): the browser's dictation of the core sends speech to Google.
+FOREIGN_NAMES_FILE = "foreign_names.json"
+
+
+def _foreign_names() -> dict[str, str]:
+    """Every name a plugin lists → the plugin."""
+    return {name: folder.name for folder in _plugin_folders() if (folder / FOREIGN_NAMES_FILE).exists()
+            for name in json.loads((folder / FOREIGN_NAMES_FILE).read_text(encoding="utf-8"))}
+
+
+def _core_files_for_foreign_names() -> list[Path]:
+    generated = [path for path in sorted(FRONTEND_SRC.rglob("*")) if path.is_file()
+                 and str(path.relative_to(FRONTEND_SRC)) not in GENERATED]
+    return [*_core_aifred_files(), *generated, *_core_prompts(), ROOT / ".env.example"]
+
+
+def test_a_plugins_foreign_names_stand_in_the_plugin() -> None:
+    """A name a plugin lists is its own: it stands in the plugin's folder (a stale entry would check nothing)."""
+    names = _foreign_names()
+    assert {"Brave", "Tavily", "SearXNG", "r.jina.ai", "googleapis", "DeepL", "Telegram", "FreeEcho"} <= names.keys()
+    missing = [f"{owner}: {name}" for name, owner in names.items()
+               if not _found({name: owner}, [path for path in _plugin_folder(owner).rglob("*") if path.is_file()
+                                             and path.name != FOREIGN_NAMES_FILE])]
+    assert missing == []
+
+
+def _plugin_folder(name: str) -> Path:
+    return next(folder for folder in _plugin_folders() if folder.name == name)
+
+
+def test_the_core_names_no_foreign_name_of_a_plugin() -> None:
+    assert _found(_foreign_names(), _core_files_for_foreign_names()) == []
+
+
+def test_a_foreign_name_is_found_only_as_a_word(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    names = {"Brave": "research", "r.jina.ai": "research"}
+    path = tmp_path / "probe.txt"
+    path.write_text("bravely, Braveheart, xr.jina.ai.de", encoding="utf-8")
+    assert _found(names, [path]) == []
+    path.write_text("Brave Search via https://r.jina.ai/x", encoding="utf-8")
+    assert len(_found(names, [path])) == 2

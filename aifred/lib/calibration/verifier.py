@@ -731,7 +731,7 @@ def _kill_calibration_servers(port: int) -> bool:
 async def kill_orphan_on_port(port: int) -> bool:
     """Stop a leftover llama-server of an interrupted calibration that still listens on ``port``; True when one was
     stopped. Another program on the port is left alone and named in the log: before, ``fuser -k`` stopped whatever
-    held it, and on 08.11.2026 that was AI-Connect's bridge (its default port is the calibration's default 9999)."""
+    held it, and on 08.11.2026 that was a channel's bridge (its default port is the calibration's old default 9999)."""
     killed = await asyncio.to_thread(_kill_calibration_servers, port)
     if killed:
         logger.info(f"Killed orphan {CALIBRATION_SERVER_NAME} on port {port}")
