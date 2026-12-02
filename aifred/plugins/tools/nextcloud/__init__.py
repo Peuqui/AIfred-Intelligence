@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
 
+from ....lib.address_books import AddressBook
 from ....lib.function_calling import Tool
 from ....lib.plugin_base import (
     CredentialField,
@@ -97,7 +98,7 @@ class NextcloudPlugin:
         return [] if store is None else get_nextcloud_tools(store)
 
     @property
-    def address_book(self) -> Any:
+    def address_book(self) -> AddressBook | None:
         """The contacts as an address book of the core (lib.address_books), while the module is readable."""
         from .store import get_store
         store = get_store()

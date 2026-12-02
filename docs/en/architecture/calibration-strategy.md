@@ -143,7 +143,7 @@ only):
 | `reserve` | what stays free on a card for something else |
 
 AIfred's margins stand in one block in [`config.py`](../../../aifred/lib/config.py)
-(`OLLAMA_HEADROOM_MIB`, `VLLM_HEADROOM_MIB`, `LLAMACPP_HEADROOM_MIB`, `VLM_HEADROOM_MIB`), those of the
+(`VLLM_HEADROOM_MIB`, `LLAMACPP_HEADROOM_MIB`, `VLM_HEADROOM_MIB`), those of the
 TTS and STT suites in their config (`headroom_mib`). vLLM only knows a share of the card
 (`--gpu-memory-utilization`); the calibration converts `VLLM_HEADROOM_MIB` into it, `_gmu_for`.
 

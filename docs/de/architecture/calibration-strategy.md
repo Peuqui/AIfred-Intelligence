@@ -145,7 +145,7 @@ In dieser Reihenfolge:
 | `reserve` | was auf einer Karte für etwas anderes frei bleibt |
 
 Die Aufschläge von AIfred stehen in einem Block in [`config.py`](../../../aifred/lib/config.py)
-(`OLLAMA_HEADROOM_MIB`, `VLLM_HEADROOM_MIB`, `LLAMACPP_HEADROOM_MIB`, `VLM_HEADROOM_MIB`), die von
+(`VLLM_HEADROOM_MIB`, `LLAMACPP_HEADROOM_MIB`, `VLM_HEADROOM_MIB`), die von
 TTS- und STT-Suite in deren Config (`headroom_mib`). vLLM kennt nur einen Anteil an der Karte
 (`--gpu-memory-utilization`); die Kalibrierung rechnet `VLLM_HEADROOM_MIB` dorthin um, `_gmu_for`.
 

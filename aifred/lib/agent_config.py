@@ -244,21 +244,6 @@ def get_tts_voice_default(agent_id: str, engine: str) -> dict[str, str | bool]:
     return dict(_GENERIC_TTS_VOICE_DEFAULT)
 
 
-def get_tts_voice_defaults_for_engine(engine: str) -> dict[str, dict[str, str | bool]]:
-    """Return all per-agent voice defaults for a TTS engine.
-
-    Skips agents that have no entry for this engine. Mirrors the
-    per-engine sub-dict shape of the old ``TTS_AGENT_VOICE_DEFAULTS``,
-    so callers iterating ``defaults.get(agent_id)`` keep working.
-    """
-    result: dict[str, dict[str, str | bool]] = {}
-    for aid, cfg in load_agents_raw().items():
-        voice = cfg.get("tts_voices", {}).get(engine) if isinstance(cfg, dict) else None
-        if isinstance(voice, dict):
-            result[aid] = dict(voice)
-    return result
-
-
 def resolve_agent_id(name_or_alias: str) -> str | None:
     """Map a user-supplied name to a canonical agent id.
 

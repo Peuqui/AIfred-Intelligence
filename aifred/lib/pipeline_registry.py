@@ -27,7 +27,6 @@ import asyncio
 import threading
 
 from .logging_utils import log_message
-from typing import Self
 
 
 # Per-session task registry. Access guarded by lock because pipelines can be
@@ -117,29 +116,3 @@ def _cancel(task: asyncio.Task) -> None:
     """Cancel on the task's own loop: a channel's turn runs on the message hub's thread, the stop
     comes from the server's (Task.cancel is not thread-safe)."""
     task.get_loop().call_soon_threadsafe(task.cancel)
-
-
-class pipeline_scope:
-    """Context manager that pairs ``register_pipeline`` with ``unregister_pipeline``.
-
-    Ensures cleanup runs even on exceptions or cancellation::
-
-        with pipeline_scope(session_id, asyncio.current_task()):
-            ...  # pipeline body
-
-    A ``None`` task or empty ``session_id`` make the scope a no-op so callers
-    don't need to special-case those situations.
-    """
-
-    def __init__(self, session_id: str, task: asyncio.Task | None) -> None:
-        self._session_id = session_id
-        self._task = task
-
-    def __enter__(self) -> Self:
-        if self._task is not None and self._session_id:
-            register_pipeline(self._session_id, self._task)
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        if self._task is not None and self._session_id:
-            unregister_pipeline(self._session_id, self._task)

@@ -216,10 +216,6 @@ def row_label(info: EngineInfo, lang: str | None = None) -> str:
     return f"{_pick(info.label_short, lang)} · {location_label(info, lang)}"
 
 
-def _local_gpu_rows(*, fresh: bool = False) -> list[EngineInfo]:
-    return [info for info in catalog(fresh=fresh) if _is_local_gpu(info)]
-
-
 # ---- AIfred's list: settings + catalog -----------------------------------------
 
 

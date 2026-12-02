@@ -321,8 +321,8 @@ class CommandsMixin(BaseChannel):
         """
         # Erst direkt die _handle_audio-Task canceln. Das deckt die Phase
         # vor process_inbound ab (STT, TTS-Engine-Setup), in der
-        # cancel_pipeline_for_room nichts findet weil pipeline_scope noch
-        # nicht aktiv ist. CancelledError propagiert durch alle await's
+        # cancel_pipeline_for_room nichts findet, weil noch keine Pipeline
+        # registriert ist (register_pipeline). CancelledError propagiert durch alle await's
         # bis ins finally-Cleanup von _handle_audio.
         task = _pipeline_tasks.get(room)
         task_cancelled = False

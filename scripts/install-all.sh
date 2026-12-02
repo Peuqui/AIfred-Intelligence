@@ -165,7 +165,7 @@ if [ "$EUID" -eq 0 ]; then
 fi
 
 # ============================================================
-# Dry-run: skip steps 1 + 2 + 2b..2g (system deps, venv, embedding
+# Dry-run: skip steps 1 + 2 + 2b..2f (system deps, venv, embedding
 # model, container builds). All of these are idempotent on a real run —
 # already-installed packages skip themselves, the venv is reused if
 # already present, ChromaDB/Whisper containers are no-ops if already
@@ -174,7 +174,7 @@ fi
 # which is delegated below in Step 3.
 # ============================================================
 if [ "$DRY_RUN" = "1" ]; then
-    echo -e "${YELLOW}📝 DRY-RUN: skipping Steps 1-2g (system deps, Python env, interface,${NC}"
+    echo -e "${YELLOW}📝 DRY-RUN: skipping Steps 1-2f (system deps, Python env, interface,${NC}"
     echo -e "${YELLOW}              ChromaDB, TTS-Suite, Whisper, SearXNG).${NC}"
     echo "   These steps are idempotent on a real run. To see actual"
     echo "   install effects, re-run without --dry-run."
@@ -1231,76 +1231,10 @@ echo ""
 sleep 1
 
 # ============================================================
-# STEP 2f: SearXNG (required — privacy-friendly web search)
+# STEP 2f: GPU-Orc (clears the cards before a model loads — its own service, its own repo)
 # ============================================================
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo -e "${BLUE}  Step 2f: SearXNG (web search)${NC}"
-echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo ""
-echo "SearXNG is the local, privacy-friendly meta search engine that"
-echo "AIfred's web research uses (alternative/complement to Brave + Tavily)."
-echo "Defined in docker-compose.yml under 'profiles: [full]' — we start"
-echo "it explicitly with --profile full."
-echo ""
-
-SEARXNG_STARTED=0
-if [ -f "$PROJECT_DIR/docker/docker-compose.yml" ] \
-   && command -v docker &>/dev/null \
-   && docker compose version &>/dev/null 2>&1; then
-    if docker_run "docker ps --format '{{.Names}}' | grep -qx searxng"; then
-        echo -e "${GREEN}✅ SearXNG container 'searxng' already running${NC}"
-        SEARXNG_STARTED=1
-    else
-        echo "   Starting SearXNG container..."
-        if docker_run "cd '$PROJECT_DIR/docker' && docker compose --profile full up -d searxng"; then
-            echo -e "${GREEN}✅ SearXNG started${NC}"
-            SEARXNG_STARTED=1
-        else
-            echo -e "${YELLOW}⚠️  SearXNG start failed.${NC}"
-            echo "   Catch up manually:"
-            echo "       cd $PROJECT_DIR/docker && docker compose --profile full up -d searxng"
-        fi
-    fi
-else
-    echo -e "${YELLOW}⚠️  docker / docker compose not available — skipped.${NC}"
-fi
-
-echo ""
-echo -e "${BLUE}🔎 Verifying SearXNG...${NC}"
-if [ "$SEARXNG_STARTED" = "1" ]; then
-    verify_step "searxng container running" \
-        "$(docker_check "docker ps --format '{{.Names}}' | grep -qx aifred-searxng")" \
-        "cd docker && docker compose --profile full up -d searxng"
-    # SearXNG needs a few seconds before HTTP responds — image usually
-    # already pulled (~50 MB), actual boot ~5s. 60s polling generous.
-    echo "   ⏳ Waiting for SearXNG (port 8888, max 60s)..."
-    searxng_ok=0
-    for _ in $(seq 1 30); do
-        if curl -sf --max-time 5 http://localhost:8888/ -o /dev/null 2>/dev/null; then
-            searxng_ok=1
-            break
-        fi
-        sleep 2
-    done
-    if [ "$searxng_ok" = "1" ]; then
-        echo -e "   ${GREEN}✅ verified:${NC} SearXNG responds on port 8888"
-    else
-        echo -e "   ${YELLOW}⚠️  SearXNG not ready after 60s${NC}"
-        echo -e "      ${YELLOW}→ docker logs searxng -f${NC}"
-        STEP_WARNINGS+=("SearXNG not ready yet — web research falls back to Brave/Tavily")
-    fi
-else
-    STEP_WARNINGS+=("SearXNG not started — web research uses only Brave/Tavily (if API keys are set)")
-fi
-step_summary "2f — SearXNG"
-echo ""
-sleep 1
-
-# ============================================================
-# STEP 2g: GPU-Orc (clears the cards before a model loads — its own service, its own repo)
-# ============================================================
-echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo -e "${BLUE}  Step 2g: GPU-Orc (frees the GPUs before a load)${NC}"
+echo -e "${BLUE}  Step 2f: GPU-Orc (frees the GPUs before a load)${NC}"
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo ""
 echo "Before a model or the image describer loads, AIfred asks GPU-Orc to clear its cards:"
@@ -1403,10 +1337,10 @@ else
         echo -e "${GREEN}✅ GPU_ORC_URL= (GPU-Orc off) written to .env${NC}"
     fi
 fi
-step_summary "2g — GPU-Orc"
+step_summary "2f — GPU-Orc"
 echo ""
 
-fi  # end of "if [ "$DRY_RUN" = "1" ] / else" — steps 1-2g
+fi  # end of "if [ "$DRY_RUN" = "1" ] / else" — steps 1-2f
 
 # The first user comes before the services: creating it writes
 # MESSAGE_HUB_OWNER to .env, and AIfred refuses to start without it.

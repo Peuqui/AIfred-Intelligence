@@ -22,25 +22,21 @@ docker compose stop chromadb
 docker compose ps
 ```
 
-### 2. SearXNG (Optional)
-Local meta-search engine for web research.
+### 2. SearXNG
+Local meta-search engine for web research. Started together with ChromaDB by `docker compose up -d`
+(`scripts/install-all.sh`, step 2c); the compose file has no profiles.
 
-**Start (with ChromaDB):**
-```bash
-docker compose --profile full up -d
-```
-
-**Access:** http://localhost:8888
+**Access:** http://127.0.0.1:8888 (loopback only)
 
 ## Management
 
 ### Start all services
 ```bash
-# ChromaDB only (default)
-docker compose up -d chromadb
-
 # ChromaDB + SearXNG
-docker compose --profile full up -d
+docker compose up -d
+
+# ChromaDB only
+docker compose up -d chromadb
 ```
 
 ### Stop all services
@@ -75,7 +71,7 @@ docker compose up -d chromadb
 All services run in the shared `aifred-network`, allowing inter-service communication.
 
 - ChromaDB: `http://localhost:8000`
-- SearXNG: `http://localhost:8888` (only with `--profile full`)
+- SearXNG: `http://127.0.0.1:8888`
 
 ## Volumes
 

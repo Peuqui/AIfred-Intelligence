@@ -400,8 +400,7 @@ TTS_PITCH_CHOICES = ["0.8", "0.85", "0.9", "0.95", "1.0", "1.05", "1.1", "1.15",
 
 # Per-agent TTS voice defaults moved to data/agents.json under each
 # agent's ``tts_voices`` block. Access them via
-# ``aifred.lib.agent_config.get_tts_voice_default(agent_id, engine)`` or
-# ``get_tts_voice_defaults_for_engine(engine)``.
+# ``aifred.lib.agent_config.get_tts_voice_default(agent_id, engine)``.
 
 # ============================================================
 # CONTEXT MANAGEMENT
@@ -776,9 +775,9 @@ ALERT_DEDUP_RETENTION_SEC = 1800.0
 #                       systemd unit, used when chat backend != ollama
 #                       (keeps the VLM out of the llama-swap GPU pool)
 #
-# resolve_vlm_host() picks the right endpoint based on the live
-# backend_type. If the pinned daemon isn't installed yet, callers
-# fall back to the default — degrades gracefully.
+# resolve_vlm_host() picks the endpoint by the live backend_type (a host set in the image model's settings goes
+# first, lib/vision_prewarm.py). There is no fallback: without the pinned daemon a call to it fails and says so.
+
 # llama-swap-Profil des Embedding-Servers (llama-server --embedding,
 # embed-Gruppe). Existiert das Profil in der YAML, laufen ChromaDB-
 # Embeddings darüber statt über Ollama (SSOT-Dispatch in embeddings.py) —
@@ -840,21 +839,14 @@ LOUDNESS_FADE_IN_SEC = 1.0
 LOUDNESS_FADE_OUT_SEC = 1.0
 
 # ============================================================
-# VRAM MANAGEMENT (Dynamic Context Calculation)
+# VRAM MANAGEMENT
 # ============================================================
-# Enable VRAM-based context calculation to prevent CPU offloading
-# When disabled, uses model's architectural limit only
-ENABLE_VRAM_CONTEXT_CALCULATION = True
-
 # VRAM-Begriffe, in allen Suiten gleich (alles in MiB, freier Speicher kommt nur von nvidia-smi):
 #   budget   = was etwas auf der Karte belegt (gemessen oder Vorgabe)
 #   headroom = Aufschlag obendrauf, je Backend bzw. Suite genau einer
 #   needed   = budget + headroom: was eine Karte frei haben muss
 #   reserve  = was auf einer Karte für etwas anderes frei bleibt
 # Die Aufschläge von TTS und STT stehen in deren Config, die Bedarfe nennen ihre Kataloge.
-
-# Ollama: bleibt für OS und andere GPU-Prozesse frei
-OLLAMA_HEADROOM_MIB = 512
 
 # vLLM: je Karte frei für CUDA-Kernels und Fragmentierung. vLLM kennt nur einen Anteil an der Karte
 # (--gpu-memory-utilization); die Kalibrierung rechnet diesen Wert dorthin um (_gmu_for).
@@ -1476,13 +1468,6 @@ def get_xml_tag_config(lang: str = "de") -> dict:
 # - 3072px: Medium inference (15-25s), medium VRAM (~1-1.5GB), high detail
 # - 4096px: Slow inference (25-40s), high VRAM (~2-3GB), excellent detail
 VISION_MAX_IMAGE_DIMENSION = 3840  # 4K UHD - beste OCR-Qualität bei akzeptabler Inferenzzeit
-
-# REMOVED: VISION_CONTEXT_LIMIT (v2.5.3)
-# Vision context is now dynamically calculated using the same VRAM-based logic
-# as the Main-LLM (via calculate_vram_based_context()). The model's intrinsic
-# context limit serves as the upper bound instead of a hardcoded value.
-# This allows Vision-LLMs with larger context (e.g., 131K for gemma3) to use
-# more context when VRAM allows it.
 
 # A tool's page in the chat: height of the embedded page (formatting.build_output_iframe)
 OUTPUT_IFRAME_HEIGHT = "57vh"

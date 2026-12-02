@@ -1,12 +1,12 @@
 """The frame: one encoded image with its source, time and metadata.
 
 A neutral data class of the core, imported by everything that hands images on (the image describer of the chat, the
-screenshots of rendered pages, the camera pipeline). Importing it does nothing else: no source is scanned or registered (the
-cameras' registry lives in ``frame_sources``).
+screenshots of rendered pages, a plugin's own image sources). Importing it does nothing else: no source is scanned or
+registered (a plugin keeps its sources itself).
 
-The data model is deliberately a frame, not a camera: a video is a sequence of frames with the same
-``metadata['sequence_id']``, a still image is a single frame. The pipeline above (motion filter, face detection,
-image describer) sees only frames, whether they come from a live camera, a file or a message.
+The data model is deliberately a frame, not a device: a video is a sequence of frames with the same
+``metadata['sequence_id']``, a still image is a single frame. Whatever processes images above it sees only frames,
+whether they come from a live source, a file or a message.
 """
 
 from __future__ import annotations

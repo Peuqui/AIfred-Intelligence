@@ -6,10 +6,9 @@ plugins and never imports a plugin: a disabled plugin simply offers no address b
 """
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Protocol
 
 
-@runtime_checkable
 class AddressBook(Protocol):
     def knows_mail_address(self, address: str) -> bool:
         """Whether a contact of this book has ``address`` (compared without case)."""
@@ -20,7 +19,7 @@ def known_mail_address(address: str) -> bool:
     from .plugin_registry import discover_tools
 
     for plugin in discover_tools():
-        book = getattr(plugin, "address_book", None)
+        book: AddressBook | None = getattr(plugin, "address_book", None)
         if book is not None and plugin.is_available() and book.knows_mail_address(address):
             return True
     return False

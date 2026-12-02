@@ -3,7 +3,7 @@
 Public API:
 
     from aifred.lib.ollama_models import (
-        list_ollama_models, list_ollama_vlm_models, list_ollama_text_models,
+        list_ollama_models, list_ollama_vlm_models,
         is_vlm_family, OllamaModelInfo,
     )
 
@@ -179,10 +179,3 @@ def list_ollama_vlm_models(host: str | None = None) -> list[OllamaModelInfo]:
         (m for m in list_ollama_models(host=host) if classify_model(m) == "vlm"),
         key=lambda m: m.size_bytes,
     )
-
-
-def list_ollama_text_models(host: str | None = None) -> list[OllamaModelInfo]:
-    """Subset of ``list_ollama_models()`` that returns text-only entries
-    (no VLM, no embedding). For settings UIs that explicitly want chat-only
-    models (e.g. a future Ollama-based "main LLM" picker)."""
-    return [m for m in list_ollama_models(host=host) if classify_model(m) == "text"]
