@@ -218,8 +218,10 @@ class FaceAnalyzer:
             from insightface.app import FaceAnalysis  # type: ignore[import-untyped]
         except ImportError as e:
             raise RuntimeError(
-                "insightface is not installed — install via "
-                "`pip install insightface onnxruntime-gpu`"
+                "insightface is not installed — install it without its own dependency list (it would pull a "
+                "second opencv and the CPU onnxruntime): "
+                "`venv/bin/pip install --no-deps --force-reinstall -r "
+                "aifred/plugins/tools/vigilantia/requirements-nodeps.txt`"
             ) from e
         logger.info(
             "Initializing InsightFace %s (providers=%s, det_size=%d)",

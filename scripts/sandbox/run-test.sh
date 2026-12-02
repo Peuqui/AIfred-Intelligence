@@ -115,7 +115,7 @@ COMMON_NSPAWN=(
 #                       protection against "host ports get probed"
 #                       matters for honest verification results).
 #  * boot / shell:      default network (shared with host) so apt
-#                       update, ollama pull, playwright install have
+#                       update, ollama pull and the plugins' downloads have
 #                       internet. Caveat: port probes "see" host
 #                       services. Conscious trade-off for v1; real
 #                       installs need internet.

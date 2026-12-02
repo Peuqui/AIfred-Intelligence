@@ -147,6 +147,48 @@ Today: the web search (`research`: Playwright's Chromium, its SearXNG as a compo
 `searxng/`), the sandbox (`sandbox`: bubblewrap, Playwright's Chromium) and Vigilantia (checks of the face
 recognition and of the webcam group `video`). `./scripts/install-all.sh --dry-run` lists every plugin part.
 
+**Without `install-all.sh`** (a plugin's `install.sh` only runs sourced by the installer) set the parts up by hand,
+in the project folder:
+
+```bash
+# Playwright's Chromium (web search: pages that need JavaScript; sandbox: render_html)
+venv/bin/playwright install chromium
+sudo venv/bin/playwright install-deps chromium
+# bubblewrap (sandbox: execute_code)
+sudo apt install bubblewrap
+# The web search's SearXNG: generate the secret, add the contact address (Wikipedia, Wikidata, OpenStreetMap
+# require it), start it
+cd aifred/plugins/tools/research/searxng
+echo "SEARXNG_SECRET=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" >> .env
+echo "SEARXNG_CONTACT_URL=mailto:<your address>" >> .env
+chmod 600 .env
+docker compose up -d
+```
+
+### Updating an existing installation (before December 2026)
+
+Until Paket 8c SearXNG ran in the compose project of `docker/`, its secret stood in `docker/.env`, and
+`aifred-chromadb.service` started both containers. After `git pull`, once, in the project folder:
+
+```bash
+# Secret and contact address move along (docker/.env held only SEARXNG_SECRET and SEARXNG_CONTACT_URL)
+mv docker/.env aifred/plugins/tools/research/searxng/.env
+# remove the old container that holds the name; the plugin's own project starts it again
+docker rm -fv aifred-searxng
+(cd aifred/plugins/tools/research/searxng && docker compose up -d)
+# the ChromaDB unit starts only ChromaDB now
+sudo ./scripts/install-services.sh
+```
+
+`install-services.sh` asks about the Bibliothek "Start on boot? (y/N)": answer `y` if it started at boot so far
+(`N` turns the boot start off). Check:
+
+```bash
+docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' aifred-searxng   # aifred-searxng
+curl -sf 'http://127.0.0.1:8888/search?q=test&format=json' -o /dev/null && echo "SearXNG answers"
+systemctl cat aifred-chromadb.service | grep ExecStart                                    # … up -d chromadb
+```
+
 ---
 
 ## 5. Set up systemd services
@@ -309,7 +351,8 @@ Manager), which writes them back to `.env`.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Suite plugin ([OAuth](plugins/oauth.md)) |
 
 `aifred/plugins/tools/research/searxng/.env` holds `SEARXNG_SECRET`, generated once by the web search's
-`install.sh`, and optionally `SEARXNG_CONTACT_URL`. Compose refuses to start without the secret.
+`install.sh`, and `SEARXNG_CONTACT_URL`, added by hand (`install.sh` warns while it is missing; without it SearXNG
+leaves out Wikipedia, Wikidata and OpenStreetMap). Compose refuses to start without the secret.
 
 ### User management
 
