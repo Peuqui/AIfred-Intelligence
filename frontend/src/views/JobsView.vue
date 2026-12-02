@@ -122,7 +122,7 @@ button { padding: 4px 8px; }
 .pause-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; cursor: pointer; }
 /* While the Horarium pauses, the next run is held: an appointment that falls into the pause lapses (said in text). */
 .stamp.held { color: var(--aifred-text-muted); }
-.held-mark { display: block; font-size: 0.75rem; color: var(--aifred-accent-amber); }
+.held-mark { display: block; font-size: 0.75rem; color: var(--aifred-accent-amber); white-space: normal; }  /* wraps on a phone: no page wider than the screen */
 .row-actions button:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(1); }
 .empty { margin: 0; color: var(--aifred-text-muted); }
 .list { width: 100%; border-collapse: collapse; font-size: 0.9rem; }

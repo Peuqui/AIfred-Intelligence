@@ -125,6 +125,12 @@ describe("the pause of the Horarium", () => {
     expect(running.find("[data-test=next-run]").find(".held-mark").exists()).toBe(false);
   });
 
+  it("lets the mark wrap inside the column that keeps the time on one line (no page wider than a phone)", async () => {
+    const { default: source } = await import("./JobsView.vue?raw");
+    expect(source).toMatch(/^\.stamp \{[^}]*white-space: nowrap/m);
+    expect(source).toMatch(/^\.held-mark \{[^}]*white-space: normal/m);
+  });
+
   it("shows no notice and lets a job run while the Horarium goes on", async () => {
     const view = mountView();
     await answerAll();
