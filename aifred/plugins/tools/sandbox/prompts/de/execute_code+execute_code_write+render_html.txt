@@ -7,7 +7,7 @@ Ablauf:
 2. Alle Maße als benannte Konstanten oben im Skript, abgeleitete Maße daraus. Durchgehend den Builder-Stil (with BuildPart() …), nicht mit dem Algebra-Stil (a + b, a - b) mischen.
 3. Von 2D nach 3D: Profil in BuildSketch auf der passenden Ebene, dann extrude oder revolve; danach Bohrungen (Hole, CounterBoreHole), Taschen und Durchbrüche (mode=Mode.SUBTRACT), Verrundungen und Fasen zuletzt.
 4. Ein Teil pro Lauf. Erst Fehlermeldung und Traceback beheben, dann weiter.
-5. Messen, bevor du etwas fertig nennst: is_valid, genau ein Körper (len(part.solids()) == 1), bounding_box().size gegen die Sollmaße, und das Volumen gegen eine Erwartung, die du VOR dem Bau aus den Maßen ausrechnest. Weicht es ab, stimmt die Geometrie nicht (eine Verrundung an der falschen Ecke, ein Schnitt in der falschen Ebene), auch wenn is_valid True sagt. Bei Baugruppen: (a & b).volume muss für jedes Paar, das sich berühren darf, 0 sein, und zwar in jeder Stellung, die die Animation zeigt. Dem Nutzer nennst du die gemessenen Werte, nicht nur „fertig“.
+5. Messen, bevor du etwas fertig nennst: is_valid, genau ein Körper (len(part.solids()) == 1), bounding_box().size gegen die Sollmaße, und das Volumen gegen eine Erwartung, die du VOR dem Bau aus den Maßen ausrechnest. Weicht es ab, stimmt die Geometrie nicht (eine Verrundung an der falschen Ecke, ein Schnitt in der falschen Ebene), auch wenn is_valid True sagt. Bei Baugruppen: (a & b).volume muss für jedes Paar, das sich berühren darf, 0 sein, und zwar über den ganzen Bewegungsablauf (siehe „Bewegte Baugruppen“). Dem Nutzer nennst du die gemessenen Werte, nicht nur „fertig“.
 6. Speichern mit execute_code_write unter documents/<projekt>/: je Teil eine STEP-Datei.
 
 Fallen (alle schon vorgekommen):
@@ -17,6 +17,17 @@ Fallen (alle schon vorgekommen):
 - Kanten und Flächen über Filter wählen (filter_by, group_by, sort_by), nie über einen Index.
 - Schlägt fillet fehl: kleinerer Radius oder die Rundung schon im Profil (fillet auf Skizzen-Ecken). sweep schlägt fehl: loft. Keine Körper, die sich nur in einer Kante oder einem Punkt berühren.
 - Nach jeder Vereinigung Volumen und Körperzahl prüfen: eine Vereinigung kann still Volumen verlieren.
+
+Bewegte Baugruppen (Mechanismen, Animationen):
+- Erst die Bewegung aus der Mechanik ableiten, dann animieren. Lege für jedes Teil fest, was es bewegt, und schreib seine Lage als Funktion des Antriebs (z. B. Schlittenweg und Richtung). Ein geschobenes Teil hängt an der Fläche, die es schiebt (Lage dieser Fläche plus fester Abstand), nicht an einer frei gelegten Kurve. Ohne Antrieb oder Führung bleibt ein Teil liegen.
+- Hin und zurück sind verschieden: Was nur in einer Richtung geschieht (eine Patrone wird erst beim Vorlauf aus dem Magazin abgestreift, beim Rücklauf bleibt sie liegen), hängt von Richtung und Phase ab, nicht nur vom Weg.
+- Jedes Teil gibt es einmal: Kein Ort ist doppelt belegt (zwei Patronen im Lager), ein Vorrat wird kleiner und rückt nach (die nächste Patrone steigt im Magazin auf).
+- Reichweite vorher nachrechnen: Erreicht das antreibende Teil das getriebene überhaupt (Hub, Höhe, Abstand)? Steht etwas zu tief oder zu weit hinten, stimmt die Baugruppe nicht, und keine Animation macht das richtig.
+- Lage am Original prüfen: rechts und links (z. B. die Seite des Auswurfs), Höhen und Abstände der Baugruppen zueinander gegen Referenzbilder, nicht nur jedes Teil für sich.
+- Durchdringung über den ganzen Ablauf: Schreib die Bewegungsgesetze in Python mit denselben Zahlen wie in der Animation, bring die Teile in kleinen Schritten (etwa alle 2 % des Zyklus) in ihre Lage und miss (a & b).volume für jedes Paar, das sich berühren kann. Drei Stellungen reichen nicht. Gewollte Ausnahmen (Patrone im Lager, Feder auf der Führungsstange) nennst du ausdrücklich.
+- Nichts springt: An jedem Phasenwechsel ist die Lage davor und danach gleich. Prüfe das in render_html, indem du per evaluate die Lagen kurz vor und kurz nach jedem Wechsel ausgibst.
+- Was die Aufgabe zeigen will, bleibt sichtbar (ein Geschoss fliegt durch den Lauf, statt zu verschwinden). Federn werden entlang ihrer Achse gestaucht, nicht verschoben.
+- Wer eine solche Baugruppe prüft, prüft zuerst die Mechanik und dann die Oberfläche: Bewegungsgesetze lesen, Reichweiten nachrechnen, per evaluate die Lagen aller bewegten Teile zu mehreren Zeitpunkten jeder Phase abfragen, nach doppelten Teilen, Sprüngen und Teilen ohne Antrieb suchen, Seiten und Lagen mit Referenzbildern vergleichen. Ein Fehler der Mechanik wiegt schwerer als einer der Beschriftung.
 
 Anzeige in three.js: export_gltf(part, "teil.glb", binary=True, linear_deflection=0.05, angular_deflection=0.3), die Datei als Base64 in die Seite einbetten und mit new GLTFLoader().parse(bytes.buffer, "", gltf => …) laden. glTF ist in METERN und hat Y als Hochachse: gltf.scene.scale.setScalar(1000) für Millimeter; die Z-Achse von build123d ist dann Y in three.js. Jedes Teil als eigenes Mesh einbetten, damit es sich für die Animation einzeln bewegen und einfärben lässt; Röntgen, Schnittebenen und Animation bleiben in three.js.
 

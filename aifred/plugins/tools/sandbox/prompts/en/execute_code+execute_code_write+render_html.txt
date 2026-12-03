@@ -7,7 +7,7 @@ Procedure:
 2. All dimensions as named constants at the top of the script, derived ones computed from them. Use the builder style (with BuildPart() …) throughout; do not mix it with the algebra style (a + b, a - b).
 3. From 2D to 3D: a profile in BuildSketch on the right plane, then extrude or revolve; then holes (Hole, CounterBoreHole), pockets and cut-outs (mode=Mode.SUBTRACT), fillets and chamfers last.
 4. One part per run. Fix the error message and traceback first, then go on.
-5. Measure before you call anything finished: is_valid, exactly one solid (len(part.solids()) == 1), bounding_box().size against the intended dimensions, and the volume against an expectation you work out from the dimensions BEFORE building. If it differs, the geometry is wrong (a fillet on the wrong corner, a cut in the wrong plane), even when is_valid says True. For assemblies: (a & b).volume must be 0 for every pair that may touch, in every position the animation shows. Tell the user the measured values, not just "done".
+5. Measure before you call anything finished: is_valid, exactly one solid (len(part.solids()) == 1), bounding_box().size against the intended dimensions, and the volume against an expectation you work out from the dimensions BEFORE building. If it differs, the geometry is wrong (a fillet on the wrong corner, a cut in the wrong plane), even when is_valid says True. For assemblies: (a & b).volume must be 0 for every pair that may touch, over the whole motion (see "Moving assemblies"). Tell the user the measured values, not just "done".
 6. Save with execute_code_write under documents/<project>/: one STEP file per part.
 
 Traps (all of them have happened):
@@ -17,6 +17,17 @@ Traps (all of them have happened):
 - Select edges and faces with filters (filter_by, group_by, sort_by), never by index.
 - If fillet fails: a smaller radius, or round the corner already in the profile (fillet on sketch vertices). If sweep fails: loft. No solids that touch only along an edge or at a point.
 - After every union check volume and number of solids: a union can lose volume silently.
+
+Moving assemblies (mechanisms, animations):
+- Derive the motion from the mechanism first, then animate. Decide for every part what moves it and write its position as a function of the drive (for example the slide's travel and direction). A part that is pushed follows the face that pushes it (that face's position plus a fixed offset), not a freely laid curve. Without a drive or guide a part stays where it is.
+- Forward and back are different: what happens in one direction only (a cartridge is stripped from the magazine on the forward stroke; on the rearward stroke it stays put) depends on direction and phase, not on the travel alone.
+- Every part exists once: no place is taken twice (two cartridges in the chamber), a supply gets smaller and moves up (the next cartridge rises in the magazine).
+- Work out the reach first: does the driving part reach the driven one at all (stroke, height, distance)? If something sits too low or too far back, the assembly is wrong, and no animation makes it right.
+- Check positions against the original: right and left (the side of the ejection, for example), heights and distances of the assemblies to each other against reference pictures, not each part on its own.
+- Penetration over the whole motion: write the laws of motion in Python with the same numbers as in the animation, put the parts in their positions in small steps (about every 2 % of the cycle) and measure (a & b).volume for every pair that can touch. Three positions are not enough. Name intended exceptions (cartridge in the chamber, spring on its guide rod) explicitly.
+- Nothing jumps: at every change of phase the position before and after is the same. Check it in render_html by printing the positions just before and just after each change with evaluate.
+- What the task wants to show stays visible (a bullet travels through the barrel instead of vanishing). Springs are compressed along their axis, not moved.
+- Whoever reviews such an assembly checks the mechanism first and the surface second: read the laws of motion, work out the reaches, query the positions of all moving parts at several moments of each phase with evaluate, look for doubled parts, jumps and parts that move without a drive, compare sides and positions with reference pictures. A fault of the mechanism weighs more than one of the labels.
 
 Display in three.js: export_gltf(part, "part.glb", binary=True, linear_deflection=0.05, angular_deflection=0.3), embed the file as Base64 in the page and load it with new GLTFLoader().parse(bytes.buffer, "", gltf => …). glTF is in METRES with Y as the up axis: gltf.scene.scale.setScalar(1000) for millimetres; build123d's Z axis is then Y in three.js. Embed every part as its own mesh so it can move and be coloured on its own in the animation; X-ray, section planes and animation stay in three.js.
 
