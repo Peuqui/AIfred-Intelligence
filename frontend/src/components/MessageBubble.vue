@@ -209,12 +209,12 @@ header { font-size: var(--text-small); font-weight: 600; color: var(--aifred-pri
   padding: 0 0.75em;
   margin: 0.4em 0 1em;
   max-height: var(--thinking-max-height-desktop);
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
-/* The title line carries input_bg in the answer's HTML (formatting.py); only !important brings it to the box's colour. */
+/* Only an open box scrolls on its own. A closed one is no scroll box: as one (overflow auto, overscroll contained) it
+   caught the finger, and a swipe over a row of closed boxes moved neither them nor the chat (Peuqui 03.12.2026). */
 /* Closed, the box is its title line, the same space above and below; open, its content gets room at the bottom. */
-.content :deep(details[open]) { padding-bottom: 0.5em; }
+.content :deep(details[open]) { padding-bottom: 0.5em; overflow-y: auto; overscroll-behavior: contain; }
+/* The title line carries input_bg in the answer's HTML (formatting.py); only !important brings it to the box's colour. */
 .content :deep(details > summary) { padding: 3px 0 !important; color: var(--aifred-text-secondary); background: var(--aifred-collapsible-bg) !important; }
 .content :deep(details[data-output]) { max-height: var(--output-max-height); overflow: hidden; background: transparent; border: none; padding: 0; }
 .content :deep(.thinking-compact) { color: var(--aifred-text-soft); }
