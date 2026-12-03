@@ -1,4 +1,4 @@
-# Fabrica Plugin (Druckteile messen)
+# Mensura Plugin (Druckteile messen)
 
 > **English version:** [part_check.md](../../../en/guides/plugins/part_check.md)
 

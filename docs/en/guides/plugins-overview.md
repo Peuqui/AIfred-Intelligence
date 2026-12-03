@@ -274,7 +274,7 @@ Prints files from the documents area through CUPS and reports printer state, war
 
 ---
 
-### Fabrica (measure print parts)
+### Mensura (measure print parts)
 
 **File:** `plugins/tools/part_check/`
 
@@ -284,7 +284,7 @@ Measures finished 3D-printing parts (STEP and STL from the documents folder): va
 |------|------------|------|
 | `measure_part` | Measure one to eight STEP/STL files, penetration of the STEP pairs | READONLY |
 
-> **Details:** [Fabrica Plugin](plugins/part_check.md)
+> **Details:** [Mensura Plugin](plugins/part_check.md)
 
 ---
 
@@ -502,7 +502,7 @@ aifred/plugins/
 │   ├── mcp_client/         # External MCP servers as tools
 │   ├── narrator/           # document → MP3 (narrate_file)
 │   ├── nextcloud/          # Nextcloud: appointments, tasks, contacts, notes, files
-│   ├── part_check/         # Fabrica: measure print parts (STEP/STL)
+│   ├── part_check/         # Mensura: measure print parts (STEP/STL)
 │   ├── printer/            # Typographus: printing + printer status (CUPS)
 │   ├── research/           # Investigatio: web research
 │   ├── sandbox/            # Laboratorium: code execution

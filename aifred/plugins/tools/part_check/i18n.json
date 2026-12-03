@@ -1,7 +1,7 @@
 {
   "plugin_display_name": {
-    "de": "Fabrica",
-    "en": "Fabrica"
+    "de": "Mensura",
+    "en": "Mensura"
   },
   "plugin_description": {
     "de": "Misst fertige 3D-Druckteile (STEP und STL aus dem Dokumentenordner) mit dem Werkzeug „measure_part“: Gültigkeit, Anzahl der Körper, ob das Teil geschlossen ist, Volumen, Oberfläche, Maße, ob es in den Bauraum passt (so wie es liegt und nach 90°-Drehung um Z), Überhangfläche, bei STEP die zylindrischen Flächen nach Durchmesser (Bohrungen und Zapfen) und bei mehreren STEP-Teilen das Durchdringungsvolumen jedes Paares. Für STL gibt es keine Durchdringung (Netz-Booleans sind nicht verlässlich). Die Dateien werden in einem eigenen Prozess gelesen, eine kaputte Datei kann den Server nicht abstürzen lassen. Bauraum, Überhangwinkel, Düse, Mindestwandstärke und Passungsspiel stellt man in den Plugin-Einstellungen ein; die drei letzten stehen in der Anleitung, nach der das Modell konstruiert.",

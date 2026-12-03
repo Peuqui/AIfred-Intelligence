@@ -1,4 +1,4 @@
-# Fabrica Plugin (measure print parts)
+# Mensura Plugin (measure print parts)
 
 > **Deutsche Version:** [part_check.md](../../../de/guides/plugins/part_check.md)
 
