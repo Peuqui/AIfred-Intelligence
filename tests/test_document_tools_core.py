@@ -19,7 +19,7 @@ sys.path.insert(0, layout)
 import aifred
 assert aifred.__file__.startswith(layout), aifred.__file__
 
-from aifred.lib import plugin_registry, turn_service
+from aifred.lib import plugin_registry, tool_status
 from aifred.lib.agent_memory import prepare_agent_toolkit
 from aifred.lib.prompt_loader import agent_system_prompt, conversation_situation
 
@@ -32,9 +32,9 @@ print(json.dumps({
     "plugins": [plugin.name for plugin in plugin_registry.discover_tools()],
     "tools": names,
     "instructions": "read_file" in prompt and "write_file" in prompt,
-    "status": turn_service._tool_call_status("read_file", {"filename": "jobs/akte.md"}, "de"),
+    "status": tool_status.tool_call_status("read_file", {"filename": "jobs/akte.md"}, "de"),
     "horarium_instructions": "horarium_create" in prompt and "horarium_list" in prompt,
-    "horarium_status": turn_service._tool_call_status("horarium_delete", {"job_id": 3}, "en"),
+    "horarium_status": tool_status.tool_call_status("horarium_delete", {"job_id": 3}, "en"),
 }))
 """
 

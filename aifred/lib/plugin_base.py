@@ -430,7 +430,7 @@ class ToolPlugin(Protocol):
         ...
 
     def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
-        """Return UI status string while this tool executes. Empty string if not owned."""
+        """The status string of a call of this tool: shown while it runs, then kept as a small note at that place of the bubble (bubble.KIND_TOOL_NOTE). Empty string if not owned."""
         ...
 
 

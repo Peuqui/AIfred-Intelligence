@@ -9,12 +9,15 @@ cannot know belongs to AIfred's interface and is filtered here before the text i
 - HTML comments (source metadata such as ``<!--USED_SOURCES:...-->``),
 - the performance footer ``*( TTFT: ... )*``,
 - labels of multi-agent rounds (``[Auto-Konsens: Synthese R1]``),
+- the tool notes (the status line of each tool call, ``bubble.tool_note_markup``),
 - timing information in parentheses (``(STT: 2.5s)``, ``(2.5s)``).
 """
 
 from __future__ import annotations
 
 import re
+
+from .bubble import TOOL_NOTE_OPEN, strip_tool_notes
 
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 # The footer (formatting.format_performance_footer) holds parentheses of its own
@@ -58,6 +61,7 @@ def _strip_ui_only_markup(text: str) -> str:
     cleaned = HTML_COMMENT.sub("", text)
     cleaned = strip_collapsible_blocks(cleaned)
     cleaned = PERFORMANCE_FOOTER.sub("", cleaned)
+    cleaned = strip_tool_notes(cleaned)
     cleaned = ROUND_LABEL.sub("", cleaned)
     cleaned = TIMING_PARENTHESES.sub("", cleaned)
     return NUMBER_PARENTHESES.sub("", cleaned)
@@ -82,6 +86,12 @@ def _collapsible_open_start(text: str) -> int | None:
             start = openers[closers]
             earliest = start if earliest is None else min(earliest, start)
     return earliest
+
+
+def _tool_note_open_start(text: str) -> int | None:
+    """Start of a tool note whose closing tag has not arrived yet."""
+    start = text.rfind(TOOL_NOTE_OPEN)
+    return start if start >= 0 and "</div>" not in text[start:] else None
 
 
 def _bracket_open_start(text: str, opening: str, closing: str) -> int | None:
@@ -118,9 +128,9 @@ def _open_start(text: str) -> int | None:
     comment = text.rfind("<!--")
     if comment >= 0 and "-->" not in text[comment:]:
         starts.append(comment)
-    block = _collapsible_open_start(text)
-    if block is not None:
-        starts.append(block)
+    for block in (_collapsible_open_start(text), _tool_note_open_start(text)):
+        if block is not None:
+            starts.append(block)
     for bracket in (_unclosed_tag_start(text), _footer_open_start(text), _bracket_open_start(text, "(", ")"), _bracket_open_start(text, "[", "]")):
         if bracket is not None and len(text) - bracket <= TTS_FILTER_MAX_HOLD_CHARS:
             # the footer starts with "*(": the star belongs to it

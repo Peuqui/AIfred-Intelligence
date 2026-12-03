@@ -479,12 +479,14 @@ def build_agent_panel_entry(
 
 
 def assistant_history_entry(agent: str, content: str) -> dict | None:
-    """llm_history entry of an agent's reply: speaker label, text without thinking, a note per HTML
-    preview. None when nothing is left (a reply of thinking only)."""
+    """llm_history entry of an agent's reply: speaker label, text without thinking and without the bubble's tool
+    notes (a rescued partial answer comes with them), a note per HTML preview. None when nothing is left (a reply
+    of thinking only)."""
+    from .bubble import strip_tool_notes
     from .context_manager import strip_thinking_blocks
     from .message_builder import labelled, with_history_notes
 
-    clean = with_history_notes(strip_thinking_blocks(content))
+    clean = with_history_notes(strip_tool_notes(strip_thinking_blocks(content)).strip())
     return {"role": "assistant", "content": labelled(agent, clean)} if clean else None
 
 

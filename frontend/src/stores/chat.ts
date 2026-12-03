@@ -48,6 +48,7 @@ export const useChat = defineStore("chat", () => {
   });
   const running = ref(false);
   const streaming = ref<Streaming | null>(null);
+  // The line of the tool call in flight; a complete call leaves its note in the streamed text instead (turn_service).
   const toolStatus = ref("");
   // What the turn does while it has no text (turn_phase); null: no phase reported.
   const phase = ref<TurnPhase | null>(null);

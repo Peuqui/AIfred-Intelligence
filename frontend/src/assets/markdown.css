@@ -8,3 +8,7 @@
 .markdown td, .markdown th { border: 1px solid var(--aifred-border); padding: 2px 6px; }
 .markdown img { max-width: 100%; }
 .markdown a { color: var(--aifred-accent-blue); }
+
+/* The status line of a tool call (bubble.tool_note_markup), small and in the colour of the tool lines, where the call
+   happened: in the saved bubble and in the answer being written (and, as the call's live line, below it). */
+.tool-note { margin: 0.3em 0; font-size: var(--text-small); color: var(--aifred-accent-cyan); }

@@ -56,7 +56,7 @@ class MyPlugin:
         return load_plugin_instructions(self, lang, granted_tools)
 
     def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
-        """UI status text shown while this tool executes. Empty = not owned."""
+        """UI status text of the call: shown while the call runs, and kept afterwards as a small note at that place of the bubble. Empty = not owned."""
         return ""
 
 # Module-level instance (discovered by registry)

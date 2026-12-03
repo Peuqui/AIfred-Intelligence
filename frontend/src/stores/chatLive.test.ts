@@ -27,6 +27,7 @@ vi.mock("../api/events", () => ({
 }));
 
 const { useChat } = await import("./chat");
+const { renderStream } = await import("../lib/streamBlocks");
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -89,4 +90,56 @@ test("a bubble the page already loaded from the file is not added a second time 
   followed[0]?.handle("message_added", { entry: { role: "assistant", content: "Erinnerung: Termin", timestamp: "t1" }, ends_turn: false });
   detail.chat_history = [];
   expect(chat.history.map((entry) => entry.content)).toEqual(["Erinnerung: Termin"]);
+});
+
+// The status line of a tool call: the live line (tool_status) is that of the call in flight; once the call is complete the
+// server puts its note into the streamed text (turn_service, the markup of bubble.tool_note_markup) where the call
+// happened, and the saved bubble has it at the same place.
+const note = (text: string) => `\n\n<div class="tool-note">${text}</div>\n\n`;
+const notesIn = (chat: ReturnType<typeof useChat>) =>
+  renderStream(chat.streaming?.text ?? "", []).map((section) => section.html).join("");
+
+test("the notes of two tool calls stay in the streamed text where the calls happened, the live line is gone", async () => {
+  detail.live_events = [{ kind: "agent_started", data: { agent: "codine", display_name: "Codine", emoji: "🛠️" } }];
+  const chat = useChat();
+  await chat.open("s1");
+  const handle = followed[0]!.handle;
+  handle("token", { text: "Ich konstruiere." });
+  handle("tool_status", { text: "⚙️ Code wird generiert…" });      // the call starts: the live line
+  expect(chat.toolStatus).toBe("⚙️ Code wird generiert…");
+  handle("tool_status", { text: "" });                              // the call is complete: the note takes over
+  handle("token", { text: note("📐 teil.step") });
+  expect(chat.toolStatus).toBe("");
+  handle("token", { text: "Jetzt messe ich." });
+  handle("tool_status", { text: "⚙️ Code wird generiert…" });
+  handle("tool_status", { text: "" });
+  handle("token", { text: note("📏 Teil wird vermessen") + "Fertig." });
+  handle("tool_status", { text: "" });                              // the result
+
+  const html = notesIn(chat);
+  expect(html.match(/class="tool-note"/g)).toHaveLength(2);
+  const order = ["Ich konstruiere.", "📐 teil.step", "Jetzt messe ich.", "📏 Teil wird vermessen", "Fertig."].map((part) => html.indexOf(part));
+  expect(order.every((position) => position >= 0)).toBe(true);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+});
+
+test("a page that opens during the turn finds the notes in its answer so far, once each and in place", async () => {
+  detail.live_events = [
+    { kind: "agent_started", data: { agent: "codine", display_name: "Codine", emoji: "🛠️" } },
+    { kind: "token", data: { text: "Vorher." } },
+    { kind: "token", data: { text: note("📐 teil.step") } },
+    { kind: "token", data: { text: "Danach." } },
+    { kind: "tool_status", data: { text: "⚙️ Code wird generiert…" } },   // the replay keeps the newest live line only
+  ];
+  const chat = useChat();
+  await chat.open("s1");
+  const html = notesIn(chat);
+  expect(html.match(/class="tool-note"/g)).toHaveLength(1);
+  expect(html.indexOf("Vorher.")).toBeLessThan(html.indexOf("📐 teil.step"));
+  expect(html.indexOf("📐 teil.step")).toBeLessThan(html.indexOf("Danach."));
+  expect(chat.toolStatus).toBe("⚙️ Code wird generiert…");
+  // the saved bubble replaces the stream: the live line is gone with it
+  followed[0]?.handle("message_added", { entry: { role: "assistant", content: "x", timestamp: "t9" } });
+  expect(chat.streaming).toBeNull();
+  expect(chat.toolStatus).toBe("");
 });

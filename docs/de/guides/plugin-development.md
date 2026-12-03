@@ -56,7 +56,7 @@ class MyPlugin:
         return load_plugin_instructions(self, lang, granted_tools)
 
     def get_ui_status(self, tool_name: str, tool_args: dict[str, Any], lang: str) -> str:
-        """UI-Statustext, der während der Ausführung dieses Tools angezeigt wird. Leer = nicht zuständig."""
+        """UI-Statustext des Aufrufs: erscheint, solange der Aufruf läuft, und bleibt danach als kleine Notiz an dieser Stelle der Blase stehen. Leer = nicht zuständig."""
         return ""
 
 # Instanz auf Modulebene (wird von der Registry gefunden)

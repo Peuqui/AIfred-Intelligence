@@ -993,3 +993,70 @@ def test_a_turn_inside_an_outer_pipeline_leaves_its_registration_and_the_queue_t
         pipeline_registry.unregister_pipeline("sess", task)
 
     asyncio.run(owner())
+
+
+# ── The tool notes: the status line of a call stays in the bubble where the call happened ──
+
+
+def _streamed_text() -> str:
+    return "".join(event.data["text"] for event in session_events.replay_after(SESSION, 0) if event.kind == "token")
+
+
+def _noted_loop(world: dict[str, Any], second_round: Any) -> None:
+    backend = FakeBackend([
+        [TextDelta("Ich suche."), end([_call(1, "store_memory")], finish="tool_calls")],
+        second_round,
+    ])
+    _real_loop(world, backend, ToolKit(tools=[_tool("store_memory", lambda **_: "gemerkt")], _source="browser"))
+
+
+def test_the_note_of_a_call_stands_in_the_text_the_clients_stream_and_in_the_saved_bubble_at_the_same_place(
+    world: dict[str, Any],
+) -> None:
+    from aifred.lib.bubble import tool_note_markup
+    from aifred.lib.i18n import t
+
+    _noted_loop(world, [TextDelta("Gemerkt."), end()])
+    asyncio.run(_turn("Merk dir das"))
+    note = tool_note_markup(t("tool_memory", lang="de"))
+
+    streamed, saved = _streamed_text(), _data()["chat_history"][-1]["content"]
+    for text in (streamed, saved):
+        assert text.count(note) == 1
+        assert text.index("Ich suche.") < text.index(note) < text.index("Gemerkt.")
+    # What the model reads (history, delivery) has no note
+    assert _data()["llm_history"][-1] == {"role": "assistant", "content": "[AIFRED]: Gemerkt."}
+    assert "tool-note" not in json.dumps(_data()["llm_history"])
+
+
+def test_the_live_line_gives_way_to_the_note_once_the_call_is_complete(world: dict[str, Any]) -> None:
+    _noted_loop(world, [TextDelta("Gemerkt."), end()])
+    asyncio.run(_turn("Merk dir das"))
+    texts = [event.data["text"] for event in session_events.replay_after(SESSION, 0) if event.kind == "tool_status"]
+    assert texts == [""]    # the replay keeps the newest one only (a tab that comes late sees no stale line)
+
+
+def test_a_cancelled_turn_keeps_the_notes_in_its_bubble_but_not_in_the_history(world: dict[str, Any]) -> None:
+    async def scenario() -> None:
+        started = asyncio.Event()
+
+        async def hanging(**_kwargs: Any) -> str:
+            started.set()
+            await asyncio.Event().wait()
+            return ""
+
+        backend = FakeBackend([
+            [TextDelta("Erst."), end([_call(1, "store_memory")], finish="tool_calls")],
+            [TextDelta("Dann."), end([_call(2, "hanging")], finish="tool_calls")],
+        ])
+        _real_loop(world, backend, ToolKit(tools=[_tool("store_memory", lambda **_: "gemerkt"), _tool("hanging", hanging)],
+                                           _source="browser"))
+        task = asyncio.create_task(_turn("Los"))
+        await started.wait()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(scenario())
+    bubble = _data()["chat_history"][-1]["content"]
+    assert bubble.count('class="tool-note"') == 1 and bubble.index("Erst.") < bubble.index("tool-note") < bubble.index("Dann.")
+    assert all("tool-note" not in str(entry["content"]) for entry in _llm_history())

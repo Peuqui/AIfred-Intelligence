@@ -9,6 +9,13 @@ vi.mock("./pluginFrontends", () => {
 });
 
 describe("renderMarkdown", () => {
+  it("keeps the note of a tool call as a block of its own between the paragraphs, with its class", () => {
+    const html = renderMarkdown('Vorher.\n\n<div class="tool-note">📐 teil.step</div>\n\nDanach.');
+    expect(html).toContain('<div class="tool-note">📐 teil.step</div>');
+    expect(html.indexOf("Vorher.")).toBeLessThan(html.indexOf("tool-note"));
+    expect(html.indexOf("tool-note")).toBeLessThan(html.indexOf("Danach."));
+  });
+
   it("removes what could run script, from a model's answer", () => {
     const html = renderMarkdown('Bild: <img src="x" onerror="alert(1)"> und <script>alert(2)</script>');
     expect(html).not.toContain("onerror");

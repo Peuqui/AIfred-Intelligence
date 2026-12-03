@@ -24,6 +24,7 @@ from .bubble import (
     KIND_OUTPUT_HTML,
     KIND_OUTPUT_IMAGE,
     KIND_SOURCES,
+    KIND_TOOL_NOTE,
     KIND_VISION_IMAGES,
     BubbleArtifact,
     ToolBubble,
@@ -39,6 +40,7 @@ from .logging_utils import log_message, log_raw_messages, log_system_prompt
 from .model_discovery import running_profile_label
 from .perf_metrics import InferenceWork
 from .timer import Timer
+from .tool_status import parse_tool_arguments, tool_call_status
 
 if TYPE_CHECKING:
     from ..backends.base import Interjections, LLMOptions
@@ -189,6 +191,7 @@ async def run_llm_stream(
     on_debug: Callable[[str], None] | None = None,
     compression: LoopCompression | None = None,
     interjections: "Interjections | None" = None,
+    note_language: str | None = None,
 ) -> AsyncGenerator[dict[str, Any], None]:
     """Unified LLM chunk-processing pipeline.
 
@@ -196,6 +199,8 @@ async def run_llm_stream(
     backend, at one place for all of them (``worth_retrying`` in backends/base.py).
     Yields the same chunk types as chat_stream() (passthrough), plus:
     - {"type": "ttft", "value": float} — after first content token
+    - ``"status"`` on every ``tool_call_start`` and ``tool_call`` chunk: the status line of the call in
+      ``note_language`` ("" when the tool has none or no language is given)
 
     A model load before the request (backend "model_load" chunk) is its own
     number: TTFT and inference time are measured without it, and it lands
@@ -214,6 +219,9 @@ async def run_llm_stream(
         compression: Who summarizes when the tool loop's context reaches the trigger
             (context_manager.compress_tool_loop); None ends the tool phase there
         interjections: Asked after every tool round for the texts the user sent meanwhile (turn_service)
+        note_language: The language of the status lines (``tool_status``). With it every call of the turn leaves its
+            status line in the bubble, where the call happened (``KIND_TOOL_NOTE``); a sub-agent runs without it, its
+            calls are in its transcript.
     """
     # Raw debug logging
     log_raw_messages(f"{agent_label} (stream)", messages, estimate_tokens, toolkit=toolkit)
@@ -285,6 +293,9 @@ async def run_llm_stream(
     # Post-processing hangs them as one <image_descriptions> collapsible over the pictures and films the text shows.
     image_descriptions: dict[str, tuple[str, str]] = {}
 
+    def status_of_call(tool_name: str, arguments: dict[str, Any]) -> str:
+        return tool_call_status(tool_name, arguments, note_language) if note_language else ""
+
     async for chunk in llm_client.chat_stream(
         model, messages, options, toolkit=toolkit, compression=compression, interjections=interjections,
     ):
@@ -306,7 +317,7 @@ async def run_llm_stream(
             yield chunk  # passthrough
 
         elif chunk_type == "tool_call_start":
-            yield chunk
+            yield {**chunk, "status": status_of_call(chunk.get("name", ""), {})}
 
         elif chunk_type == "tool_call":
             tool_name = chunk.get("name", "")
@@ -315,6 +326,11 @@ async def run_llm_stream(
             log_message(f"🔧 Tool call: {tool_name}({shown_args})")
             interim_spans.extend(round_spans)
             round_spans.clear()
+
+            # The call's status line stays in the bubble where the call happened (the live line gives way to it)
+            status = status_of_call(tool_name, parse_tool_arguments(full_args))
+            if status:
+                add_artifact(BubbleArtifact(KIND_TOOL_NOTE, {"text": status}))
 
             # The page a fetching tool is about to read goes into the turn's sources block (Tool.page_url_argument)
             called = toolkit.tool(tool_name) if toolkit is not None else None
@@ -325,7 +341,7 @@ async def run_llm_stream(
                     tool_args = {}
                 pending_fetch = note_source_call(sources_entries(), tool_args.get(called.page_url_argument, ""), tool_name)
 
-            yield chunk
+            yield {**chunk, "status": status}
 
         elif chunk_type == "tool_read":
             # Pages a tool read itself (a web search reads its best hits): listed like the fetched ones.

@@ -199,7 +199,7 @@ Dieselbe Zusammenfassungsfunktion (`summarize_messages`). Zusammenfassen tut imm
 Wirkt nur auf die Nachrichten der Anfrage, nicht auf die gespeicherte History. Erst was danach noch über dem
 Trigger liegt, beendet die Werkzeugphase (Prompt `utility/context_guard`).
 
-**Token-Estimation:** Ignoriert `<details>`, `<span>`, `<think>` Tags (gehen nicht ans LLM)
+**Token-Estimation:** Ignoriert `<details>`, `<span>`, `<think>` Tags und die Werkzeug-Notizen der Blase (`<div class="tool-note">`, `bubble.strip_tool_notes`); sie gehen nicht ans LLM
 
 **Beispiele:**
 - 7K Context: Trigger bei 5.950, Ziel 2.100, Summary ~960 tok

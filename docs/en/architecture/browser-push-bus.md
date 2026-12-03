@@ -58,6 +58,14 @@ that reconnects needs the latest, not the history. These are `LATEST_WINS_KINDS`
 `service_status`, `local_hold` and, per list, `<name>_changed`. `turn_phase`, `tool_status` and
 `speech_regenerating` replace themselves through `replaces` as well.
 
+`tool_status` is only the line of the call that is running now (`tool_call_start` sets it, the complete call and the
+result clear it). What stays of a call is its note: once the call is complete the server sends it into the `token`
+stream as a paragraph of its own (`turn_service._TokenStream.add_note`, markup `bubble.tool_note_markup`,
+`<div class="tool-note">…</div>`), at the point of the text where the call happened. `token` events do not replace
+each other: a page that reconnects gets the notes replayed with the text, in place and once each. The saved bubble has
+the same note at the same place (artifact `KIND_TOOL_NOTE`, anchored by `llm_pipeline` with the status text from
+`lib/tool_status.py`); it is no part of the answer (`text_clean`, history, channels, reading aloud).
+
 ---
 
 ## What `browser_push()` sends

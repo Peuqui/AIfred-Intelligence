@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from .bubble import strip_tool_notes
 from .config import (
     HISTORY_CHARS_PER_TOKEN,
     HISTORY_COMPRESSION_TARGET,
@@ -173,6 +174,8 @@ def strip_non_llm_content(text: str) -> str:
     text = re.sub(r'<span[^>]*>.*?</span>', '', text, flags=re.DOTALL)
     # <think>...</think> (Raw thinking blocks)
     text = re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL)
+    # The status line of each tool call (bubble.tool_note_markup)
+    text = strip_tool_notes(text)
     return text.strip()
 
 

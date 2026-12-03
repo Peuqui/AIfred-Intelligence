@@ -64,11 +64,11 @@ def test_the_legend_reads_the_list(only_the_fake_group: None) -> None:
 
 def test_the_system_prompt_and_the_status_line_read_the_list(only_the_fake_group: None) -> None:
     from aifred.lib.prompt_loader import _merge_prompt_layers
-    from aifred.lib.turn_service import _tool_call_status
+    from aifred.lib.tool_status import tool_call_status
 
     assert "FAKE INSTRUCTIONS" in _merge_prompt_layers(None, "task", ["fake_tool"], lang="de")
     assert "FAKE INSTRUCTIONS" not in _merge_prompt_layers(None, "task", ["other_tool"], lang="de")
-    assert _tool_call_status("fake_tool", {}, "de") == "fake status"
+    assert tool_call_status("fake_tool", {}, "de") == "fake status"
 
 
 def test_the_groups_of_the_core() -> None:
@@ -105,10 +105,10 @@ def test_every_core_group_says_its_status_line_itself(monkeypatch: pytest.Monkey
     """The picture describer's line came from a table in turn_service beside the group: now each group brings its own,
     and without the groups no core tool has one (the memory tools are no group and keep theirs)."""
     from aifred.lib.i18n import t
-    from aifred.lib.turn_service import _tool_call_status
+    from aifred.lib.tool_status import tool_call_status
 
-    assert _tool_call_status("describe_image", {}, "de") == t("tool_describe_image", lang="de") != ""
+    assert tool_call_status("describe_image", {}, "de") == t("tool_describe_image", lang="de") != ""
     monkeypatch.setattr(core_tool_groups, "CORE_TOOL_GROUPS", ())
     monkeypatch.setattr(plugin_registry, "discover_tools", list)
-    assert [_tool_call_status(name, {}, "de") for name in ("describe_image", "read_file", "horarium_list")] == ["", "", ""]
-    assert _tool_call_status("store_memory", {}, "de") == t("tool_memory", lang="de")
+    assert [tool_call_status(name, {}, "de") for name in ("describe_image", "read_file", "horarium_list")] == ["", "", ""]
+    assert tool_call_status("store_memory", {}, "de") == t("tool_memory", lang="de")

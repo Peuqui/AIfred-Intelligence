@@ -923,15 +923,15 @@ async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | Non
             ctx.llm_client, call.model, call.messages, call.options, call.log_label,
             source=ctx.source, toolkit=call.toolkit, on_debug=debug,
             compression=LoopCompression(ctx.llm_client, call.model, ctx.intent.language),
-            interjections=interjection_source(ctx, call),
+            interjections=interjection_source(ctx, call), note_language=ctx.view.ui_language,
         ):
             if event["type"] == "tool_round":
                 _keep_tool_round(ctx.session_id, call.agent, event)
             else:
-                result = _handle_stream_event(ctx.session_id, event, stream, ctx.view.ui_language, tool_agent) or result
+                result = _handle_stream_event(ctx.session_id, event, stream, tool_agent) or result
         streamed = True
     except asyncio.CancelledError:
-        _save_partial(ctx.session_id, call.agent, stream.text, ctx.view.ui_language)
+        _save_partial(ctx.session_id, call.agent, stream.bubble_text, ctx.view.ui_language)
         raise
     finally:
         # A reply without a result becomes no bubble: its reading ends with it.
@@ -1031,17 +1031,30 @@ def _marker(turn_mode: str, mode: str, round_num: int | None, lang: str) -> str:
 
 class _TokenStream:
     """Text pieces of the answer, sent as ``token`` events at most every TURN_TOKEN_EVENT_INTERVAL_S
-    and, while the reply is read aloud, each at once to its reading."""
+    and, while the reply is read aloud, each at once to its reading.
+
+    The tool notes (the status line of each call, ``bubble.tool_note_markup``) go into the streamed text where the call
+    happened, as they stand in the saved bubble; they are no part of the answer, so ``text`` and the reading have
+    none."""
 
     def __init__(self, session_id: str, speech: ReplySpeech | None) -> None:
         self.session_id = session_id
         self.speech = speech
-        self.text = ""
+        self.text = ""          # what the model wrote
+        self.bubble_text = ""   # the same with the tool notes: what the streaming bubble shows
         self._pending = ""
         self._sent_at = 0.0
 
+    def add_note(self, markup: str) -> None:
+        """A paragraph of its own, sent at once: the call it tells of is what the turn waits for now."""
+        paragraph = f"\n\n{markup}\n\n"
+        self.bubble_text += paragraph
+        self._pending += paragraph
+        self.flush()
+
     def add(self, piece: str) -> None:
         self.text += piece
+        self.bubble_text += piece
         if self.speech is not None:
             self.speech.feed(piece)
         self._pending += piece
@@ -1055,13 +1068,12 @@ class _TokenStream:
         self._sent_at = time.monotonic()
 
 
-def _handle_stream_event(
-    session_id: str, event: dict[str, Any], stream: _TokenStream, lang: str, tool_agent: str,
-) -> Any:
+def _handle_stream_event(session_id: str, event: dict[str, Any], stream: _TokenStream, tool_agent: str) -> Any:
     """Turn one pipeline event into events and debug lines; returns the result when it arrives.
 
     ``tool_agent`` names the speaker in front of its tool calls (empty: the one agent of the turn).
     """
+    from .bubble import tool_note_markup
     from .context_manager import estimate_tokens
     from .debug_format import format_tool_call, format_tool_result
     from .formatting import format_number
@@ -1073,11 +1085,13 @@ def _handle_stream_event(
         debug(f"⚡ TTFT: {format_number(event['value'], 2)}s")
     elif kind == "tool_call_start":
         stream.flush()
-        _tool_status(session_id, _tool_call_status(event.get("name", ""), {}, lang))
+        _tool_status(session_id, event["status"])
     elif kind == "tool_call":
-        name, arguments = event.get("name", ""), event.get("arguments", "")
-        debug(f"🔧 {format_tool_call(name, arguments, agent=tool_agent)}")
-        _tool_status(session_id, _tool_call_status(name, _json(arguments), lang))
+        debug(f"🔧 {format_tool_call(event.get('name', ''), event.get('arguments', ''), agent=tool_agent)}")
+        # The live line gives way to the note, which stays where the call happened (the saved bubble has it there too).
+        _tool_status(session_id, "")
+        if event["status"]:
+            stream.add_note(tool_note_markup(event["status"]))
     elif kind == "tool_progress":
         if event.get("message"):
             debug(event["message"])
@@ -1098,47 +1112,14 @@ def _handle_stream_event(
 
 
 def _tool_status(session_id: str, text: str) -> None:
+    """The live line of a call in flight (below the streamed text); "" ends it. The call's note in the text itself
+    (``_TokenStream.add_note``) comes when the call is complete."""
     session_events.publish(session_id, "tool_status", {"text": text}, replaces=frozenset({"tool_status"}))
 
 
-# The status lines of the memory tools (text keys), which are no core group; the core's groups say theirs themselves
-# (core_tool_groups.core_tool_status), a plugin's tools have theirs from the plugin (get_ui_status).
-_MEMORY_TOOL_STATUS = {
-    "store_memory": "tool_memory", "update_memory": "tool_memory_update",
-    "delete_memory": "tool_memory_delete", "read_memory": "tool_memory_read",
-}
-
-
-def _tool_call_status(tool_name: str, arguments: dict[str, Any], lang: str) -> str:
-    """The status line of a tool call: a memory tool's, a core group's, else the first plugin's that describes it."""
-    from .core_tool_groups import core_tool_status
-    from .plugin_registry import discover_tools
-
-    if tool_name in _MEMORY_TOOL_STATUS:
-        from .i18n import t
-        return t(_MEMORY_TOOL_STATUS[tool_name], lang=lang)
-    status = core_tool_status(tool_name, arguments, lang)
-    if status:
-        return status
-    for plugin in discover_tools():
-        status = plugin.get_ui_status(tool_name, arguments, lang)
-        if status:
-            return status
-    return ""
-
-
-def _json(arguments: str) -> dict[str, Any]:
-    import json
-
-    try:
-        parsed = json.loads(arguments) if arguments else {}
-    except ValueError:
-        return {}
-    return parsed if isinstance(parsed, dict) else {}
-
-
 def _save_partial(session_id: str, agent: str, text: str, lang: str) -> None:
-    """A cancelled answer keeps what had streamed, marked as interrupted (as in the browser)."""
+    """A cancelled answer keeps what had streamed (tool notes included, as the bubble showed it), marked as interrupted
+    (as in the browser); the model's history gets it without the notes (``assistant_history_entry``)."""
     from .i18n import t
 
     if not text.strip():

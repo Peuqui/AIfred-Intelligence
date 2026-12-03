@@ -180,10 +180,10 @@ def test_it_is_in_the_toolkit_with_every_plugin_off(monkeypatch: pytest.MonkeyPa
 
 def test_its_status_line_comes_from_the_core(monkeypatch: pytest.MonkeyPatch) -> None:
     from aifred.lib.i18n import t
-    from aifred.lib.turn_service import _tool_call_status
+    from aifred.lib.tool_status import tool_call_status
 
     monkeypatch.setattr(plugin_registry, "discover_tools", list)
-    assert _tool_call_status("describe_image", {}, "de") == t("tool_describe_image", lang="de") != ""
+    assert tool_call_status("describe_image", {}, "de") == t("tool_describe_image", lang="de") != ""
 
 
 def test_its_bubble_is_the_one_of_an_analysed_upload_with_every_plugin_off(monkeypatch: pytest.MonkeyPatch) -> None:

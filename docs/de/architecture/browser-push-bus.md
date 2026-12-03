@@ -59,6 +59,14 @@ sich neu verbindet, braucht den letzten Stand, nicht die Geschichte. Das sind `L
 (`browser_push.py`): `service_status`, `local_hold` und je Listenart `<name>_changed`. Auch `turn_phase`,
 `tool_status` und `speech_regenerating` ersetzen sich über `replaces`.
 
+`tool_status` ist nur die Zeile des Aufrufs, der gerade läuft (`tool_call_start` setzt sie, der fertige Aufruf und das
+Ergebnis leeren sie). Was vom Aufruf bleibt, ist seine Notiz: Ist der Aufruf vollständig, schickt der Server sie als
+eigenen Absatz in den `token`-Strom (`turn_service._TokenStream.add_note`, Markup `bubble.tool_note_markup`,
+`<div class="tool-note">…</div>`), an der Stelle des Textes, an der der Aufruf geschah. `token`-Ereignisse ersetzen
+sich nicht: wer sich neu verbindet, bekommt die Notizen mit dem Text nachgespielt, an ihrer Stelle und je einmal. Die
+gespeicherte Blase hat dieselbe Notiz an derselben Stelle (Artefakt `KIND_TOOL_NOTE`, vom `llm_pipeline` mit dem
+Statustext aus `lib/tool_status.py` verankert); sie gehört nicht zur Antwort (`text_clean`, Verlauf, Kanäle, Vorlesen).
+
 ---
 
 ## Was `browser_push()` verschickt

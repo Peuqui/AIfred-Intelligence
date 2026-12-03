@@ -102,6 +102,22 @@ class TestExtraTools:
         assert [t.name for t in session.toolkit.tools] == ["read_file"]
 
 
+class TestNoToolNotes:
+    def test_a_sub_agent_runs_without_note_language_so_the_callers_bubble_gets_no_note_of_its_calls(self, ctx, fake_runtime, monkeypatch):
+        """Its calls are in its transcript; a note for each would stand in the caller's bubble where the caller delegated,
+        and never in the caller's live stream."""
+        given: list[dict[str, Any]] = []
+        inner = run.run_llm_stream
+
+        def recording(*args, **kwargs):
+            given.append(kwargs)
+            return inner(*args, **kwargs)
+
+        monkeypatch.setattr(run, "run_llm_stream", recording)
+        _run(_collect(_session(ctx).run()))
+        assert given and all("note_language" not in kwargs for kwargs in given)
+
+
 class TestFollowUp:
     def test_follow_up_continues_with_the_same_toolkit_and_the_report(self, ctx, fake_runtime):
         session = _session(ctx)
