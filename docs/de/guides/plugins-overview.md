@@ -274,7 +274,7 @@ Druckt Dateien aus dem Dokumentenbereich über CUPS und meldet Druckerzustand, W
 
 ---
 
-### Officina (Druckteile messen)
+### Fabrica (Druckteile messen)
 
 **Datei:** `plugins/tools/part_check/`
 
@@ -284,7 +284,7 @@ Misst fertige 3D-Druckteile (STEP und STL aus dem Dokumentenordner): Gültigkeit
 |------|-------------|------|
 | `measure_part` | Ein bis acht STEP-/STL-Dateien messen, Durchdringung der STEP-Paare | READONLY |
 
-> **Details:** [Officina Plugin](plugins/part_check.md)
+> **Details:** [Fabrica Plugin](plugins/part_check.md)
 
 ---
 
@@ -480,7 +480,7 @@ aifred/plugins/
 │   ├── mcp_client/         # Externe MCP-Server als Werkzeuge
 │   ├── narrator/           # Dokument → MP3 (narrate_file)
 │   ├── nextcloud/          # Nextcloud: Termine, Aufgaben, Kontakte, Notizen, Dateien
-│   ├── part_check/         # Officina: Druckteile messen (STEP/STL)
+│   ├── part_check/         # Fabrica: Druckteile messen (STEP/STL)
 │   ├── printer/            # Typographus: Drucken + Druckerstatus (CUPS)
 │   ├── research/           # Investigatio: Web-Recherche
 │   ├── sandbox/            # Laboratorium: Code-Ausführung

@@ -1,4 +1,4 @@
-"""Part check plugin (Officina): measuring STEP and STL parts in a child process.
+"""Part check plugin (Fabrica): measuring STEP and STL parts in a child process.
 
 The parts are built with build123d in the test, with sizes that can be done by hand (a 40 × 30 × 5 plate: volume 6000,
 surface 3100), and written as real STEP and STL files into the (temporary) documents folder; the STEP tests run the real

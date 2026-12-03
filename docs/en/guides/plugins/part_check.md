@@ -1,4 +1,4 @@
-# Officina Plugin (measure print parts)
+# Fabrica Plugin (measure print parts)
 
 > **Deutsche Version:** [part_check.md](../../../de/guides/plugins/part_check.md)
 

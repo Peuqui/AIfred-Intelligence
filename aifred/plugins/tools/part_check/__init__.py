@@ -1,4 +1,4 @@
-"""Part check plugin (Officina) — measures finished 3D-printing parts: ``measure_part``.
+"""Part check plugin (Fabrica) — measures finished 3D-printing parts: ``measure_part``.
 
 Reads STEP and STL files of the documents folder: validity, volume, surface, bounding box, fit in the printer's build
 volume, overhang, bores and pins (STEP), and the penetration of STEP parts into each other. Every file is read in a
