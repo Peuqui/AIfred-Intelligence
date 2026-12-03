@@ -106,9 +106,21 @@ function updateStuck(): void {
   let key: string | null = null;
   for (const turn of view.querySelectorAll<HTMLElement>(".turn")) {
     const bounds = turn.getBoundingClientRect();
-    if (bounds.top < top - 1 && bounds.bottom > top) key = turn.dataset.key ?? null;
+    const hold = turn.dataset.key === stuckTurn.value ? foldSpace(turn) : 0;
+    if (bounds.top < top - 1 + hold && bounds.bottom > top) key = turn.dataset.key ?? null;
   }
   stuckTurn.value = key;
+}
+// The space a folded question leaves under itself (MessageBubble, margin), in the box's pixels (the chat's zoom scales
+// it). The stuck question stays stuck until its turn came down by more than that: at the end of the box the fold makes
+// the content shorter for a moment, the browser pulls the scroll position up by that much, the turn's top came back
+// over the line, the question unfolded, the box followed the end again and it folded again — the chat jumped up and
+// down without end (Peuqui 03.12.2026, a new chat a little taller than the box).
+function foldSpace(turn: HTMLElement): number {
+  const question = turn.querySelector<HTMLElement>("[data-pinned]");
+  if (!question || !question.offsetHeight) return 0;
+  const zoom = question.getBoundingClientRect().height / question.offsetHeight;
+  return parseFloat(getComputedStyle(question).marginBottom) * zoom;
 }
 watch([turns, pinQuestion], () => void nextTick(updateStuck), { flush: "post" });
 // Shown in the streaming bubble, or on its own while the turn has none yet.
