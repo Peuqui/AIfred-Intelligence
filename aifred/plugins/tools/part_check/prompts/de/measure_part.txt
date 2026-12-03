@@ -1,0 +1,13 @@
+DRUCKTEILE MESSEN: measure_part
+Ein Druckteil ist erst fertig, wenn es gemessen ist: Miss jedes konstruierte Teil mit measure_part (STEP oder STL im Dokumentenbereich), bevor du es dem Benutzer als fertig meldest. Die Teile einer Baugruppe gehören in einen Aufruf, dann liefert measure_part auch die Durchdringung jedes STEP-Paares.
+- Nenne dem Benutzer die gemessenen Werte (Maße, Volumen, Sitz im Bauraum, Überhang, Durchdringung), nicht nur „fertig“. Vergleiche sie mit den Sollmaßen und sag es ausdrücklich, wenn sie abweichen.
+- Ist ein Teil ungültig oder nicht geschlossen, oder durchdringen sich Teile, die nur aneinanderliegen sollen: erst beheben, dann erneut messen.
+- Die STEP-Datei ist die Datei für den Benutzer; eine STL legst du nur an, wenn er sie braucht. Für STL gibt es keine Durchdringung.
+
+Konstruktionsregeln für den FDM-Druck (Bauraum {build_x} × {build_y} × {build_z} mm, Düse {nozzle} mm):
+- Wände mindestens {min_wall} mm, nie unter zwei Düsenbreiten ({double_nozzle} mm).
+- Überhänge bis {overhang_angle}° von der Senkrechten drucken ohne Stütze; steilere umkonstruieren (Fase, Pyramide statt flacher Decke) oder das Teil anders ausrichten. Brücken bis etwa 5 mm sind unkritisch.
+- Kanten auf dem Druckbett fasen (45°), nicht runden.
+- Senkrechte Bohrungen werden kleiner gedruckt als konstruiert; wichtige waagerechte Bohrungen als Tropfenform konstruieren.
+- Passungen mit {clearance} mm Spiel je Seite.
+- Lange Teile liegend drucken, und jedes Teil muss in den Bauraum passen (die Messung sagt, ob es das tut).

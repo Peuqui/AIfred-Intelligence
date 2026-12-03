@@ -274,6 +274,20 @@ Druckt Dateien aus dem Dokumentenbereich über CUPS und meldet Druckerzustand, W
 
 ---
 
+### Officina (Druckteile messen)
+
+**Datei:** `plugins/tools/part_check/`
+
+Misst fertige 3D-Druckteile (STEP und STL aus dem Dokumentenordner): Gültigkeit, Volumen, Maße, Sitz im Bauraum, Überhang, Bohrungen und Zapfen, bei mehreren STEP-Teilen die Durchdringung. Gelesen wird in einem eigenen Kindprozess, eine kaputte Datei lässt den Server nicht abstürzen. Bauraum, Überhangwinkel, Düse, Mindestwand und Passungsspiel stehen in den Plugin-Einstellungen.
+
+| Tool | Beschreibung | Tier |
+|------|-------------|------|
+| `measure_part` | Ein bis acht STEP-/STL-Dateien messen, Durchdringung der STEP-Paare | READONLY |
+
+> **Details:** [Officina Plugin](plugins/part_check.md)
+
+---
+
 ### Vigilantia (Kamera + VLM)
 
 **Datei:** `plugins/tools/vigilantia/`
@@ -466,6 +480,7 @@ aifred/plugins/
 │   ├── mcp_client/         # Externe MCP-Server als Werkzeuge
 │   ├── narrator/           # Dokument → MP3 (narrate_file)
 │   ├── nextcloud/          # Nextcloud: Termine, Aufgaben, Kontakte, Notizen, Dateien
+│   ├── part_check/         # Officina: Druckteile messen (STEP/STL)
 │   ├── printer/            # Typographus: Drucken + Druckerstatus (CUPS)
 │   ├── research/           # Investigatio: Web-Recherche
 │   ├── sandbox/            # Laboratorium: Code-Ausführung

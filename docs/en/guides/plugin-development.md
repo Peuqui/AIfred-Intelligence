@@ -618,6 +618,7 @@ aifred/
         ├── mcp_client/        # External MCP servers as tools (servers.json in the plugin folder)
         ├── narrator/          # Narrates text files into an audio file
         ├── nextcloud/         # Nextcloud: appointments, tasks, contacts, notes, files (dav.py, tools.py, file_tools.py)
+        ├── part_check/        # measure_part (STEP/STL print parts; measure_worker.py runs in a child process)
         ├── printer/           # print_file, printer_status (CUPS)
         ├── research/          # web_search, web_fetch; the pipeline (pipeline.py, search, ranking, scraper, config.py, prompts/<lang>/notes/)
         ├── sandbox/           # execute_code, render_html (execution.py: bubblewrap, browser_render.py, config.py)

@@ -69,7 +69,7 @@ AIfred-Intelligence/
 │   │   ├── i18n/                  # UI translations (de.json, en.json)
 │   │   └── config.py              # Defaults and tunables
 │   ├── plugins/
-│   │   ├── tools/           # Tool plugins (audio_player, bible, calculator, epim, google_suite, judaica, mcp_client, narrator, nextcloud, printer, research, sandbox, subagent, system_monitor, translator, vigilantia)
+│   │   ├── tools/           # Tool plugins (audio_player, bible, calculator, epim, google_suite, judaica, mcp_client, narrator, nextcloud, part_check, printer, research, sandbox, subagent, system_monitor, translator, vigilantia)
 │   │   └── channels/        # Channel plugins (ai_connect_channel, discord_channel, email_channel, freeecho2_channel, telegram_channel)
 │   └── theme.py             # Colors (COLORS), loaded by Vue as CSS variables
 ├── assets/                  # Local JS libraries (assets/vendor, served under /vendor), KaTeX, logo

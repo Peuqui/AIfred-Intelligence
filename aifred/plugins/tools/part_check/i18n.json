@@ -1,0 +1,58 @@
+{
+  "plugin_display_name": {
+    "de": "Officina",
+    "en": "Officina"
+  },
+  "plugin_description": {
+    "de": "Misst fertige 3D-Druckteile (STEP und STL aus dem Dokumentenordner) mit dem Werkzeug „measure_part“: Gültigkeit, Anzahl der Körper, ob das Teil geschlossen ist, Volumen, Oberfläche, Maße, ob es in den Bauraum passt (so wie es liegt und nach 90°-Drehung um Z), Überhangfläche, bei STEP die zylindrischen Flächen nach Durchmesser (Bohrungen und Zapfen) und bei mehreren STEP-Teilen das Durchdringungsvolumen jedes Paares. Für STL gibt es keine Durchdringung (Netz-Booleans sind nicht verlässlich). Die Dateien werden in einem eigenen Prozess gelesen, eine kaputte Datei kann den Server nicht abstürzen lassen. Bauraum, Überhangwinkel, Düse, Mindestwandstärke und Passungsspiel stellt man in den Plugin-Einstellungen ein; die drei letzten stehen in der Anleitung, nach der das Modell konstruiert.",
+    "en": "Measures finished 3D-printing parts (STEP and STL from the documents folder) with the tool \"measure_part\": validity, number of bodies, whether the part is closed, volume, surface, size, whether it fits the build volume (as it lies and after a 90° rotation about Z), overhang area, for STEP the cylindrical faces by diameter (bores and pins), and for several STEP parts the penetration volume of every pair. STL has no penetration (mesh booleans are not reliable). The files are read in a process of their own, so a broken file cannot crash the server. Build volume, overhang angle, nozzle, minimum wall and fit clearance are set in the plugin settings; the last three stand in the instruction the model designs by."
+  },
+  "part_check_cred_build_x": {
+    "de": "Bauraum X (mm)",
+    "en": "Build volume X (mm)"
+  },
+  "part_check_cred_build_y": {
+    "de": "Bauraum Y (mm)",
+    "en": "Build volume Y (mm)"
+  },
+  "part_check_cred_build_z": {
+    "de": "Bauraum Z (mm)",
+    "en": "Build volume Z (mm)"
+  },
+  "part_check_cred_build_x_tooltip": {
+    "de": "Größe des Druckbereichs des Druckers in X. Ein Teil passt, wenn sein umschließender Quader hineinpasst (so wie es gespeichert ist, oder nach 90°-Drehung um Z).",
+    "en": "Size of the printer's print area in X. A part fits when its bounding box fits (as stored, or after a 90° rotation about Z)."
+  },
+  "part_check_cred_nozzle": {
+    "de": "Düsendurchmesser (mm)",
+    "en": "Nozzle diameter (mm)"
+  },
+  "part_check_cred_nozzle_tooltip": {
+    "de": "Steht in der Anleitung des Modells (Wände nie unter zwei Düsenbreiten). Gemessen wird damit nichts.",
+    "en": "Goes into the model's instruction (walls never below two nozzle widths). Nothing is measured with it."
+  },
+  "part_check_cred_min_wall": {
+    "de": "Mindestwandstärke (mm)",
+    "en": "Minimum wall thickness (mm)"
+  },
+  "part_check_cred_min_wall_tooltip": {
+    "de": "Steht in der Anleitung des Modells: Wände, die das Modell konstruiert, sind mindestens so dick. Gemessen wird damit nichts.",
+    "en": "Goes into the model's instruction: the walls it designs are at least this thick. Nothing is measured with it."
+  },
+  "part_check_cred_clearance": {
+    "de": "Passungsspiel je Seite (mm)",
+    "en": "Fit clearance per side (mm)"
+  },
+  "part_check_cred_clearance_tooltip": {
+    "de": "Steht in der Anleitung des Modells: Spiel je Seite bei Teilen, die ineinander passen sollen. Gemessen wird damit nichts.",
+    "en": "Goes into the model's instruction: the clearance per side for parts that must fit into each other. Nothing is measured with it."
+  },
+  "part_check_cred_overhang_angle": {
+    "de": "Überhangwinkel (Grad von der Senkrechten)",
+    "en": "Overhang angle (degrees from the vertical)"
+  },
+  "part_check_cred_overhang_angle_tooltip": {
+    "de": "Bis zu diesem Winkel druckt der Drucker ohne Stütze (senkrechte Wand 0°, waagerechte Decke 90°). Steilere nach unten zeigende Flächen zählt measure_part als Überhang.",
+    "en": "Up to this angle the printer prints without support (vertical wall 0°, horizontal ceiling 90°). measure_part counts downward-facing surfaces beyond it as overhang."
+  }
+}

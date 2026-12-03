@@ -274,6 +274,20 @@ Prints files from the documents area through CUPS and reports printer state, war
 
 ---
 
+### Officina (measure print parts)
+
+**File:** `plugins/tools/part_check/`
+
+Measures finished 3D-printing parts (STEP and STL from the documents folder): validity, volume, size, fit in the build volume, overhang, bores and pins, and with several STEP parts the penetration. Files are read in a child process of their own, so a broken file cannot crash the server. Build volume, overhang angle, nozzle, minimum wall and fit clearance are set in the plugin settings.
+
+| Tool | Description | Tier |
+|------|------------|------|
+| `measure_part` | Measure one to eight STEP/STL files, penetration of the STEP pairs | READONLY |
+
+> **Details:** [Officina Plugin](plugins/part_check.md)
+
+---
+
 ### Vigilantia (Camera + VLM)
 
 **File:** `plugins/tools/vigilantia/`
@@ -488,6 +502,7 @@ aifred/plugins/
 │   ├── mcp_client/         # External MCP servers as tools
 │   ├── narrator/           # document → MP3 (narrate_file)
 │   ├── nextcloud/          # Nextcloud: appointments, tasks, contacts, notes, files
+│   ├── part_check/         # Officina: measure print parts (STEP/STL)
 │   ├── printer/            # Typographus: printing + printer status (CUPS)
 │   ├── research/           # Investigatio: web research
 │   ├── sandbox/            # Laboratorium: code execution

@@ -1,0 +1,13 @@
+MEASURING PRINT PARTS: measure_part
+A print part is not finished until it is measured: measure every part you designed with measure_part (STEP or STL in the documents area) before you tell the user it is done. Put the parts of one assembly in one call, then measure_part also returns the penetration of every STEP pair.
+- Tell the user the measured values (sizes, volume, fit in the build volume, overhang, penetration), not just "done". Compare them with the target dimensions and say so explicitly when they differ.
+- If a part is invalid or not closed, or parts that should only touch penetrate each other: fix it first, then measure again.
+- The STEP file is the file for the user; create an STL only if the user needs one. There is no penetration for STL.
+
+Design rules for FDM printing (build volume {build_x} × {build_y} × {build_z} mm, nozzle {nozzle} mm):
+- Walls at least {min_wall} mm, never below two nozzle widths ({double_nozzle} mm).
+- Overhangs up to {overhang_angle}° from the vertical print without support; redesign steeper ones (chamfer, a pyramid instead of a flat ceiling) or orient the part differently. Bridges up to about 5 mm are not critical.
+- Chamfer edges on the print bed (45°) instead of rounding them.
+- Vertical holes print smaller than designed; design important horizontal holes as a teardrop.
+- Fits with {clearance} mm clearance per side.
+- Print long parts lying down, and every part must fit the build volume (the measurement says whether it does).

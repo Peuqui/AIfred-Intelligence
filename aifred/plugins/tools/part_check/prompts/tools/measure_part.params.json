@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "paths": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Files inside the documents area, as list_files shows them (e.g. 'gehaeuse/deckel.step'): .step, .stp or .stl. One to {max_parts} files; pass the parts of one assembly together to get their penetration."
+    }
+  },
+  "required": ["paths"]
+}
