@@ -1,0 +1,51 @@
+## CAD parts and technical 3D models with build123d
+
+For printable parts and for technical models that should look real (machines, mechanisms), build the parts as exact solids with build123d, not from three.js primitives. That gives real fillets, chamfers and holes in millimetres, and you can measure whether everything is right.
+
+Procedure:
+1. Settle the dimensions: research the real ones; if a figure that defines the part is missing (function, fit, outer size), ask instead of guessing.
+2. All dimensions as named constants at the top of the script, derived ones computed from them. Use the builder style (with BuildPart() …) throughout; do not mix it with the algebra style (a + b, a - b).
+3. From 2D to 3D: a profile in BuildSketch on the right plane, then extrude or revolve; then holes (Hole, CounterBoreHole), pockets and cut-outs (mode=Mode.SUBTRACT), fillets and chamfers last.
+4. One part per run. Fix the error message and traceback first, then go on.
+5. Measure before you call anything finished: is_valid, exactly one solid (len(part.solids()) == 1), bounding_box().size against the intended dimensions, and the volume against an expectation you work out from the dimensions BEFORE building. If it differs, the geometry is wrong (a fillet on the wrong corner, a cut in the wrong plane), even when is_valid says True. For assemblies: (a & b).volume must be 0 for every pair that may touch, in every position the animation shows. Tell the user the measured values, not just "done".
+6. Save with execute_code_write under documents/<project>/: one STEP file per part.
+
+Traps (all of them have happened):
+- In BuildSketch the coordinates are LOCAL to the sketch plane: profile.vertices().filter_by_position(Axis.X, …) selects along the local x direction. Always select a corner by both coordinates, or the fillet hits several corners.
+- Planes: Plane.XY (normal +Z), Plane.XZ (normal −Y), Plane.YZ (normal +X). Before a cut, check which way the normal points; a rotated plane otherwise cuts in the wrong place.
+- An object goes into the builder when it is created; a later .moved() does not change the part. Set the position beforehand with Locations or a plane.
+- Select edges and faces with filters (filter_by, group_by, sort_by), never by index.
+- If fillet fails: a smaller radius, or round the corner already in the profile (fillet on sketch vertices). If sweep fails: loft. No solids that touch only along an edge or at a point.
+- After every union check volume and number of solids: a union can lose volume silently.
+
+Display in three.js: export_gltf(part, "part.glb", binary=True, linear_deflection=0.05, angular_deflection=0.3), embed the file as Base64 in the page and load it with new GLTFLoader().parse(bytes.buffer, "", gltf => …). glTF is in METRES with Y as the up axis: gltf.scene.scale.setScalar(1000) for millimetres; build123d's Z axis is then Y in three.js. Embed every part as its own mesh so it can move and be coloured on its own in the animation; X-ray, section planes and animation stay in three.js.
+
+Example (checked: volume 9244.2 mm³ as expected):
+```python
+from build123d import *
+WIDTH, DEPTH, HEIGHT, WALL = 40, 30, 35, 4
+SLOT_LENGTH, SLOT_DIAMETER = 12, 4.5
+HOLE_DIAMETER, BORE_DIAMETER, BORE_DEPTH = 4.5, 8, 2.5
+with BuildPart() as bracket:
+    with BuildSketch(Plane.YZ) as profile:            # L profile: local x = depth (Y), y = height (Z)
+        with BuildLine():
+            Polyline((0, 0), (DEPTH, 0), (DEPTH, WALL), (WALL, WALL), (WALL, HEIGHT), (0, HEIGHT), close=True)
+        make_face()
+        inner = profile.vertices().filter_by_position(Axis.X, WALL - 0.1, WALL + 0.1)
+        fillet(inner.filter_by_position(Axis.Y, WALL - 0.1, WALL + 0.1), radius=3)   # only the inner corner
+    extrude(amount=WIDTH / 2, both=True)
+    with Locations(Plane.XY.offset(WALL)):            # counterbores in the foot, from above
+        with Locations((-WIDTH / 4, DEPTH * 0.6), (WIDTH / 4, DEPTH * 0.6)):
+            CounterBoreHole(HOLE_DIAMETER / 2, BORE_DIAMETER / 2, BORE_DEPTH)
+    with BuildSketch(Plane.XZ):                       # slot through the wall (normal −Y)
+        with Locations((0, HEIGHT * 0.6)):
+            SlotCenterToCenter(SLOT_LENGTH, SLOT_DIAMETER)
+    extrude(amount=WALL * 2, both=True, mode=Mode.SUBTRACT)
+    chamfer(bracket.edges().filter_by(Axis.X).group_by(Axis.Z)[0], length=0.6)   # chamfer the bed edges
+part = bracket.part
+expected = (DEPTH * WALL + WALL * (HEIGHT - WALL) + (9 - 3.14159265 * 9 / 4)) * WIDTH \
+    - 2 * 3.14159265 * ((HOLE_DIAMETER / 2)**2 * (WALL - BORE_DEPTH) + (BORE_DIAMETER / 2)**2 * BORE_DEPTH) \
+    - (SLOT_LENGTH * SLOT_DIAMETER + 3.14159265 * (SLOT_DIAMETER / 2)**2) * WALL - 2 * 0.6**2 / 2 * WIDTH
+print(part.is_valid, len(part.solids()), part.bounding_box().size, round(part.volume, 1), round(expected, 1))
+export_step(part, "documents/bracket/bracket.step")
+```

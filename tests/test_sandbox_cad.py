@@ -9,6 +9,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+from pathlib import Path
+
+import pytest
 
 from aifred.plugins.tools.sandbox import execution
 
@@ -79,3 +83,25 @@ def test_an_enclosure_with_300_holes_fits_the_memory_limit() -> None:
     part = json.loads(result.stdout)
     assert part["valid"]
     assert part["stl"] > 0
+
+
+_GUIDE_DIR = Path(execution.__file__).parent / "prompts"
+_GUIDE_NAME = "execute_code+execute_code_write+render_html.txt"
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_the_example_in_the_cad_guide_builds_the_volume_it_expects(lang: str) -> None:
+    """The guide tells the model to measure against an expectation worked out beforehand; its own example must
+    pass that check in the real sandbox (a build123d update that changes a selector or a plane breaks it here)."""
+    guide = (_GUIDE_DIR / lang / _GUIDE_NAME).read_text(encoding="utf-8")
+    example = re.search(r"```python\n(.*?)```", guide, re.DOTALL)
+    assert example is not None
+    code = re.sub(r'export_step\(part, "documents/[^"]+"\)', 'export_step(part, "part.step")', example.group(1))
+    code += 'import json\nprint(json.dumps({"valid": part.is_valid, "solids": len(part.solids()), ' \
+        '"volume": part.volume, "expected": expected}))\n'
+    result = asyncio.run(execution.execute_sandboxed_code(code, session_id=SESSION_ID))
+    assert result.exit_code == 0, result.stderr
+    part = json.loads(result.stdout.strip().splitlines()[-1])
+    assert part["valid"]
+    assert part["solids"] == 1
+    assert abs(part["volume"] - part["expected"]) < 0.1

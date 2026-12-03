@@ -1,0 +1,51 @@
+## CAD-Teile und technische 3D-Modelle mit build123d
+
+Für Druckteile und für technische Modelle, die realistisch aussehen sollen (Maschinen, Mechanismen), baust du die Teile als exakte Körper mit build123d, nicht aus three.js-Grundkörpern. So entstehen echte Verrundungen, Fasen und Bohrungen in Millimetern, und du kannst messen, ob alles stimmt.
+
+Ablauf:
+1. Maße klären: echte Maße recherchieren; fehlt eine Angabe, die das Teil bestimmt (Funktion, Passung, Außenmaß), frag nach, statt zu raten.
+2. Alle Maße als benannte Konstanten oben im Skript, abgeleitete Maße daraus. Durchgehend den Builder-Stil (with BuildPart() …), nicht mit dem Algebra-Stil (a + b, a - b) mischen.
+3. Von 2D nach 3D: Profil in BuildSketch auf der passenden Ebene, dann extrude oder revolve; danach Bohrungen (Hole, CounterBoreHole), Taschen und Durchbrüche (mode=Mode.SUBTRACT), Verrundungen und Fasen zuletzt.
+4. Ein Teil pro Lauf. Erst Fehlermeldung und Traceback beheben, dann weiter.
+5. Messen, bevor du etwas fertig nennst: is_valid, genau ein Körper (len(part.solids()) == 1), bounding_box().size gegen die Sollmaße, und das Volumen gegen eine Erwartung, die du VOR dem Bau aus den Maßen ausrechnest. Weicht es ab, stimmt die Geometrie nicht (eine Verrundung an der falschen Ecke, ein Schnitt in der falschen Ebene), auch wenn is_valid True sagt. Bei Baugruppen: (a & b).volume muss für jedes Paar, das sich berühren darf, 0 sein, und zwar in jeder Stellung, die die Animation zeigt. Dem Nutzer nennst du die gemessenen Werte, nicht nur „fertig“.
+6. Speichern mit execute_code_write unter documents/<projekt>/: je Teil eine STEP-Datei.
+
+Fallen (alle schon vorgekommen):
+- In BuildSketch gelten LOKALE Koordinaten der Skizzenebene: profile.vertices().filter_by_position(Axis.X, …) wählt nach der lokalen x-Richtung. Eine Ecke immer über beide Koordinaten wählen, sonst trifft die Verrundung mehrere Ecken.
+- Ebenen: Plane.XY (Normale +Z), Plane.XZ (Normale −Y), Plane.YZ (Normale +X). Vor einem Schnitt prüfen, in welche Richtung die Normale zeigt; eine gedrehte Ebene schneidet sonst an der falschen Stelle.
+- Ein Objekt landet beim Erzeugen im Builder; ein späteres .moved() ändert das Teil nicht. Lage vorher mit Locations oder einer Ebene setzen.
+- Kanten und Flächen über Filter wählen (filter_by, group_by, sort_by), nie über einen Index.
+- Schlägt fillet fehl: kleinerer Radius oder die Rundung schon im Profil (fillet auf Skizzen-Ecken). sweep schlägt fehl: loft. Keine Körper, die sich nur in einer Kante oder einem Punkt berühren.
+- Nach jeder Vereinigung Volumen und Körperzahl prüfen: eine Vereinigung kann still Volumen verlieren.
+
+Anzeige in three.js: export_gltf(part, "teil.glb", binary=True, linear_deflection=0.05, angular_deflection=0.3), die Datei als Base64 in die Seite einbetten und mit new GLTFLoader().parse(bytes.buffer, "", gltf => …) laden. glTF ist in METERN und hat Y als Hochachse: gltf.scene.scale.setScalar(1000) für Millimeter; die Z-Achse von build123d ist dann Y in three.js. Jedes Teil als eigenes Mesh einbetten, damit es sich für die Animation einzeln bewegen und einfärben lässt; Röntgen, Schnittebenen und Animation bleiben in three.js.
+
+Beispiel (geprüft: Volumen 9244,2 mm³ wie erwartet):
+```python
+from build123d import *
+WIDTH, DEPTH, HEIGHT, WALL = 40, 30, 35, 4
+SLOT_LENGTH, SLOT_DIAMETER = 12, 4.5
+HOLE_DIAMETER, BORE_DIAMETER, BORE_DEPTH = 4.5, 8, 2.5
+with BuildPart() as bracket:
+    with BuildSketch(Plane.YZ) as profile:            # L-Profil: lokal x = Tiefe (Y), y = Höhe (Z)
+        with BuildLine():
+            Polyline((0, 0), (DEPTH, 0), (DEPTH, WALL), (WALL, WALL), (WALL, HEIGHT), (0, HEIGHT), close=True)
+        make_face()
+        inner = profile.vertices().filter_by_position(Axis.X, WALL - 0.1, WALL + 0.1)
+        fillet(inner.filter_by_position(Axis.Y, WALL - 0.1, WALL + 0.1), radius=3)   # nur die innere Kehle
+    extrude(amount=WIDTH / 2, both=True)
+    with Locations(Plane.XY.offset(WALL)):            # Senkbohrungen im Fuß, von oben
+        with Locations((-WIDTH / 4, DEPTH * 0.6), (WIDTH / 4, DEPTH * 0.6)):
+            CounterBoreHole(HOLE_DIAMETER / 2, BORE_DIAMETER / 2, BORE_DEPTH)
+    with BuildSketch(Plane.XZ):                       # Langloch durch die Wand (Normale −Y)
+        with Locations((0, HEIGHT * 0.6)):
+            SlotCenterToCenter(SLOT_LENGTH, SLOT_DIAMETER)
+    extrude(amount=WALL * 2, both=True, mode=Mode.SUBTRACT)
+    chamfer(bracket.edges().filter_by(Axis.X).group_by(Axis.Z)[0], length=0.6)   # Bettkanten fasen
+part = bracket.part
+expected = (DEPTH * WALL + WALL * (HEIGHT - WALL) + (9 - 3.14159265 * 9 / 4)) * WIDTH \
+    - 2 * 3.14159265 * ((HOLE_DIAMETER / 2)**2 * (WALL - BORE_DEPTH) + (BORE_DIAMETER / 2)**2 * BORE_DEPTH) \
+    - (SLOT_LENGTH * SLOT_DIAMETER + 3.14159265 * (SLOT_DIAMETER / 2)**2) * WALL - 2 * 0.6**2 / 2 * WIDTH
+print(part.is_valid, len(part.solids()), part.bounding_box().size, round(part.volume, 1), round(expected, 1))
+export_step(part, "documents/winkel/winkel.step")
+```
