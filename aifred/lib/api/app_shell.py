@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.staticfiles import StaticFiles
 
-from ...theme import COLORS, css_variables
+from ...theme import COLORS, css_variables, fold_mark_css
 from ..i18n import TranslationManager
 from ..user_error import Missing
 from .app import api_app
@@ -67,7 +67,7 @@ async def app_theme() -> Response:
     )
     from ..plugin_registry import plugin_theme_css
 
-    return Response(f"{css_variables()}\n{plugin_theme_css()}\n{heights}", media_type="text/css")
+    return Response(f"{css_variables()}\n{plugin_theme_css()}\n{heights}\n{fold_mark_css()}", media_type="text/css")
 
 
 @api_app.get("/app/manifest.webmanifest", include_in_schema=False)

@@ -93,6 +93,12 @@ def test_the_page_holds_the_chat_with_its_markdown_and_the_bubbles_html(world: P
     assert "@@" not in page                                        # every placeholder of the page is filled
 
 
+def test_the_export_folds_with_the_mark_of_the_interface(world: Path) -> None:
+    from aifred.theme import fold_mark_css
+
+    assert fold_mark_css() in _page(world)
+
+
 def test_images_audio_and_plots_are_in_the_file(world: Path) -> None:
     page = _page(world)
     assert 'src="data:image/jpeg;base64,' in page                  # the user's image, from the entry's metadata

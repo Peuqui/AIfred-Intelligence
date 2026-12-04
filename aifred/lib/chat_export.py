@@ -82,7 +82,7 @@ def _download_name(title: str) -> str:
 
 
 def _page(title: str, lang: str, messages: str) -> str:
-    from ..theme import css_variables
+    from ..theme import css_variables, fold_mark_css
     from .formatting import get_katex_inline_assets
     from .i18n import t
 
@@ -94,7 +94,7 @@ def _page(title: str, lang: str, messages: str) -> str:
         katex_js=katex.get("js", ""),
         mhchem_js=katex.get("mhchem_js", ""),
         autorender_js=katex.get("autorender_js", ""),
-        theme_css=css_variables(),
+        theme_css=f"{css_variables()}\n{fold_mark_css()}",
         subtitle=html_module.escape(t("chat_export_subtitle", lang=lang, time=datetime.now().strftime("%Y-%m-%d %H:%M"))),
         expand_label=t("chat_export_expand_all", lang=lang),
         collapse_label=t("chat_export_collapse_all", lang=lang),

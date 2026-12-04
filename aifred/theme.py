@@ -98,3 +98,10 @@ def css_variables() -> str:
     """
     lines = (f"    --aifred-{name.replace('_', '-')}: {value};" for name, value in COLORS.items())
     return ":root {\n" + "\n".join(lines) + "\n}"
+
+
+def fold_mark_css() -> str:
+    """Das Aufklapp-Zeichen (``fold_mark.css``) für die Oberfläche (/api/app/theme.css) und den Chat-Export."""
+    from pathlib import Path
+
+    return Path(__file__).with_name("fold_mark.css").read_text(encoding="utf-8")

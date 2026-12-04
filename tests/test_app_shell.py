@@ -8,7 +8,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from aifred.lib.api.app import api_app
-from aifred.theme import COLORS
+from aifred.theme import COLORS, fold_mark_css
 
 I18N_DIR = Path(__file__).resolve().parents[1] / "aifred" / "lib" / "i18n"
 PLUGINS_DIR = Path(__file__).resolve().parents[1] / "aifred" / "plugins" / "tools"
@@ -20,6 +20,13 @@ def test_theme_carries_every_colour_without_login() -> None:
     assert response.headers["content-type"].startswith("text/css")
     for name, value in COLORS.items():
         assert f"--aifred-{name.replace('_', '-')}: {value};" in response.text
+
+
+def test_theme_carries_the_one_fold_mark() -> None:
+    """Every collapsible of the interface folds with the same mark (Peuqui 04.12.2026): it comes with the theme, the
+    chat export takes the same file."""
+    css = TestClient(api_app).get("/app/theme.css").text
+    assert fold_mark_css() in css and "summary::before" in fold_mark_css() and ".fold-chevron" in fold_mark_css()
 
 
 def test_theme_carries_every_plugins_own_colours_under_its_name() -> None:
@@ -78,7 +85,8 @@ def test_a_broken_plugins_colours_are_left_out_and_logged_once(
     logged: list[str] = []
     monkeypatch.setattr(logging_utils, "log_exception", lambda message, error: logged.append(message))
     css = _theme_with(tmp_path, monkeypatch)
-    assert "--fine-glow: rgba(1, 2, 3, 0.5);" in css and "--lonely-" not in css and "display: none" not in css
+    plugins_part = css.replace(fold_mark_css(), "")      # the core's fold mark has a display: none of its own
+    assert "--fine-glow: rgba(1, 2, 3, 0.5);" in css and "--lonely-" not in css and "display: none" not in plugins_part
     assert TestClient(api_app).get("/app/theme.css").text == css     # read once
     assert len(logged) == 1 and "lonely" in logged[0] and "theme.json" in logged[0]
 
