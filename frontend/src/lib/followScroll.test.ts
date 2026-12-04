@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { FOLLOW_WITHIN_PX, type Move, type Reason, type Situation, isAtEnd, isFollowing, moveFor } from "./followScroll";
 
-// Every combination of the three facts, for each reason: 3 reasons x 8 situations.
+// Every combination of the three facts, for each reason: 4 reasons x 8 situations.
 const rows: [Reason, boolean, boolean, boolean, Move][] = [
   // reason, following, hasUnread, hasRemembered -> move
   ["opened", true, true, true, "oldestUnread"],
@@ -21,20 +21,30 @@ const rows: [Reason, boolean, boolean, boolean, Move][] = [
   ["own", false, true, false, "end"],
   ["own", false, false, true, "end"],
   ["own", false, false, false, "end"],
-  ["incoming", true, true, true, "oldestUnread"],
-  ["incoming", true, true, false, "oldestUnread"],
+  // While the turn runs, the follower stays at the end, also over unread bubbles (before 04.12.2026 it stopped at the line).
+  ["incoming", true, true, true, "end"],
+  ["incoming", true, true, false, "end"],
   ["incoming", true, false, true, "end"],
   ["incoming", true, false, false, "end"],
   ["incoming", false, true, true, "stay"],
   ["incoming", false, true, false, "stay"],
   ["incoming", false, false, true, "stay"],
   ["incoming", false, false, false, "stay"],
+  // The turn is done: the follower goes up to the line, the reader who took the box in hand stays where they are.
+  ["finished", true, true, true, "oldestUnread"],
+  ["finished", true, true, false, "oldestUnread"],
+  ["finished", true, false, true, "end"],
+  ["finished", true, false, false, "end"],
+  ["finished", false, true, true, "stay"],
+  ["finished", false, true, false, "stay"],
+  ["finished", false, false, true, "stay"],
+  ["finished", false, false, false, "stay"],
 ];
 
 describe("moveFor", () => {
   test("the table covers every combination once", () => {
-    expect(rows).toHaveLength(24);
-    expect(new Set(rows.map((row) => row.slice(0, 4).join())).size).toBe(24);
+    expect(rows).toHaveLength(32);
+    expect(new Set(rows.map((row) => row.slice(0, 4).join())).size).toBe(32);
   });
 
   test.each(rows)("%s, following %s, unread %s, remembered %s -> %s", (reason, following, hasUnread, hasRemembered, move) => {

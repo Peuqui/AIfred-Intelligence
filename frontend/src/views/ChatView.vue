@@ -199,8 +199,8 @@ async function remove(sessionIds: string[]): Promise<void> {
 }
 
 // The box's scrolling (lib/followScroll.ts has the rules, lib/useChatScroll.ts the movement): a chat that opens goes to
-// the "read up to here" line, else to where the reader was, else to the end; what comes in moves the box only while the
-// reader follows; sending something takes it to the end.
+// the "read up to here" line, else to where the reader was, else to the end; what comes in keeps the box at the end only
+// while the reader follows, and when the turn is done the follower goes up to the line; sending something takes it to the end.
 const unreadKeys = computed(() => chat.history.filter((entry) => isUnread(entry, chat.readUntil)).map(entryKey));
 const { unreadBelow, place, placeIncoming, expectOwn, ownFailed, onScroll, takenByHand, onKey, onPointerDown, showNewBelow } = useChatScroll(
   messages,
@@ -212,6 +212,13 @@ watch(
   ([sessionId, length], [sessionBefore, lengthBefore]) => {
     if (sessionId !== sessionBefore) return void place("opened");
     void placeIncoming(chat.history.slice(lengthBefore, length).some((entry) => entry.role === "user"));
+  },
+);
+// The turn is done (in a review: after its last bubble): a reader who followed goes up to the "read up to here" line.
+watch(
+  () => [chat.sessionId, chat.running] as const,
+  ([sessionId, running], [sessionBefore, runningBefore]) => {
+    if (sessionId === sessionBefore && runningBefore && !running) void place("finished");
   },
 );
 // The mark moved (a click, "all read", a reading heard to its end, another tab): what is unread below the view changes

@@ -321,16 +321,32 @@ test("something new while the reader follows with nothing unread: the box goes t
   expect(box.scrollTop).toBe(at(13) - GAP - VIEW);
 });
 
-test("something new while the reader follows with unread: the box moves on only until the line stands at the upper edge, and stays", async () => {
+test("while the turn runs the follower stays at the end over unread bubbles; when it is done, up to the line", async () => {
   const { chat, box } = await shown("t11");
+  chat.running = true;
+  await flushPromises();
   chat.history = [...history, entry("assistant", "t12"), entry("assistant", "t13"), entry("assistant", "t14")] as never;
   await flushPromises();
-  // The line after entry 11 above at(12), under the question of entry 10; the content reaches far enough below it.
-  const line = at(12) - LINE_ABOVE - 12 - BUBBLE;
-  expect(box.scrollTop).toBe(line);
+  // Before 04.12.2026 the box stopped here at the line, and the answer being written grew out of sight below.
+  expect(box.scrollTop).toBe(box.scrollHeight - VIEW);
   chat.history = [...chat.history, entry("assistant", "t15")] as never;
   await flushPromises();
-  expect(box.scrollTop).toBe(line);
+  expect(box.scrollTop).toBe(box.scrollHeight - VIEW);
+  chat.running = false;
+  await flushPromises();
+  // The line after entry 11 above at(12), under the question of entry 10: the answer is read from its beginning.
+  expect(box.scrollTop).toBe(at(12) - LINE_ABOVE - 12 - BUBBLE);
+});
+
+test("a reader who took the box in hand stays where they are when the turn is done", async () => {
+  const { chat, wrapper, box } = await shown("t11");
+  chat.running = true;
+  chat.history = [...history, entry("assistant", "t12"), entry("assistant", "t13"), entry("assistant", "t14")] as never;
+  await flushPromises();
+  await readerScrollsTo(wrapper, 200);
+  chat.running = false;
+  await flushPromises();
+  expect(box.scrollTop).toBe(200);
 });
 
 test("a short new answer while the reader follows: the end is reached before the line, so the end", async () => {
@@ -360,8 +376,12 @@ test("the reader's own message takes the box to the end although they read above
   chat.history = [...history, entry("user", "t12")] as never;
   await flushPromises();
   expect(box.scrollTop).toBe(box.scrollHeight - VIEW);
-  // Following again: the next answer, unread, moves the box on to its line.
+  // Following again: the answers of the turn keep the box at the end; when it is done, it goes up to their line.
+  chat.running = true;
   chat.history = [...chat.history, entry("assistant", "t13"), entry("assistant", "t14"), entry("assistant", "t15")] as never;
+  await flushPromises();
+  expect(box.scrollTop).toBe(box.scrollHeight - VIEW);
+  chat.running = false;
   await flushPromises();
   expect(box.scrollTop).toBe(at(13) - LINE_ABOVE - 12 - BUBBLE); // the line above the answer, below the reader's question (entry 12)
 });

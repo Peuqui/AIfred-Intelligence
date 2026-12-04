@@ -38,14 +38,12 @@ export function useChatScroll(box: Ref<HTMLElement | null>, sessionId: () => str
   const topOf = (scroller: HTMLElement, element: HTMLElement): number =>
     scroller.scrollTop + element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - TOP_ROOM_PX - pinnedRoom(element);
 
-  // The line at the upper edge, or the end where what follows the line fits the screen first. The reader who follows
-  // is never taken back up (neverUp); a chat that is opened starts from wherever the last one left the box. The line
-  // always stands above the oldest unread bubble (ChatView.vue).
-  function linePosition(scroller: HTMLElement, neverUp: boolean): number {
+  // The line at the upper edge, or the end where what follows the line fits the screen first. The line always stands
+  // above the oldest unread bubble (ChatView.vue).
+  function linePosition(scroller: HTMLElement): number {
     const line = scroller.querySelector<HTMLElement>("[data-read-mark]");
     if (!line) return endTop(scroller);
-    const target = Math.min(endTop(scroller), topOf(scroller, line));
-    return neverUp ? Math.max(scroller.scrollTop, target) : target;
+    return Math.min(endTop(scroller), topOf(scroller, line));
   }
 
   function rememberedPosition(scroller: HTMLElement, place: ChatPlace): number {
@@ -54,11 +52,11 @@ export function useChatScroll(box: Ref<HTMLElement | null>, sessionId: () => str
     return scroller.scrollTop + element.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom + place.offset;
   }
 
-  function target(move: Exclude<Move, "stay">, reason: Reason, id: string | null): (() => number) | null {
+  function target(move: Exclude<Move, "stay">, id: string | null): (() => number) | null {
     const scroller = box.value;
     if (!scroller) return null;
     if (move === "end") return () => endTop(scroller);
-    if (move === "oldestUnread") return () => linePosition(scroller, reason !== "opened");
+    if (move === "oldestUnread") return () => linePosition(scroller);
     const place = id === null ? null : readPlace(id);
     return place === null ? () => endTop(scroller) : () => rememberedPosition(scroller, place);
   }
@@ -80,7 +78,7 @@ export function useChatScroll(box: Ref<HTMLElement | null>, sessionId: () => str
     await nextTick();
     const id = sessionId();
     const move = moveFor(reason, { following: following.value, hasUnread: unreadKeys().length > 0, hasRemembered: hasRemembered(id) });
-    const position = move === "stay" ? null : target(move, reason, id);
+    const position = move === "stay" ? null : target(move, id);
     if (position) goTo(position);
     else onScroll();
   }
@@ -155,7 +153,7 @@ export function useChatScroll(box: Ref<HTMLElement | null>, sessionId: () => str
     const key = unreadBelowView()[0];
     const scroller = box.value;
     if (key === undefined || !scroller) return;
-    if (key === unreadKeys()[0]) return goTo(() => linePosition(scroller, false));
+    if (key === unreadKeys()[0]) return goTo(() => linePosition(scroller));
     goTo(() => {
       const element = bubble(key);
       return element ? topOf(scroller, element) : scroller.scrollTop;
