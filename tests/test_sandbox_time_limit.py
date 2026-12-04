@@ -6,6 +6,7 @@ Contract:
   that runs out earlier and kills the run without a word to the model.
 - When the time is up, the whole sandbox goes, child processes included, and the result says
   so (timed_out, a message in stderr).
+- When the turn is stopped (the call is cancelled), the whole sandbox goes as well.
 """
 
 from __future__ import annotations
@@ -65,6 +66,32 @@ def test_the_clock_ends_the_whole_sandbox_with_its_children() -> None:
         "time.sleep(300)\n"
     )
     assert result.timed_out and f"after {LIMIT_SECONDS}s" in result.stderr
+    deadline = time.monotonic() + 5
+    while _processes_with(marker) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert _processes_with(marker) == []
+
+
+def test_a_stopped_call_ends_the_whole_sandbox_with_its_children() -> None:
+    """Stopping the turn cancels the call: before 04.12.2026 the run went on to its end, without the time limit."""
+    marker = f"aifred-sandbox-stopped-{uuid.uuid4().hex}"
+
+    async def stop_while_running() -> None:
+        run = asyncio.ensure_future(execution.execute_sandboxed_code(
+            "import subprocess, sys, time\n"
+            f"subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)', {marker!r}])\n"
+            "time.sleep(300)\n",
+            session_id=SESSION_ID,
+        ))
+        deadline = time.monotonic() + LIMIT_SECONDS
+        while not _processes_with(marker) and time.monotonic() < deadline:
+            await asyncio.sleep(0.1)
+        assert _processes_with(marker), "the child did not start"
+        run.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await run
+
+    asyncio.run(stop_while_running())
     deadline = time.monotonic() + 5
     while _processes_with(marker) and time.monotonic() < deadline:
         time.sleep(0.1)

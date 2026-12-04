@@ -349,6 +349,12 @@ async def execute_sandboxed_code(
                 proc.communicate(),
                 timeout=SANDBOX_TIMEOUT_SECONDS,
             )
+        except asyncio.CancelledError:
+            # The turn was stopped: the run ends with it, children included (bwrap is the PID 1 of its namespace).
+            # Before 04.12.2026 it went on to its end, without a time limit, writing into the documents.
+            if proc.returncode is None:
+                proc.kill()
+            raise
         except TimeoutError:
             proc.kill()
             await proc.wait()
