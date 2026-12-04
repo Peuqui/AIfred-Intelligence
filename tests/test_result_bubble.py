@@ -15,6 +15,7 @@ import asyncio
 import re
 from pathlib import Path
 from types import SimpleNamespace
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -116,6 +117,28 @@ def test_toolkit_reports_the_files_a_call_wrote_after_its_result(monkeypatch: py
     assert [item["type"] for item in items] == ["tool_result", "tool_files"]
     assert items[1]["changes"] == {"a/seite.html": "new"}
     assert items[1]["mtimes"]["a/seite.html"] > 0
+
+
+def test_toolkit_passes_on_the_files_a_sub_agent_writes_while_it_still_runs(monkeypatch: pytest.MonkeyPatch,
+                                                                            tmp_path: Path) -> None:
+    """A delegated build runs for hours inside one call: its files reach the bar at once, not after the call."""
+    monkeypatch.setattr(document_changes, "DOCUMENTS_DIR", tmp_path)
+
+    async def delegate(task: str = "") -> AsyncIterator[dict[str, Any]]:
+        (tmp_path / "seite.html").write_text("x", encoding="utf-8")
+        yield {"files": {"changes": {"seite.html": "new"}, "mtimes": {"seite.html": 7}}}
+        yield {"progress": "Codine: execute_code_write"}
+        yield {"result": "Bericht"}
+
+    kit = ToolKit(tools=[Tool(name="delegate_task", description="x", parameters={}, executor=delegate, tier=1)],
+                  _source="browser", _max_tier=4)
+
+    async def go() -> list[dict[str, Any]]:
+        return [item async for item in kit.execute_streaming("delegate_task", {})]
+
+    items = asyncio.run(go())
+    assert [item["type"] for item in items] == ["tool_files", "tool_progress", "tool_result", "tool_files"]
+    assert items[0]["changes"] == {"seite.html": "new"} and items[0]["mtimes"] == {"seite.html": 7}
 
 
 def test_a_bubble_ends_with_the_files_of_its_turn_each_once_in_the_order_of_first_change_none_deleted() -> None:

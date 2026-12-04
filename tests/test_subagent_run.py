@@ -334,3 +334,18 @@ class TestTranscriptSections:
             {"type": "tool_result", "name": "read_file", "result": "INHALT"},
         ], [_tool("read_file", TIER_READONLY)])
         assert "[ERGEBNIS]\nINHALT" in [section["text"] for section in _sections(_session(ctx))]
+
+
+class TestFilesWhileRunning:
+    def test_the_files_the_sub_agent_writes_are_passed_on_at_once_not_after_the_run(self, ctx, monkeypatch):
+        """A delegated build runs for hours: the results bar shows its files while it works (04.12.2026)."""
+        _scripted(monkeypatch, [
+            {"type": "tool_call", "name": "write_file", "arguments": '{"path": "a.html"}'},
+            {"type": "tool_result", "name": "write_file", "result": "ok"},
+            {"type": "tool_files", "name": "write_file", "changes": {"a.html": "new"}, "mtimes": {"a.html": 5}},
+            {"type": "content", "text": "Weiter."},
+        ], [_tool("write_file", TIER_WRITE_DATA)])
+        events = _run(_collect(_session(ctx).run()))
+        files = [e for e in events if "files" in e]
+        assert files == [{"files": {"changes": {"a.html": "new"}, "mtimes": {"a.html": 5}}}]
+        assert events.index(files[0]) < events.index(next(e for e in events if "result" in e))

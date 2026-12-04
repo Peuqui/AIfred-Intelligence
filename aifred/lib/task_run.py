@@ -323,6 +323,10 @@ class TaskSession:
                     yield {"progress": f"{progress_prefix}: {name}"}
                 elif kind == "tool_progress":
                     yield {"progress": f"{progress_prefix}: {event.get('message', '')}"}
+                elif kind == "tool_files":
+                    # Passed on at once: the caller's call ends only with the whole sub-agent run, and the files it
+                    # writes belong in the results bar while it works (04.12.2026: a delegated build ran for hours).
+                    yield {"files": {"changes": event["changes"], "mtimes": event["mtimes"]}}
                 elif kind == "tool_result" and event.get("name") not in results_left_out:
                     transcript.append(text_section(f"[{labels['result']}]\n{event.get('result', '')}"))
                 elif kind == "pipeline_result":

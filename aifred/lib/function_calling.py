@@ -355,6 +355,9 @@ class ToolKit:
                         yield {"type": "tool_artifacts", "artifacts": list(item["artifacts"])}
                     elif isinstance(item, dict) and "work" in item:
                         yield {"type": "tool_work", "work": dict(item["work"])}
+                    elif isinstance(item, dict) and "files" in item:
+                        # Files a sub-agent wrote, while it still runs; the snapshot after the call adds the rest.
+                        yield {"type": "tool_files", "changes": dict(item["files"]["changes"]), "mtimes": dict(item["files"]["mtimes"])}
                     elif isinstance(item, dict) and "note" in item:
                         yield {"type": "tool_note", "note": str(item["note"])}
                     elif isinstance(item, dict) and "read" in item:
