@@ -62,4 +62,9 @@ onBeforeUnmount(stop);
   border: 1px solid var(--aifred-border-light); border-radius: 999px; background: var(--aifred-input-bg);
 }
 .grip.pulling { border-color: var(--aifred-primary); background: var(--aifred-primary-bg); }
+/* A mouse needs less than a finger: on a desktop the finger sizes looked oversized (04.12.2026). */
+@media (pointer: fine) {
+  .arrow { height: 24px; }
+  .grip { height: 32px; }
+}
 </style>
