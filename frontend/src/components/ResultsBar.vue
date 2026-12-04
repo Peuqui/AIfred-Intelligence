@@ -27,17 +27,17 @@ onBeforeUnmount(() => window.clearInterval(clock));
       <button type="button" class="toggle" :aria-expanded="resultsOpen" @click="resultsOpen = !resultsOpen">
         <span class="arrow" aria-hidden="true">{{ resultsOpen ? "▾" : "▸" }}</span>{{ tCount("results_files", count) }}
       </button>
-      <a class="link latest" v-bind="linkAttributes(latest)">{{ latest.path }}<span class="mark" aria-hidden="true">{{ linkMark(latest) }}</span></a>
+      <a class="link latest" v-bind="linkAttributes(latest)"><span class="name">{{ latest.path }}</span><span class="mark" aria-hidden="true">{{ linkMark(latest) }}</span></a>
       <span class="age">{{ agoText(latest.changed_at, now) }}</span>
     </div>
     <ul v-if="resultsOpen" class="list">
       <li v-for="file in sorted.pages" :key="file.path">
-        <a class="link" v-bind="linkAttributes(file)">{{ file.path }}<span class="mark" aria-hidden="true">{{ linkMark(file) }}</span></a>
+        <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true">{{ linkMark(file) }}</span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
       </li>
       <li v-if="sorted.pages.length && sorted.others.length" class="rule" role="separator" />
       <li v-for="file in sorted.others" :key="file.path">
-        <a class="link" v-bind="linkAttributes(file)">{{ file.path }}<span class="mark" aria-hidden="true">{{ linkMark(file) }}</span></a>
+        <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true">{{ linkMark(file) }}</span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
       </li>
     </ul>
@@ -53,14 +53,20 @@ onBeforeUnmount(() => window.clearInterval(clock));
   text-align: left; cursor: pointer; white-space: nowrap;
 }
 .arrow { display: inline-block; width: 1.3em; }
-.link { color: var(--aifred-radix-blue-text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.link:hover { text-decoration: underline; }
-.latest { display: inline-flex; align-items: center; min-height: 2.75em; max-width: 55%; }
-/* A margin, not a space: the head's link is a flex box, which drops a space at the start of its item. */
-.mark { margin-left: 0.3em; }
+/* The name shortens with … at the end; ↗ / ⬇ is a small button behind it (Peuqui 04.12.2026: the bare sign was hard to
+   hit, by mouse and more so by finger). The whole link stays the target, the button shows where to tap and what happens. */
+.link { display: inline-flex; align-items: center; min-width: 0; color: var(--aifred-radix-blue-text); text-decoration: none; }
+.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link:hover .name { text-decoration: underline; }
+.mark {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.2em; height: 1.9em;
+  margin-left: 0.5em; border: 1px solid var(--aifred-border); border-radius: 5px; background: var(--aifred-input-bg);
+  color: var(--aifred-text-primary); font-size: 1.05em;
+}
+.link:hover .mark { background: var(--aifred-button-soft-bg-hover); }
+.latest { min-height: 2.75em; max-width: 55%; }
 .age { color: var(--aifred-text-muted); white-space: nowrap; }
-.list { list-style: none; margin: 0; padding: 0.2em 0.8em 0.4em; max-height: 9em; overflow-y: auto; border-top: 1px solid var(--aifred-border); }
-.list li { display: flex; justify-content: space-between; align-items: center; gap: 0.8em; min-height: 2em; }
-.list .link { min-width: 0; }
-.rule { min-height: 0; border-top: 1px solid var(--aifred-border); margin: 0.2em 0; }
+.list { list-style: none; margin: 0; padding: 0.2em 0.8em 0.4em; max-height: 12em; overflow-y: auto; border-top: 1px solid var(--aifred-border); }
+.list li { display: flex; justify-content: space-between; align-items: center; gap: 0.8em; min-height: 2.4em; }
+.list .rule { min-height: 0; border-top: 1px solid var(--aifred-border); margin: 0.2em 0; }
 </style>
