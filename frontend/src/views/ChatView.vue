@@ -27,6 +27,7 @@ import { type Press, isPlainClick, isUnread, lineBeforeIndex } from "../lib/unre
 import { useSessionsColumn } from "../lib/sessionsColumn";
 import HelpButton from "../components/help/HelpButton.vue";
 import JogScroller from "../components/JogScroller.vue";
+import { TOUCH_POINTER_QUERY, jogTrackWidth } from "../lib/jog/sizes";
 import PluginSlot from "../components/PluginSlot.vue";
 import { saveAs } from "../lib/download";
 import { type StreamSection, renderStream } from "../lib/streamBlocks";
@@ -40,6 +41,8 @@ const sessions = useSessions();
 const chat = useChat();
 const settings = useSettings();
 const sessionsColumn = useSessionsColumn().shown;
+// The jog's width, shared with Agent-Orc (lib/jog/sizes.ts): narrower with a mouse.
+const jogWidth = jogTrackWidth(window.matchMedia(TOUCH_POINTER_QUERY).matches);
 const agents = ref<AgentSummary[]>([]);
 // Every agent's colour, switched off ones too: the history shows their answers (the stripe of a bubble).
 const colors = ref<Record<string, string>>({});
@@ -296,7 +299,7 @@ onMounted(() => void start());
           </ChatMenu>
         </div>
       </div>
-      <div class="messages-box">
+      <div class="messages-box" :style="{ '--jog-width': `${jogWidth}px` }">
         <div
           ref="messages"
           class="messages"
@@ -340,7 +343,7 @@ onMounted(() => void start());
         <button v-if="unreadBelow > 0" class="new-below" @click="showNewBelow">{{ tCount("unread_below", unreadBelow) }}</button>
         <!-- Beside the box, as unzoomed as it: unread below the view, or the answer being written out of sight (the reader
              does not follow), light up the arrow to the end. -->
-        <JogScroller :new-below="unreadBelow > 0 || (!following && chat.running)" @scroll="jog" @top="toTop" @end="toEnd" />
+        <JogScroller :width="jogWidth" :new-below="unreadBelow > 0 || (!following && chat.running)" @scroll="jog" @top="toTop" @end="toEnd" />
       </div>
       <ResizeGrip :target="messages" :min-height="MESSAGES_MIN_HEIGHT" :max-screens="1" @resize="(height) => (chatHeight = height)" @reset="chatHeight = null" />
       <MediaPlayer />
@@ -441,9 +444,7 @@ h2 { margin: 0; font-size: 1.1rem; }
 .zoom:disabled { opacity: 0.5; cursor: default; }
 /* The box keeps 70 % of the screen whatever the sizes; only its content takes the chat's size. Unzoomed: its screen
    units are the plain ones. */
-.messages-box { position: relative; display: flex; gap: var(--jog-gap); --jog-width: 28px; --jog-gap: 6px; --vw: 1vw; --vh: 1vh; --dvh: 1dvh; }
-/* With a mouse the jog is narrower, its pills keep their length (on a desktop the finger width looked oversized). */
-@media (pointer: fine) { .messages-box { --jog-width: 22px; } }
+.messages-box { position: relative; display: flex; gap: var(--jog-gap); --jog-gap: 6px; --vw: 1vw; --vh: 1vh; --dvh: 1dvh; }
 .messages { flex: 1; min-width: 0; }
 /* Over the lower edge of the box (the middle of the box, not of the jog beside it), above the sticking question (z-index 3); a control, in the interface's size. */
 .new-below { position: absolute; left: calc((100% - var(--jog-width) - var(--jog-gap)) / 2); bottom: 12px; transform: translateX(-50%); z-index: 4; box-shadow: 0 2px 8px var(--aifred-page-bg); zoom: var(--ui-zoom); }
