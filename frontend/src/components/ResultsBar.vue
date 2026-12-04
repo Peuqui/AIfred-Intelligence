@@ -62,9 +62,9 @@ onBeforeUnmount(() => window.clearInterval(clock));
 .mark {
   display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 1.9em; height: 1.6em;
   margin-left: 0.5em; border: 1px solid color-mix(in srgb, var(--aifred-primary) 55%, transparent); border-radius: 5px;
-  background: var(--aifred-primary-bg); color: var(--aifred-primary);
+  background: var(--aifred-primary-bg); color: var(--aifred-primary); --icon-own: currentColor;
 }
-/* AIfred's orange, as everything to press (Peuqui 04.12.2026); on hover filled. */
+/* AIfred's orange, as everything to press (Peuqui 04.12.2026), the icon too (--icon-own, controls.css); on hover filled. */
 .link:hover .mark { background: var(--aifred-primary); color: var(--aifred-text-on-accent); }
 .latest { min-height: 2.75em; max-width: 55%; }
 .age { color: var(--aifred-text-muted); white-space: nowrap; }
