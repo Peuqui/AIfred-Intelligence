@@ -28,17 +28,17 @@ onBeforeUnmount(() => window.clearInterval(clock));
       <button type="button" class="toggle" :aria-expanded="resultsOpen" @click="resultsOpen = !resultsOpen">
         <span class="arrow" aria-hidden="true">{{ resultsOpen ? "▾" : "▸" }}</span>{{ tCount("results_files", count) }}
       </button>
-      <a class="link latest" v-bind="linkAttributes(latest)"><span class="name">{{ latest.path }}</span><span class="mark" aria-hidden="true"><component :is="latest.opens ? ExternalLink : Download" :size="17" :stroke-width="2.25" /></span></a>
+      <a class="link latest" v-bind="linkAttributes(latest)"><span class="name">{{ latest.path }}</span><span class="mark" aria-hidden="true"><component :is="latest.opens ? ExternalLink : Download" :size="15" :stroke-width="2.25" /></span></a>
       <span class="age">{{ agoText(latest.changed_at, now) }}</span>
     </div>
     <ul v-if="resultsOpen" class="list">
       <li v-for="file in sorted.pages" :key="file.path">
-        <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true"><component :is="file.opens ? ExternalLink : Download" :size="17" :stroke-width="2.25" /></span></a>
+        <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true"><component :is="file.opens ? ExternalLink : Download" :size="15" :stroke-width="2.25" /></span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
       </li>
       <li v-if="sorted.pages.length && sorted.others.length" class="rule" role="separator" />
       <li v-for="file in sorted.others" :key="file.path">
-        <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true"><component :is="file.opens ? ExternalLink : Download" :size="17" :stroke-width="2.25" /></span></a>
+        <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true"><component :is="file.opens ? ExternalLink : Download" :size="15" :stroke-width="2.25" /></span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
       </li>
     </ul>
@@ -55,19 +55,20 @@ onBeforeUnmount(() => window.clearInterval(clock));
 }
 .arrow { display: inline-block; width: 1.3em; }
 /* The name shortens with … at the end; the icon (ExternalLink or Download) is a small button behind it (Peuqui 04.12.2026: the bare sign was hard to
-   hit, by mouse and more so by finger). The whole link stays the target, the button shows where to tap and what happens. */
+   hit, by mouse and more so by finger), small enough to keep the height of a row. The whole link stays the target. */
 .link { display: inline-flex; align-items: center; min-width: 0; color: var(--aifred-radix-blue-text); text-decoration: none; }
 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link:hover .name { text-decoration: underline; }
 .mark {
-  display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.2em; height: 1.9em;
-  margin-left: 0.5em; border: 1px solid var(--aifred-border); border-radius: 5px; background: var(--aifred-input-bg);
-  color: var(--aifred-text-primary);
+  display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 1.9em; height: 1.6em;
+  margin-left: 0.5em; border: 1px solid color-mix(in srgb, var(--aifred-primary) 55%, transparent); border-radius: 5px;
+  background: var(--aifred-primary-bg); color: var(--aifred-primary);
 }
-.link:hover .mark { background: var(--aifred-button-soft-bg-hover); }
+/* AIfred's orange, as everything to press (Peuqui 04.12.2026); on hover filled. */
+.link:hover .mark { background: var(--aifred-primary); color: var(--aifred-text-on-accent); }
 .latest { min-height: 2.75em; max-width: 55%; }
 .age { color: var(--aifred-text-muted); white-space: nowrap; }
-.list { list-style: none; margin: 0; padding: 0.2em 0.8em 0.4em; max-height: 12em; overflow-y: auto; border-top: 1px solid var(--aifred-border); }
-.list li { display: flex; justify-content: space-between; align-items: center; gap: 0.8em; min-height: 2.4em; }
+.list { list-style: none; margin: 0; padding: 0.2em 0.8em 0.4em; max-height: 9em; overflow-y: auto; border-top: 1px solid var(--aifred-border); }
+.list li { display: flex; justify-content: space-between; align-items: center; gap: 0.8em; min-height: 2em; }
 .list .rule { min-height: 0; border-top: 1px solid var(--aifred-border); margin: 0.2em 0; }
 </style>
