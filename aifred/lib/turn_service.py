@@ -963,6 +963,13 @@ async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | Non
     return result
 
 
+def _keep_result_files(entry: dict[str, Any], artifacts: list[Any]) -> None:
+    """The files the bubble's turn wrote go onto its entry (``files``): the list of the session's files is made of them."""
+    files = turn_files.artifact_files(artifacts)
+    if files:
+        entry["files"] = files
+
+
 def _post_bubble_part(ctx: TurnContext, call: AgentCall, event: dict[str, Any]) -> None:
     """What the agent wrote before a message the user sent meanwhile, as a bubble of its own above that message (the
     ``bubble_part`` of the pipeline). Chat only: its tool rounds are in the llm history already (``_keep_tool_round``)."""
@@ -971,6 +978,7 @@ def _post_bubble_part(ctx: TurnContext, call: AgentCall, event: dict[str, Any]) 
 
     content = render_bubble(event["text"], event["artifacts"], model_name=f"{call.label} ({call.model})")
     entry = build_agent_panel_entry(call.agent, content, lang=ctx.intent.language)
+    _keep_result_files(entry, event["artifacts"])
     _append(ctx.session_id, chat=[entry], llm=[])
     session_events.publish(ctx.session_id, "message_added", {"entry": entry})
     turn_files.forget(ctx.session_id)
@@ -1017,6 +1025,7 @@ def finish_call(
         call.agent, content, mode=mode, round_num=round_num, metadata=metadata,
         marker=_marker(ctx.mode, mode, round_num, ctx.view.ui_language), lang=ctx.intent.language,
     )
+    _keep_result_files(entry, result.artifacts)
     history_entry = assistant_history_entry(call.agent, result.answer_text)
     _append(ctx.session_id, chat=[entry], llm=[history_entry] if history_entry else [])
     session_events.publish(ctx.session_id, "message_added", {"entry": entry})
@@ -1127,7 +1136,7 @@ def _handle_stream_event(session_id: str, event: dict[str, Any], stream: _TokenS
         if event["status"]:
             stream.add_note(tool_note_markup(event["status"]))
     elif kind == "turn_files":
-        turn_files.publish(session_id, event["files"])
+        turn_files.publish(session_id, event["files"], event["deleted"])
     elif kind == "tool_progress":
         if event.get("message"):
             debug(event["message"])

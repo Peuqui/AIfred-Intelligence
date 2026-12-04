@@ -15,6 +15,7 @@ import MediaPlayer from "../components/MediaPlayer.vue";
 import MemorySwitchIcon from "../components/MemorySwitchIcon.vue";
 import TtsIcon from "../components/TtsIcon.vue";
 import MessageBubble from "../components/MessageBubble.vue";
+import ResultsBar from "../components/ResultsBar.vue";
 import ReadMark from "../components/ReadMark.vue";
 import SessionList from "../components/SessionList.vue";
 import StreamingAnswer from "../components/StreamingAnswer.vue";
@@ -343,6 +344,8 @@ onMounted(() => void start());
       </div>
       <ResizeGrip :target="messages" :min-height="MESSAGES_MIN_HEIGHT" :max-screens="1" @resize="(height) => (chatHeight = height)" @reset="chatHeight = null" />
       <MediaPlayer />
+      <!-- Every file of the session, within reach while the turn builds (Peuqui 04.12.2026). -->
+      <ResultsBar />
       <ChatInput
         v-if="settings.current"
         v-model="chat.draft"

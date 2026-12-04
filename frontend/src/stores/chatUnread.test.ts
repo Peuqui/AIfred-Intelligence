@@ -14,6 +14,7 @@ const detail = {
   live_events: [],
   last_event_id: 0,
   read_until: "",
+  files: [] as unknown[],
 };
 const followed: ((kind: string, data: Record<string, unknown>) => void)[] = [];
 const posted: { path: string; body: string }[] = [];

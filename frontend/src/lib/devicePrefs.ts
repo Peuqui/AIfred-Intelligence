@@ -49,6 +49,8 @@ export const sessionsColumn = stored("aifred-sessions-column", true, isBoolean);
 // The share of the width the file list takes beside the preview on the documents page (lib/splitter.ts).
 const isSplit = (value: unknown): value is number => typeof value === "number" && value >= SPLIT.min && value <= SPLIT.max;
 export const documentsSplit = stored("aifred-documents-split", SPLIT.default, isSplit);
+// The bar of results above the input field (its files of the session) is open or folded.
+export const resultsOpen = stored("aifred-results-open", false, isBoolean);
 export const chatZoom = stored("aifred-chat-zoom", ZOOM.default, isZoom);
 export const uiZoom = stored("aifred-ui-zoom", ZOOM.default, isZoom);
 export const consoleZoom = stored("aifred-console-zoom", ZOOM.default, isZoom);

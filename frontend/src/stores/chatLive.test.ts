@@ -14,6 +14,7 @@ const detail = {
   live_events: [] as { kind: string; data: Record<string, unknown> }[],
   last_event_id: 7,
   read_until: "",
+  files: [] as unknown[],
 };
 const followed: { afterId: number; handle: (kind: string, data: Record<string, unknown>) => void }[] = [];
 
@@ -27,6 +28,7 @@ vi.mock("../api/events", () => ({
 }));
 
 const { useChat } = await import("./chat");
+const { useSessions } = await import("./sessions");
 const { renderStream } = await import("../lib/streamBlocks");
 
 beforeEach(() => {
@@ -148,6 +150,7 @@ test("a page that opens during the turn finds the notes in its answer so far, on
 // bubble ends with the same line and takes the running one's place.
 const written = (...paths: string[]) => ({
   files: paths.map((path) => ({ path, url: `/_upload/documents/${path}`, changed_at: 5 })),
+  deleted: [] as string[],
   markup: `<div class="result-files">${paths.join(" ")}</div>`,
 });
 
@@ -183,4 +186,32 @@ test("a bubble from outside the turn leaves the files of the running answer", as
   await chat.open("s1");
   followed[0]?.handle("message_added", { entry: { role: "assistant", content: "Alarm", timestamp: "t1" }, ends_turn: false });
   expect(chat.resultFiles).not.toBeNull();
+});
+
+// The files of the whole session (sessionFiles, the bar of results above the input field).
+const sessionFile = (path: string, changed_at = 5) => ({ path, url: `/_upload/documents/${path}`, changed_at, page: path.endsWith(".html") });
+
+test("the session's files come with the session, grow with each turn_files and bubble, shrink with what was deleted", async () => {
+  Object.assign(detail, { files: [sessionFile("alt.html", 1)], live_events: [] });
+  const chat = useChat();
+  await chat.open("s1");
+  expect([...chat.sessionFiles.keys()]).toEqual(["alt.html"]);
+  followed[0]?.handle("turn_files", { ...written("neu.html", "x.css"), files: [sessionFile("neu.html", 7), sessionFile("x.css", 7)], deleted: [] });
+  expect([...chat.sessionFiles.keys()]).toEqual(["alt.html", "neu.html", "x.css"]);
+  followed[0]?.handle("turn_files", { files: [sessionFile("neu.html", 9)], deleted: ["x.css", "alt.html"], markup: "" });
+  expect([...chat.sessionFiles.entries()].map(([path, file]) => [path, file.changed_at])).toEqual([["neu.html", 9]]);
+  followed[0]?.handle("message_added", { entry: { role: "assistant", content: "x", timestamp: "t9", files: [sessionFile("neu.html", 11), sessionFile("b.html", 11)] } });
+  expect([...chat.sessionFiles.values()].map((file) => file.changed_at)).toEqual([11, 11]);
+  vi.spyOn(useSessions(), "refresh").mockResolvedValue();   // the list of chats is not what is looked at here
+  followed[0]?.handle("chat_cleared", {});
+  expect(chat.sessionFiles.size).toBe(0);
+});
+
+test("another session replaces the files", async () => {
+  Object.assign(detail, { files: [sessionFile("a.html")], live_events: [] });
+  const chat = useChat();
+  await chat.open("s1");
+  Object.assign(detail, { files: [sessionFile("b.html")] });
+  await chat.open("s2");
+  expect([...chat.sessionFiles.keys()]).toEqual(["b.html"]);
 });

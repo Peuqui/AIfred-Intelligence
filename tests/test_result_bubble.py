@@ -183,13 +183,16 @@ def test_the_pipeline_tells_the_files_while_the_turn_runs() -> None:
 
 def test_turn_files_publish_the_session_event_and_answer_the_query() -> None:
     session = "result-bubble-session"
-    files = [turn_files.TurnFile("a.html", f"{DOCUMENTS_URL}/a.html", 5.0)]
-    turn_files.publish(session, files)
-    turn_files.publish(session, files + [turn_files.TurnFile("b.html", f"{DOCUMENTS_URL}/b.html", 6.0)])
+    files = [turn_files.turn_file("a.html", 5.0)]
+    turn_files.publish(session, files, [])
+    turn_files.publish(session, files + [turn_files.turn_file("b.html", 6.0)], ["alt.css"])
     events = [e for e in session_events.replay_after(session, 0) if e.kind == turn_files.EVENT_KIND]
     assert len(events) == 1                                   # the newest replaces the earlier ones
     assert [f["path"] for f in events[0].data["files"]] == ["a.html", "b.html"]
-    assert events[0].data["files"][0] == {"path": "a.html", "url": f"{DOCUMENTS_URL}/a.html", "changed_at": 5.0}
+    assert events[0].data["files"][0] == {
+        "path": "a.html", "url": f"{DOCUMENTS_URL}/a.html", "changed_at": 5.0, "page": True,
+    }
+    assert events[0].data["deleted"] == ["alt.css"]
     assert 'class="result-files"' in events[0].data["markup"]
     assert [f.path for f in turn_files.files_of(session)] == ["a.html", "b.html"]
     turn_files.forget(session)
@@ -201,7 +204,7 @@ def test_a_page_that_opens_mid_turn_gets_the_files_so_far() -> None:
 
     session = "result-bubble-late"
     session_events.publish(session, "agent_started", {"agent": "codine"})
-    turn_files.publish(session, [turn_files.TurnFile("a.html", f"{DOCUMENTS_URL}/a.html", 5.0)])
+    turn_files.publish(session, [turn_files.turn_file("a.html", 5.0)], [])
     assert [e.kind for e in running_turn_events(session)] == ["agent_started", "turn_files"]
 
 
@@ -286,3 +289,130 @@ def test_each_bubble_part_has_its_own_gallery() -> None:
     part = next(event for event in events if event["type"] == "bubble_part")
     assert [a.data["urls"] for a in part["artifacts"] if a.kind == KIND_SCREENSHOTS] == [[SHOT.format(1)]]
     assert [a.data["urls"] for a in result.artifacts if a.kind == KIND_SCREENSHOTS] == [[SHOT.format(2)]]
+
+
+# ---- Part 4: the files of the whole session -------------------------------------------------------
+
+
+def test_a_bubble_remembers_the_deleted_files_and_which_of_its_files_are_pages() -> None:
+    files = turn_files.TurnFiles()
+    assert files.note({"a.html": "new", "b.css": "new", "c.htm": "new"}, {"a.html": 5, "b.css": 5, "c.htm": 5})
+    assert files.note({"b.css": "deleted"}, {})
+    assert [(f.path, f.page) for f in files.files()] == [("a.html", True), ("c.htm", True)]
+    assert files.deleted() == ["b.css"]
+    assert not files.note({"b.css": "deleted"}, {})                      # nothing new to tell
+    assert files.note({"b.css": "new"}, {"b.css": 6})                      # written again: no longer deleted
+    assert files.deleted() == []
+
+
+def test_the_pipeline_tells_what_the_bubble_deleted() -> None:
+    events, _ = _run(
+        *_call("execute_code_write"), _files({"a.html": "new", "b.css": "new"}),
+        {"type": "tool_result", "name": "execute_code_write", "result": "ok"},
+        *_call("execute_code_write"), _files({"b.css": "deleted"}),
+        {"type": "tool_result", "name": "execute_code_write", "result": "ok"},
+    )
+    told = [(len(event["files"]), event["deleted"]) for event in events if event["type"] == "turn_files"]
+    assert told == [(2, []), (1, ["b.css"])]
+
+
+class _Result:
+    text = "Fertig."
+    answer_text = "Fertig."
+    text_clean = "Fertig."
+    silent_reply = False
+    metadata_dict: dict[str, Any] = {}
+
+    def __init__(self, artifacts: list[Any]) -> None:
+        self.artifacts = artifacts
+
+
+def _ctx_and_call() -> tuple[Any, Any]:
+    ctx = SimpleNamespace(
+        session_id="entry-files", mode="standard", replies=[],
+        view=SimpleNamespace(ui_language="de"), intent=SimpleNamespace(language="de"),
+    )
+    return ctx, SimpleNamespace(agent="aifred", label="AIfred", model="m", emoji="")
+
+
+def test_a_saved_bubble_keeps_its_files_on_its_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    from aifred.lib import turn_service
+
+    saved: list[dict[str, Any]] = []
+    monkeypatch.setattr(turn_service, "_append", lambda _session, *, chat, llm: saved.extend(chat))
+    ctx, call = _ctx_and_call()
+    _, piped = _run(*_call("execute_code_write"), _files({"a.html": "new", "b.css": "new"}),
+                    {"type": "tool_result", "name": "execute_code_write", "result": "ok"})
+    entry = turn_service.finish_call(ctx, call, _Result(piped.artifacts), mode="")  # type: ignore[arg-type]
+    assert [(f["path"], f["page"]) for f in entry["files"]] == [("a.html", True), ("b.css", False)]
+    assert saved == [entry]
+    plain = turn_service.finish_call(ctx, call, _Result([]), mode="")  # type: ignore[arg-type]
+    assert "files" not in plain
+
+
+def test_a_bubble_part_keeps_its_files_on_its_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    from aifred.lib import turn_service
+
+    saved: list[dict[str, Any]] = []
+    monkeypatch.setattr(turn_service, "_append", lambda _session, *, chat, llm: saved.extend(chat))
+    ctx, call = _ctx_and_call()
+    events, _ = _run(*_call("execute_code_write"), _files({"eins.html": "new"}),
+                     {"type": "tool_result", "name": "execute_code_write", "result": "ok"},
+                     {"type": "interjection_split"})
+    part = next(event for event in events if event["type"] == "bubble_part")
+    turn_service._post_bubble_part(ctx, call, part)
+    assert [f["path"] for f in saved[0]["files"]] == ["eins.html"]
+
+
+@pytest.fixture
+def documents(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    monkeypatch.setattr(document_changes, "DOCUMENTS_DIR", tmp_path)
+    return tmp_path
+
+
+def test_the_files_of_a_session_are_the_bubbles_and_the_running_ones_each_once_as_they_are_on_disk(documents: Path) -> None:
+    import os
+
+    (documents / "a.html").write_text("x", encoding="utf-8")
+    (documents / "b.css").write_text("x", encoding="utf-8")
+    (documents / "laufend.html").write_text("x", encoding="utf-8")
+    os.utime(documents / "a.html", (100, 100))
+    history: list[dict[str, Any]] = [
+        {"role": "user", "content": "los"},
+        {"role": "assistant", "files": [{"path": "a.html", "changed_at": 1.0}, {"path": "b.css", "changed_at": 1.0}]},
+        {"role": "assistant", "files": [{"path": "a.html", "changed_at": 2.0}, {"path": "weg.html", "changed_at": 2.0}]},
+    ]
+    session = "session-files"
+    turn_files.publish(session, [turn_files.turn_file("laufend.html", 9.0)], [])
+    try:
+        found = {f.path: f for f in turn_files.session_files(history, session)}
+    finally:
+        turn_files.forget(session)
+    assert sorted(found) == ["a.html", "b.css", "laufend.html"]          # weg.html is gone from the disk
+    assert found["a.html"].changed_at == 100.0                           # the disk's time, not the bubble's
+    assert (found["a.html"].page, found["b.css"].page) == (True, False)
+    assert found["a.html"].url == f"{DOCUMENTS_URL}/a.html"
+
+
+def test_opening_a_session_hands_over_its_files(documents: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from starlette.testclient import TestClient
+
+    from aifred.lib import session_storage
+    from aifred.lib.api.app import api_app
+    from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
+
+    monkeypatch.setattr(session_storage, "SESSION_DIR", documents / "sessions")
+    session_storage._session_meta_cache.clear()
+    (documents / "s.html").write_text("x", encoding="utf-8")
+    session_id = "d" * 32
+    session_storage.create_empty_session(session_id, owner="ki")
+    session_storage.update_chat_data(
+        session_id=session_id, llm_history=[], debug_messages=[],
+        chat_history=[{"role": "assistant", "content": "x", "files": [{"path": "s.html", "url": "u", "changed_at": 1.0, "page": True}]}],
+    )
+    client = TestClient(api_app)
+    client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
+    body = client.get(f"/sessions/{session_id}").json()
+    session_storage._session_meta_cache.clear()
+    assert [(f["path"], f["page"], f["url"]) for f in body["files"]] == [("s.html", True, f"{DOCUMENTS_URL}/s.html")]
+    assert body["chat_history"][0]["files"][0]["path"] == "s.html"

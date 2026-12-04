@@ -9,6 +9,7 @@ export type SessionConfig = Schemas["SessionConfig"];
 export type SessionConfigUpdate = Schemas["SessionConfigUpdate"];
 export type DebateMode = Schemas["DebateMode"];
 export type ChatEntry = Schemas["ChatEntry"];
+export type ResultFile = Schemas["TurnFile"];
 export type Utterance = Schemas["Utterance"];
 export type UploadedImage = Schemas["UploadedImage"];
 export type CropBox = Schemas["CropBox"];

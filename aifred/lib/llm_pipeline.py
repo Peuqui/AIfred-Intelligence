@@ -423,7 +423,7 @@ async def run_llm_stream(
 
         elif chunk_type == "tool_files":
             if result_files.note(chunk["changes"], chunk["mtimes"]):
-                yield {"type": "turn_files", "files": result_files.files()}
+                yield {"type": "turn_files", "files": result_files.files(), "deleted": result_files.deleted()}
 
         elif chunk_type == "tool_read":
             # Pages a tool read itself (a web search reads its best hits): listed like the fetched ones.

@@ -8,7 +8,7 @@ const followed: { handle: (kind: string, data: Record<string, unknown>) => void 
 
 vi.mock("../api/client", () => ({
   ApiError: class extends Error {},
-  api: () => Promise.resolve({ session_id: "s1", title: "T", config: {}, chat_history: [], debug_messages: [], live_events: [], last_event_id: 0, running: false }),
+  api: () => Promise.resolve({ session_id: "s1", title: "T", config: {}, chat_history: [], files: [], debug_messages: [], live_events: [], last_event_id: 0, running: false }),
 }));
 vi.mock("../api/events", () => ({
   RESOURCES: [],

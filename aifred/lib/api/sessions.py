@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .. import debug_bus, session_events
 from ..config import MULTI_AGENT_MODES
 from ..server_shutdown import until_shutdown
+from ..turn_files import TurnFile
 from ..turn_images import TurnImage
 from ..user_error import Conflict, Invalid, Missing, Refused
 from .app import api_app
@@ -119,6 +120,7 @@ class ChatEntry(BaseModel):
     metadata: EntryMetadata = Field(default_factory=EntryMetadata)
     has_audio: bool = False
     tts_note: str = Field("", description="Who spoke the reply (the engines of the escalation list)")
+    files: list[TurnFile] = Field(default_factory=list, description="The files the bubble's turn wrote into the documents")
 
 
 class SessionConfig(BaseModel):
@@ -157,6 +159,9 @@ class SessionDetail(BaseModel):
     title: str | None
     config: SessionConfig
     chat_history: list[ChatEntry]
+    files: list[TurnFile] = Field(
+        description="Every file of the session that is still in the documents (the bubbles' files and the running bubble's), newest state on disk",
+    )
     read_until: str = Field(description="Timestamp of the last bubble the user has read ('' = none)")
     debug_messages: list[str]
     running: bool
@@ -204,17 +209,20 @@ async def sessions_open(session_id: str, request: Request) -> SessionDetail:
     from .. import reply_speech
     from ..pipeline_registry import is_pipeline_running
     from ..session_storage import touch_session
+    from ..turn_files import session_files
     from ..turn_service import running_turn_events
 
     session = owned_session(request, session_id)
     touch_session(session_id)
     data = session.get("data", {})
+    chat_history = data.get("chat_history", [])
     running = is_pipeline_running(session_id)
     return SessionDetail(
         session_id=session_id,
         title=data.get("title"),
         config=_config_of(session_id),
-        chat_history=data.get("chat_history", []),
+        chat_history=chat_history,
+        files=session_files(chat_history, session_id),
         read_until=session["read_until"],
         debug_messages=[*data.get("debug_messages", []), *debug_bus.pending_lines(session_id)],
         running=running,

@@ -12,6 +12,7 @@ import type {
   DictationAccepted,
   LocalHoldStatus,
   MessageAccepted,
+  ResultFile,
   ServiceSnapshot,
   SessionConfig,
   SessionConfigUpdate,
@@ -29,12 +30,6 @@ import type { TurnPhase } from "../lib/turnProgress";
 import { type HubNotice, useHubNotice } from "./hubNotice";
 import { useServiceStatus } from "./serviceStatus";
 import { useSessions } from "./sessions";
-
-export interface ResultFile {
-  path: string;
-  url: string;
-  changed_at: number;   // seconds since the epoch
-}
 
 interface Streaming {
   agent: string;
@@ -59,6 +54,9 @@ export const useChat = defineStore("chat", () => {
   // The files the answer being written has put into the documents so far (turn_files): the same list as the one the saved
   // bubble ends with, as markup (the server builds it) and as the entries (path, url, changed_at) for whatever else shows them.
   const resultFiles = ref<{ files: ResultFile[]; markup: string } | null>(null);
+  // Every file of the session in the documents, by path (the bar of results above the input field): from the opened
+  // session, then the files of each turn_files and each saved bubble; a deleted one leaves.
+  const sessionFiles = ref<Map<string, ResultFile>>(new Map());
   // What the turn does while it has no text (turn_phase); null: no phase reported.
   const phase = ref<TurnPhase | null>(null);
   const notice = ref("");
@@ -112,6 +110,7 @@ export const useChat = defineStore("chat", () => {
     sessionId.value = id;
     title.value = detail.title ?? null;
     history.value = detail.chat_history;
+    sessionFiles.value = new Map(detail.files.map((file) => [file.path, file]));
     readUntil.value = detail.read_until;
     const lastSpoken = [...detail.chat_history].reverse().find((entry) => entry.metadata?.audio_urls?.length || entry.metadata?.browser_speech?.length);
     speech.keep(lastSpoken?.metadata?.audio_urls ?? [], lastSpoken?.metadata?.browser_speech ?? []);
@@ -158,6 +157,13 @@ export const useChat = defineStore("chat", () => {
     sessionId.value = null;
   }
 
+  function changeSessionFiles(written: ResultFile[], deleted: string[]): void {
+    const files = new Map(sessionFiles.value);
+    for (const file of written) files.set(file.path, file);
+    for (const path of deleted) files.delete(path);
+    sessionFiles.value = files;
+  }
+
   function handle(kind: string, data: Record<string, unknown>): void {
     const resource = resourceOfKind(kind);
     if (resource) return resourceChanged(resource);   // a list the server changed: its store loads it anew
@@ -195,6 +201,7 @@ export const useChat = defineStore("chat", () => {
         break;
       case "turn_files":
         resultFiles.value = (data.files as ResultFile[]).length ? { files: data.files as ResultFile[], markup: String(data.markup) } : null;
+        changeSessionFiles(data.files as ResultFile[], data.deleted as string[]);
         break;
       case "turn_phase":
         phase.value = data.phase ? (data as unknown as TurnPhase) : null;
@@ -205,6 +212,7 @@ export const useChat = defineStore("chat", () => {
         // timestamp names a bubble, as in message_updated).
         const known = history.value.some((old) => old.role === added.role && old.timestamp === added.timestamp);
         if (!known) history.value = [...history.value, added];
+        changeSessionFiles(added.files ?? [], []);
         // A bubble from outside the turn (an alert, a job's part) leaves a running answer as it is.
         if (data.ends_turn !== false) {
           streaming.value = null;
@@ -234,6 +242,7 @@ export const useChat = defineStore("chat", () => {
         break;
       case "chat_cleared":
         history.value = [];
+        sessionFiles.value = new Map();
         readUntil.value = "";
         debugLines.value = [];
         queued.value = [];
@@ -557,7 +566,7 @@ export const useChat = defineStore("chat", () => {
   }
 
   return {
-    sessionId, title, history, debugLines, config, running, streaming, toolStatus, resultFiles, phase, notice, info, queued,
+    sessionId, title, history, debugLines, config, running, streaming, toolStatus, resultFiles, sessionFiles, phase, notice, info, queued,
     pendingImages, uploading, draft, dictations, dictationsLanded, open, openLatest, resync, close, send, stop, configure,
     uploadImages, removeImage, dictate, dictated,
     readAgain, readingRequested, regenerating, regenerateAll, rotateImage, cropImage, exportChat, clearChat,
