@@ -434,6 +434,9 @@ class OpenAICompatibleBackend(LLMBackend):
             base_url=base_url,
             api_key=api_key,
             timeout=self.DEFAULT_TIMEOUT,
+            # No silent retries: an error must arrive visibly. On 2026-12-04 the SDK default (2 retries)
+            # sent a 900 s summary request twice from the start (45 min for nothing).
+            max_retries=0,
         )
 
     # === Common implementations (override in subclasses only if needed) ===

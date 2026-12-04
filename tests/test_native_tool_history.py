@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import pytest
 
 from agent_fixtures import raw_test_agents
 from aifred.lib import agent_config, context_manager, message_builder
+from aifred.lib.perf_metrics import InferenceWork
 from aifred.lib.history_entries import (
     history_units,
     is_round,
@@ -125,8 +127,9 @@ class _Response:
 
 
 class _Client:
-    async def chat(self, model: str, messages: Any, options: Any) -> _Response:
-        return _Response("Zusammenfassung des bisherigen Gesprächs. " * 30)
+    async def chat_stream(self, model: str, messages: Any, options: Any) -> AsyncIterator[dict[str, Any]]:
+        yield {"type": "content", "text": "Zusammenfassung des bisherigen Gesprächs. " * 30}
+        yield {"type": "done", "metrics": {"work": InferenceWork(decode_tokens=20, decode_s=2.0).to_dict()}}
 
 
 def test_the_fifo_never_cuts_a_round_from_its_results() -> None:
@@ -158,9 +161,10 @@ def test_the_summary_text_of_a_round_and_a_result() -> None:
     class Recording(_Client):
         prompt = ""
 
-        async def chat(self, model: str, messages: Any, options: Any) -> _Response:
+        async def chat_stream(self, model: str, messages: Any, options: Any) -> AsyncIterator[dict[str, Any]]:
             Recording.prompt = messages[0].content
-            return await super().chat(model, messages, options)
+            async for chunk in super().chat_stream(model, messages, options):
+                yield chunk
 
     async def run() -> None:
         async for _ in context_manager.summarize_messages(

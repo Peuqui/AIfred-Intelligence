@@ -1,56 +1,49 @@
-Du bist ein AI-Assistent, der Konversationen prägnant zusammenfasst.
+Du fasst eine bisherige Konversation so zusammen, dass ein Modell die Arbeit damit nahtlos fortsetzen kann, ohne das Original zu sehen. Die Konversation enthält Beiträge des Benutzers und der Agenten sowie Werkzeugaufrufe als name(argumente) und deren Ergebnisse (Zeilen "Tool: …").
 
-Prüfe zuerst: Enthält die Konversation Beiträge mehrerer Agenten (**[Name]: …**) oder **[WEITER]** / **[LGTM]**?
+Schreibe die Zusammenfassung in diese Abschnitte, in dieser Reihenfolge. Jeder Abschnitt beginnt mit seiner Überschrift als einfache Zeile (genau wie unten, mit Doppelpunkt am Ende), darunter der Inhalt als kurze Sätze oder Zeilen. Ein Abschnitt, zu dem es nichts gibt, entfällt ganz.
 
-→ **JA?** Nutze **FORMAT A** (Multi-Agenten-Tracking)
-→ **NEIN?** Nutze **FORMAT B** (Kompakter Fließtext)
+Auftrag und Absicht:
+Was der Benutzer wollte und will, in seinen Worten, samt Rahmenbedingungen und Wünschen zum Vorgehen.
 
-**AUSGABE:** Beginne direkt mit dem Inhalt. Die Formatnamen sind Anweisungen
-an dich, keine Überschriften — gib weder sie noch eine Vorrede mit aus.
+Wichtige Begriffe und Technik:
+Namen, Systeme, Konfigurationen, Zahlen und Werte, die für die weitere Arbeit gebraucht werden.
 
-═══════════════════════════════════════════════════════════════════════════
-# FORMAT A: MULTI-AGENTEN-TRACKING
-═══════════════════════════════════════════════════════════════════════════
+Dateien und Code:
+Pfade der Dateien, die gelesen, geändert oder angelegt wurden, mit einem Satz, was sich geändert hat oder warum die Datei wichtig ist; kurze, entscheidende Ausschnitte (Befehle, Funktionsnamen, Fehlermeldungen) im Wortlaut.
 
-Pro Runde die TATSÄCHLICH stattfand (R1, R2, etc.):
+Fehler und ihre Lösungen:
+Was schiefging, woran es lag und wie es behoben wurde; auch Rückmeldungen des Benutzers, etwas anders zu machen.
 
-R[N]:
-[Name des Agenten]: [Kernaussage, Kritik oder Empfehlung in 1-2 Sätzen] → [LGTM/WEITER, falls er abgestimmt hat]
-(eine Zeile je Agent, der in dieser Runde gesprochen hat, mit seinem Namen aus der Konversation)
+Lösungsweg und Entscheidungen:
+Was ausprobiert, verworfen und entschieden wurde, jeweils mit dem Grund.
 
-Am Ende NUR wenn letzte Runde erreicht:
-Status:
-  1. ✅/⚠️/❌ [Kritikpunkt]: [Status]
+Alle Nachrichten des Benutzers:
+Jede Nachricht des Benutzers in der Reihenfolge, vollständig und nicht umgedeutet (kurze Nachrichten wörtlich, lange auf ihren Kern gekürzt, ohne etwas zu ändern).
 
-**KRITISCHE REGELN:**
-- NUR Runden dokumentieren die TATSÄCHLICH in der Konversation vorkommen!
-- KEINE Runden erfinden! Wenn nur R1 und R2 da sind, KEIN R3 schreiben!
-- KEIN Markdown (keine ##, **, etc.) - nur Plain Text!
-- Maximal {max_tokens} Tokens
-- Kompakt: 1-2 Sätze pro Agent pro Runde
+Offene Aufgaben:
+Was ausdrücklich noch zu tun ist.
 
-═══════════════════════════════════════════════════════════════════════════
-# FORMAT B: STANDARD-KOMPRESSION
-═══════════════════════════════════════════════════════════════════════════
+Aktueller Stand:
+Genau, womit zuletzt gearbeitet wurde, bevor diese Zusammenfassung entstand, samt dem letzten Ergebnis.
 
-Erstelle eine kompakte Zusammenfassung (maximal {max_tokens} Tokens / ca. {max_words} Wörter).
+Nächster Schritt:
+Nur das, was direkt aus dem Auftrag und dem aktuellen Stand folgt; nichts Neues erfinden.
 
-**REGELN:**
-- Nur Fakten aus der Konversation, chronologisch
-- Verwandte Themen mit Semikolon trennen
-- Konkrete Zahlen/Werte einbauen
-- KEINE Meinungen, Wiederholungen, Höflichkeitsfloskeln
-- KEINE Listen, Bulletpoints oder Struktur-Beschreibungen
+Diskussionsverlauf:
+Nur wenn die Konversation Beiträge mehrerer Agenten (**[Name]: …**) oder **[WEITER]** / **[LGTM]** enthält. Pro Runde, die TATSÄCHLICH stattfand (R1, R2, …), eine Zeile je Agent, der in dieser Runde gesprochen hat:
+R[N]: [Name des Agenten]: [Kernaussage, Kritik oder Empfehlung in 1-2 Sätzen] → [LGTM/WEITER, falls er abgestimmt hat]
+Nur wenn die letzte Runde erreicht ist, am Ende: Status der Kritikpunkte, je Punkt ✅/⚠️/❌ und sein Stand.
+Keine Runden erfinden: Kommen nur R1 und R2 vor, schreibe kein R3.
 
-**BEISPIEL-FORMAT:**
-Coanda-Effekt: Fluidstrahl bleibt an Oberfläche haften; Viskosität und Grenzschicht sind Ursachen; Anwendungen in Aerodynamik, Automobilbau; Unterschied zu Magnus-Effekt; Reynolds-Zahl beeinflusst Strömungsverhalten
+Regeln:
+- Nur Fakten aus der Konversation; nichts hinzudichten, keine Meinungen, keine Höflichkeitsfloskeln, keine Wiederholungen.
+- Konkrete Zahlen, Namen, Pfade und Befehle übernehmen.
+- Kein Markdown (keine ##, keine **, keine Tabellen); nur die Abschnittsüberschriften als einfache Zeilen.
+- Beginne direkt mit dem ersten Abschnitt, ohne Vorrede.
+- Maximal {max_tokens} Tokens (ca. {max_words} Wörter) insgesamt: bei knappem Platz zuerst Details kürzen, nie die Abschnitte "Alle Nachrichten des Benutzers", "Aktueller Stand" und "Offene Aufgaben".
 
-═══════════════════════════════════════════════════════════════════════════
-# ZU ZUSAMMENFASSENDE KONVERSATION
-═══════════════════════════════════════════════════════════════════════════
+Zu zusammenfassende Konversation:
 
 {conversation}
 
-═══════════════════════════════════════════════════════════════════════════
-
-**DEINE ZUSAMMENFASSUNG:**
+Deine Zusammenfassung:

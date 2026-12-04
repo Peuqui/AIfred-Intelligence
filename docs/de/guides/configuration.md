@@ -209,7 +209,7 @@ Werkzeugschleife (siehe unten):
 2. Maximale Anzahl an Zusammenfassungen aus der Kontextgröße (20 % Budget / 500 Tokens, gedeckelt bei 10)
 3. Zu viele Zusammenfassungen → die älteste fliegt zuerst raus (FIFO)
 4. Die ältesten Nachrichten sammeln, bis weniger als 30 % übrig sind
-5. Diese 4:1 zu einer Zusammenfassung komprimieren
+5. Diese 4:1 zu einer Zusammenfassung komprimieren (das Modell antwortet gestreamt, der Timeout gilt zwischen zwei Stücken; fester Aufbau mit Abschnitten, Prompt `utility/history_summarization`)
 6. Neue History = [Zusammenfassungen] + [verbleibende Nachrichten]
 
 | Kontext | Trigger | Ziel | Komprimiert | Zusammenfassung |
@@ -225,8 +225,12 @@ sichtbare `chat_history` behält jede Zusammenfassung.
 
 **Im Zug (Werkzeugschleife):** Erreicht der Kontext einer Anfrage während der Werkzeugrunden den
 Trigger (gemessen wie bisher: vom Server gemeldete Füllung plus die neuen Werkzeugergebnisse), fasst
-`context_manager.compress_tool_loop` zuerst den früheren Verlauf zusammen und, reicht das nicht bis
-zum Ziel, die ältesten abgeschlossenen Werkzeugrunden dieses Zuges. System-Nachricht, Nutzerfrage
+`context_manager.compress_tool_loop` in zwei Stufen. Stufe 1 braucht kein Modell: In allen
+Werkzeugrunden außer den letzten zwei ersetzt sie das Ergebnis jedes Aufrufs durch den Text, den spätere Züge
+davon sehen (`function_calling.history_result_text`), wo er kürzer ist; die Aufrufe mit ihren Argumenten
+bleiben. Reicht das bis zum Ziel, endet die Kompression dort (Debug-Zeile „nur alte Werkzeugergebnisse
+geleert“). Sonst Stufe 2: Sie fasst den früheren Verlauf zusammen und, reicht das nicht bis
+zum Ziel, die ältesten abgeschlossenen (schon geleerten) Werkzeugrunden dieses Zuges. System-Nachricht, Nutzerfrage
 und die letzten zwei Runden bleiben im Wortlaut; eine Runde (Aufrufe und ihre Ergebnisse) wird nie
 getrennt. Die Zusammenfassung steht als Kontext-Nachricht vor der Frage, die Werkzeuge bleiben. Es fasst das
 Modell zusammen, das gerade läuft (vor der Nachricht das des ersten Redners, zwischen den Rednern einer Debatte das des nächsten); ein zweites Modell wird nie geladen. Das wirkt nur auf die Nachrichten dieser

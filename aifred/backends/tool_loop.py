@@ -156,6 +156,10 @@ class _Turn:
         self.context_guard_tripped = False
         self.round_text = RoundText()
         self.round_end: RoundEnd | None = None
+        # tool_call_id -> what a later turn sees of that call's result: the compression in the loop puts it in
+        # place of the full result of older rounds (context_manager.compress_tool_loop, stage 1).
+        self.kept_results: dict[str, str] = {}
+        self.round_number = 0
 
     async def run(self) -> AsyncIterator[dict[str, Any]]:
         last_round_had_tool_calls = False
@@ -209,6 +213,7 @@ class _Turn:
                         continue
                     yield item
                 self.messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+                self.kept_results[call.id] = kept_result
                 from aifred.lib.context_manager import estimate_tokens
                 from aifred.lib.function_calling import history_arguments
                 round_result_tokens += estimate_tokens([{"content": result}])
@@ -258,6 +263,9 @@ class _Turn:
         """One request: its UI items out, its end and text kept in ``round_end`` / ``round_text``."""
         self.round_text = RoundText()
         self.round_end = None
+        self.round_number += 1
+        # Counted before the request, on a thread (a large context takes seconds); the server's count is logged next to it.
+        estimated_messages, estimated_tools = await asyncio.to_thread(self._estimate_request, tools)
         async for piece in self.backend.stream_round(self.model, self.messages, self.options, tools):
             if isinstance(piece, RoundEnd):
                 self.round_end = piece
@@ -275,12 +283,25 @@ class _Turn:
         end = self._ended_round()
         self.prompt_tokens = end.prompt_tokens
         self.completion_tokens = end.completion_tokens
+        # Makes a gap between the server's count and ours visible (2026-12-04: the server counted ~446k prompt
+        # tokens, the estimate of the messages ~215k).
+        estimated = estimated_messages + estimated_tools
+        _log(
+            f"📏 Round {self.round_number}: server prompt={end.prompt_tokens} tok, estimate messages={estimated_messages} "
+            f"+ tool definitions={estimated_tools} = {estimated} tok, gap={end.prompt_tokens - estimated} tok"
+        )
         self.work = self.work + end.work
         # Surface a hit token/context limit. Without this a truncated answer is indistinguishable from
         # a finished one.
         for item in truncation_debug(end.finish_reason):
             self.truncated_any = True
             yield item
+
+    def _estimate_request(self, tools: list[dict[str, Any]] | None) -> tuple[int, int]:
+        """Our token estimate of a request: its messages and, when it carries tools, their definitions."""
+        from aifred.lib.context_manager import estimate_tokens, estimate_toolkit_tokens
+        tool_tokens = estimate_toolkit_tokens(self.toolkit) if tools and self.toolkit else 0
+        return estimate_tokens(self.messages), tool_tokens
 
     def _observe_content(self, text: str) -> None:
         now = self.timer.elapsed()
@@ -397,7 +418,9 @@ class _Turn:
         num_ctx = self.options.num_ctx
         if num_ctx and used_tokens >= HISTORY_COMPRESSION_TRIGGER * num_ctx and self.compression is not None:
             from aifred.lib.context_manager import compress_tool_loop
-            async for item in compress_tool_loop(self.messages, self.rounds_start, used_tokens, num_ctx, self.compression):
+            async for item in compress_tool_loop(
+                self.messages, self.rounds_start, used_tokens, num_ctx, self.compression, self.kept_results,
+            ):
                 if item["type"] == "loop_compressed":
                     self.messages = item["messages"]
                     self.rounds_start = item["rounds_start"]

@@ -210,7 +210,7 @@ tool loop (see below):
 2. Maximum number of summaries from the context size (20 % budget / 500 tokens, capped at 10)
 3. Too many summaries → the oldest is dropped first (FIFO)
 4. Collect the oldest messages until less than 30 % remain
-5. Compress them 4:1 into a summary
+5. Compress them 4:1 into a summary (the model answers streamed, the timeout counts between two chunks; fixed structure with sections, prompt `utility/history_summarization`)
 6. New history = [summaries] + [remaining messages]
 
 | Context | Trigger | Target | Compressed | Summary |
@@ -226,8 +226,12 @@ visible `chat_history` keeps every summary.
 
 **Within a turn (tool loop):** when a request's context reaches the trigger during its tool rounds
 (measured as before: the server-reported fill plus the new tool results),
-`context_manager.compress_tool_loop` first summarizes the earlier conversation and, if that does not
-reach the target, the oldest finished tool rounds of this turn. The system message, the user's
+`context_manager.compress_tool_loop` works in two stages. Stage 1 needs no model: in every tool round
+except the last two it replaces the result of each call with the text later turns see of it
+(`function_calling.history_result_text`), where that is shorter; the calls with their arguments stay. When
+that reaches the target, the compression ends there (debug line "only old tool results cleared"). Otherwise
+stage 2 summarizes the earlier conversation and, if that does not reach the target either, the oldest
+finished (already cleared) tool rounds of this turn. The system message, the user's
 question and the last two rounds stay verbatim; a round (calls and their results) is never split.
 The summary sits as a context message before the question, and the tools stay. The model that is
 running summarizes (before a message the first speaker's, between the speakers of a debate the next one's); a second model is never loaded. This only affects the messages of this request; the stored history

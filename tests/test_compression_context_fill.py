@@ -17,6 +17,7 @@ import asyncio
 from aifred.lib import context_manager
 from aifred.lib.agent_config import get_agent_config
 from aifred.lib.config import HISTORY_COMPRESSION_TARGET, HISTORY_COMPRESSION_TRIGGER
+from aifred.lib.perf_metrics import InferenceWork
 from aifred.lib.prompt_loader import agent_system_prompt, conversation_situation, get_direct_prompt_tokens
 
 
@@ -34,20 +35,16 @@ class TestPromptSizeFollowsTurnFlags:
         assert get_direct_prompt_tokens("aifred", "de", memory=True) == expected
 
 
-class _FakeResponse:
-    def __init__(self, text: str):
-        self.text = text
-
-
 class _FakeClient:
     """Merkt sich, was zur Zusammenfassung geschickt wurde."""
 
     def __init__(self) -> None:
         self.seen_prompt: str | None = None
 
-    async def chat(self, model, messages, options):
+    async def chat_stream(self, model, messages, options):
         self.seen_prompt = messages[0].content
-        return _FakeResponse("Zusammenfassung des bisherigen Gespraechs. " * 30)
+        yield {"type": "content", "text": "Zusammenfassung des bisherigen Gespraechs. " * 30}
+        yield {"type": "done", "metrics": {"work": InferenceWork(decode_tokens=20, decode_s=2.0).to_dict()}}
 
 
 def _compress(llm_history, *, context_limit, system_prompt_tokens, toolkit_tokens):

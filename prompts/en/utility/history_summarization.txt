@@ -1,56 +1,49 @@
-You are an AI assistant that concisely summarizes conversations.
+You summarize a conversation so far in such a way that a model can carry on the work seamlessly without seeing the original. The conversation contains contributions of the user and of agents as well as tool calls as name(arguments) and their results (lines "Tool: …").
 
-First check: Does the conversation contain contributions of several agents (**[Name]: …**) or **[WEITER]** / **[LGTM]**?
+Write the summary in these sections, in this order. Each section begins with its heading as a plain line (exactly as below, with a colon at the end), followed by the content as short sentences or lines. A section with nothing to say is left out entirely.
 
-→ **YES?** Use **FORMAT A** (Multi-Agent Tracking)
-→ **NO?** Use **FORMAT B** (Compact Prose)
+Task and intent:
+What the user wanted and wants, in their words, with constraints and wishes about the approach.
 
-**OUTPUT:** Start directly with the content. The format names are instructions
-to you, not headings — output neither them nor any preamble.
+Key concepts and technology:
+Names, systems, configurations, numbers and values needed for the further work.
 
-═══════════════════════════════════════════════════════════════════════════
-# FORMAT A: MULTI-AGENT TRACKING
-═══════════════════════════════════════════════════════════════════════════
+Files and code:
+Paths of the files that were read, changed or created, with one sentence on what changed or why the file matters; short, decisive excerpts (commands, function names, error messages) verbatim.
 
-Per round that ACTUALLY occurred (R1, R2, etc.):
+Errors and their fixes:
+What went wrong, what caused it and how it was fixed; also the user's feedback to do something differently.
 
-R[N]:
-[Agent's name]: [Core statement, critique or recommendation in 1-2 sentences] → [LGTM/WEITER, if they voted]
-(one line per agent who spoke in this round, with their name from the conversation)
+Approach and decisions:
+What was tried, rejected and decided, each with the reason.
 
-At the end ONLY if final round reached:
-Status:
-  1. ✅/⚠️/❌ [Critique point]: [Status]
+All messages of the user:
+Every message of the user in order, complete and not reinterpreted (short messages verbatim, long ones cut to their core without changing anything).
 
-**CRITICAL RULES:**
-- ONLY document rounds that ACTUALLY appear in the conversation!
-- DO NOT invent rounds! If only R1 and R2 exist, DO NOT write R3!
-- NO Markdown (no ##, **, etc.) - plain text only!
-- Maximum {max_tokens} tokens
-- Compact: 1-2 sentences per agent per round
+Open tasks:
+What is explicitly still to be done.
 
-═══════════════════════════════════════════════════════════════════════════
-# FORMAT B: STANDARD COMPRESSION
-═══════════════════════════════════════════════════════════════════════════
+Current state:
+Exactly what was being worked on right before this summary was made, with the latest result.
 
-Create a compact summary (maximum {max_tokens} tokens / approx. {max_words} words).
+Next step:
+Only what follows directly from the task and the current state; invent nothing new.
 
-**RULES:**
-- Only facts from the conversation, chronological order
-- Separate related topics with semicolons
-- Include concrete numbers/values
-- NO opinions, repetitions, pleasantries
-- NO lists, bullet points, or structure descriptions
+Discussion progress:
+Only if the conversation contains contributions of several agents (**[Name]: …**) or **[WEITER]** / **[LGTM]**. Per round that ACTUALLY took place (R1, R2, …), one line per agent who spoke in that round:
+R[N]: [Agent's name]: [core statement, critique or recommendation in 1-2 sentences] → [LGTM/WEITER, if they voted]
+Only if the final round is reached, at the end: status of the critique points, each with ✅/⚠️/❌ and its state.
+Do not invent rounds: if only R1 and R2 occur, write no R3.
 
-**EXAMPLE FORMAT:**
-Coanda effect: Fluid jet adheres to surface; Viscosity and boundary layer are causes; Applications in aerodynamics, automotive; Difference to Magnus effect; Reynolds number affects flow behavior
+Rules:
+- Only facts from the conversation; add nothing, no opinions, no pleasantries, no repetitions.
+- Keep concrete numbers, names, paths and commands.
+- No Markdown (no ##, no **, no tables); only the section headings as plain lines.
+- Start directly with the first section, without a preamble.
+- At most {max_tokens} tokens (about {max_words} words) in total: when space is tight, cut details first, never the sections "All messages of the user", "Current state" and "Open tasks".
 
-═══════════════════════════════════════════════════════════════════════════
-# CONVERSATION TO SUMMARIZE
-═══════════════════════════════════════════════════════════════════════════
+Conversation to summarize:
 
 {conversation}
 
-═══════════════════════════════════════════════════════════════════════════
-
-**YOUR SUMMARY:**
+Your summary:
