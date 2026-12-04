@@ -419,8 +419,10 @@ class _Turn:
             )
             _log(guard_msg)
             yield {"type": "debug", "message": guard_msg}
-        elif self.interjections is not None:
-            for content in await self.interjections():
+        elif self.interjections is not None and self.interjections.waiting():
+            # The answer so far ends here: the pipeline closes it as a bubble of its own, above the message.
+            yield {"type": "interjection_split"}
+            for content in await self.interjections.take():
                 self.messages.append({"role": "user", "content": content})
                 yield {"type": "debug", "message": "💬 User message taken in between the tool rounds"}
 
@@ -439,7 +441,8 @@ async def run_tool_loop(
     ``compression``: who summarizes when the loop's messages reach HISTORY_COMPRESSION_TRIGGER
     (context_manager.compress_tool_loop); without it the loop ends the tool phase there.
     ``interjections``: asked after every tool round for the texts the user sent meanwhile; each becomes
-    a user message the next request carries (not after the context guard stopped the tool rounds).
+    a user message the next request carries (not after the context guard stopped the tool rounds). Before they are
+    taken in, an ``interjection_split`` item ends the answer so far.
 
     A request that failed before anything reached the caller goes out again while the error can pass
     (``worth_retrying``) within STREAM_RETRY_WINDOW_S; after the first yielded item a new try would

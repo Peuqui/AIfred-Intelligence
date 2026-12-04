@@ -296,6 +296,39 @@ async def run_llm_stream(
     def status_of_call(tool_name: str, arguments: dict[str, Any]) -> str:
         return tool_call_status(tool_name, arguments, note_language) if note_language else ""
 
+    def finalize_text(full_response: str) -> tuple[str, dict[int, int]]:
+        """The turn's text as the consumers get it, and the offset of every artifact anchor in it."""
+
+        # Strip fallback tool-call JSON from response text
+        full_response = strip_tool_json(full_response)
+        # Bild-URLs absolut machen (LLM lässt den führenden Slash mal weg) — sonst
+        # bricht das Bild nach einem Tab-Reload (relative URL → 404).
+        full_response = _normalize_image_urls(full_response)
+
+        # Die Bilder, die Werkzeuge im Turn gezeigt haben, als Referenz an den Textanfang: Der Text geht in
+        # den Verlauf, und nur dort bleibt die URL für spätere Turns erhalten
+        # (Tool-Ergebnisse werden nicht gespeichert). Je Bild-Artefakt die letzte
+        # Aufnahme (bei einer Serie das repräsentative Bild). Angezeigt werden die
+        # Bilder über ihre Artefakte an der Stelle des Turns (render_bubble).
+        turn_images = [a for a in artifacts if a.kind == KIND_VISION_IMAGES]
+        if turn_images:
+            refs = [image_markdown(a.data["alt"], a.data["urls"][-1]) for a in turn_images]
+            full_response = "\n\n".join(refs) + "\n\n" + full_response
+            full_response = _dedup_injected_images(
+                full_response, [a.data["urls"][-1] for a in turn_images],
+            )
+
+        # Die Beschreibungen der TATSÄCHLICH gezeigten Bilder und Filme (von den Plugins gemeldet) als
+        # Collapsible oben in die Bubble hängen, je mit Bildname davor. Als
+        # <image_descriptions>-Tag — wird wie think/vlm_output generisch zum
+        # Collapsible gerendert (SSoT get_xml_tag_config), aus dem Klartext gestript
+        # und vom TTS nicht vorgelesen.
+        if image_descriptions:
+            full_response = _image_descriptions_block(full_response, image_descriptions) + full_response
+
+        # Artifact anchors → offsets in the final text
+        return resolve_artifact_anchors(full_response)
+
     async for chunk in llm_client.chat_stream(
         model, messages, options, toolkit=toolkit, compression=compression, interjections=interjections,
     ):
@@ -429,6 +462,23 @@ async def run_llm_stream(
                 full_response += f"<think>{thinking_content}</think>"
             yield chunk
 
+        elif chunk_type == "interjection_split":
+            # A message of the user comes in between two tool rounds: what the turn wrote so far becomes a bubble of
+            # its own above it (Peuqui 04.12.2026), the turn goes on in a new one. Its rounds are in the history already.
+            if full_response.strip() or artifacts:
+                part_text, part_offsets = finalize_text(full_response)
+                for index, artifact in enumerate(artifacts):
+                    artifact.offset = part_offsets[index]
+                yield {"type": "bubble_part", "text": part_text, "artifacts": list(artifacts)}
+            full_response = ""
+            artifacts.clear()
+            artifact_keys.clear()
+            image_descriptions.clear()
+            round_spans.clear()
+            interim_spans.clear()
+            own_sources = None
+            pending_fetch = None
+
         elif chunk_type == "progress":
             # A phase of the backend's own work between the model's rounds
             # (the compression inside the tool loop); "" ends it.
@@ -446,39 +496,6 @@ async def run_llm_stream(
             metrics = chunk.get("metrics", {})
 
     # --- Post-processing ---
-
-    def finalize_text(full_response: str) -> tuple[str, dict[int, int]]:
-        """The turn's text as the consumers get it, and the offset of every artifact anchor in it."""
-
-        # Strip fallback tool-call JSON from response text
-        full_response = strip_tool_json(full_response)
-        # Bild-URLs absolut machen (LLM lässt den führenden Slash mal weg) — sonst
-        # bricht das Bild nach einem Tab-Reload (relative URL → 404).
-        full_response = _normalize_image_urls(full_response)
-
-        # Die Bilder, die Werkzeuge im Turn gezeigt haben, als Referenz an den Textanfang: Der Text geht in
-        # den Verlauf, und nur dort bleibt die URL für spätere Turns erhalten
-        # (Tool-Ergebnisse werden nicht gespeichert). Je Bild-Artefakt die letzte
-        # Aufnahme (bei einer Serie das repräsentative Bild). Angezeigt werden die
-        # Bilder über ihre Artefakte an der Stelle des Turns (render_bubble).
-        turn_images = [a for a in artifacts if a.kind == KIND_VISION_IMAGES]
-        if turn_images:
-            refs = [image_markdown(a.data["alt"], a.data["urls"][-1]) for a in turn_images]
-            full_response = "\n\n".join(refs) + "\n\n" + full_response
-            full_response = _dedup_injected_images(
-                full_response, [a.data["urls"][-1] for a in turn_images],
-            )
-
-        # Die Beschreibungen der TATSÄCHLICH gezeigten Bilder und Filme (von den Plugins gemeldet) als
-        # Collapsible oben in die Bubble hängen, je mit Bildname davor. Als
-        # <image_descriptions>-Tag — wird wie think/vlm_output generisch zum
-        # Collapsible gerendert (SSoT get_xml_tag_config), aus dem Klartext gestript
-        # und vom TTS nicht vorgelesen.
-        if image_descriptions:
-            full_response = _image_descriptions_block(full_response, image_descriptions) + full_response
-
-        # Artifact anchors → offsets in the final text
-        return resolve_artifact_anchors(full_response)
 
     # The bubble shows the whole turn, the answer (history, delivery) only what the model wrote after
     # its last tool call.

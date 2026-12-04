@@ -7,8 +7,8 @@ Supports: Ollama, vLLM, llama.cpp, OpenAI, etc.
 import asyncio
 import re
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any
-from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Protocol
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 from aifred.lib.config import DEFAULT_OLLAMA_URL, STREAM_RETRY_DELAY_S
@@ -91,8 +91,14 @@ class LLMMessage:
         return message
 
 
-# What the tool loop asks between two tool rounds for the messages the user sent meanwhile (turn_service.interjection_source).
-Interjections = Callable[[], Awaitable[list[MessageContent]]]
+class Interjections(Protocol):
+    """What the tool loop asks between two tool rounds for the messages the user sent meanwhile
+    (turn_service.interjection_source). ``waiting`` comes first: the loop splits the answer there (``interjection_split``),
+    so what the agent wrote before the message is saved above it before ``take`` records the message."""
+
+    def waiting(self) -> bool: ...
+
+    async def take(self) -> list[MessageContent]: ...
 
 
 @dataclass

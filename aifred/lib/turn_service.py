@@ -843,8 +843,22 @@ def interjection_source(ctx: TurnContext, call: AgentCall) -> Interjections | No
     """
     if not ctx.interjections or not call.toolkit:
         return None
+    return _SessionInterjections(ctx, call)
 
-    async def take() -> list[MessageContent]:
+
+class _SessionInterjections:
+    """The session's waiting messages for the tool loop of one call (``interjection_source``)."""
+
+    def __init__(self, ctx: TurnContext, call: AgentCall) -> None:
+        self.ctx = ctx
+        self.call = call
+
+    def waiting(self) -> bool:
+        from .session_storage import peek_pending_message
+
+        return peek_pending_message(self.ctx.session_id) is not None
+
+    async def take(self) -> list[MessageContent]:
         from .formatting import build_user_chat_entry
         from .message_builder import stamp_user_turn, user_turn_stamp
         from .prompt_loader import load_prompt
@@ -859,36 +873,37 @@ def interjection_source(ctx: TurnContext, call: AgentCall) -> Interjections | No
         )
         from .vision_routing import sees_images_itself
 
-        lang = ctx.intent.language
+        lang = self.ctx.intent.language
         taken: list[MessageContent] = []
-        while (pending := peek_pending_message(ctx.session_id)) is not None:
+        while (pending := peek_pending_message(self.ctx.session_id)) is not None:
             try:
-                images = session_images(ctx.session_id, list(pending.images))
+                images = session_images(self.ctx.session_id, list(pending.images))
             except Invalid:
                 break   # an image gone meanwhile: the message waits, its own turn refuses it out loud
-            if pop_pending_message(ctx.session_id) is None:
+            if pop_pending_message(self.ctx.session_id) is None:
                 break
             text = pending.text.strip()
             stamp = user_turn_stamp()
-            entry = build_user_chat_entry(bubble_text(text, images, ctx.view.ui_language), bubble_images(images))
+            entry = build_user_chat_entry(bubble_text(text, images, self.ctx.view.ui_language), bubble_images(images))
             llm_text = stamp_user_turn(history_text(text, images), stamp)
             content: MessageContent
-            sees = bool(images) and await asyncio.to_thread(sees_images_itself, call.model)
+            sees = bool(images) and await asyncio.to_thread(sees_images_itself, self.call.model)
             if sees:
-                debug(f"📷 VL Direct ({len(images)} image(s)) → {call.model}")
+                debug(f"📷 VL Direct ({len(images)} image(s)) → {self.call.model}")
                 question = load_prompt("utility/interjection", lang=lang, text=seeing_question(images, text, stamp, lang))
-                content = seeing_content(images, question, no_think=call.options.enable_thinking is False)
+                content = seeing_content(images, question, no_think=self.call.options.enable_thinking is False)
             else:
                 if images:
-                    llm_text = await _with_description(ctx.session_id, ctx.view, call.model, images, text, llm_text, lang)
+                    llm_text = await _with_description(self.ctx.session_id, self.ctx.view, self.call.model, images, text, llm_text, lang)
                 content = load_prompt("utility/interjection", lang=lang, text=llm_text)
-            _append(ctx.session_id, chat=[entry], llm=[{"role": "user", "content": llm_text}])
-            session_events.publish(ctx.session_id, "message_interjected", {"entry": entry})
-            debug(f"💬 Message taken in by {call.log_label} between two tool rounds")
+            _append(self.ctx.session_id, chat=[entry], llm=[{"role": "user", "content": llm_text}])
+            session_events.publish(self.ctx.session_id, "message_interjected", {"entry": entry})
+            debug(f"💬 Message taken in by {self.call.log_label} between two tool rounds")
             taken.append(content)
+        # The answer goes on in a new bubble below the messages (the loop split it before them).
+        session_events.publish(self.ctx.session_id, "agent_started",
+                               {"agent": self.call.agent, "display_name": self.call.label, "emoji": self.call.emoji})
         return taken
-
-    return take
 
 
 async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | None:
@@ -927,6 +942,10 @@ async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | Non
         ):
             if event["type"] == "tool_round":
                 _keep_tool_round(ctx.session_id, call.agent, event)
+            elif event["type"] == "bubble_part":
+                stream.flush()
+                _post_bubble_part(ctx, call, event)
+                stream.bubble_text = ""
             else:
                 result = _handle_stream_event(ctx.session_id, event, stream, tool_agent) or result
         streamed = True
@@ -941,6 +960,18 @@ async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | Non
     if result is not None:
         debug(result.debug_msg)
     return result
+
+
+def _post_bubble_part(ctx: TurnContext, call: AgentCall, event: dict[str, Any]) -> None:
+    """What the agent wrote before a message the user sent meanwhile, as a bubble of its own above that message (the
+    ``bubble_part`` of the pipeline). Chat only: its tool rounds are in the llm history already (``_keep_tool_round``)."""
+    from .bubble import render_bubble
+    from .formatting import build_agent_panel_entry
+
+    content = render_bubble(event["text"], event["artifacts"], model_name=f"{call.label} ({call.model})")
+    entry = build_agent_panel_entry(call.agent, content, lang=ctx.intent.language)
+    _append(ctx.session_id, chat=[entry], llm=[])
+    session_events.publish(ctx.session_id, "message_added", {"entry": entry})
 
 
 def _keep_tool_round(session_id: str, agent: str, event: dict[str, Any]) -> None:

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from aifred.backends.base import LLMMessage, LLMOptions, LLMResponse
+from aifred.backends.base import LLMMessage, LLMOptions, LLMResponse, MessageContent
 from aifred.backends.cloud_api import CloudAPIBackend
 from aifred.lib.config import HISTORY_COMPRESSION_TARGET, HISTORY_COMPRESSION_TRIGGER, TOOL_LOOP_KEPT_ROUNDS
 from aifred.lib.context_manager import LoopCompression, compress_tool_loop, estimate_tokens, summarize_messages
@@ -322,8 +322,28 @@ def test_still_over_the_trigger_after_compressing_the_tool_phase_ends(monkeypatc
 # ── Messages the user sent meanwhile (interjections) ─────────────────────
 
 
+class Messages:
+    """The messages the user sent meanwhile, as the tool loop asks for them (``base.Interjections``)."""
+
+    def __init__(self, *texts: str) -> None:
+        self.texts = list(texts)
+        self.asked = 0
+
+    def waiting(self) -> bool:
+        return bool(self.texts)
+
+    async def take(self) -> list[MessageContent]:
+        self.asked += 1
+        return list(self.texts)
+
+
+class NeverAsked(Messages):
+    def waiting(self) -> bool:
+        raise AssertionError("asked although the tool phase ended")
+
+
 def _loop_with_interjections(monkeypatch: pytest.MonkeyPatch, server: FakeServer, messages: list[LLMMessage],
-                             interjections: Any) -> list[dict[str, Any]]:
+                             interjections: Messages | None) -> list[dict[str, Any]]:
     backend = CloudAPIBackend(base_url="http://127.0.0.1:9/v1", api_key="x")
     monkeypatch.setattr(backend, "client", server)
 
@@ -337,31 +357,21 @@ def _loop_with_interjections(monkeypatch: pytest.MonkeyPatch, server: FakeServer
 
 def test_an_interjection_joins_the_next_request_after_the_tool_results(monkeypatch: pytest.MonkeyPatch) -> None:
     server = FakeServer([_tool_call_round(1, 1000), _answer_round()])
-    asked = 0
-
-    async def interjections() -> list[str]:
-        nonlocal asked
-        asked += 1
-        return ["Auch Bonn.", "Und Köln."]
-
+    interjections = Messages("Auch Bonn.", "Und Köln.")
     events = _loop_with_interjections(monkeypatch, server, [LLMMessage("system", "System"), LLMMessage("user", "Frage")],
                                       interjections)
     first, second = server.requests
     assert [message["role"] for message in second["messages"][len(first["messages"]):]] == ["assistant", "tool", "user", "user"]
     assert [message["content"] for message in second["messages"][-2:]] == ["Auch Bonn.", "Und Köln."]
     assert second["tools"] is not None
-    assert asked == 1     # asked after the tool round, not after the final answer
+    assert interjections.asked == 1     # asked after the tool round, not after the final answer
     assert any("taken in between" in event.get("message", "") for event in events)
 
 
 def test_with_the_context_guard_tripped_nothing_is_asked_or_appended(monkeypatch: pytest.MonkeyPatch) -> None:
     server = FakeServer([_tool_call_round(1, _over_trigger()), _answer_round()])
-
-    async def interjections() -> list[str]:
-        raise AssertionError("asked although the tool phase ended")
-
     _loop_with_interjections(monkeypatch, server, [LLMMessage("system", "System"), LLMMessage("user", "Frage")],
-                             interjections)
+                             NeverAsked())
     second = server.requests[1]
     assert second["tools"] is None
     assert [message["content"] for message in second["messages"] if message["role"] == "user"] == [
@@ -377,11 +387,9 @@ def test_without_a_source_the_loop_is_as_it_was(monkeypatch: pytest.MonkeyPatch)
 
 def test_a_source_without_messages_adds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     server = FakeServer([_tool_call_round(1, 1000), _answer_round()])
-
-    async def interjections() -> list[str]:
-        return []
-
+    interjections = Messages()
     events = _loop_with_interjections(monkeypatch, server, [LLMMessage("system", "System"), LLMMessage("user", "Frage")],
                                       interjections)
     assert [message["role"] for message in server.requests[1]["messages"]] == ["system", "user", "assistant", "tool"]
     assert not any("taken in between" in event.get("message", "") for event in events)
+    assert interjections.asked == 0 and not any(event["type"] == "interjection_split" for event in events)

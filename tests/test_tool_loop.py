@@ -133,6 +133,21 @@ def text_of(items: list[dict[str, Any]]) -> str:
     return "".join(item["text"] for item in items if item["type"] == "content")
 
 
+class Messages:
+    """The messages the user sent meanwhile, as the tool loop asks for them (``base.Interjections``)."""
+
+    def __init__(self, *texts: str, order: list[str] | None = None) -> None:
+        self.texts = list(texts)
+        self.order = order if order is not None else []
+
+    def waiting(self) -> bool:
+        return bool(self.texts)
+
+    async def take(self) -> list[MessageContent]:
+        self.order.append("message")
+        return list(self.texts)
+
+
 def debug_of(items: list[dict[str, Any]]) -> list[str]:
     return [item["message"] for item in items if item["type"] == "debug"]
 
@@ -276,11 +291,7 @@ def test_the_context_guard_stops_the_tools_and_interjections_wait_for_it() -> No
         [end([lookup_call()], finish="tool_calls", prompt=9_000, completion=100)],
         [TextDelta("Antwort."), end()],
     ])
-    asked: list[str] = []
-
-    async def interjections() -> list[MessageContent]:
-        asked.append("asked")
-        return ["Noch etwas"]
+    interjections = Messages("Noch etwas")
 
     async def run() -> list[dict[str, Any]]:
         return [item async for item in backend.chat_stream(
@@ -290,7 +301,7 @@ def test_the_context_guard_stops_the_tools_and_interjections_wait_for_it() -> No
     items = asyncio.run(run())
     assert backend.requests[1]["tools"] is None
     assert any("Context guard" in message for message in debug_of(items))
-    assert asked == []
+    assert interjections.order == []
 
 
 def test_the_messages_sent_meanwhile_join_the_next_request() -> None:
@@ -298,9 +309,7 @@ def test_the_messages_sent_meanwhile_join_the_next_request() -> None:
         [end([lookup_call()], finish="tool_calls")],
         [TextDelta("Antwort."), end()],
     ])
-
-    async def interjections() -> list[MessageContent]:
-        return ["Noch etwas", "Und das"]
+    interjections = Messages("Noch etwas", "Und das")
 
     async def run() -> list[dict[str, Any]]:
         return [item async for item in backend.chat_stream(
@@ -456,10 +465,7 @@ def test_the_arguments_stay_complete_and_broken_ones_become_an_empty_object() ->
 
 def test_the_round_is_handed_on_before_the_users_message_is_taken_in() -> None:
     order: list[str] = []
-
-    async def interjections() -> list[MessageContent]:
-        order.append("message")
-        return ["Nimm auch Aachen"]
+    interjections = Messages("Nimm auch Aachen", order=order)
 
     backend = FakeBackend([
         [end(_calls(("plain", "{}")), finish="tool_calls")],
@@ -471,8 +477,24 @@ def test_the_round_is_handed_on_before_the_users_message_is_taken_in() -> None:
         async for item in backend.chat_stream(
             "m", [LLMMessage(role="user", content="Frage")], None, toolkit=_writing_kit(), interjections=interjections,
         ):
-            if item["type"] in ("tool_round", "content"):
+            if item["type"] in ("tool_round", "content", "interjection_split"):
                 order.append(item["type"])
 
     asyncio.run(run())
-    assert order == ["tool_round", "message", "tool_round", "message", "content"]
+    assert order == ["tool_round", "interjection_split", "message", "tool_round", "interjection_split", "message", "content"]
+
+
+def test_without_a_waiting_message_the_answer_is_not_split() -> None:
+    interjections = Messages()
+    backend = FakeBackend([
+        [end([lookup_call()], finish="tool_calls")],
+        [TextDelta("Antwort."), end()],
+    ])
+
+    async def run() -> list[dict[str, Any]]:
+        return [item async for item in backend.chat_stream(
+            "m", [LLMMessage(role="user", content="Frage")], None, toolkit=FakeToolkit(), interjections=interjections)]
+
+    items = asyncio.run(run())
+    assert not [item for item in items if item["type"] == "interjection_split"]
+    assert interjections.order == []

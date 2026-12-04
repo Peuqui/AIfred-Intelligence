@@ -663,7 +663,7 @@ async def _pickup(world: dict[str, Any], waiting: list[tuple[str, tuple[str, ...
     for text, images in waiting:
         assert turn_service.submit_turn(turn_service.TurnRequest(SESSION, text, images=images)) is True
     source = world["stream_kwargs"][0]["interjections"]
-    taken: list[str] = await source() if source is not None else []
+    taken: list[str] = await source.take() if source is not None else []
     world["left"] = _waiting()   # what the pickup left queued, right after it
     left = len(world["left"])
     world["block"].set()
@@ -704,6 +704,9 @@ def test_a_waiting_message_is_taken_in_and_recorded(world: dict[str, Any]) -> No
     assert _data()["llm_history"][1]["content"].endswith("Nimm auch Bonn")      # stamped, without the frame
     interjected = [event for event in published if event.kind == "message_interjected"]
     assert [event.data["entry"]["content"] for event in interjected] == ["Nimm auch Bonn"]
+    # The answer goes on in a new live bubble below the message (the tabs dropped the old one with the split's bubble).
+    kinds = [event.kind for event in published]
+    assert "agent_started" in kinds[kinds.index("message_interjected"):]
 
 
 def test_the_frame_follows_the_language_of_the_turn(world: dict[str, Any]) -> None:
@@ -730,7 +733,7 @@ def test_the_pickup_asks_no_automatik_and_takes_what_names_another_agent_or_swit
         monkeypatch.setattr(turn_service, "_detect_intent", no_automatik)   # from here on: no Automatik call
         for text in texts:
             turn_service.submit_turn(turn_service.TurnRequest(SESSION, text))
-        taken: list[str] = await world["stream_kwargs"][0]["interjections"]()
+        taken: list[str] = await world["stream_kwargs"][0]["interjections"].take()
         world["block"].set()
         world["block"] = None
         await task
@@ -785,7 +788,7 @@ def test_the_session_switch_off_hands_the_loop_no_source(world: dict[str, Any]) 
 def test_every_call_of_a_debate_gets_a_source(world: dict[str, Any]) -> None:
     choose_mode(SESSION, "critical_review")
     asyncio.run(_turn("Hallo AIfred"))
-    assert len(world["stream_kwargs"]) > 1 and all(callable(kwargs["interjections"]) for kwargs in world["stream_kwargs"])
+    assert len(world["stream_kwargs"]) > 1 and all(kwargs["interjections"] is not None for kwargs in world["stream_kwargs"])
 
 
 def test_a_call_without_tools_hands_the_loop_no_source(world: dict[str, Any]) -> None:
@@ -796,7 +799,7 @@ def test_a_call_without_tools_hands_the_loop_no_source(world: dict[str, Any]) ->
 
 def test_the_standard_turn_hands_the_loop_a_source(world: dict[str, Any]) -> None:
     asyncio.run(_turn("Hallo AIfred"))
-    assert callable(world["stream_kwargs"][0]["interjections"])
+    assert world["stream_kwargs"][0]["interjections"] is not None
 
 
 def test_a_turn_from_outside_the_chat_hands_the_loop_no_source(world: dict[str, Any]) -> None:
@@ -889,7 +892,14 @@ def test_every_round_stands_in_the_history_in_front_of_the_message_taken_in_afte
     assert history[5]["content"] == "[AIFRED]: Ich lese weiter." and history[5]["tool_calls"][0]["function"]["arguments"] == '{"n": 2}'
     assert history[7] == {"role": "assistant", "content": "[AIFRED]: Bonn hat Regen."}
     assert len(history_units(history)) == 5
-    assert [entry["role"] for entry in _data()["chat_history"]] == ["user", "user", "assistant"]   # the bubbles do not change
+    # The chat in the order things happened (Peuqui 04.12.2026): what the agent wrote before the message stands above
+    # it in a bubble of its own, the rest of the turn below it; nothing twice.
+    chat = _data()["chat_history"]
+    assert [entry["role"] for entry in chat] == ["user", "assistant", "user", "assistant"]
+    assert "Ich suche." in chat[1]["content"] and "Bonn hat Regen." not in chat[1]["content"]
+    assert chat[2]["content"] == "Nimm auch Aachen"
+    assert "Ich suche." not in chat[3]["content"]
+    assert "Ich lese weiter." in chat[3]["content"] and "Bonn hat Regen." in chat[3]["content"]
 
     # The next turn's request: the agent's own rounds as native tool calls, results behind them.
     messages = build_messages_from_llm_history(history, "Und morgen?", perspective="aifred", detected_language="de")
