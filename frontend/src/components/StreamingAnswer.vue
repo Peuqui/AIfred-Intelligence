@@ -14,7 +14,7 @@ const chat = useChat();
   <article v-if="chat.streaming" class="streaming" :style="color ? { '--agent-color': color } : undefined">
     <header>{{ chat.streaming.emoji }} {{ chat.streaming.displayName }}</header>
     <!-- eslint-disable-next-line vue/no-v-html -- sanitized by renderMarkdown (DOMPurify) -->
-    <div v-for="(section, part) in sections" :key="part" v-html="section.html" />
+    <div v-for="(section, part) in sections" :key="part" class="markdown" v-html="section.html" />
     <!-- The line of the call in flight; once the call is complete its note stands in the text (markdown.css). -->
     <p v-if="chat.toolStatus" class="tool-note">{{ chat.toolStatus }}</p>
     <TurnProgress v-if="progress" :line="progress" />
