@@ -442,6 +442,8 @@ h2 { margin: 0; font-size: 1.1rem; }
 /* The box keeps 70 % of the screen whatever the sizes; only its content takes the chat's size. Unzoomed: its screen
    units are the plain ones. */
 .messages-box { position: relative; display: flex; gap: var(--jog-gap); --jog-width: 28px; --jog-gap: 6px; --vw: 1vw; --vh: 1vh; --dvh: 1dvh; }
+/* With a mouse the jog is narrower, its pills keep their length (on a desktop the finger width looked oversized). */
+@media (pointer: fine) { .messages-box { --jog-width: 22px; } }
 .messages { flex: 1; min-width: 0; }
 /* Over the lower edge of the box (the middle of the box, not of the jog beside it), above the sticking question (z-index 3); a control, in the interface's size. */
 .new-below { position: absolute; left: calc((100% - var(--jog-width) - var(--jog-gap)) / 2); bottom: 12px; transform: translateX(-50%); z-index: 4; box-shadow: 0 2px 8px var(--aifred-page-bg); zoom: var(--ui-zoom); }

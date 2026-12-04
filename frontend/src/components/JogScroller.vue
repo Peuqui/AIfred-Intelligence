@@ -5,7 +5,7 @@ import { useJog } from "../lib/jog/useJog";
 
 // Fast scrolling beside the chat's box: a grip that scrolls while it is pulled away from the middle (the mechanics are the
 // shared ones in lib/jog/useJog.ts, also in Agent-Orc), with an arrow above it to the start and one below it to the end.
-// The width is the parent's (--jog-width): a finger needs about 28 px or more.
+// The width is the parent's (--jog-width): a finger needs about 28 px or more, a mouse less (22 px).
 defineProps<{
   /** The arrow to the end is lit: below the view waits something the reader has not seen. */
   newBelow?: boolean;
@@ -20,7 +20,7 @@ onBeforeUnmount(stop);
 <template>
   <div class="jog">
     <button type="button" class="arrow jog-top" :title="t('jog_to_top')" :aria-label="t('jog_to_top')" @click="emit('top')">
-      <svg viewBox="0 0 12 10" aria-hidden="true"><path d="M6 0 12 10H0Z" fill="currentColor" /></svg>
+      <svg viewBox="0 0 18 16" preserveAspectRatio="none" aria-hidden="true"><path d="M9 0 18 16H0Z" fill="currentColor" /></svg>
     </button>
     <div
       ref="track"
@@ -35,7 +35,7 @@ onBeforeUnmount(stop);
       <div class="grip" :class="{ pulling }" :style="{ marginTop: `${offset}px` }" />
     </div>
     <button type="button" class="arrow jog-end" :class="{ lit: newBelow }" :title="t('jog_to_end')" :aria-label="t('jog_to_end')" @click="emit('end')">
-      <svg viewBox="0 0 12 10" aria-hidden="true"><path d="M0 0H12L6 10Z" fill="currentColor" /></svg>
+      <svg viewBox="0 0 18 16" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H18L9 16Z" fill="currentColor" /></svg>
     </button>
   </div>
 </template>
@@ -48,7 +48,9 @@ onBeforeUnmount(stop);
   border: 1px solid var(--aifred-border-light); border-radius: 999px; background: var(--aifred-input-bg);
   color: var(--aifred-text-secondary); cursor: pointer;
 }
-.arrow svg { width: 70%; }
+/* The triangle in whole pixels with even room on every side (border 1 px): a half pixel left blurs it off the middle. */
+.arrow svg { width: 18px; height: 16px; }
+@media (pointer: fine) { .arrow svg { width: 12px; height: 10px; } }
 .jog-top { margin-bottom: 4px; }
 .jog-end { margin-top: 4px; }
 .arrow:hover { color: var(--aifred-text-primary); }
@@ -62,9 +64,4 @@ onBeforeUnmount(stop);
   border: 1px solid var(--aifred-border-light); border-radius: 999px; background: var(--aifred-input-bg);
 }
 .grip.pulling { border-color: var(--aifred-primary); background: var(--aifred-primary-bg); }
-/* A mouse needs less than a finger: on a desktop the finger sizes looked oversized (04.12.2026). */
-@media (pointer: fine) {
-  .arrow { height: 24px; }
-  .grip { height: 32px; }
-}
 </style>
