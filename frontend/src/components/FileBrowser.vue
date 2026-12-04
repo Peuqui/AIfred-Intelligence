@@ -144,6 +144,8 @@ onMounted(async () => {
 });
 </script>
 
+<!-- The list with details (name, size, date) is the default view, not the icons (Peuqui 04.12.2026); persist is off,
+     so every browser opens with it. -->
 <template>
   <div class="browser" :class="{ labelled: label }" @pointerdown.capture="pointerDown" @pointerup.capture="pointerUp" @pointercancel.capture="press = null">
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
@@ -153,7 +155,7 @@ onMounted(async () => {
       :driver="driver"
       :features="features"
       :locale="language"
-      :config="{ theme: 'midnight', persist: false, initialPath: `${area}://`, listItemHeight: 48 }"
+      :config="{ theme: 'midnight', persist: false, view: 'list', initialPath: `${area}://`, listItemHeight: 48 }"
       :context-menu-items="menu"
       @file-dclick="doubleClick"
       @folder-dclick="doubleClick"
