@@ -393,7 +393,11 @@ Die Oberfläche liegt auf demselben Ursprung wie die API: Sie spricht die API re
 Adresse an (`../` von `/api/app/` aus) und funktioniert deshalb unter `http://<host>:8002/` ebenso wie
 hinter einem Proxy unter einem Unterpfad. Die Live-Aktualisierungen kommen als Server-Sent Events (kein
 WebSocket). Jede `/api`-Route außer den Token-Endpunkten und dem Login verlangt das Login-Cookie, ebenso
-die Ordner unter `/_upload/` (außer den Freigabe-Links unter `/_upload/html_preview`).
+die Ordner unter `/_upload/` (außer den Freigabe-Links unter `/_upload/html_preview`). Eine HTML-Seite aus den
+Dokumenten oder dem Ausgabeordner eines Chats leitet der Server auf `/_page/<token>/…` um: Das Token in der Adresse
+erlaubt nur das Lesen der Dateien im Ordner der Seite (ihre Modelle, Bilder, Daten), ohne Cookie, weil die Seite
+isoliert läuft und keines mitschickt (`lib/page_files.py`). Ein Proxy mit eigener Anmeldung (Authelia o. ä.) muss
+`/_page/` deshalb ohne diese Anmeldung durchreichen, sonst findet die Seite ihre Dateien nicht.
 
 ---
 
@@ -567,7 +571,7 @@ Das Mikrofon (Diktat) gibt der Browser nur in einem sicheren Kontext frei, also 
 ein HTTPS-Proxy davor (z. B. nginx oder Caddy mit Zertifikat, oder Tailscale serve).
 
 Für eine eigene Domain, TLS oder einen Unterpfad kommt ein Reverse-Proxy davor. Er leitet den Unterpfad
-auf die Wurzel des Servers weiter, `/_upload/` und `/vendor/` unverändert: Links auf Dateien in Antworten
+auf die Wurzel des Servers weiter, `/_upload/`, `/_page/` und `/vendor/` unverändert: Links auf Dateien in Antworten
 und die Bibliotheken der Chat-Seiten beginnen an der Wurzel. Minimale nginx-Skizze (generisch — eigenen
 Host, Ports und bei Bedarf TLS/Auth einsetzen):
 
@@ -586,7 +590,7 @@ server {
     }
 
     # Dateien und Bibliotheken der Chat-Seiten, ab der Wurzel verlinkt
-    location ~ ^/(_upload|vendor)/ {
+    location ~ ^/(_upload|_page|vendor)/ {
         proxy_pass http://127.0.0.1:8002;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

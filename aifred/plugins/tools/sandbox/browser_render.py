@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import mimetypes
 import re
 import shutil
 import uuid
@@ -103,11 +104,12 @@ def page_area(html_path: Path, session_id: str) -> Path:
     return documents if html_path.resolve().is_relative_to(documents) else session_output_dir(session_id).resolve()
 
 
-def file_url_inside(url_path: str, area: Path) -> bool:
-    """Whether the path of a file: URL lies in ``area`` (symlinks and ``..`` resolved)."""
+def area_file(url_path: str, area: Path) -> Path | None:
+    """The file a file: URL names when it lies in ``area`` (symlinks and ``..`` resolved), None for anything else."""
     from urllib.request import url2pathname
 
-    return Path(url2pathname(url_path)).resolve().is_relative_to(area)
+    file = Path(url2pathname(url_path)).resolve()
+    return file if file.is_relative_to(area) and file.is_file() else None
 
 
 async def _apply_action(page: Any, action: dict, index: int, result: RenderResult,
@@ -253,12 +255,20 @@ async def render_html_in_browser(
                         else:
                             await route.abort()
                         return
-                    if parsed.scheme in ("data", "blob") or (
-                        parsed.scheme == "file" and file_url_inside(parsed.path, area)
-                    ):
+                    if parsed.scheme in ("data", "blob"):
                         await route.continue_()
-                    else:
+                        return
+                    # A file: page may not fetch() a file: URL (CORS), so a file of the area is fulfilled with the
+                    # header the real server's /_page/ sends: the page finds its neighbours here as there.
+                    neighbour = area_file(parsed.path, area) if parsed.scheme == "file" else None
+                    if neighbour is None:
                         await route.abort()
+                    else:
+                        await route.fulfill(
+                            body=neighbour.read_bytes(),
+                            content_type=mimetypes.guess_type(neighbour.name)[0] or "application/octet-stream",
+                            headers={"access-control-allow-origin": "*"},
+                        )
 
                 await page.route("**/*", _block_external)
 

@@ -218,7 +218,10 @@ async def files_upload(http: Request, area: str, file: UploadFile, path: str = F
 
 @api_app.get("/files/{area}/preview", tags=["Files"])
 async def files_preview(http: Request, area: str, path: str = Query(...)) -> Response:
-    return await _ops(http, area, "preview").view(_rel(area, path))
+    from ..page_files import PageOpener
+
+    opener = PageOpener(current_user(http), http.scope["raw_path"])
+    return await _ops(http, area, "preview").view(_rel(area, path), opener)
 
 
 @api_app.get("/files/{area}/text", response_model=DocumentPreview, tags=["Files"])

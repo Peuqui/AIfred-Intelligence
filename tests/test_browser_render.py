@@ -140,6 +140,45 @@ def test_render_with_actions(session_html):
     assert "does-not-exist" in result.action_errors[0]
 
 
+_NEIGHBOUR_PAGE = """<!DOCTYPE html><html><body><script>
+fetch("glb/teil.txt").then(r => r.text()).then(t => console.log("neighbour: " + t),
+                                                 e => console.log("neighbour failed: " + e));
+fetch("../secret.txt").then(r => r.text()).then(t => console.log("outside: " + t),
+                                                  e => console.log("outside refused"));
+</script></body></html>"""
+
+
+@pytest.mark.skipif(_chrome_missing, reason="google-chrome not installed")
+def test_a_rendered_page_fetches_its_neighbour_files_but_nothing_outside(tmp_path, monkeypatch):
+    """The page is a file: page, and Chrome refuses fetch() between file: URLs; the route answers for the area."""
+    from aifred.lib import config
+    out_root = tmp_path / "chat_output"
+    monkeypatch.setattr(config, "CHAT_OUTPUT_DIR", out_root)
+    name = _write_html(out_root, _NEIGHBOUR_PAGE)
+    (out_root / SESSION / "glb").mkdir()
+    (out_root / SESSION / "glb" / "teil.txt").write_text("part")
+    (out_root / "secret.txt").write_text("hidden")  # beside the session folder, outside the page's area
+    result = asyncio.run(render_html_in_browser(f"/_upload/chat_output/{SESSION}/{name}", SESSION, wait_ms=500))
+    joined = "\n".join(result.console_messages)
+    assert "neighbour: part" in joined, joined
+    assert "hidden" not in joined and "outside refused" in joined, joined
+
+
+def test_area_file_names_only_files_inside_the_area(tmp_path):
+    from aifred.plugins.tools.sandbox.browser_render import area_file
+
+    area = tmp_path / "area"
+    (area / "sub").mkdir(parents=True)
+    (area / "sub" / "a.glb").write_bytes(b"x")
+    (tmp_path / "outside.txt").write_text("x")
+    (area / "link").symlink_to(tmp_path)
+    assert area_file(str(area / "sub" / "a.glb"), area.resolve()) == (area / "sub" / "a.glb").resolve()
+    assert area_file(str(area / "sub"), area.resolve()) is None            # a folder
+    assert area_file(str(area / "sub" / ".." / ".." / "outside.txt"), area.resolve()) is None
+    assert area_file(str(area / "link" / "outside.txt"), area.resolve()) is None  # a symlink out
+    assert area_file(str(area / "nothing.glb"), area.resolve()) is None
+
+
 # ── the local libraries and the console the model gets ───────────
 
 def test_the_vendor_folder_is_read_with_its_sub_folders() -> None:

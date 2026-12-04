@@ -19,6 +19,7 @@ from starlette.staticfiles import StaticFiles
 
 from .authenticated_static import AuthenticatedStaticFiles
 from .config import CHAT_OUTPUT_DIR, DATA_DIR
+from .page_files import PAGE_URL, PageFiles
 
 
 class UploadFolder(NamedTuple):
@@ -35,9 +36,10 @@ class UploadFolder(NamedTuple):
     sendable: bool = False              # a channel's send tool may attach its files (resolve_outbound_attachment)
     thumbnails: bool = False            # small pictures: a message's gallery shows them side by side in one paragraph
     films: bool = False                 # its films (.mp4): a chat bubble plays one where its text names it (film_folders)
+    page_area: str | None = None        # its pages read the files next to them under /_page/<token>/<this name>/ (lib/page_files)
 
 
-# Where every folder is served: the reverse proxy has its rule for this path.
+# Where every folder is served: the reverse proxy has its rule for this path (and for PAGE_URL, where a page reads its neighbours).
 UPLOAD_URL = "/_upload"
 # The URL of the local documents (data/documents/): a file's URL is this + its path in the folder.
 DOCUMENTS_URL = f"{UPLOAD_URL}/documents"
@@ -50,13 +52,13 @@ UPLOAD_FOLDERS = (
     # Shared chats (share_chat): opened by recipients without a login.
     UploadFolder(f"{UPLOAD_URL}/html_preview", DATA_DIR / "html_preview", "html_preview", False),
     # What the tools of a chat made (pages, plots, screenshots), a folder per session.
-    UploadFolder(CHAT_OUTPUT_URL, CHAT_OUTPUT_DIR, "chat_output", True),
+    UploadFolder(CHAT_OUTPUT_URL, CHAT_OUTPUT_DIR, "chat_output", True, page_area="chat_output"),
     # Segments of a reading (24 h cleanup). A speaking channel reads them from disk, not through this path.
     UploadFolder(f"{UPLOAD_URL}/tts_audio", DATA_DIR / "tts_audio", "tts_audio", True),
     # The audio a bubble keeps (replay); deleted with its session.
     UploadFolder(f"{UPLOAD_URL}/audio", DATA_DIR / "audio", "session_audio", True),
     # Documents of the document search (the most sensitive content).
-    UploadFolder(DOCUMENTS_URL, DATA_DIR / "documents", "uploaded_documents", True),
+    UploadFolder(DOCUMENTS_URL, DATA_DIR / "documents", "uploaded_documents", True, page_area="documents"),
 )
 
 
@@ -102,3 +104,4 @@ def mount_upload_folders(app: Starlette) -> None:
         entry.directory.mkdir(parents=True, exist_ok=True)
         files = AuthenticatedStaticFiles if entry.needs_login else StaticFiles
         app.mount(entry.path, files(directory=str(entry.directory)), name=entry.name)
+    app.mount(PAGE_URL, PageFiles(), name="page_files")

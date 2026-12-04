@@ -234,7 +234,7 @@ def _embed_output_pages(body: str, session_id: str) -> str:
         path = _page_file(match.group(1), session_id)
         if path is None:
             return match.group(0)
-        page = standalone_page(path.read_text(encoding="utf-8"))
+        page = standalone_page(path.read_text(encoding="utf-8"), path.parent)
         return f'<iframe srcdoc="{html_module.escape(page)}"{match.group(2)}>'
 
     folders = "|".join(re.escape(folder) for folder in (CHAT_OUTPUT_PATH, DOCUMENTS_PATH))

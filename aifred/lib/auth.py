@@ -138,3 +138,31 @@ def verify_signed_username(value: str) -> str | None:
     if time.time() >= int(expires_str):
         return None
     return username
+
+
+# ============================================================
+# SCOPED TOKEN (what a page may load next to itself, /_page/)
+# ============================================================
+
+
+def sign_scoped(purpose: str, payload: str) -> str:
+    """Return ``payload.<expires>.<hmac>``, expiring like the login cookie (AUTH_COOKIE_MAX_AGE_DAYS).
+
+    ``purpose`` is part of the MAC only: a token made for one purpose never verifies for another, and never as a
+    login cookie (whose MAC covers no purpose). ``payload`` must not contain a dot.
+    """
+    expires = int(time.time()) + AUTH_COOKIE_MAX_AGE_DAYS * 86400
+    text = f"{purpose}:{payload}.{expires}"
+    return f"{payload}.{expires}.{hmac.new(_session_secret(), text.encode(), sha256).hexdigest()}"
+
+
+def verify_scoped(purpose: str, value: str) -> str | None:
+    """The payload of a ``sign_scoped`` token, None when it is malformed, forged, expired or of another purpose."""
+    parts = value.split(".")
+    if len(parts) != 3 or not parts[0] or not parts[1].isdigit():
+        return None
+    payload, expires, mac = parts
+    expected = hmac.new(_session_secret(), f"{purpose}:{payload}.{expires}".encode(), sha256).hexdigest()
+    if not hmac.compare_digest(mac, expected) or time.time() >= int(expires):
+        return None
+    return payload

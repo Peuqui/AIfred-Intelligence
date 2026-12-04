@@ -15,6 +15,7 @@ automatically (``path=/``, ``SameSite=Lax``), so embedded images keep working.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response
@@ -25,8 +26,7 @@ from starlette.types import Receive, Scope, Send
 # place (lib/auth) instead of re-implementing the check here.
 from .auth import USERNAME_COOKIE_NAME, verify_signed_username
 from .config import PAGE_CSP
-
-PAGE_SUFFIXES = (".html", ".htm")
+from .page_files import PAGE_SUFFIXES, PageOpener, page_redirect
 
 
 class AuthenticatedStaticFiles(StaticFiles):
@@ -34,15 +34,24 @@ class AuthenticatedStaticFiles(StaticFiles):
 
     A missing/forged cookie yields ``403`` instead of the file. Everything else
     (range requests, caching headers, 404s) is handled by the base class.
+
+    A page of a ``/_page/`` area is not served here but redirected to its ``/_page/`` address (lib/page_files), where
+    it can read the files next to it; links to the page stay as they are.
     """
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
             cookie = Request(scope).cookies.get(USERNAME_COOKIE_NAME, "")
-            if verify_signed_username(cookie) is None:
-                response = PlainTextResponse("Forbidden", status_code=403)
+            username = verify_signed_username(cookie)
+            if username is None:
+                response: Response = PlainTextResponse("Forbidden", status_code=403)
                 await response(scope, receive, send)
                 return
+            if scope["method"] in ("GET", "HEAD") and self.directory is not None:
+                redirect = page_redirect(PageOpener(username, scope["raw_path"]), Path(self.directory) / self.get_path(scope))
+                if redirect is not None:
+                    await redirect(scope, receive, send)
+                    return
         await super().__call__(scope, receive, send)
 
     def file_response(

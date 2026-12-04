@@ -120,6 +120,19 @@ def test_a_page_of_the_documents_folder_is_embedded_as_well(world: Path) -> None
     assert '<iframe src="/_upload/documents/Projekt/' not in page
 
 
+def test_a_page_of_the_documents_folder_takes_the_files_next_to_it_into_the_export(world: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from aifred.lib import upload_files
+
+    documents = config.DOCUMENTS_DIR
+    monkeypatch.setattr(upload_files, "UPLOAD_FOLDERS",
+                        (upload_files.UploadFolder("/_upload/documents", documents, "docs", True, page_area="documents"),))
+    (documents / "Projekt" / "glb").mkdir()
+    (documents / "Projekt" / "glb" / "teil.glb").write_bytes(b"glTF-teil")
+    (documents / "Projekt" / "Mein Plan.html").write_text('<p>aus den Dokumenten</p><script>load("glb/teil.glb")</script>')
+    page = _page(world)
+    assert "Z2xURi10ZWls" in page and "glb/teil.glb" not in page      # base64 of "glTF-teil"
+
+
 def test_an_output_page_of_another_session_is_not_embedded(world: Path) -> None:
     page = _page(world)
     assert "fremd" not in page                                      # not read

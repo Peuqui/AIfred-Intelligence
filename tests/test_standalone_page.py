@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import html
 import shutil
 from pathlib import Path
 
 import pytest
 
+from aifred.lib import upload_files
 from aifred.lib.standalone_page import standalone_page
 
 # The test's own browser, the system Chrome (Playwright channel): a core test does not read the render browser's
@@ -102,3 +104,53 @@ def test_the_standalone_page_runs_in_the_sandbox_frame_without_a_server(tmp_path
     asyncio.run(run())
     assert refused == []
     assert [m for m in messages if m.startswith("log: standalone")] == ["log: standalone: 187 function 14 true function true"], messages
+
+
+@pytest.fixture()
+def documents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = tmp_path / "documents"
+    (root / "cad" / "glb").mkdir(parents=True)
+    (root / "cad" / "glb" / "abzug.glb").write_bytes(b"glTF-abzug")
+    (root / "cad" / "glb" / "lauf.glb").write_bytes(b"glTF-lauf")
+    (root / "cad" / "other.html").write_text("<p>other</p>")
+    (root / "secret.glb").write_bytes(b"glTF-secret")
+    monkeypatch.setattr(upload_files, "UPLOAD_FOLDERS",
+                        (upload_files.UploadFolder("/_upload/documents", root, "docs", True, page_area="documents"),))
+    return root / "cad"
+
+
+def test_a_file_named_next_to_the_page_is_written_into_it(documents: Path) -> None:
+    page = standalone_page('<script>loader.load("glb/abzug.glb", f)</script>', documents)
+    assert "glb/abzug.glb" not in page
+    assert f'"data:model/gltf-binary;base64,{base64.b64encode(b"glTF-abzug").decode()}"' in page
+
+
+def test_a_parts_list_is_written_in_completely(documents: Path) -> None:
+    page = standalone_page('const PARTS = { abzug: "glb/abzug.glb", lauf: \'./glb/lauf.glb\' };', documents)
+    assert base64.b64encode(b"glTF-abzug").decode() in page and base64.b64encode(b"glTF-lauf").decode() in page
+    assert ".glb\"" not in page and "glb/" not in page
+
+
+def test_a_name_put_together_from_pieces_is_not_found(documents: Path) -> None:
+    page = 'load("glb/" + name + ".glb")'
+    assert standalone_page(page, documents) == page
+
+
+def test_names_that_must_stay_stay(documents: Path) -> None:
+    page = ('x("glb/gibt-es-nicht.glb"); x("../secret.glb"); x("/etc/passwd.txt"); x("https://example.org/a.glb"); '
+            'x("other.html"); x("other.html"); x("glb"); x("glb/abzug.glb?v=1")')
+    assert standalone_page(page, documents) == page
+
+
+def test_a_page_outside_every_area_gets_nothing_written_in(tmp_path: Path, documents: Path) -> None:
+    (tmp_path / "x.glb").write_bytes(b"x")
+    page = 'load("x.glb")'
+    assert standalone_page(page, tmp_path) == page
+
+
+def test_the_download_of_a_page_in_the_documents_folder_carries_its_files(documents: Path) -> None:
+    from aifred.lib.api.file_download import download_response
+
+    (documents / "show.html").write_text('<script>load("glb/lauf.glb")</script>')
+    body = download_response(documents / "show.html").body
+    assert isinstance(body, bytes) and base64.b64encode(b"glTF-lauf") in body and b"glb/lauf.glb" not in body

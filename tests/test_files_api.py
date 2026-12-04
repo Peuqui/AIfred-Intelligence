@@ -295,14 +295,18 @@ def test_an_area_without_an_index_lists_no_index_state(client: TestClient) -> No
 def test_the_reading_ways_are_methods_of_the_areas_ops(area: Path) -> None:
     import asyncio
 
+    from functools import partial
+
     from aifred.lib.file_ops import FolderOps
+    from aifred.lib.page_files import PageOpener
     from aifred.lib.user_error import Invalid
 
     (area / "Notiz.md").write_text("Erst denken", encoding="utf-8")
     ops = FolderOps(str(area))
+    view = partial(ops.view, opener=PageOpener("ki", b"/files/test/preview"))
     assert asyncio.run(ops.text("Notiz.md")).text == "Erst denken"
-    assert asyncio.run(ops.view("Notiz.md")).headers["content-disposition"].startswith("inline")
+    assert asyncio.run(view("Notiz.md")).headers["content-disposition"].startswith("inline")
     assert asyncio.run(ops.download("Notiz.md")).headers["content-disposition"].startswith("attachment")
-    for read in (ops.view, ops.download, ops.text):
+    for read in (view, ops.download, ops.text):
         with pytest.raises(Invalid):                                    # a folder is no file
             asyncio.run(read("Musik"))

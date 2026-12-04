@@ -10,9 +10,8 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 
 from ..config import PAGE_CSP
 from ..document_sources import SourceDownload
+from ..page_files import PAGE_SUFFIXES
 from ..standalone_page import standalone_page
-
-PAGE_SUFFIXES = (".html", ".htm")
 
 
 def is_page(name: str) -> bool:
@@ -33,11 +32,11 @@ def page_response(page: bytes, name: str) -> Response:
     return Response(page, media_type="text/html", headers=headers)
 
 
-def page_download(page: bytes, name: str) -> Response:
-    """The page as a standalone file. A page that is not UTF-8 is sent as it is: the libraries can only be written
-    into text we can read."""
+def page_download(page: bytes, name: str, folder: Path | None = None) -> Response:
+    """The page as a standalone file (``folder``: where the page lies, so the files named next to it are written in as
+    well). A page that is not UTF-8 is sent as it is: the libraries can only be written into text we can read."""
     try:
-        body = standalone_page(page.decode("utf-8")).encode("utf-8")
+        body = standalone_page(page.decode("utf-8"), folder).encode("utf-8")
     except UnicodeDecodeError:
         body = page
     return Response(body, media_type="text/html; charset=utf-8", headers=attachment(name))
@@ -45,7 +44,7 @@ def page_download(page: bytes, name: str) -> Response:
 
 def download_response(file: Path) -> Response:
     if is_page(file.name):
-        return page_download(file.read_bytes(), file.name)
+        return page_download(file.read_bytes(), file.name, file.parent)
     return FileResponse(file, filename=file.name)
 
 

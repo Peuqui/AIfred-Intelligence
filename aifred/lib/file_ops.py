@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from fastapi.responses import Response
 
     from .api.file_preview import DocumentPreview
+    from .page_files import PageOpener
 
 
 class AreaOps(Protocol):
@@ -33,7 +34,7 @@ class AreaOps(Protocol):
     async def transfer(self, sources: list[str], destination: str, *, keep: bool) -> None: ...
     async def upload(self, rel: str, name: str, data: bytes) -> None: ...
     async def symlink(self, rel: str, name: str, target_rel: str) -> None: ...
-    async def view(self, rel: str) -> Response: ...
+    async def view(self, rel: str, opener: PageOpener) -> Response: ...
     async def download(self, rel: str) -> Response: ...
     async def text(self, rel: str) -> DocumentPreview: ...
 
@@ -56,10 +57,16 @@ class FolderOps:
             raise Invalid("not_a_file", path=rel)
         return target
 
-    async def view(self, rel: str) -> Response:
+    async def view(self, rel: str, opener: PageOpener) -> Response:
+        """A page of a ``/_page/`` area opens there (it reads the files next to it, lib/page_files)."""
         from .api.file_download import view_response
+        from .page_files import page_redirect
 
-        return await asyncio.to_thread(lambda: view_response(self._file(rel)))
+        file = await asyncio.to_thread(self._file, rel)
+        redirect = page_redirect(opener, file)
+        if redirect is not None:
+            return redirect
+        return await asyncio.to_thread(view_response, file)
 
     async def download(self, rel: str) -> Response:
         from .api.file_download import download_response

@@ -31,7 +31,7 @@ AIfred-Intelligence/
 │   │   ├── file_areas.py · file_browser.py · file_ops.py · source_ops.py · line_window.py   # Dateiauswahl der Oberfläche: Bereiche, Ordner und Dateien, Aktionen je Bereich (Ordner, Dokumentenquelle), Zeilenbereich einer Datei
 │   │   ├── address_books.py   # Adressbücher des Besitzers (Protokoll; Plugins bieten sie an)
 │   │   ├── groupware.py       # Termine, Kontakte, Aufgaben des Besitzers auf einem Server (Protokoll; ein Plugin bietet ihn an)
-│   │   ├── upload_files.py · vendor_files.py · authenticated_static.py · atomic_write.py   # Dateien unter /_upload/ und /vendor/, Auslieferung mit Login-Cookie, die eine Art, eine Datei atomar zu schreiben
+│   │   ├── upload_files.py · vendor_files.py · authenticated_static.py · page_files.py · atomic_write.py   # Dateien unter /_upload/ und /vendor/, Auslieferung mit Login-Cookie, eine Seite mit ihren Nachbardateien unter /_page/, die eine Art, eine Datei atomar zu schreiben
 │   │   ├── agent_memory.py        # Langzeitgedächtnis pro Agent
 │   │   ├── agent_config.py · agent_settings.py · agent_tuning.py · agent_choices.py · agent_bundle.py   # Agent-Definitionen (data/agents.json), Tuning je Agent, Schnellauswahl (Modell, Persona, Denken), Export/Import eines Agent-Pakets
 │   │   ├── settings.py · runtime_settings.py · types.py   # settings.json speichern, was ein Zug aus den Einstellungen liest samt Regeln, zentrale Typen

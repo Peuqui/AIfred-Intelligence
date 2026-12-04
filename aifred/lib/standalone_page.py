@@ -9,7 +9,10 @@ Three kinds of loading are covered:
   rewritten to one name per file (``vendor-module:three/addons/controls/OrbitControls.js``), because a relative import
   does not resolve from an object URL;
 * every other file the page names under /vendor/ (a model, a font: ``"/vendor/models/RobotExpressive/….glb"``) is
-  written in as a ``data:`` URL in place of the path.
+  written in as a ``data:`` URL in place of the path;
+* every file the page names next to itself (``"glb/part.glb"``, relative to the page's folder, inside the area the page
+  may read, ``lib/page_files``) is written in the same way. The name must stand in the page as one whole string: a
+  path put together from pieces is not found. HTML files and folders are never written in.
 """
 
 from __future__ import annotations
@@ -19,8 +22,10 @@ import json
 import mimetypes
 import posixpath
 import re
+from pathlib import Path
 
 from .config import VENDOR_URL
+from .page_files import PAGE_SUFFIXES, area_of
 from .vendor_files import vendor_file
 
 # What names another module: import … from "x", import "x", export … from "x", and import("x").
@@ -30,12 +35,17 @@ _IMPORT_MAP = re.compile(r'<script\s+type="importmap"\s*>(.*?)</script>', re.DOT
 _MODULE_SCRIPT = re.compile(r'(<script\s+type="module"\s*>)(.*?)(</script>)', re.DOTALL)
 _CLASSIC_LIBRARY = re.compile(rf'<script\s+src="{re.escape(VENDOR_URL)}/([^"]+)"\s*>\s*</script>')
 _VENDOR_FILE_NAME = re.compile(rf"""(["'`])({re.escape(VENDOR_URL)}/[^"'`<>\s)]+)\1""")
+# A quoted name that looks like a relative file: no scheme, no query, ends in an extension.
+_NEIGHBOUR_NAME = re.compile(r"""(["'`])([^"'`<>\s):?#\\/][^"'`<>\s):?#\\]*\.\w{1,8})\1""")
 _MIME = {".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".json": "application/json", ".wasm": "application/wasm"}
 _MODULE_NAME = "vendor-module:"
 
 
-def standalone_page(page: str) -> str:
-    """``page`` with everything it loads from /vendor/ written into it."""
+def standalone_page(page: str, folder: Path | None = None) -> str:
+    """``page`` with everything it loads from /vendor/ written into it, and, when ``folder`` (where the page lies) is
+    given, the files it names next to itself."""
+    if folder is not None:
+        page = _NEIGHBOUR_NAME.sub(lambda match: _neighbour_as_data_url(match, folder), page)
     page = _with_modules(page)
     page = _CLASSIC_LIBRARY.sub(_inline_classic_library, page)
     return _VENDOR_FILE_NAME.sub(_as_data_url, page)
@@ -130,6 +140,23 @@ def _as_data_url(match: re.Match[str]) -> str:
     file = vendor_file(match.group(2))
     if file is None:
         return match.group(0)
-    mime = _MIME.get(file.suffix.lower()) or mimetypes.guess_type(file.name)[0] or "application/octet-stream"
     quote = match.group(1)
-    return f"{quote}data:{mime};base64,{base64.b64encode(file.read_bytes()).decode('ascii')}{quote}"
+    return f"{quote}{_data_url(file)}{quote}"
+
+
+def _data_url(file: Path) -> str:
+    mime = _MIME.get(file.suffix.lower()) or mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+    return f"data:{mime};base64,{base64.b64encode(file.read_bytes()).decode('ascii')}"
+
+
+def _neighbour_as_data_url(match: re.Match[str], folder: Path) -> str:
+    """The name of a file next to the page as a ``data:`` URL; a name that is no such file (none, outside the area the
+    page may read or below the page's folder, a folder, a page) stays, as it cannot be read in the browser either."""
+    area = area_of(folder)
+    if area is None:
+        return match.group(0)
+    file = (folder / match.group(2)).resolve()
+    if not (file.is_relative_to(folder.resolve()) and file.is_relative_to(area[1]) and file.is_file()) or file.name.lower().endswith(PAGE_SUFFIXES):
+        return match.group(0)
+    quote = match.group(1)
+    return f"{quote}{_data_url(file)}{quote}"

@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from fastapi.responses import Response
 
     from .api.file_preview import DocumentPreview
+    from .page_files import PageOpener
 
 
 def source_actions(source: DocumentSource) -> frozenset[str]:
@@ -74,7 +75,8 @@ class SourceOps:
         """The hits over the whole source: a source searches its whole store, whatever folder is open or ``deep`` says."""
         return await self._listed(await self.source.search(text))
 
-    async def view(self, rel: str) -> Response:
+    async def view(self, rel: str, opener: PageOpener) -> Response:
+        """``opener`` is unused: a source's page has no folder here to read its neighbours from."""
         from .api.file_download import source_response
 
         return await source_response(await self.source.download(rel), inline=True)

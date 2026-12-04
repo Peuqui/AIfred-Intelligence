@@ -391,7 +391,11 @@ The interface lives on the same origin as the API: it addresses the API relative
 (`../` from `/api/app/`), so it works on `http://<host>:8002/` as well as behind a proxy under a
 sub-path. The live updates come as server-sent events (no WebSocket). Every `/api` route except the
 token endpoints and the login requires the login cookie, and so do the folders under `/_upload/` (except the share
-links under `/_upload/html_preview`).
+links under `/_upload/html_preview`). An HTML page of the documents or of a chat's output folder is redirected to
+`/_page/<token>/…`: the token in the address only allows reading the files in the page's folder (its models,
+pictures, data), without a cookie, as the page runs isolated and sends none (`lib/page_files.py`). A proxy with a
+login of its own (Authelia or the like) must therefore pass `/_page/` without that login, or the page cannot find
+its files.
 
 ---
 
@@ -564,7 +568,7 @@ Dictation therefore does not work over `http://<host>:8002/` from the network: f
 HTTPS proxy in front (e.g. nginx or Caddy with a certificate, or Tailscale serve).
 
 For your own domain, TLS or a sub-path, put a reverse proxy in front. It forwards the sub-path to the
-server's root, and `/_upload/` and `/vendor/` as they are: links to files in answers and the libraries
+server's root, and `/_upload/`, `/_page/` and `/vendor/` as they are: links to files in answers and the libraries
 of the chat's pages start at the root. Minimal nginx sketch (generic — substitute your own host, ports and,
 if desired, TLS/auth):
 
@@ -583,7 +587,7 @@ server {
     }
 
     # Files and the libraries of the chat's pages, linked from the root
-    location ~ ^/(_upload|vendor)/ {
+    location ~ ^/(_upload|_page|vendor)/ {
         proxy_pass http://127.0.0.1:8002;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

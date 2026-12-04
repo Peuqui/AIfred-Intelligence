@@ -1332,7 +1332,13 @@ DOCUMENT_ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md", ".csv", ".docx", ".xlsx", 
 WRITABLE_TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".xml", ".html", ".htm"}
 # Every HTML page AIfred shows (the viewer, the chat's embedded pages, any link to /_upload/…html) runs its scripts
 # isolated, without an origin (the CSP directive below): it cannot reach AIfred's API with the login cookie. The one definition of that header.
-PAGE_CSP = "sandbox allow-scripts"
+# default-src keeps it on AIfred's own server (its /vendor/ libraries, the files next to it under /_page/) and data:/blob::
+# since a page reads its folder (lib/page_files), a foreign page (a saved mail attachment) must not send what it reads
+# anywhere; before 04.12.2026 any page could send requests to any host. Inline scripts and eval stay (three.js, Rapier).
+PAGE_CSP = (
+    "sandbox allow-scripts; "
+    "default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'"
+)
 # Files the viewer shows as their raw text where the search index has no parser for them (an index parser comes first).
 TEXT_PREVIEW_EXTENSIONS = WRITABLE_TEXT_EXTENSIONS | {
     ".py", ".log", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".sh", ".js", ".ts", ".css", ".tsv", ".sql", ".rst", ".vue",
