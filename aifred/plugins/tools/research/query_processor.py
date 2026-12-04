@@ -8,6 +8,7 @@ Handles:
 - URL extraction from search results
 """
 
+import asyncio
 import re
 from collections.abc import AsyncIterator
 from urllib.parse import urlparse
@@ -253,7 +254,9 @@ async def process_query_and_search(
         log_message("🔍 Multi-Query Web Search (Hybrid)")
         log_message("=" * 60)
 
-        search_result = search_web_multi(optimized_queries)
+        # In a worker thread: the search waits for all its queries (as_completed), which stopped the event loop
+        # for 5.9 s on 04.12.2026.
+        search_result = await asyncio.to_thread(search_web_multi, optimized_queries)
         tool_results.append(search_result)
 
         # Log Multi-Query Stats (File-Log + UI)
@@ -328,7 +331,9 @@ async def process_query_and_search(
         log_message("🔍 Multi-Query Web Search")
         log_message("=" * 60)
 
-        search_result = search_web_multi(optimized_queries)
+        # In a worker thread: the search waits for all its queries (as_completed), which stopped the event loop
+        # for 5.9 s on 04.12.2026.
+        search_result = await asyncio.to_thread(search_web_multi, optimized_queries)
         tool_results.append(search_result)
 
     # Log Multi-Query Stats (File-Log + UI)

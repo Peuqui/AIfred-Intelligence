@@ -148,6 +148,36 @@ def test_a_page_opened_in_the_middle_of_a_turn_gets_the_answer_so_far_in_one_pie
     ]
 
 
+def test_runs_of_tokens_keep_their_order_and_the_id_of_their_last_piece() -> None:
+    session_events.publish(SESSION, "turn_started", {"user_entry": {}})
+    session_events.publish(SESSION, "agent_started", {"agent": "codine"})
+    session_events.publish(SESSION, "token", {"text": "Ich "})
+    session_events.publish(SESSION, "token", {"text": "suche."})
+    session_events.publish(SESSION, "tool_status", {"text": "Suche"}, replaces=frozenset({"tool_status"}))
+    session_events.publish(SESSION, "token", {"text": "Gefunden."})
+    tokens = [event.id for event in session_events.replay_after(SESSION, 0) if event.kind == "token"]
+    last_of_first, last_of_second = tokens[1], tokens[2]
+    live = turn_service.running_turn_events(SESSION)
+    assert _kinds_and_texts(live) == [
+        ("agent_started", "codine"), ("token", "Ich suche."), ("tool_status", "Suche"), ("token", "Gefunden."),
+    ]
+    assert [event.id for event in live if event.kind == "token"] == [last_of_first, last_of_second]
+
+
+def test_a_long_answer_is_joined_in_linear_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Adding piece by piece copied the text for every token: a page opening in an hours-long run stopped the event
+    loop for up to 4.5 s (04.12.2026). 100,000 pieces take seconds that way, a few milliseconds joined once."""
+    import time
+
+    events = [session_events.SessionEvent(1, "turn_started", {}), session_events.SessionEvent(2, "agent_started", {"agent": "codine"})]
+    events += [session_events.SessionEvent(3 + n, "token", {"text": "0123456789"}) for n in range(100_000)]
+    monkeypatch.setattr(session_events, "replay_after", lambda session_id, after: events)
+    started = time.perf_counter()
+    live = turn_service.running_turn_events(SESSION)
+    assert time.perf_counter() - started < 0.5
+    assert len(live[-1].data["text"]) == 1_000_000
+
+
 def test_only_the_answer_of_the_agent_that_speaks_now_is_replayed() -> None:
     """The history holds the finished replies of the earlier agents of a debate."""
     session_events.publish(SESSION, "turn_started", {"user_entry": {}})

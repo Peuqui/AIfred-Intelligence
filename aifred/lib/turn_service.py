@@ -153,13 +153,24 @@ def running_turn_events(session_id: str) -> list[session_events.SessionEvent]:
     events = session_events.replay_after(session_id, 0)
     saved = max((at for at, event in enumerate(events) if _saves_history(event)), default=-1)
     live = [event for event in events if event.kind == "turn_phase"]
+    # A run of tokens is joined once at its end: adding piece by piece copied the text for every token, quadratic in
+    # a long answer (04.12.2026: a page opening in an hours-long recensio stopped the event loop for up to 4.5 s).
+    pieces: list[str] = []
+    last_token_id = 0
+
+    def close_pieces() -> None:
+        if pieces:
+            live.append(session_events.SessionEvent(last_token_id, "token", {"text": "".join(pieces)}))
+            pieces.clear()
+
     for event in events[saved + 1:]:
-        if event.kind not in ("agent_started", "token", "tool_status", turn_files.EVENT_KIND):
-            continue
-        if event.kind == "token" and live and live[-1].kind == "token":
-            event = session_events.SessionEvent(event.id, "token", {"text": live[-1].data["text"] + event.data["text"]})
-            live.pop()
-        live.append(event)
+        if event.kind == "token":
+            pieces.append(event.data["text"])
+            last_token_id = event.id
+        elif event.kind in ("agent_started", "tool_status", turn_files.EVENT_KIND):
+            close_pieces()
+            live.append(event)
+    close_pieces()
     return live
 
 
