@@ -3,7 +3,7 @@
 // them. On a wide window a column at the left of the chat, always open (lib/sessionsColumn.ts), else a drop-down above
 // it that lies over the chat when open, so the chat does not move (Peuqui 29.11.2026); the switch between both shows
 // only where the column is possible.
-import { ChevronDown, ChevronRight, ListChecks, MessagesSquare, PanelLeft, PanelTop, RefreshCw, Trash2 } from "lucide-vue-next";
+import { ListChecks, MessagesSquare, PanelLeft, PanelTop, RefreshCw, Trash2 } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { t, tCount } from "../i18n";
 import { useSessionsColumn } from "../lib/sessionsColumn";
@@ -98,7 +98,7 @@ function removeAll(): void {
     <header>
       <span v-if="column.shown.value" class="toggle"><MessagesSquare :size="16" /> {{ t("saved_chats") }} <span class="count">{{ sessions.list.length }}</span></span>
       <button v-else class="toggle" :aria-expanded="opened" @click="opened = !opened">
-        <ChevronDown v-if="opened" :size="16" /><ChevronRight v-else :size="16" /> <MessagesSquare :size="16" /> {{ t("saved_chats") }} <span class="count">{{ sessions.list.length }}</span>
+        <span class="fold-chevron" :class="{ open: opened }" aria-hidden="true" /> <MessagesSquare :size="16" /> {{ t("saved_chats") }} <span class="count">{{ sessions.list.length }}</span>
       </button>
       <button
         v-if="column.possible.value"

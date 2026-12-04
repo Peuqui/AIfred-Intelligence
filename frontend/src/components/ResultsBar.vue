@@ -26,7 +26,7 @@ onBeforeUnmount(() => window.clearInterval(clock));
   <section v-if="latest" class="results">
     <div class="head">
       <button type="button" class="toggle" :aria-expanded="resultsOpen" @click="resultsOpen = !resultsOpen">
-        <span class="arrow" aria-hidden="true">{{ resultsOpen ? "▾" : "▸" }}</span>{{ tCount("results_files", count) }}
+        <span class="fold-chevron" :class="{ open: resultsOpen }" aria-hidden="true" />{{ tCount("results_files", count) }}
       </button>
       <a class="link latest" v-bind="linkAttributes(latest)"><span class="name">{{ latest.path }}</span><span class="mark" aria-hidden="true"><component :is="latest.opens ? ExternalLink : Download" :size="15" :stroke-width="2.25" /></span></a>
       <span class="age">{{ agoText(latest.changed_at, now) }}</span>
@@ -53,7 +53,6 @@ onBeforeUnmount(() => window.clearInterval(clock));
   flex: 1 1 auto; min-height: 2.75em; padding: 0 0.8em; border: 0; background: none; color: var(--aifred-text-primary);
   text-align: left; cursor: pointer; white-space: nowrap;
 }
-.arrow { display: inline-block; width: 1.3em; }
 /* The name shortens with … at the end; the icon (ExternalLink or Download) is a small button behind it (Peuqui 04.12.2026: the bare sign was hard to
    hit, by mouse and more so by finger), small enough to keep the height of a row. The whole link stays the target. */
 .link { display: inline-flex; align-items: center; min-width: 0; color: var(--aifred-radix-blue-text); text-decoration: none; }

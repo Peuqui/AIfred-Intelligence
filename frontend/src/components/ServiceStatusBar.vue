@@ -177,8 +177,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .status { padding: 4px 0 0; font-size: 0.85rem; }
-summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
-summary::-webkit-details-marker { display: none; }
+summary { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+/* A row of service icons, not a section: no fold mark (controls.css). */
+summary::before { display: none; }
 .hold-pill { display: inline-flex; flex-shrink: 1; min-width: 0; align-items: center; gap: 6px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--aifred-accent-amber); color: var(--aifred-page-bg); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 .hold-pill .owner { flex-shrink: 0; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; }
 .hold-pill .state { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
