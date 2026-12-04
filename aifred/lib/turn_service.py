@@ -39,7 +39,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
-from . import session_events
+from . import session_events, turn_files
 from .browser_push import LATEST_WINS_KINDS
 from .config import LLAMASWAP_BACKENDS, TURN_TOKEN_EVENT_INTERVAL_S
 from .debug_bus import debug, report_phase, session_scope
@@ -154,7 +154,7 @@ def running_turn_events(session_id: str) -> list[session_events.SessionEvent]:
     saved = max((at for at, event in enumerate(events) if _saves_history(event)), default=-1)
     live = [event for event in events if event.kind == "turn_phase"]
     for event in events[saved + 1:]:
-        if event.kind not in ("agent_started", "token", "tool_status"):
+        if event.kind not in ("agent_started", "token", "tool_status", turn_files.EVENT_KIND):
             continue
         if event.kind == "token" and live and live[-1].kind == "token":
             event = session_events.SessionEvent(event.id, "token", {"text": live[-1].data["text"] + event.data["text"]})
@@ -919,6 +919,7 @@ async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | Non
     from .tool_output_cap import budget_var
 
     ctx.calls.append(call)
+    turn_files.forget(ctx.session_id)
     if call.toolkit:
         debug(f"🔧 Toolkit: {[tool.name for tool in call.toolkit.tools]} for {call.log_label}")
     budget_var.set(call.tool_budget)
@@ -972,6 +973,7 @@ def _post_bubble_part(ctx: TurnContext, call: AgentCall, event: dict[str, Any]) 
     entry = build_agent_panel_entry(call.agent, content, lang=ctx.intent.language)
     _append(ctx.session_id, chat=[entry], llm=[])
     session_events.publish(ctx.session_id, "message_added", {"entry": entry})
+    turn_files.forget(ctx.session_id)
 
 
 def _keep_tool_round(session_id: str, agent: str, event: dict[str, Any]) -> None:
@@ -1018,6 +1020,7 @@ def finish_call(
     history_entry = assistant_history_entry(call.agent, result.answer_text)
     _append(ctx.session_id, chat=[entry], llm=[history_entry] if history_entry else [])
     session_events.publish(ctx.session_id, "message_added", {"entry": entry})
+    turn_files.forget(ctx.session_id)
     reply_speech.keep_on(ctx.session_id, call, entry)
     ctx.replies.append(TurnReply(call.agent, result.text_clean, result.silent_reply, str(entry["timestamp"])))
     return entry
@@ -1123,6 +1126,8 @@ def _handle_stream_event(session_id: str, event: dict[str, Any], stream: _TokenS
         _tool_status(session_id, "")
         if event["status"]:
             stream.add_note(tool_note_markup(event["status"]))
+    elif kind == "turn_files":
+        turn_files.publish(session_id, event["files"])
     elif kind == "tool_progress":
         if event.get("message"):
             debug(event["message"])

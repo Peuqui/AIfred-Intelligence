@@ -109,6 +109,12 @@ class Tool:
     # Reads or tests work without changing it (reading files, running code on a read-only copy, rendering a page, a web
     # search, arithmetic): a reviewer keeps exactly these tools (the recensio's censor, turn_debate; ToolKit.for_checking).
     checks_work: bool = False
+    # The argument that names a page of the documents or the chat output the tool shows (renders): the bubble holds the
+    # page as a preview where the LAST call for it was; an earlier preview of the same page gives way (llm_pipeline).
+    preview_url_argument: str = ""
+    # The pictures it marks (``OUTPUT_IMAGE_URL``) are screenshots: the bubble collects those of its whole turn in one
+    # gallery instead of showing each by itself (llm_pipeline); plots and other pictures are shown one by one.
+    screenshots: bool = False
 
     @property
     def definition(self) -> dict[str, Any]:
@@ -237,6 +243,9 @@ class ToolKit:
                 (``history_result_text``).
             ``{"type": "tool_result",   "result":  "..."}`` — final result
                 string (sanitised). Always exactly one is emitted.
+            ``{"type": "tool_files", "changes": {path: new|changed|deleted}, "mtimes": {path: ns}}`` — after the
+                result, when the call changed files in the documents (``document_changes``; whoever wrote them: a
+                tool that runs code, a sub-agent). Never reaches the model.
 
         Tool executors can be sync, async, or async generators:
         - sync / async coroutine → result string only.
@@ -408,9 +417,9 @@ class ToolKit:
                 result_str = self._refuse_unchanged_read(name, call_key, result_str)
             yield {"type": "tool_result", "result": result_str}
         finally:
-            document_changes.merge(
-                self._changed_documents, document_changes.changes(documents_before, document_changes.snapshot()),
-            )
+            documents_after = document_changes.snapshot()
+            call_changes = document_changes.changes(documents_before, documents_after)
+            document_changes.merge(self._changed_documents, call_changes)
             try:
                 from .security import audit_log
                 audit_log(
@@ -426,6 +435,13 @@ class ToolKit:
                 )
             except Exception as audit_error:  # noqa: BLE001 — audit must never block tool execution
                 logger.warning(f"Audit log for tool '{name}' failed: {audit_error}")
+        if call_changes:
+            # After the result, so the consumer has it first; the files this call wrote, for the bubble's result line.
+            yield {
+                "type": "tool_files",
+                "changes": call_changes,
+                "mtimes": {path: documents_after[path] for path, kind in call_changes.items() if kind != document_changes.DELETED},
+            }
 
 
 # ============================================================================

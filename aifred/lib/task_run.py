@@ -24,6 +24,8 @@ from .bubble import (
     KIND_COLLAPSIBLE,
     KIND_OUTPUT_HTML,
     KIND_OUTPUT_IMAGE,
+    KIND_RESULT_FILES,
+    KIND_SCREENSHOTS,
     BubbleArtifact,
     text_section,
     thinking_section,
@@ -361,7 +363,8 @@ class TaskSession:
             "sections": transcript,
             "footer": footer,
         })
-        inner = pipeline_result.artifacts if pipeline_result is not None else []
+        # Without the sub-agent's result line: the caller's own covers what the sub-agent wrote (ToolKit brackets every call).
+        inner = [a for a in pipeline_result.artifacts if a.kind != KIND_RESULT_FILES] if pipeline_result is not None else []
         yield {"artifacts": [a.to_dict() for a in (transcript_artifact, *inner)]}
         # What a follow-up continues from: the report is the assistant's turn, even an empty one, so that
         # user and assistant alternate (some chat templates refuse two user messages in a row).
@@ -377,5 +380,7 @@ class TaskSession:
             f"{OUTPUT_HTML_URL_MARKER}{a.data['url']}" for a in inner if a.kind == KIND_OUTPUT_HTML
         ] + [
             f"{OUTPUT_IMAGE_URL_MARKER}{a.data['url']}" for a in inner if a.kind == KIND_OUTPUT_IMAGE
+        ] + [
+            f"{OUTPUT_IMAGE_URL_MARKER}{url}" for a in inner if a.kind == KIND_SCREENSHOTS for url in a.data["urls"]
         ]
         yield {"result": "\n".join([*markers, report]) if markers else report}

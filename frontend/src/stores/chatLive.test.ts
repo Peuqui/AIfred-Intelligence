@@ -143,3 +143,44 @@ test("a page that opens during the turn finds the notes in its answer so far, on
   expect(chat.streaming).toBeNull();
   expect(chat.toolStatus).toBe("");
 });
+
+// The files the turn has written (turn_files): in the answer being written as soon as a tool has reported them, the saved
+// bubble ends with the same line and takes the running one's place.
+const written = (...paths: string[]) => ({
+  files: paths.map((path) => ({ path, url: `/_upload/documents/${path}`, changed_at: 5 })),
+  markup: `<div class="result-files">${paths.join(" ")}</div>`,
+});
+
+test("the files of the running bubble arrive during the turn and give way to the saved bubble", async () => {
+  detail.live_events = [{ kind: "agent_started", data: { agent: "codine", display_name: "Codine", emoji: "🛠️" } }];
+  const chat = useChat();
+  await chat.open("s1");
+  expect(chat.resultFiles).toBeNull();
+  followed[0]?.handle("turn_files", written("a.html"));
+  followed[0]?.handle("turn_files", written("a.html", "b.html"));
+  expect(chat.resultFiles?.files.map((file) => file.path)).toEqual(["a.html", "b.html"]);
+  expect(chat.resultFiles?.markup).toContain("result-files");
+  followed[0]?.handle("message_added", { entry: { role: "assistant", content: "x", timestamp: "t9" } });
+  expect(chat.resultFiles).toBeNull();
+});
+
+test("a page that opens during the turn finds the files so far", async () => {
+  detail.live_events = [
+    { kind: "agent_started", data: { agent: "codine", display_name: "Codine", emoji: "🛠️" } },
+    { kind: "turn_files", data: written("a.html") },
+  ];
+  const chat = useChat();
+  await chat.open("s1");
+  expect(chat.resultFiles?.files).toHaveLength(1);
+});
+
+test("a bubble from outside the turn leaves the files of the running answer", async () => {
+  detail.live_events = [
+    { kind: "agent_started", data: { agent: "codine", display_name: "Codine", emoji: "🛠️" } },
+    { kind: "turn_files", data: written("a.html") },
+  ];
+  const chat = useChat();
+  await chat.open("s1");
+  followed[0]?.handle("message_added", { entry: { role: "assistant", content: "Alarm", timestamp: "t1" }, ends_turn: false });
+  expect(chat.resultFiles).not.toBeNull();
+});

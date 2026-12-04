@@ -21,6 +21,7 @@ export const SESSION_EVENT_KINDS = [
   "agent_started",
   "token",
   "tool_status",
+  "turn_files",
   "turn_phase",
   "message_added",
   "message_updated",

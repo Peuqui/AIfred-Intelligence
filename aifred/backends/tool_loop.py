@@ -379,6 +379,8 @@ class _Turn:
                 yield {"type": "tool_artifacts", "name": call.name, "artifacts": item.get("artifacts", [])}
             elif kind == "tool_read":
                 yield {"type": "tool_read", "name": call.name, "urls": item["urls"]}
+            elif kind == "tool_files":
+                yield {"type": "tool_files", "name": call.name, "changes": item["changes"], "mtimes": item["mtimes"]}
             elif kind == "tool_result":
                 result = item.get("result", "") or ""
         # What a later turn sees of this call, decided here where the notes, the result of every way a call

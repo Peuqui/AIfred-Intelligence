@@ -12,3 +12,7 @@
 /* The status line of a tool call (bubble.tool_note_markup), small and in the colour of the tool lines, where the call
    happened: in the saved bubble and in the answer being written (and, as the call's live line, below it). */
 .tool-note { margin: 0.3em 0; font-size: var(--text-small); color: var(--aifred-accent-cyan); }
+
+/* The result line at the end of a bubble (bubble.result_files_markup): the files the turn wrote, each a link that opens
+   it; in the saved bubble and, as it fills, in the answer being written. Always shown, never a tooltip. */
+.result-files { margin: 0.6em 0 0; font-size: var(--text-small); color: var(--aifred-text-secondary); display: flex; flex-wrap: wrap; gap: 0.3em 0.8em; }

@@ -30,6 +30,12 @@ import { type HubNotice, useHubNotice } from "./hubNotice";
 import { useServiceStatus } from "./serviceStatus";
 import { useSessions } from "./sessions";
 
+export interface ResultFile {
+  path: string;
+  url: string;
+  changed_at: number;   // seconds since the epoch
+}
+
 interface Streaming {
   agent: string;
   displayName: string;
@@ -50,6 +56,9 @@ export const useChat = defineStore("chat", () => {
   const streaming = ref<Streaming | null>(null);
   // The line of the tool call in flight; a complete call leaves its note in the streamed text instead (turn_service).
   const toolStatus = ref("");
+  // The files the answer being written has put into the documents so far (turn_files): the same list as the one the saved
+  // bubble ends with, as markup (the server builds it) and as the entries (path, url, changed_at) for whatever else shows them.
+  const resultFiles = ref<{ files: ResultFile[]; markup: string } | null>(null);
   // What the turn does while it has no text (turn_phase); null: no phase reported.
   const phase = ref<TurnPhase | null>(null);
   const notice = ref("");
@@ -112,6 +121,7 @@ export const useChat = defineStore("chat", () => {
     regenerating.value = detail.speech_regenerating;
     streaming.value = null;
     toolStatus.value = "";
+    resultFiles.value = null;
     phase.value = null;
     // A turn that runs now: the answer so far (the stream sent it before this page asked) is handled like events that arrive.
     for (const event of detail.live_events) handle(event.kind, event.data);
@@ -183,6 +193,9 @@ export const useChat = defineStore("chat", () => {
       case "tool_status":
         toolStatus.value = String(data.text);
         break;
+      case "turn_files":
+        resultFiles.value = (data.files as ResultFile[]).length ? { files: data.files as ResultFile[], markup: String(data.markup) } : null;
+        break;
       case "turn_phase":
         phase.value = data.phase ? (data as unknown as TurnPhase) : null;
         break;
@@ -196,6 +209,7 @@ export const useChat = defineStore("chat", () => {
         if (data.ends_turn !== false) {
           streaming.value = null;
           toolStatus.value = "";
+          resultFiles.value = null;
         }
         break;
       }
@@ -226,6 +240,7 @@ export const useChat = defineStore("chat", () => {
         pendingImages.value = [];
         streaming.value = null;
         toolStatus.value = "";
+        resultFiles.value = null;
         phase.value = null;
         notice.value = "";
         info.value = "";
@@ -287,6 +302,7 @@ export const useChat = defineStore("chat", () => {
         running.value = false;
         streaming.value = null;
         toolStatus.value = "";
+        resultFiles.value = null;
         phase.value = null;
         void useSessions().refresh();
         break;
@@ -541,7 +557,7 @@ export const useChat = defineStore("chat", () => {
   }
 
   return {
-    sessionId, title, history, debugLines, config, running, streaming, toolStatus, phase, notice, info, queued,
+    sessionId, title, history, debugLines, config, running, streaming, toolStatus, resultFiles, phase, notice, info, queued,
     pendingImages, uploading, draft, dictations, dictationsLanded, open, openLatest, resync, close, send, stop, configure,
     uploadImages, removeImage, dictate, dictated,
     readAgain, readingRequested, regenerating, regenerateAll, rotateImage, cropImage, exportChat, clearChat,

@@ -118,6 +118,22 @@ def documents_html_path(url: str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
+def shown_page_url(url: str) -> str | None:
+    """The address of a page a tool shows, as the bubble embeds it (``/_upload/…`` from the root, one form per page),
+    when the page is a file of the chat output or an HTML file of the documents; None otherwise (or when it is gone)."""
+    from urllib.parse import quote
+
+    from .config import DOCUMENTS_DIR
+    from .upload_files import DOCUMENTS_URL
+
+    if chat_output_path(url) is not None:
+        return f"{CHAT_OUTPUT_URL}/{url.split(CHAT_OUTPUT_URL + '/', 1)[1]}"
+    page = documents_html_path(url)
+    if page is None:
+        return None
+    return f"{DOCUMENTS_URL}/{quote(page.relative_to(Path(DOCUMENTS_DIR).resolve()).as_posix())}"
+
+
 def session_output_url(session_id: str) -> str:
     """The URL of the session's output folder, with its closing slash: every file's URL in it starts with this."""
     return f"{CHAT_OUTPUT_URL}/{session_id}/"

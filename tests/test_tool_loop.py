@@ -40,9 +40,10 @@ else:
 class FakeToolkit(_ToolKitBase):
     """One tool, ``lookup``; each call answers with its number and keeps its arguments."""
 
-    def __init__(self, sub_agent_work: dict[str, Any] | None = None) -> None:
+    def __init__(self, sub_agent_work: dict[str, Any] | None = None, written: dict[str, str] | None = None) -> None:
         self.calls: list[str | dict[str, Any]] = []
         self.sub_agent_work = sub_agent_work
+        self.written = written  # files the call changed in the documents, path → kind (ToolKit's ``tool_files``)
         # Read by the search for tool calls written as text (function_calling.extract_text_tool_calls).
         self._by_name = {"lookup": Tool(name="lookup", description="x", parameters={}, executor=lambda **kw: "ok", tier=2)}
 
@@ -61,6 +62,8 @@ class FakeToolkit(_ToolKitBase):
         if self.sub_agent_work:
             yield {"type": "tool_work", "work": self.sub_agent_work}
         yield {"type": "tool_result", "result": f"Ergebnis {len(self.calls)}"}
+        if self.written:
+            yield {"type": "tool_files", "changes": self.written, "mtimes": {path: 5 for path in self.written}}
 
 
 class FakeBackend(LLMBackend):
@@ -163,6 +166,14 @@ def test_a_plain_answer_streams_and_ends_with_done() -> None:
     assert items[-1]["metrics"]["tokens_prompt"] == 7
     assert backend.requests[0]["messages"] == [{"role": "user", "content": "Frage"}]
     assert backend.requests[0]["tools"] is None
+
+
+def test_the_files_a_call_wrote_reach_the_consumer_with_the_calls_name() -> None:
+    backend = FakeBackend([[end([lookup_call()], finish="tool_calls")], [TextDelta("fertig"), end()]])
+    items = play(backend, FakeToolkit(written={"seite.html": "new"}))
+    files = [item for item in items if item["type"] == "tool_files"]
+    assert len(files) == 1 and files[0]["name"] == "lookup"
+    assert files[0]["changes"] == {"seite.html": "new"} and files[0]["mtimes"] == {"seite.html": 5}
 
 
 def test_a_model_load_before_the_request_comes_first(monkeypatch: pytest.MonkeyPatch) -> None:

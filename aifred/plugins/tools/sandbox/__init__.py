@@ -210,6 +210,8 @@ def get_sandbox_tools(session_id: str | None = None) -> list[Tool]:
         Tool(
             name="render_html",
             checks_work=True,  # a reviewer keeps it (function_calling.Tool.checks_work)
+            preview_url_argument="html_url",  # the bubble shows the page, as of the last call (function_calling.Tool)
+            screenshots=True,                 # its pictures are screenshots: one gallery (function_calling.Tool)
             tier=TIER_WRITE_DATA,
             description=load_tool_description(__file__, "render_html").replace("{VENDOR_BASE}", VENDOR_URL),
             parameters=load_tool_parameters(__file__, "render_html"),

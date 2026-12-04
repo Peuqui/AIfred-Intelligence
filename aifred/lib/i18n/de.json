@@ -385,6 +385,8 @@
   "collapsible_vlm": "VLM-Analyse",
   "collapsible_image_descriptions": "Bildbeschreibungen",
   "collapsible_source_code": "Quelltext",
+  "result_files_label": "Ergebnis:",
+  "screenshots_gallery_title": "Screenshots",
   "collapsible_output_visualization": "📊 Interaktive Visualisierung",
   "collapsible_output_open": "Im Browser öffnen",
   "collapsible_output_fullscreen": "Vollbild",

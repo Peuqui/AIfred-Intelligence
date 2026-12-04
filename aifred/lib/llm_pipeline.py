@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING, Any
 from .bubble import (
     KIND_OUTPUT_HTML,
     KIND_OUTPUT_IMAGE,
+    KIND_RESULT_FILES,
+    KIND_SCREENSHOTS,
     KIND_SOURCES,
     KIND_TOOL_NOTE,
     KIND_VISION_IMAGES,
@@ -41,6 +43,7 @@ from .model_discovery import running_profile_label
 from .perf_metrics import InferenceWork
 from .timer import Timer
 from .tool_status import parse_tool_arguments, tool_call_status
+from .turn_files import TurnFiles
 
 if TYPE_CHECKING:
     from ..backends.base import Interjections, LLMOptions
@@ -249,7 +252,13 @@ async def run_llm_stream(
     # full_response where its tool ran; post-processing turns anchors into
     # offsets.
     artifacts: list[BubbleArtifact] = []
-    artifact_keys: set[str] = set()
+    artifact_keys: dict[str, int] = {}  # key of a once-per-turn artifact → its index in ``artifacts``
+    # Previews a later call for the same page replaced: they stay in ``artifacts`` (the anchors are numbered by index)
+    # and leave the bubble (``shown_artifacts``).
+    superseded: set[int] = set()
+    gallery: BubbleArtifact | None = None  # the turn's screenshots, one artifact (``Tool.screenshots``)
+    pending_preview = ""                   # the page of the running call that shows one (``Tool.preview_url_argument``)
+    result_files = TurnFiles()             # what the turn wrote into the documents (the bubble's last line)
     shown_image_urls: set[str] = set()
     # The pages the turn read (calls of a page-fetching tool, pages a tool reported as read) share one sources block; the entry of
     # the fetch in flight gets its success flag from the next tool result.
@@ -263,12 +272,22 @@ async def run_llm_stream(
     interim_spans: list[tuple[int, int]] = []
 
     def add_artifact(artifact: BubbleArtifact) -> None:
-        nonlocal full_response
+        nonlocal full_response, gallery
         key = artifact.key()
         if key is not None:
             if key in artifact_keys:
                 return
-            artifact_keys.add(key)
+            artifact_keys[key] = len(artifacts)
+        if artifact.kind == KIND_SCREENSHOTS:
+            # One gallery for the whole bubble, at the place of the first screenshot; each picture once.
+            shown = gallery.data["urls"] if gallery is not None else []
+            urls = [u for u in artifact.data["urls"] if u not in shown]
+            if gallery is not None:
+                shown.extend(urls)
+                return
+            if not urls:
+                return
+            artifact = gallery = BubbleArtifact(KIND_SCREENSHOTS, {"urls": urls})
         if artifact.kind == KIND_VISION_IMAGES:
             # Each image once per turn (a tool that shows the same picture
             # twice, e.g. a snapshot and then its analysis).
@@ -279,6 +298,28 @@ async def run_llm_stream(
             artifact = BubbleArtifact(KIND_VISION_IMAGES, {**artifact.data, "urls": urls})
         full_response += _ARTIFACT_ANCHOR.format(len(artifacts))
         artifacts.append(artifact)
+
+    def show_preview(url: str) -> None:
+        """The page a tool rendered as a preview where its call was; an earlier preview of the same page gives way."""
+        from .chat_output import shown_page_url
+
+        shown = shown_page_url(url)
+        if shown is None:
+            return
+        preview = BubbleArtifact(KIND_OUTPUT_HTML, {"url": shown})
+        earlier = artifact_keys.pop(str(preview.key()), None)
+        if earlier is not None:
+            superseded.add(earlier)
+        add_artifact(preview)
+
+    def shown_artifacts() -> list[BubbleArtifact]:
+        return [artifact for index, artifact in enumerate(artifacts) if index not in superseded]
+
+    def close_bubble() -> None:
+        """The last line of the bubble: the files its turn wrote."""
+        files = result_files.files()
+        if files:
+            add_artifact(BubbleArtifact(KIND_RESULT_FILES, {"files": [file.to_dict() for file in files]}))
 
     def sources_entries() -> list[dict[str, Any]]:
         """The entries of the turn's sources block; the block comes into the bubble with its first one."""
@@ -374,7 +415,15 @@ async def run_llm_stream(
                     tool_args = {}
                 pending_fetch = note_source_call(sources_entries(), tool_args.get(called.page_url_argument, ""), tool_name)
 
+            pending_preview = ""
+            if called is not None and called.preview_url_argument:
+                pending_preview = str(parse_tool_arguments(full_args).get(called.preview_url_argument, ""))
+
             yield {**chunk, "status": status}
+
+        elif chunk_type == "tool_files":
+            if result_files.note(chunk["changes"], chunk["mtimes"]):
+                yield {"type": "turn_files", "files": result_files.files()}
 
         elif chunk_type == "tool_read":
             # Pages a tool read itself (a web search reads its best hits): listed like the fetched ones.
@@ -434,15 +483,22 @@ async def run_llm_stream(
             # sub-agent built arrives as an artifact first; its marker line in
             # the report is then the same key and not shown twice.
             from .chat_output import OUTPUT_HTML_URL_MARKER, OUTPUT_IMAGE_URL_MARKER
+            if pending_preview:
+                show_preview(pending_preview)
+                pending_preview = ""
+            result_tool = toolkit.tool(chunk["name"]) if toolkit is not None else None
+            screenshot_tool = result_tool is not None and result_tool.screenshots
             for line in result_text.split("\n"):
                 if line.startswith(OUTPUT_HTML_URL_MARKER):
                     add_artifact(BubbleArtifact(
                         KIND_OUTPUT_HTML, {"url": line[len(OUTPUT_HTML_URL_MARKER):].strip()},
                     ))
                 elif line.startswith(OUTPUT_IMAGE_URL_MARKER):
-                    add_artifact(BubbleArtifact(
-                        KIND_OUTPUT_IMAGE, {"url": line[len(OUTPUT_IMAGE_URL_MARKER):].strip()},
-                    ))
+                    image_url = line[len(OUTPUT_IMAGE_URL_MARKER):].strip()
+                    if screenshot_tool:
+                        add_artifact(BubbleArtifact(KIND_SCREENSHOTS, {"urls": [image_url]}))
+                    elif gallery is None or image_url not in gallery.data["urls"]:  # a sub-agent's screenshot is in it already
+                        add_artifact(BubbleArtifact(KIND_OUTPUT_IMAGE, {"url": image_url}))
 
             # SILENT_REPLY (function_calling): a tool that already answered by acting (playback started) says so in
             # its result, and the channel skips its spoken confirmation — no talking into the music.
@@ -466,13 +522,18 @@ async def run_llm_stream(
             # A message of the user comes in between two tool rounds: what the turn wrote so far becomes a bubble of
             # its own above it (Peuqui 04.12.2026), the turn goes on in a new one. Its rounds are in the history already.
             if full_response.strip() or artifacts:
+                close_bubble()
                 part_text, part_offsets = finalize_text(full_response)
                 for index, artifact in enumerate(artifacts):
                     artifact.offset = part_offsets[index]
-                yield {"type": "bubble_part", "text": part_text, "artifacts": list(artifacts)}
+                yield {"type": "bubble_part", "text": part_text, "artifacts": shown_artifacts()}
             full_response = ""
             artifacts.clear()
             artifact_keys.clear()
+            superseded.clear()
+            gallery = None
+            pending_preview = ""
+            result_files = TurnFiles()
             image_descriptions.clear()
             round_spans.clear()
             interim_spans.clear()
@@ -499,6 +560,7 @@ async def run_llm_stream(
 
     # The bubble shows the whole turn, the answer (history, delivery) only what the model wrote after
     # its last tool call.
+    close_bubble()
     answer_response = full_response
     for span_start, span_end in reversed(interim_spans):
         answer_response = answer_response[:span_start] + answer_response[span_end:]
@@ -553,7 +615,7 @@ async def run_llm_stream(
             inference_time=inference_time,
             load_time=load_time,
             work=work,
-            artifacts=artifacts,
+            artifacts=shown_artifacts(),
             silent_reply=silent_reply,
             truncated=truncated,
         ),
