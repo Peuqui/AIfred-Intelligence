@@ -330,9 +330,8 @@ def load_session(session_id: str) -> dict[str, Any] | None:
 def _stamp_new_session(session: dict[str, Any], now: str) -> None:
     """Stamp a session that is being created.
 
-    ``last_message_at`` orders the chat picker. A new session starts there as
-    new content, so a fresh chat appears at the top until others receive
-    messages.
+    ``created_at`` orders the chat picker (newest first); ``last_message_at``
+    is the time shown with the session.
     """
     session["created_at"] = now
     session["last_message_at"] = now
@@ -756,8 +755,9 @@ def list_sessions(owner: str) -> list[dict[str, Any]]:
     - unread: Number of replies (role "assistant") after read_until
 
     Returns:
-        List of session info dicts, sorted by last_message_at (newest first):
-        merely opening a session does not reorder the chat picker.
+        List of session info dicts, sorted by created_at (newest first): nothing
+        that happens in a session reorders the chat picker, so deleting several
+        in a row hits the ones the user saw.
     """
     _ensure_session_dir()
 
@@ -785,7 +785,7 @@ def list_sessions(owner: str) -> list[dict[str, Any]]:
                     "last_message_display": format_stamp(
                         datetime.fromisoformat(data["last_message_at"]).timestamp()
                     ),
-                    "created_at": data.get("created_at", ""),
+                    "created_at": data["created_at"],
                     "message_count": len(chat_history),
                     "owner": data.get("owner", "").lower(),
                     "channel": data.get("channel", ""),
@@ -809,8 +809,7 @@ def list_sessions(owner: str) -> list[dict[str, Any]]:
     for stale in set(_session_meta_cache) - seen_files:
         _session_meta_cache.pop(stale, None)
 
-    # Newest message first
-    sessions.sort(key=lambda s: s["last_message_at"], reverse=True)
+    sessions.sort(key=lambda s: s["created_at"], reverse=True)
     return sessions
 
 
@@ -819,7 +818,7 @@ def most_recently_seen_session_id(owner: str) -> str | None:
 
     This is what the login auto-load returns to: the session the user opened
     last, or one a background worker wrote to since. The chat picker orders
-    by new messages instead (see list_sessions()).
+    by creation instead (see list_sessions()).
     """
     sessions = list_sessions(owner=owner)
     if not sessions:

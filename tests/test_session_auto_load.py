@@ -6,8 +6,9 @@ touch_session() when the user switches to a session. Channel sessions
 (scheduler/vigilantia/email) take part on purpose — after a restart the user wants
 to see what came in.
 
-The chat picker orders by ``last_message_at`` instead: only a new message
-moves a session up, merely opening it does not.
+The chat picker orders by ``created_at`` instead, newest first: nothing that
+happens in a session moves it, so deleting several in a row hits the ones the
+user saw (Peuqui 04.12.2026).
 """
 
 import pytest
@@ -64,14 +65,14 @@ def test_opening_keeps_picker_order_but_wins_login_auto_load(session_dir):
     assert most_recently_seen_session_id(OWNER) == SESSION_A
 
 
-def test_new_message_moves_older_session_up(session_dir):
-    """A message arriving in an older session puts it at the top."""
+def test_new_message_keeps_older_session_in_place(session_dir):
+    """A message arriving in an older session does not move it up."""
     create_empty_session(SESSION_A, owner=OWNER)
     create_empty_session(SESSION_B, owner=OWNER)
     assert _ids() == [SESSION_B, SESSION_A]
 
     assert update_chat_data(SESSION_A, [_message("neu")]) is True
-    assert _ids() == [SESSION_A, SESSION_B]
+    assert _ids() == [SESSION_B, SESSION_A]
 
 
 def test_rewrite_without_new_message_keeps_order(session_dir):
