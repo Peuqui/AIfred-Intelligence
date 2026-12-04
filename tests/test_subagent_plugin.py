@@ -356,9 +356,8 @@ class TestRun:
         assert "Lies a.txt" in messages[1]["content"] and "Zusammenfassung" in messages[1]["content"]
         assert self.captured["model"] == "test-model"
         assert [t.name for t in self.captured["toolkit"].tools] == ["read_file"]
-        # Its own loop compresses with its own model, in the caller's language
-        compression = self.captured["compression"]
-        assert (compression.model, compression.language) == ("test-model", ctx.lang)
+        # Its own loop hands over with its own model (the backend of its request), in the caller's language
+        assert self.captured["compression"].language == ctx.lang
 
     def test_other_main_agent_brings_identity_and_personality(self, plugin, ctx, monkeypatch):
         from aifred.lib import prompt_loader

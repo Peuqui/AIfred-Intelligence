@@ -160,7 +160,7 @@ An uploaded image can be turned or cut before it is sent (`rotate_upload`, `crop
 Two places compress, both from `HISTORY_COMPRESSION_TRIGGER` (85% of the context) down to `HISTORY_COMPRESSION_TARGET` (30%):
 
 - **Before the turn** (`turn_service._compress` → `compress_history` → `context_manager.summarize_history_if_needed`): measured against the smallest context of the turn's agents and the largest of their system prompts. The first speaker's model summarizes, so no second model has to load. In the debate modes `turn_debate._compress_before` checks again before every speaker, since the debate itself can fill the next one's context.
-- **Inside the tool loop** (`context_manager.compress_tool_loop`, `LoopCompression`): `stream_call` hands `run_llm_stream` a `LoopCompression` (client, model, language); when the loop's context reaches the trigger, it first clears, without a model, the results of old tool rounds (replaced by `history_result_text`, the calls stay; if that reaches the target it is done) and otherwise summarizes the earlier conversation and, if that is not enough, the oldest finished tool rounds. The summary (both places, `summarize_messages`) is streamed, has fixed sections (prompt `utility/history_summarization`). The tool loop logs the server's count next to its own estimate per round (`📏 Round …`). The question, the system messages and the last rounds stay. The session's histories are left untouched; the pipeline event `progress` reports the phase `compress`.
+- **Inside the tool loop** (`tool_loop._Turn._compress`, `LoopCompression`): `stream_call` hands `run_llm_stream` a `LoopCompression` (language); when the loop's context reaches the trigger, it first clears, without a model, the results of old tool rounds (`context_manager.clear_old_tool_results`, replaced by `history_result_text`, the calls stay; if that reaches the target it is done). Otherwise the working model writes its handover in the same request: the messages unchanged plus one instruction at the end (prompt `utility/handover`), the same tools (prefix cache) but `forbid_tool_calls` (`tool_choice="none"`, with Ollama a call is not run), thinking off, no length limit. New messages: system, the handover as a context message, the question. Only before a message does the summary run as a request of its own (`summarize_messages`, streamed, fixed sections, prompt `utility/history_summarization`, the same list of sections as the handover). The tool loop logs the server's count next to its own estimate per round (`📏 Round …`). The session's histories are left untouched; the pipeline event `progress` reports the phase `compress`.
 
 Both report the phase through `debug_bus.report_phase` as a `turn_phase` event to the tabs.
 
@@ -401,7 +401,7 @@ positives.
 | Recensio | `turn_debate._recensio` | `stream_call` -> `run_llm_stream` | Censor with a restricted toolkit, auctor corrects |
 | Symposion | `turn_debate.run_symposion` | `stream_call` -> `run_llm_stream` | N agents sequentially |
 | Message Hub | `process_inbound` | `turn_service.run_turn` -> `stream_call` -> `run_llm_stream` | Stateless, the same turn as the Vue chat, auto-reply |
-| Compression | `turn_service.compress_history`, `compress_tool_loop` | **No** — summary by the next speaker's model | Before the turn, between speakers, in the tool loop |
+| Compression | `turn_service.compress_history`, `_Turn._compress` | **No** — summary by the next speaker's model | Before the turn, between speakers, in the tool loop |
 | Title | `session_title.generate_session_title` | **No** — `client.chat()` | Non-streaming, 300 s timeout |
 | Intent | `detect_query_intent_and_addressee` | **No** — `client.chat()` | Automatik model |
 
@@ -417,7 +417,7 @@ positives.
 | `aifred/lib/mode_lineups.py` | Line-up per mode: `apply_config_changes`, `public_config`, `mode_lineup` |
 | `aifred/lib/turn_images.py` | Images of a turn: the seeing model's request, description, turning and cutting |
 | `aifred/lib/llm_pipeline.py` | Unified chunk-processing pipeline (`run_llm_stream`, `PipelineResult`) |
-| `aifred/lib/context_manager.py` | History compression (`summarize_history_if_needed`, `compress_tool_loop`, `LoopCompression`) |
+| `aifred/lib/context_manager.py` | History compression (`summarize_history_if_needed`, `clear_old_tool_results`, `handover_request`, `messages_after_handover`, `LoopCompression`) |
 | `aifred/lib/session_title.py` | Session title (`first_exchange`, `generate_session_title`) |
 | `aifred/lib/message_processor.py` | Message Hub pipeline (`process_inbound`, `outbound_text`) |
 | `aifred/lib/llm_client.py` | `LLMClient`, `build_llm_options()`, backend abstraction |

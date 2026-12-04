@@ -1,0 +1,32 @@
+Auftrag und Absicht:
+Was der Benutzer wollte und will, in seinen Worten, samt Rahmenbedingungen und Wünschen zum Vorgehen.
+
+Wichtige Begriffe und Technik:
+Namen, Systeme, Konfigurationen, Zahlen und Werte, die für die weitere Arbeit gebraucht werden.
+
+Dateien und Code:
+Pfade der Dateien, die gelesen, geändert oder angelegt wurden, mit einem Satz, was sich geändert hat oder warum die Datei wichtig ist; kurze, entscheidende Ausschnitte (Befehle, Funktionsnamen, Fehlermeldungen) im Wortlaut.
+
+Fehler und ihre Lösungen:
+Was schiefging, woran es lag und wie es behoben wurde; auch Rückmeldungen des Benutzers, etwas anders zu machen.
+
+Lösungsweg und Entscheidungen:
+Was ausprobiert, verworfen und entschieden wurde, jeweils mit dem Grund.
+
+Alle Nachrichten des Benutzers:
+Jede Nachricht des Benutzers in der Reihenfolge, vollständig und nicht umgedeutet (kurze Nachrichten wörtlich, lange auf ihren Kern gekürzt, ohne etwas zu ändern).
+
+Offene Aufgaben:
+Was ausdrücklich noch zu tun ist.
+
+Aktueller Stand:
+Genau, womit zuletzt gearbeitet wurde, bevor diese Zusammenfassung entstand, samt dem letzten Ergebnis.
+
+Nächster Schritt:
+Nur das, was direkt aus dem Auftrag und dem aktuellen Stand folgt; nichts Neues erfinden.
+
+Diskussionsverlauf:
+Nur wenn die Konversation Beiträge mehrerer Agenten (**[Name]: …**) oder **[WEITER]** / **[LGTM]** enthält. Pro Runde, die TATSÄCHLICH stattfand (R1, R2, …), eine Zeile je Agent, der in dieser Runde gesprochen hat:
+R[N]: [Name des Agenten]: [Kernaussage, Kritik oder Empfehlung in 1-2 Sätzen] → [LGTM/WEITER, falls er abgestimmt hat]
+Nur wenn die letzte Runde erreicht ist, am Ende: Status der Kritikpunkte, je Punkt ✅/⚠️/❌ und sein Stand.
+Keine Runden erfinden: Kommen nur R1 und R2 vor, schreibe kein R3.

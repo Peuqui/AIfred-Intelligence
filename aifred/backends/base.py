@@ -119,6 +119,11 @@ class LLMOptions:
     # Only meaningful with enable_thinking=True on templates that
     # support levels (model_vram_cache.reasoning_levels).
     reasoning_effort: str | None = None
+    # The request may not call a tool although it carries the tool definitions (the handover round of the
+    # tool loop: same prefix as the rounds before, so the server's prefix cache holds). OpenAI-compatible
+    # backends send tool_choice="none". Ollama has no such switch: its request carries the tools as always
+    # and the tool loop does not run a call that comes back anyway.
+    forbid_tool_calls: bool = False
 
 
 @dataclass
@@ -235,8 +240,8 @@ class LLMBackend(ABC):
         """Stream the answer; with a ``toolkit`` the tools run in rounds. One implementation for every
         backend (``tool_loop.run_tool_loop``), the backend only provides ``stream_round``.
 
-        ``compression``: who summarizes when the loop's messages reach HISTORY_COMPRESSION_TRIGGER; without
-        it the loop ends the tool phase there. ``interjections``: asked after every tool round for the
+        ``compression``: the loop hands over (the model writes its handover) when its messages reach
+        HISTORY_COMPRESSION_TRIGGER; without it the loop ends the tool phase there. ``interjections``: asked after every tool round for the
         texts the user sent meanwhile.
 
         Yields dicts of ``type``:
@@ -787,6 +792,8 @@ class OpenAICompatibleBackend(LLMBackend):
             kwargs["max_tokens"] = options.num_predict
         if tools:
             kwargs["tools"] = tools
+            if options.forbid_tool_calls:
+                kwargs["tool_choice"] = "none"
         extra_body = self._build_extra_body(options, model)
         if extra_body:
             kwargs["extra_body"] = extra_body

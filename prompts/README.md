@@ -99,7 +99,9 @@ is chosen by the code (`debate_seats.round_rules`) and goes into `{round_rules}`
 | `shared/agent_message.txt`, `shared/autonomous_event.txt` | Message from another agent, automatic notification |
 | `shared/task_run_frame.txt`, `shared/task_run_task.txt` | Work order of a sub-agent |
 | `shared/*_marker.txt` | Notes the system adds to an answer or a tool result |
-| `utility/history_summarization.txt` | Compress conversation history (`{conversation}`, `{max_tokens}`, `{max_words}`) |
+| `utility/history_summarization.txt` | Compress conversation history before a message, in a request of its own (`{conversation}`, `{sections}`, `{rules}`) |
+| `utility/handover.txt` | The instruction the tool loop appends when the context is almost full: the working model writes its handover in the same request (`{sections}`, `{rules}`) |
+| `utility/summary_sections.txt`, `utility/summary_rules.txt` | The one list of sections and the rules that summary and handover share (`context_manager.summary_parts`) |
 | `utility/context_guard.txt` | Note when the context is full and no more tools are allowed |
 | `utility/reasoning.txt` | Reasoning layer |
 | `utility/chat_title.txt` | Chat title (`{user_message}`, `{ai_response}`) |
@@ -122,8 +124,7 @@ system_prompt = agent_system_prompt(
 )
 
 # One prompt file with placeholders (prompts/<lang>/<name>.txt)
-prompt = load_prompt("utility/history_summarization", lang="de",
-                     conversation="...", max_tokens=500, max_words=375)
+prompt = load_prompt("utility/chat_title", lang="de", user_message="...", ai_response="...")
 ```
 
 ## Language

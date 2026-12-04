@@ -1,0 +1,8 @@
+Jeder Abschnitt beginnt mit seiner Überschrift als einfache Zeile (genau wie oben, mit Doppelpunkt am Ende), darunter der Inhalt als kurze Sätze oder Zeilen. Ein Abschnitt, zu dem es nichts gibt, entfällt ganz.
+
+Regeln:
+- Nur Fakten aus der Konversation; nichts hinzudichten, keine Meinungen, keine Höflichkeitsfloskeln, keine Wiederholungen.
+- Konkrete Zahlen, Namen, Pfade und Befehle übernehmen.
+- Kein Markdown (keine ##, keine **, keine Tabellen); nur die Abschnittsüberschriften als einfache Zeilen.
+- Beginne direkt mit dem ersten Abschnitt, ohne Vorrede.
+- So knapp wie möglich, so ausführlich wie nötig: lass nichts Wesentliches weg.

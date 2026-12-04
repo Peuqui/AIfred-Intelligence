@@ -181,33 +181,34 @@ Die History-Kompression verwendet folgende Schwellenwerte (konfigurierbar in `co
 |-----------|------|--------------|
 | `HISTORY_COMPRESSION_TRIGGER` | 0.85 (85%) | Bei dieser Context-Auslastung wird komprimiert (vor der Nachricht und in der Werkzeugschleife) |
 | `HISTORY_COMPRESSION_TARGET` | 0.3 (30%) | Ziel nach Kompression (Platz für ~2 Roundtrips) |
-| `HISTORY_SUMMARY_RATIO` | 0.25 (4:1) | Summary = 25% des zu komprimierenden Inhalts |
-| `HISTORY_SUMMARY_MIN_TOKENS` | 500 | Minimum für sinnvolle Zusammenfassungen |
-| `HISTORY_SUMMARY_TOLERANCE` | 0.5 (50%) | Erlaubte Überschreitung, darüber wird gekürzt |
 
-**Ablauf:**
+**Ablauf (vor einer Nachricht, `summarize_history_if_needed`):**
 1. Trigger bei 85% Context-Auslastung
 2. Sammle älteste Messages (FIFO) bis remaining < 30%
-3. Komprimiere gesammelte Messages zu Summary (4:1 Ratio; gestreamt, damit der Timeout zwischen Stücken gilt; feste Abschnitte im Prompt `utility/history_summarization`, für beide Wege)
+3. Komprimiere gesammelte Messages zu einer Summary in einer eigenen Anfrage (`summarize_messages`), ohne Längenvorgabe und ohne Abschneiden: so knapp wie möglich, so ausführlich wie nötig; gestreamt, damit der Timeout zwischen Stücken gilt; feste Abschnitte (`utility/summary_sections`, die EINE Liste für Summary und Übergabe, Regeln in `utility/summary_rules`, eingebunden als `{sections}`/`{rules}` über `context_manager.summary_parts`)
 4. Neue History = [Summary] + [verbleibende Messages]
 
-**Im Zug (Werkzeugschleife, `context_manager.compress_tool_loop`):** Erreicht die Schleife den Trigger,
-wird zuerst **ohne Modell** (Stufe 1, wie Claude Codes Microcompact) in allen Runden außer den letzten
+**Im Zug (Werkzeugschleife, `tool_loop._Turn._compress`):** Erreicht die Schleife den Trigger,
+wird zuerst **ohne Modell** (Stufe 1, wie Claude Codes Microcompact, `context_manager.clear_old_tool_results`) in allen Runden außer den letzten
 `TOOL_LOOP_KEPT_ROUNDS` das Ergebnis jedes Aufrufs durch den Text ersetzt, den spätere Züge davon sehen
 (`function_calling.history_result_text`, die Schleife führt `kept_results`: tool_call_id → Text; nur wo er kürzer ist,
-die Aufrufe bleiben). Reicht das bis zum Ziel, ist die Kompression fertig. Sonst Stufe 2: zuerst der frühere
-Verlauf, dann bei Bedarf die ältesten (schon geleerten) Werkzeugrunden dieses Zuges zusammengefasst (bis zum Ziel); System-Nachricht, Nutzerfrage und die letzten `TOOL_LOOP_KEPT_ROUNDS` (2) Runden bleiben.
-Dieselbe Zusammenfassungsfunktion (`summarize_messages`). Zusammenfassen tut immer das Modell, das gerade läuft
-(in der Schleife) bzw. als Nächstes spricht (vor der Nachricht, zwischen den Rednern einer Debatte); kein zweites Modell.
+die Aufrufe bleiben). Reicht das bis zum Ziel, ist die Kompression fertig. Sonst Stufe 2, die **Übergabe**: Das arbeitende Modell
+schreibt sie in DERSELBEN Anfrage. An die (geleerten) Nachrichten wird nur eine Anweisung (Rolle user, Prompt `utility/handover`)
+angehängt; System-Prompt, Verlauf und Werkzeugdefinitionen bleiben byte-gleich (Prefix-Cache des Servers), die Werkzeuge gehen mit,
+dürfen aber nicht gerufen werden (`LLMOptions.forbid_tool_calls` → `tool_choice="none"`; Ollama: ein Aufruf kommt zurück und wird nicht
+ausgeführt), Denken aus. Keine Längenvorgabe, kein Abschneiden. Neue Nachrichten: System, Übergabe als Kontext-Nachricht (`message_builder.context_message`),
+Frage unverändert; Werkzeugrunden und früherer Verlauf entfallen. Die Übergabe-Runde ist keine Werkzeugrunde und nicht in der Blase.
+Leere, abgeschnittene (`finish_reason=length`) oder fehlgeschlagene Übergabe: laut geloggt, die Nachrichten nach Stufe 1 bleiben.
+Es übergibt immer das Modell, das gerade läuft; vor der Nachricht bzw. zwischen den Rednern einer Debatte fasst das Modell zusammen, das als Nächstes spricht; kein zweites Modell.
 Wirkt nur auf die Nachrichten der Anfrage, nicht auf die gespeicherte History. Erst was danach noch über dem
 Trigger liegt, beendet die Werkzeugphase (Prompt `utility/context_guard`).
 
 **Token-Estimation:** Ignoriert `<details>`, `<span>`, `<think>` Tags und die Werkzeug-Notizen der Blase (`<div class="tool-note">`, `bubble.strip_tool_notes`); sie gehen nicht ans LLM
 
 **Beispiele:**
-- 7K Context: Trigger bei 5.950, Ziel 2.100, Summary ~960 tok
-- 40K Context: Trigger bei 34.000, Ziel 12.000, Summary ~5.500 tok
-- 200K Context: Trigger bei 170.000, Ziel 60.000, Summary ~27.500 tok
+- 7K Context: Trigger bei 5.950, Ziel 2.100
+- 40K Context: Trigger bei 34.000, Ziel 12.000
+- 200K Context: Trigger bei 170.000, Ziel 60.000
 
 ---
 

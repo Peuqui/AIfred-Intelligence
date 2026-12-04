@@ -41,7 +41,7 @@ def labelled(agent: str, text: str) -> str:
 def context_message(content: str, lang: str | None = None) -> dict[str, str]:
     """A summary of compressed history as the model sees it: a user message with a context prefix
     (shared/context_summary; many models allow one system message only, at the start). The history
-    builder and the compression inside the tool loop (context_manager.compress_tool_loop) both use it."""
+    builder and the handover inside the tool loop (context_manager.messages_after_handover) both use it."""
     from .prompt_loader import load_prompt
 
     return {"role": "user", "content": load_prompt("shared/context_summary", lang=lang, content=content).strip()}

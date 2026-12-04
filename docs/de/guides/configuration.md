@@ -198,9 +198,6 @@ Werkzeugschleife (siehe unten):
 |---|---|---|
 | `HISTORY_COMPRESSION_TRIGGER` | 0.85 | bei 85 % Auslastung komprimieren |
 | `HISTORY_COMPRESSION_TARGET` | 0.3 | Ziel nach der Kompression (Platz für ~2 Roundtrips) |
-| `HISTORY_SUMMARY_RATIO` | 0.25 | Zusammenfassung = 25 % des komprimierten Inhalts (4:1) |
-| `HISTORY_SUMMARY_MIN_TOKENS` | 500 | Minimum für eine sinnvolle Zusammenfassung |
-| `HISTORY_SUMMARY_TOLERANCE` | 0.5 | erlaubte Überschreitung, darüber wird gekürzt |
 | `HISTORY_SUMMARY_MAX_RATIO` | 0.2 | höchstens 20 % des Kontexts für Zusammenfassungen |
 | `TOOL_LOOP_KEPT_ROUNDS` | 2 | Werkzeugrunden des laufenden Zuges, die die Kompression im Zug nie anfasst |
 
@@ -209,14 +206,14 @@ Werkzeugschleife (siehe unten):
 2. Maximale Anzahl an Zusammenfassungen aus der Kontextgröße (20 % Budget / 500 Tokens, gedeckelt bei 10)
 3. Zu viele Zusammenfassungen → die älteste fliegt zuerst raus (FIFO)
 4. Die ältesten Nachrichten sammeln, bis weniger als 30 % übrig sind
-5. Diese 4:1 zu einer Zusammenfassung komprimieren (das Modell antwortet gestreamt, der Timeout gilt zwischen zwei Stücken; fester Aufbau mit Abschnitten, Prompt `utility/history_summarization`)
+5. Diese zu einer Zusammenfassung komprimieren, in einer eigenen Anfrage ohne Längenvorgabe: das Modell schreibt so viel, wie der Inhalt braucht (gestreamt, der Timeout gilt zwischen zwei Stücken; fester Aufbau mit Abschnitten, Prompt `utility/history_summarization`)
 6. Neue History = [Zusammenfassungen] + [verbleibende Nachrichten]
 
-| Kontext | Trigger | Ziel | Komprimiert | Zusammenfassung |
-|---|---|---|---|---|
-| 7K | 5.950 tok | 2.100 tok | ~3.850 tok | ~960 tok |
-| 40K | 34.000 tok | 12.000 tok | ~22.000 tok | ~5.500 tok |
-| 200K | 170.000 tok | 60.000 tok | ~110.000 tok | ~27.500 tok |
+| Kontext | Trigger | Ziel |
+|---|---|---|
+| 7K | 5.950 tok | 2.100 tok |
+| 40K | 34.000 tok | 12.000 tok |
+| 200K | 170.000 tok | 60.000 tok |
 
 Die Token-Schätzung ignoriert `<details>`-, `<span>`- und `<think>`-Blöcke (sie werden
 nicht ans LLM geschickt). Zusammenfassungen erscheinen im Chat inline an der Stelle, an der die Kompression
@@ -224,19 +221,26 @@ stattfand, als Collapsibles; das FIFO-Limit gilt nur für `llm_history` — die
 sichtbare `chat_history` behält jede Zusammenfassung.
 
 **Im Zug (Werkzeugschleife):** Erreicht der Kontext einer Anfrage während der Werkzeugrunden den
-Trigger (gemessen wie bisher: vom Server gemeldete Füllung plus die neuen Werkzeugergebnisse), fasst
-`context_manager.compress_tool_loop` in zwei Stufen. Stufe 1 braucht kein Modell: In allen
-Werkzeugrunden außer den letzten zwei ersetzt sie das Ergebnis jedes Aufrufs durch den Text, den spätere Züge
-davon sehen (`function_calling.history_result_text`), wo er kürzer ist; die Aufrufe mit ihren Argumenten
-bleiben. Reicht das bis zum Ziel, endet die Kompression dort (Debug-Zeile „nur alte Werkzeugergebnisse
-geleert“). Sonst Stufe 2: Sie fasst den früheren Verlauf zusammen und, reicht das nicht bis
-zum Ziel, die ältesten abgeschlossenen (schon geleerten) Werkzeugrunden dieses Zuges. System-Nachricht, Nutzerfrage
-und die letzten zwei Runden bleiben im Wortlaut; eine Runde (Aufrufe und ihre Ergebnisse) wird nie
-getrennt. Die Zusammenfassung steht als Kontext-Nachricht vor der Frage, die Werkzeuge bleiben. Es fasst das
-Modell zusammen, das gerade läuft (vor der Nachricht das des ersten Redners, zwischen den Rednern einer Debatte das des nächsten); ein zweites Modell wird nie geladen. Das wirkt nur auf die Nachrichten dieser
-Anfrage; die gespeicherte History bleibt, vor der nächsten Nachricht greift die Kompression wie
-gewohnt. Erst wenn danach noch über dem Trigger (nichts mehr zu komprimieren), endet die
-Werkzeugphase wie zuvor: keine Werkzeuge mehr, Hinweis `utility/context_guard`, Antwort.
+Trigger (gemessen wie bisher: vom Server gemeldete Füllung plus die neuen Werkzeugergebnisse), geht die Schleife
+(`tool_loop._Turn._compress`) in zwei Stufen vor, wie Claude Code. Stufe 1 braucht kein Modell
+(`context_manager.clear_old_tool_results`): In allen Werkzeugrunden außer den letzten zwei ersetzt sie das Ergebnis
+jedes Aufrufs durch den Text, den spätere Züge davon sehen (`function_calling.history_result_text`), wo er kürzer
+ist; die Aufrufe mit ihren Argumenten bleiben. Reicht das bis zum Ziel, endet die Kompression dort (Debug-Zeile
+„old tool results cleared, no handover needed“). Sonst Stufe 2, die Übergabe: Das arbeitende Modell schreibt seine
+Übergabe an sich selbst in DERSELBEN Anfrage. An die Nachrichten (nach Stufe 1) hängt die Schleife nur eine
+Anweisung (Rolle user, Prompt `utility/handover`) an; System-Prompt, Verlauf und Werkzeugdefinitionen bleiben
+unverändert, damit der Prefix-Cache des Servers greift. Die Werkzeuge gehen mit (viele Templates stellen sie ganz an
+den Anfang des Prompts), aber das Modell darf keines rufen (`LLMOptions.forbid_tool_calls`: `tool_choice="none"`;
+Ollama kennt das nicht, dort wird ein zurückkommender Aufruf nicht ausgeführt); Denken ist aus. Es gibt keine
+Längenvorgabe und kein Abschneiden. Danach besteht die Anfrage aus System-Nachricht(en), der Übergabe als
+Kontext-Nachricht und der Nutzerfrage im Wortlaut; Werkzeugrunden und früherer Verlauf entfallen, die Übergabe
+nennt den Stand und was neu zu lesen ist. Die Übergabe-Runde zählt nicht als Werkzeugrunde und erscheint nicht in der
+Blase. Eine leere, abgeschnittene (`finish_reason=length`) oder fehlgeschlagene Übergabe wird laut geloggt und
+lässt die Nachrichten nach Stufe 1 stehen. Das Modell, das gerade läuft, übergibt (vor der Nachricht fasst das des
+ersten Redners zusammen, zwischen den Rednern einer Debatte das des nächsten); ein zweites Modell wird nie geladen. Das wirkt nur auf die
+Nachrichten dieser Anfrage; die gespeicherte History bleibt, vor der nächsten Nachricht greift die Kompression wie
+gewohnt. Erst wenn danach noch über dem Trigger, endet die Werkzeugphase wie zuvor: keine Werkzeuge mehr, Hinweis
+`utility/context_guard`, Antwort.
 
 ---
 

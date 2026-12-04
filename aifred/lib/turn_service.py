@@ -937,7 +937,7 @@ async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | Non
         async for event in run_llm_stream(
             ctx.llm_client, call.model, call.messages, call.options, call.log_label,
             source=ctx.source, toolkit=call.toolkit, on_debug=debug,
-            compression=LoopCompression(ctx.llm_client, call.model, ctx.intent.language),
+            compression=LoopCompression(ctx.intent.language),
             interjections=interjection_source(ctx, call), note_language=ctx.view.ui_language,
         ):
             if event["type"] == "tool_round":

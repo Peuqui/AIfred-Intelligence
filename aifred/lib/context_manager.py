@@ -3,9 +3,10 @@ Context Manager - Token and Context Window Management
 
 Handles token estimation and history compression for LLMs:
 - Token estimation for messages (using HuggingFace tokenizers)
-- History compression before a message (summarize_history_if_needed) and inside
-  a turn's tool loop (compress_tool_loop: first clearing old tool results, then summarizing with
-  summarize_messages like the history before a message)
+- History compression before a message (summarize_history_if_needed, a request of its own via
+  summarize_messages) and inside a turn's tool loop (clear_old_tool_results without a model; then the
+  handover: the working model writes it in the same request, tool_loop._Turn._compress, built from the
+  functions here)
 """
 
 import json
@@ -20,10 +21,7 @@ from .config import (
     HISTORY_COMPRESSION_TARGET,
     HISTORY_COMPRESSION_TRIGGER,
     HISTORY_SUMMARY_MAX_RATIO,
-    HISTORY_SUMMARY_MIN_TOKENS,
-    HISTORY_SUMMARY_RATIO,
     HISTORY_SUMMARY_TEMPERATURE,
-    HISTORY_SUMMARY_TOLERANCE,
     TOOL_LOOP_KEPT_ROUNDS,
 )
 from .formatting import format_number
@@ -42,7 +40,7 @@ _tokenizer_cache: dict[str, "Tokenizer"] = {}
 # model as a context message (message_builder.context_message).
 SUMMARY_PREFIX = "[Summary]"
 # A summary shorter than this counts as failed: the messages stay as they are.
-_MIN_SUMMARY_CHARS = 10
+MIN_SUMMARY_CHARS = 10
 
 
 def count_tokens_with_tokenizer(text: str) -> int:
@@ -212,47 +210,6 @@ def estimate_tokens_from_history(history: list[dict[str, Any]]) -> int:
     )
 
 
-def get_summary_target_tokens(tokens_to_compress: int) -> int:
-    """
-    Calculate dynamic summary size based on content being compressed.
-
-    Summary = 25% of content being compressed (4:1 compression ratio).
-    Minimum 500 tokens for meaningful summaries.
-
-    Args:
-        tokens_to_compress: Estimated tokens in content to be compressed
-
-    Returns:
-        int: Target token count for summary
-    """
-    target = int(tokens_to_compress * HISTORY_SUMMARY_RATIO)
-    return max(HISTORY_SUMMARY_MIN_TOKENS, target)
-
-
-def truncate_to_tokens(text: str, target_tokens: int) -> str:
-    """
-    Truncate text to approximately target token count.
-
-    Uses char-based estimation (3.5 chars/token for German).
-
-    Args:
-        text: Text to truncate
-        target_tokens: Target token count
-
-    Returns:
-        str: Truncated text (with ... indicator if truncated)
-    """
-    target_chars = int(target_tokens * HISTORY_CHARS_PER_TOKEN)
-    if len(text) <= target_chars:
-        return text
-    # Find last sentence boundary before limit
-    truncated = text[:target_chars]
-    last_period = truncated.rfind('. ')
-    if last_period > target_chars * 0.7:  # At least 70% of content
-        return truncated[:last_period + 1] + " [...]"
-    return truncated + " [...]"
-
-
 def calculate_max_summaries(context_limit: int, avg_summary_tokens: int = 500) -> int:
     """
     Calculate how many summaries fit based on context limit.
@@ -317,6 +274,15 @@ def llm_summary_entry(summary_text: str) -> dict[str, str]:
     return {"role": "system", "content": f"{SUMMARY_PREFIX}\n{summary_text.strip()}"}
 
 
+def summary_parts(lang: str) -> dict[str, str]:
+    """The parts summary (utility/history_summarization) and handover (utility/handover) share, as prompt
+    placeholders: the one list of sections and the rules. Kept in files of their own so the sections exist once."""
+    return {
+        "sections": load_prompt("utility/summary_sections", lang=lang).strip(),
+        "rules": load_prompt("utility/summary_rules", lang=lang).strip(),
+    }
+
+
 def _is_llm_summary(msg: dict[str, Any]) -> bool:
     return msg.get("role") == "system" and str(msg.get("content", "")).startswith(SUMMARY_PREFIX)
 
@@ -330,10 +296,10 @@ async def summarize_messages(
 ) -> AsyncIterator[dict]:
     """Summarize ``messages`` (``role`` and text ``content``) with the compression model.
 
-    The one place that turns messages into a summary, before a message (summarize_history_if_needed)
-    and inside a turn's tool loop (compress_tool_loop): prompt utility/history_summarization, summary
-    size HISTORY_SUMMARY_RATIO of the compressed content (at least HISTORY_SUMMARY_MIN_TOKENS), cut beyond HISTORY_SUMMARY_TOLERANCE. The answer is streamed. ``num_ctx``
-    of the request comes from the compression model's calibration, ``context_limit`` only when it has none.
+    The way before a message (summarize_history_if_needed), where no turn runs that could hand over: a
+    request of its own, prompt utility/history_summarization. No length is given or enforced: the model writes
+    as much as the content needs. The answer is streamed. ``num_ctx`` of the request comes from the compression
+    model's calibration, ``context_limit`` only when it has none.
 
     Yields debug events, last ``{"type": "summary", "text": str, "thinking": str}``; ``text`` is
     empty when the summary failed or came back too short (the caller keeps its messages then).
@@ -344,12 +310,9 @@ async def summarize_messages(
     from .logging_utils import log_exception
 
     tokens_to_compress = estimate_tokens(messages)
-    summary_target_tokens = get_summary_target_tokens(tokens_to_compress)
-    summary_target_words = int(summary_target_tokens * 0.75)  # ~0.75 words per token for German
 
     log_message(f"   └─ LLM messages to compress: {len(messages)}")
     log_message(f"   └─ Tokens to compress: {format_number(tokens_to_compress)}")
-    log_message(f"   └─ Summary target: {format_number(summary_target_tokens)} tok (~{format_number(summary_target_words)} words)")
 
     # Format conversation for summary LLM
     conversation_text = ""
@@ -361,13 +324,11 @@ async def summarize_messages(
         log_message(f"   └─ Msg {i}: {role}={len(content)}→{len(clean_content)} chars")
         conversation_text += f"{role.title()}: {clean_content}\n\n"
 
-    # Load summarization prompt with dynamic target
     summary_prompt = load_prompt(
         'utility/history_summarization',
         lang=detected_language,
         conversation=conversation_text.strip(),
-        max_tokens=summary_target_tokens,
-        max_words=summary_target_words
+        **summary_parts(detected_language),
     )
 
     start_timestamp = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
@@ -450,15 +411,6 @@ async def summarize_messages(
         log_message(f"   └─ Chars: {len(summary_text)}, Tokens: ~{format_number(tokens_generated)}")
         log_message(f"   └─ Time: {format_number(summary_time, 2)}s, Speed: {format_number(tokens_per_second, 1)} tok/s")
 
-        # TOLERANCE CHECK: Is summary too large?
-        summary_tokens = int(len(summary_text) / HISTORY_CHARS_PER_TOKEN)
-        max_allowed = int(summary_target_tokens * (1 + HISTORY_SUMMARY_TOLERANCE))
-
-        if summary_tokens > max_allowed:
-            log_message(f"⚠️ Summary too large: {format_number(summary_tokens)} > {format_number(max_allowed)} (target + 50%) → truncating")
-            summary_text = truncate_to_tokens(summary_text, max_allowed)
-            yield {"type": "debug", "message": f"✂️ Summary truncated: {format_number(summary_tokens)} → ~{format_number(max_allowed)} tok"}
-
         if tokens_to_compress > 0 and tokens_generated > 0:
             log_message(f"   └─ Compression: {format_number(tokens_to_compress)} → {format_number(tokens_generated)} tok ({format_number(tokens_to_compress/tokens_generated, 1)}:1)")
 
@@ -471,7 +423,7 @@ async def summarize_messages(
         yield {"type": "debug", "message": f"❌ Summary error: {e}"}
         summary_text = ""
 
-    if len(summary_text.strip()) <= _MIN_SUMMARY_CHARS:
+    if len(summary_text.strip()) <= MIN_SUMMARY_CHARS:
         summary_text = ""
     yield {"type": "summary", "text": summary_text, "thinking": thinking_content}
 
@@ -495,10 +447,9 @@ async def summarize_history_if_needed(
     - llm_history (LLM): Alte Messages werden durch Summary ersetzt (ready-to-use für LLM)
 
     NEW ALGORITHM (dynamic, percentage-based):
-    1. Trigger: >= 85% context utilization (HISTORY_COMPRESSION_TRIGGER, also inside the tool loop)
+    1. Trigger: >= 85% context utilization (HISTORY_COMPRESSION_TRIGGER, also inside the tool loop, where the model hands over)
     2. Target: Compress down to 30% (HISTORY_COMPRESSION_TARGET) - leaves room for ~2 roundtrips
-    3. Summary size: 25% of compressed content (4:1 ratio, min 500 tokens)
-    4. Tolerance: Allow up to 50% over target, then truncate
+    3. Summary: the model writes as much as the content needs (no length given, nothing cut off)
 
     No more fixed message count - compresses as much as needed to reach target!
 
@@ -782,11 +733,10 @@ async def summarize_history_if_needed(
 
 @dataclass(frozen=True)
 class LoopCompression:
-    """Who summarizes inside a tool loop. The caller of the stream knows the turn (its agents, its
-    language); the backend's loop does not, so the caller hands this in with the request."""
+    """Switches the compression inside a tool loop on and names its language (the language of the handover
+    prompt and of the context message). The loop's backend knows the model; the caller of the stream knows the
+    turn's language, so it hands this in with the request."""
 
-    llm_client: Any
-    model: str
     language: str
 
 
@@ -811,155 +761,54 @@ def _split_tool_loop(
     return messages[:head], messages[head:rounds_start - 1], messages[rounds_start - 1], rounds
 
 
-def _clear_old_results(
-    rounds: list[list[dict[str, Any]]],
+def clear_old_tool_results(
+    messages: list[dict[str, Any]],
+    rounds_start: int,
     kept_results: Mapping[str, str],
-    keep_last: int,
-) -> tuple[list[list[dict[str, Any]]], int]:
-    """The rounds with the result of every call in the older rounds (all but the last ``keep_last``)
-    replaced by what a later turn sees of it (``kept_results``: tool_call_id -> text), where that is shorter.
-    The calls themselves stay. Returns the new rounds and the tokens this saved; the messages handed in stay."""
-    cleared: list[list[dict[str, Any]]] = []
+) -> tuple[list[dict[str, Any]], int]:
+    """Stage 1 of the compression inside a tool loop, no model (like Claude Code): in every tool round of
+    this turn except the last TOOL_LOOP_KEPT_ROUNDS the result of each call is replaced by what a later turn
+    sees of it (``kept_results``: tool_call_id -> text), where that is shorter. The calls with their arguments
+    stay. Returns the new messages and the tokens this saved; the messages handed in stay as they are.
+    ``rounds_start`` is the index of the loop's first message (the question is the message before it)."""
+    system, earlier, question, rounds = _split_tool_loop(messages, rounds_start)
     saved = 0
+    cleared: list[dict[str, Any]] = [*system, *earlier, question]
     for index, round_messages in enumerate(rounds):
-        if index >= len(rounds) - keep_last:
-            cleared.append(round_messages)
+        if index >= len(rounds) - TOOL_LOOP_KEPT_ROUNDS:
+            cleared.extend(round_messages)
             continue
-        new_round: list[dict[str, Any]] = []
         for msg in round_messages:
             kept = kept_results.get(msg.get("tool_call_id", "")) if msg["role"] == "tool" else None
             if kept is not None and isinstance(msg["content"], str) and len(kept) < len(msg["content"]):
                 saved += estimate_tokens([msg]) - estimate_tokens([{"content": kept}])
                 msg = {**msg, "content": kept}
-            new_round.append(msg)
-        cleared.append(new_round)
+            cleared.append(msg)
     return cleared, saved
 
 
-async def compress_tool_loop(
+def handover_request(messages: list[dict[str, Any]], language: str) -> list[dict[str, Any]]:
+    """The request of the handover round: the loop's messages as they are, plus ONE instruction at the end
+    (prompt utility/handover). Everything before it stays byte-identical, so the server's prefix cache holds."""
+    instruction = load_prompt("utility/handover", lang=language, **summary_parts(language))
+    return [*messages, {"role": "user", "content": instruction.strip()}]
+
+
+def messages_after_handover(
     messages: list[dict[str, Any]],
     rounds_start: int,
-    used_tokens: int,
-    num_ctx: int,
-    compression: LoopCompression,
-    kept_results: Mapping[str, str],
-) -> AsyncIterator[dict]:
-    """Make room inside a tool loop that reached HISTORY_COMPRESSION_TRIGGER, so the turn can go on.
-
-    Two stages, like Claude Code. Stage 1 needs no model: in every tool round except the last
-    TOOL_LOOP_KEPT_ROUNDS the result of each call is replaced by what a later turn sees of it
-    (``kept_results``, tool_call_id -> text; only where that is shorter); the calls with their arguments
-    stay. When that reaches HISTORY_COMPRESSION_TARGET, the compression ends there. Otherwise stage 2: the
-    earlier conversation (everything between the system message(s) and the question) is summarized, and
-    when that does not reach the target either, also the oldest finished tool rounds of this turn (already
-    cleared by stage 1). Never touched: the system message(s), the question as written and the last
-    TOOL_LOOP_KEPT_ROUNDS rounds; a round is never torn apart (its results answer its calls). The summary
-    takes the place of what it covers, as the context message a summary of the llm_history becomes, right
-    before the question: system…, summary, user, assistant(tool_calls), tool…
-
-    ``rounds_start`` is the index of the loop's first message (the length of the messages the turn began
-    with; the question is the message before it).
-
-    ``used_tokens`` is the context the loop measured (the server's count of the last request plus
-    the new results); it shrinks by what is removed and grows by the summary. The messages are this
-    request's only: the session's histories stay as they are.
-
-    Yields debug and progress events and, when it compressed, last ``{"type": "loop_compressed",
-    "messages": [...], "rounds_start": int, "used_tokens": int}`` (``rounds_start`` of the new messages).
-    Nothing to compress: no such event. When stage 1 cleared results but the summary of stage 2 failed,
-    the event carries the cleared messages.
-    """
+    handover: str,
+    language: str,
+) -> tuple[list[dict[str, Any]], int]:
+    """The loop's messages once the model has handed over: the system message(s), the handover as the context
+    message a summary of the llm_history becomes, and the question as written. No tool rounds and no earlier
+    conversation: the handover covers them. Returns the messages and the new ``rounds_start`` (the loop's
+    next round follows the question)."""
     from .message_builder import context_message
 
-    target = int(num_ctx * HISTORY_COMPRESSION_TARGET)
-    system, earlier, question, rounds = _split_tool_loop(messages, rounds_start)
-    cleared_rounds, cleared_tokens = _clear_old_results(rounds, kept_results, TOOL_LOOP_KEPT_ROUNDS)
-    used_tokens -= cleared_tokens
-    if cleared_tokens:
-        log_message(
-            f"🧹 Tool loop: old tool results cleared (no model): -{format_number(cleared_tokens)} tok, "
-            f"~{format_number(used_tokens)} tok left (target {format_number(target)})"
-        )
-        yield {
-            "type": "debug",
-            "message": (
-                f"🧹 Tool loop: only old tool results cleared, no summary: -{format_number(cleared_tokens)} tok "
-                f"(~{format_number(used_tokens)} of {format_number(num_ctx)} tok, target {format_number(target)})"
-            ),
-        }
-        cleared_messages = [*system, *earlier, question, *[msg for round_messages in cleared_rounds for msg in round_messages]]
-        if used_tokens <= target:
-            yield {
-                "type": "loop_compressed",
-                "messages": cleared_messages,
-                "rounds_start": rounds_start,
-                "used_tokens": used_tokens,
-            }
-            return
-    rounds = cleared_rounds
-    to_compress = list(earlier)
-    removed = estimate_tokens(to_compress)
-    taken = 0
-    while used_tokens - removed > target and len(rounds) - taken > TOOL_LOOP_KEPT_ROUNDS:
-        to_compress.extend(rounds[taken])
-        removed += estimate_tokens(rounds[taken])
-        taken += 1
-    if not to_compress:
-        log_message("⚠️ Tool loop compression: nothing left to compress")
-        yield {"type": "debug", "message": "⚠️ Tool loop: nothing left to compress"}
-        if cleared_tokens:
-            yield {"type": "loop_compressed", "messages": cleared_messages, "rounds_start": rounds_start, "used_tokens": used_tokens}
-        return
-
-    log_message(
-        f"⚠️ Tool loop compression triggered: ~{format_number(used_tokens)}/{format_number(num_ctx)} tok "
-        f">= {int(HISTORY_COMPRESSION_TRIGGER * 100)}% threshold"
-    )
-    log_message(f"📝 Compression plan: {len(earlier)} earlier messages, {taken} of {len(rounds)} tool rounds")
-    yield {"type": "progress", "phase": "compress"}
-    yield {
-        "type": "debug",
-        "message": (
-            f"🗜️ Tool loop compressing: {len(earlier)} earlier messages + {taken} tool rounds "
-            f"(~{format_number(used_tokens)} → {int(HISTORY_COMPRESSION_TARGET * 100)}% target "
-            f"{format_number(target)} tok)"
-        ),
-    }
-    summary: dict[str, Any] = {}
-    texts = [{"role": msg["role"], "content": message_text(msg)} for msg in to_compress]
-    async for event in summarize_messages(texts, compression.llm_client, compression.model, num_ctx, compression.language):
-        if event["type"] == "summary":
-            summary = event
-        else:
-            yield event
-    yield {"type": "progress", "phase": ""}
-    if not summary["text"]:
-        log_message("⚠️ Tool loop summary empty - messages unchanged")
-        yield {"type": "debug", "message": "⚠️ Tool loop compression failed - messages unchanged"}
-        if cleared_tokens:
-            yield {"type": "loop_compressed", "messages": cleared_messages, "rounds_start": rounds_start, "used_tokens": used_tokens}
-        return
-
-    summary_message = context_message(llm_summary_entry(summary["text"])["content"], compression.language)
-    compressed_tokens = used_tokens - removed + estimate_tokens([summary_message])
-    kept = [msg for round_messages in rounds[taken:] for msg in round_messages]
-    log_message(
-        f"✅ Tool loop compressed: ~{format_number(used_tokens)} → ~{format_number(compressed_tokens)} tok, "
-        f"{len(to_compress)}→1 msg"
-    )
-    yield {
-        "type": "debug",
-        "message": (
-            f"📦 Tool loop compressed: ~{format_number(used_tokens)} → ~{format_number(compressed_tokens)} tok "
-            f"({len(to_compress)}→1 msg, {len(rounds) - taken} tool rounds kept)"
-        ),
-    }
-    yield {
-        "type": "loop_compressed",
-        "messages": [*system, summary_message, question, *kept],
-        "rounds_start": len(system) + 2,
-        "used_tokens": compressed_tokens,
-    }
+    system, _earlier, question, _rounds = _split_tool_loop(messages, rounds_start)
+    handover_message = context_message(llm_summary_entry(handover)["content"], language)
+    return [*system, handover_message, question], len(system) + 2
 
 
 async def prepare_automatik_llm(

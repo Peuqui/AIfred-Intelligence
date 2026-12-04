@@ -544,7 +544,7 @@ MAX_SWAP_INCREASE_MB = 512  # Max swap increase per test iteration
 # ============================================================
 # One pair of thresholds for both places that compress: before a message
 # (the session's llm_history) and inside a turn (the tool loop's messages,
-# context_manager.compress_tool_loop).
+# the handover of the tool loop, tool_loop._Turn._compress).
 # Trigger: At what share of the context window compression occurs. 0.85 keeps
 # ~15% of the window for thinking and answer (~34K tok at 225K ctx): the tool
 # loop's old stop at 0.85 was set from a 1h tool loop that died at 92%
@@ -559,16 +559,7 @@ HISTORY_COMPRESSION_TARGET = 0.3  # 30% - where to compress to
 # results): the model keeps the exact results it is working with right now.
 TOOL_LOOP_KEPT_ROUNDS = 2
 
-# Summary size: Percentage of content being compressed (4:1 compression ratio)
-HISTORY_SUMMARY_RATIO = 0.25  # 25% of compressed content = 4:1 ratio
-
-# Minimum summary size in tokens (for very small compressions)
-HISTORY_SUMMARY_MIN_TOKENS = 500
-
-# Tolerance: How much larger than target is acceptable before truncation
-HISTORY_SUMMARY_TOLERANCE = 0.5  # 50% over target allowed, above that: truncate
-
-
+# No length limit for a summary or a handover: the model writes as much as the content needs.
 # Maximum percentage of context that can be used by summaries
 # Used for dynamic max_summaries calculation based on context size
 HISTORY_SUMMARY_MAX_RATIO = 0.2  # 20% of context for summaries

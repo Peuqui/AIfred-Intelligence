@@ -216,8 +216,8 @@ async def run_llm_stream(
         source: Channel of the request ("browser", "scheduler", "hub", ...)
         toolkit: Optional toolkit with tools
         on_debug: Optional debug callback (e.g. state.add_debug)
-        compression: Who summarizes when the tool loop's context reaches the trigger
-            (context_manager.compress_tool_loop); None ends the tool phase there
+        compression: The loop hands over (the model writes its handover, tool_loop._Turn._compress) when its
+            context reaches the trigger; None ends the tool phase there
         interjections: Asked after every tool round for the texts the user sent meanwhile (turn_service)
         note_language: The language of the status lines (``tool_status``). With it every call of the turn leaves its
             status line in the bubble, where the call happened (``KIND_TOOL_NOTE``); a sub-agent runs without it, its

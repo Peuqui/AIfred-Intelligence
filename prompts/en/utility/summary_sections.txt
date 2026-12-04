@@ -1,0 +1,32 @@
+Task and intent:
+What the user wanted and wants, in their words, with constraints and wishes about the approach.
+
+Key concepts and technology:
+Names, systems, configurations, numbers and values needed for the further work.
+
+Files and code:
+Paths of the files that were read, changed or created, with one sentence on what changed or why the file matters; short, decisive excerpts (commands, function names, error messages) verbatim.
+
+Errors and their fixes:
+What went wrong, what caused it and how it was fixed; also the user's feedback to do something differently.
+
+Approach and decisions:
+What was tried, rejected and decided, each with the reason.
+
+All messages of the user:
+Every message of the user in order, complete and not reinterpreted (short messages verbatim, long ones cut to their core without changing anything).
+
+Open tasks:
+What is explicitly still to be done.
+
+Current state:
+Exactly what was being worked on right before this summary was made, with the latest result.
+
+Next step:
+Only what follows directly from the task and the current state; invent nothing new.
+
+Discussion progress:
+Only if the conversation contains contributions of several agents (**[Name]: …**) or **[WEITER]** / **[LGTM]**. Per round that ACTUALLY took place (R1, R2, …), one line per agent who spoke in that round:
+R[N]: [Agent's name]: [core statement, critique or recommendation in 1-2 sentences] → [LGTM/WEITER, if they voted]
+Only if the final round is reached, at the end: status of the critique points, each with ✅/⚠️/❌ and its state.
+Do not invent rounds: if only R1 and R2 occur, write no R3.

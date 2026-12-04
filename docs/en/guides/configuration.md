@@ -199,9 +199,6 @@ tool loop (see below):
 |---|---|---|
 | `HISTORY_COMPRESSION_TRIGGER` | 0.85 | compress at 85 % utilisation |
 | `HISTORY_COMPRESSION_TARGET` | 0.3 | target after compression (room for ~2 round trips) |
-| `HISTORY_SUMMARY_RATIO` | 0.25 | summary = 25 % of the compressed content (4:1) |
-| `HISTORY_SUMMARY_MIN_TOKENS` | 500 | minimum for a useful summary |
-| `HISTORY_SUMMARY_TOLERANCE` | 0.5 | allowed overshoot, beyond that it is truncated |
 | `HISTORY_SUMMARY_MAX_RATIO` | 0.2 | at most 20 % of the context for summaries |
 | `TOOL_LOOP_KEPT_ROUNDS` | 2 | tool rounds of the running turn the in-turn compression never touches |
 
@@ -210,14 +207,14 @@ tool loop (see below):
 2. Maximum number of summaries from the context size (20 % budget / 500 tokens, capped at 10)
 3. Too many summaries → the oldest is dropped first (FIFO)
 4. Collect the oldest messages until less than 30 % remain
-5. Compress them 4:1 into a summary (the model answers streamed, the timeout counts between two chunks; fixed structure with sections, prompt `utility/history_summarization`)
+5. Compress them into a summary, in a request of its own without a length limit: the model writes as much as the content needs (streamed, the timeout counts between two chunks; fixed structure with sections, prompt `utility/history_summarization`)
 6. New history = [summaries] + [remaining messages]
 
-| Context | Trigger | Target | Compressed | Summary |
-|---|---|---|---|---|
-| 7K | 5,950 tok | 2,100 tok | ~3,850 tok | ~960 tok |
-| 40K | 34,000 tok | 12,000 tok | ~22,000 tok | ~5,500 tok |
-| 200K | 170,000 tok | 60,000 tok | ~110,000 tok | ~27,500 tok |
+| Context | Trigger | Target |
+|---|---|---|
+| 7K | 5,950 tok | 2,100 tok |
+| 40K | 34,000 tok | 12,000 tok |
+| 200K | 170,000 tok | 60,000 tok |
 
 The token estimate ignores `<details>`, `<span>` and `<think>` blocks (they are
 not sent to the LLM). Summaries appear inline in the chat where compression
@@ -225,19 +222,24 @@ happened, as collapsibles; the FIFO limit only applies to `llm_history` — the
 visible `chat_history` keeps every summary.
 
 **Within a turn (tool loop):** when a request's context reaches the trigger during its tool rounds
-(measured as before: the server-reported fill plus the new tool results),
-`context_manager.compress_tool_loop` works in two stages. Stage 1 needs no model: in every tool round
-except the last two it replaces the result of each call with the text later turns see of it
-(`function_calling.history_result_text`), where that is shorter; the calls with their arguments stay. When
-that reaches the target, the compression ends there (debug line "only old tool results cleared"). Otherwise
-stage 2 summarizes the earlier conversation and, if that does not reach the target either, the oldest
-finished (already cleared) tool rounds of this turn. The system message, the user's
-question and the last two rounds stay verbatim; a round (calls and their results) is never split.
-The summary sits as a context message before the question, and the tools stay. The model that is
-running summarizes (before a message the first speaker's, between the speakers of a debate the next one's); a second model is never loaded. This only affects the messages of this request; the stored history
-stays, and before the next message compression works as usual. Only if the context is still over
-the trigger afterwards (nothing left to compress) does the tool phase end as before: no more tools,
-the `utility/context_guard` note, the answer.
+(measured as before: the server-reported fill plus the new tool results), the loop (`tool_loop._Turn._compress`)
+works in two stages, like Claude Code. Stage 1 needs no model (`context_manager.clear_old_tool_results`): in every
+tool round except the last two it replaces the result of each call with the text later turns see of it
+(`function_calling.history_result_text`), where that is shorter; the calls with their arguments stay. When that
+reaches the target, the compression ends there (debug line "old tool results cleared, no handover needed").
+Otherwise stage 2, the handover: the working model writes its handover to itself in the SAME request. To the
+messages (after stage 1) the loop appends only one instruction (role user, prompt `utility/handover`); system
+prompt, history and tool definitions stay unchanged so the server's prefix cache holds. The tools are sent along
+(many templates put them at the very front of the prompt) but the model may not call one
+(`LLMOptions.forbid_tool_calls`: `tool_choice="none"`; Ollama has no such switch, there a call that comes back is not
+run); thinking is off. There is no length limit and nothing is cut off. Afterwards the request consists of the system
+message(s), the handover as a context message and the user's question verbatim; tool rounds and earlier
+conversation are gone, the handover names the state and what to read again. The handover round does not count as a
+tool round and does not appear in the bubble. An empty, cut-off (`finish_reason=length`) or failed handover is
+logged loudly and leaves the messages as stage 1 left them. The model that is running hands over (before a message
+the first speaker's summarizes, between the speakers of a debate the next one's); a second model is never loaded. This only affects the messages of this request; the stored history
+stays, and before the next message compression works as usual. Only if the context is still over the trigger
+afterwards does the tool phase end as before: no more tools, the `utility/context_guard` note, the answer.
 
 ---
 

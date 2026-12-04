@@ -1,0 +1,10 @@
+The context is almost full. Stop now and write your handover to yourself, with which you carry on seamlessly after the context has been cleared. Do not call any tool.
+
+Write the handover in these sections, in this order:
+
+{sections}
+
+Files to read again:
+Which files you have to read again after the context has been cleared before you carry on, with the path and the reason (for example because you are editing them right now).
+
+{rules}

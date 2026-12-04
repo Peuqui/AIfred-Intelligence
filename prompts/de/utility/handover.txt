@@ -1,0 +1,10 @@
+Der Kontext ist fast voll. Halte jetzt an und schreibe deine Übergabe an dich selbst, mit der du nach dem Leeren des Kontexts nahtlos weiterarbeitest. Rufe kein Werkzeug auf.
+
+Schreibe die Übergabe in diese Abschnitte, in dieser Reihenfolge:
+
+{sections}
+
+Neu zu lesende Dateien:
+Welche Dateien du nach dem Leeren des Kontexts neu lesen musst, bevor du weiterarbeitest, mit Pfad und dem Grund (zum Beispiel weil du sie gerade bearbeitest).
+
+{rules}

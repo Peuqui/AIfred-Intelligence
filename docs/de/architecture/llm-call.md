@@ -160,7 +160,7 @@ Die Bilder eines Zuges lassen sich vor dem Senden drehen und zuschneiden (`rotat
 Zwei Stellen komprimieren, beide ab `HISTORY_COMPRESSION_TRIGGER` (85 % des Kontexts) bis `HISTORY_COMPRESSION_TARGET` (30 %):
 
 - **Vor dem Zug** (`turn_service._compress` → `compress_history` → `context_manager.summarize_history_if_needed`): gemessen am kleinsten Kontext der Agenten des Zuges und dem größten ihrer System-Prompts. Das Modell des ersten Sprechers fasst zusammen, damit kein zweites Modell geladen werden muss. In den Debattenmodi prüft `turn_debate._compress_before` vor jedem Sprecher erneut, weil die Debatte selbst den Kontext des nächsten füllen kann.
-- **In der Werkzeugschleife** (`context_manager.compress_tool_loop`, `LoopCompression`): `stream_call` gibt `run_llm_stream` ein `LoopCompression` mit (Client, Modell, Sprache); erreicht der Kontext der Schleife den Trigger, leert sie zuerst ohne Modell die Ergebnisse alter Werkzeugrunden (ersetzt durch `history_result_text`, die Aufrufe bleiben; reicht das bis zum Ziel, ist sie fertig) und fasst sonst die frühere Unterhaltung und, wenn das nicht reicht, die ältesten abgeschlossenen Werkzeugrunden zusammen. Die Zusammenfassung (beide Stellen, `summarize_messages`) ist gestreamt, hat feste Abschnitte (Prompt `utility/history_summarization`). Die Werkzeugschleife loggt je Runde die Zählung des Servers neben der eigenen Schätzung (`📏 Round …`). Die Frage, die System-Nachrichten und die letzten Runden bleiben. Die Histories der Sitzung bleiben dabei unberührt; der Pipeline-Event `progress` meldet die Phase `compress`.
+- **In der Werkzeugschleife** (`tool_loop._Turn._compress`, `LoopCompression`): `stream_call` gibt `run_llm_stream` ein `LoopCompression` mit (Sprache); erreicht der Kontext der Schleife den Trigger, leert sie zuerst ohne Modell die Ergebnisse alter Werkzeugrunden (`context_manager.clear_old_tool_results`, ersetzt durch `history_result_text`, die Aufrufe bleiben; reicht das bis zum Ziel, ist sie fertig). Sonst schreibt das arbeitende Modell seine Übergabe in derselben Anfrage: die Nachrichten unverändert plus eine Anweisung am Ende (Prompt `utility/handover`), dieselben Werkzeuge (Prefix-Cache), aber `forbid_tool_calls` (`tool_choice="none"`, bei Ollama wird ein Aufruf nicht ausgeführt), Denken aus, ohne Längenvorgabe. Neue Nachrichten: System, Übergabe als Kontext-Nachricht, Frage. Nur vor einer Nachricht läuft die Zusammenfassung als eigene Anfrage (`summarize_messages`, gestreamt, feste Abschnitte, Prompt `utility/history_summarization`, dieselbe Abschnittsliste wie die Übergabe). Die Werkzeugschleife loggt je Runde die Zählung des Servers neben der eigenen Schätzung (`📏 Round …`). Die Histories der Sitzung bleiben dabei unberührt; der Pipeline-Event `progress` meldet die Phase `compress`.
 
 Beides meldet die Phase über `debug_bus.report_phase` als Ereignis `turn_phase` an die Tabs.
 
@@ -403,7 +403,7 @@ zu vermeiden.
 | Recensio | `turn_debate._recensio` | `stream_call` -> `run_llm_stream` | Censor mit eingeschränktem Toolkit, Auctor korrigiert |
 | Symposion | `turn_debate.run_symposion` | `stream_call` -> `run_llm_stream` | N Agenten nacheinander |
 | Message Hub | `process_inbound` | `turn_service.run_turn` -> `stream_call` -> `run_llm_stream` | Zustandslos, derselbe Zug wie der Vue-Chat, Auto-Reply |
-| Kompression | `turn_service.compress_history`, `compress_tool_loop` | **Nein** — Zusammenfassung durch das Modell des nächsten Sprechers | Vor dem Zug, zwischen den Sprechern, in der Werkzeugschleife |
+| Kompression | `turn_service.compress_history`, `_Turn._compress` | **Nein** — Zusammenfassung durch das Modell des nächsten Sprechers | Vor dem Zug, zwischen den Sprechern, in der Werkzeugschleife |
 | Titel | `session_title.generate_session_title` | **Nein** — `client.chat()` | Nicht streamend, 300 s Timeout |
 | Intent | `detect_query_intent_and_addressee` | **Nein** — `client.chat()` | Automatik-Modell |
 
@@ -419,7 +419,7 @@ zu vermeiden.
 | `aifred/lib/mode_lineups.py` | Besetzung je Modus: `apply_config_changes`, `public_config`, `mode_lineup` |
 | `aifred/lib/turn_images.py` | Bilder eines Zuges: Anfrage des sehenden Modells, Beschreibung, Drehen und Zuschneiden |
 | `aifred/lib/llm_pipeline.py` | Einheitliche Chunk-Processing-Pipeline (`run_llm_stream`, `PipelineResult`) |
-| `aifred/lib/context_manager.py` | History-Kompression (`summarize_history_if_needed`, `compress_tool_loop`, `LoopCompression`) |
+| `aifred/lib/context_manager.py` | History-Kompression (`summarize_history_if_needed`, `clear_old_tool_results`, `handover_request`, `messages_after_handover`, `LoopCompression`) |
 | `aifred/lib/session_title.py` | Sitzungstitel (`first_exchange`, `generate_session_title`) |
 | `aifred/lib/message_processor.py` | Message-Hub-Pipeline (`process_inbound`, `outbound_text`) |
 | `aifred/lib/llm_client.py` | `LLMClient`, `build_llm_options()`, Backend-Abstraktion |

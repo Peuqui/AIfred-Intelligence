@@ -1,0 +1,8 @@
+Each section begins with its heading as a plain line (exactly as above, with a colon at the end), followed by the content as short sentences or lines. A section with nothing to say is left out entirely.
+
+Rules:
+- Only facts from the conversation; add nothing, no opinions, no pleasantries, no repetitions.
+- Keep concrete numbers, names, paths and commands.
+- No Markdown (no ##, no **, no tables); only the section headings as plain lines.
+- Start directly with the first section, without a preamble.
+- As short as possible, as detailed as necessary: leave out nothing essential.

@@ -6,16 +6,18 @@ context guard with its compression, the messages the user sent meanwhile, the fo
 <think> wrapping of the reasoning, truncation handling, the turn's metrics and the retry window.
 
 The messages the loop keeps are OpenAI-shaped (``tool_calls`` with ``function.arguments`` as JSON text,
-``role: tool`` with ``tool_call_id``): ``context_manager.compress_tool_loop`` reads them that way. A
+``role: tool`` with ``tool_call_id``): ``context_manager.clear_old_tool_results`` reads them that way. A
 backend with another wire format translates when it sends.
 """
 
 import asyncio
 import time
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from aifred.lib.config import (
+    HISTORY_COMPRESSION_TARGET,
     HISTORY_COMPRESSION_TRIGGER,
     MAX_TOOL_ROUNDS,
     STREAM_RETRY_DELAY_S,
@@ -130,7 +132,7 @@ class _Turn:
         self.model = model
         self.messages = messages
         # Where this turn's rounds begin (the message before is the question); the history may hold
-        # native rounds of earlier turns, so compress_tool_loop cannot find the start by itself.
+        # native rounds of earlier turns, so the compression cannot find the start by itself.
         self.rounds_start = len(messages)
         self.options = options
         self.toolkit = toolkit
@@ -157,7 +159,7 @@ class _Turn:
         self.round_text = RoundText()
         self.round_end: RoundEnd | None = None
         # tool_call_id -> what a later turn sees of that call's result: the compression in the loop puts it in
-        # place of the full result of older rounds (context_manager.compress_tool_loop, stage 1).
+        # place of the full result of older rounds (context_manager.clear_old_tool_results, stage 1).
         self.kept_results: dict[str, str] = {}
         self.round_number = 0
 
@@ -404,6 +406,120 @@ class _Turn:
                     result = event["text"]
         yield {"type": "tool_result", "name": call.name, "result": result}
 
+    async def _compress(self, used_tokens: int, num_ctx: int, language: str) -> AsyncIterator[dict[str, Any]]:
+        """Make room for a loop that reached HISTORY_COMPRESSION_TRIGGER, in two stages like Claude Code.
+
+        Stage 1, no model: the results of old tool rounds are replaced by what a later turn sees of them
+        (context_manager.clear_old_tool_results). When that reaches HISTORY_COMPRESSION_TARGET, it ends there.
+        Stage 2, the handover: the working model itself writes down where it stands, in the same request (the
+        messages as they are plus one instruction, the tools sent along but not callable, see
+        ``_handover_round``); the new messages are the system message(s), the handover and the question. An empty
+        handover or an error is loud and leaves the messages as stage 1 left them.
+
+        Yields debug and progress items and, when the messages changed, last ``{"type": "loop_compressed",
+        "messages", "rounds_start", "used_tokens"}``. The session's histories stay as they are."""
+        from aifred.lib.context_manager import (
+            MIN_SUMMARY_CHARS,
+            clear_old_tool_results,
+            estimate_tokens,
+            handover_request,
+            messages_after_handover,
+        )
+        from aifred.lib.formatting import format_number
+
+        target = int(num_ctx * HISTORY_COMPRESSION_TARGET)
+        messages, cleared_tokens = clear_old_tool_results(self.messages, self.rounds_start, self.kept_results)
+        used_tokens -= cleared_tokens
+        if cleared_tokens:
+            _log(
+                f"🧹 Tool loop: old tool results cleared (no model): -{format_number(cleared_tokens)} tok, "
+                f"~{format_number(used_tokens)} tok left (target {format_number(target)})"
+            )
+            yield {
+                "type": "debug",
+                "message": (
+                    f"🧹 Tool loop: old tool results cleared, no handover needed: -{format_number(cleared_tokens)} tok "
+                    f"(~{format_number(used_tokens)} of {format_number(num_ctx)} tok, target {format_number(target)})"
+                    if used_tokens <= target else
+                    f"🧹 Tool loop: old tool results cleared: -{format_number(cleared_tokens)} tok "
+                    f"(~{format_number(used_tokens)} of {format_number(num_ctx)} tok, target {format_number(target)}), "
+                    f"handover follows"
+                ),
+            }
+            yield {"type": "loop_compressed", "messages": messages, "rounds_start": self.rounds_start, "used_tokens": used_tokens}
+            if used_tokens <= target:
+                return
+
+        _log(
+            f"⚠️ Tool loop handover triggered: ~{format_number(used_tokens)}/{format_number(num_ctx)} tok "
+            f">= {int(HISTORY_COMPRESSION_TRIGGER * 100)}% threshold"
+        )
+        yield {"type": "progress", "phase": "compress"}
+        yield {
+            "type": "debug",
+            "message": (
+                f"🗜️ Tool loop: the model writes its handover (~{format_number(used_tokens)} tok, "
+                f"target {format_number(target)} tok)"
+            ),
+        }
+        timer = Timer()
+        try:
+            handover = await self._handover_round(handover_request(messages, language))
+        except Exception as e:  # noqa: BLE001 — a failed handover must not end the answer: the loop goes on with stage 1's messages
+            from aifred.lib.logging_utils import log_exception
+            log_exception("❌ Tool loop handover failed", e)
+            yield {"type": "debug", "message": f"❌ Tool loop handover failed: {e}"}
+            handover = ""
+        yield {"type": "progress", "phase": ""}
+        if len(handover) <= MIN_SUMMARY_CHARS:
+            _log("⚠️ Tool loop handover empty - messages as stage 1 left them")
+            yield {"type": "debug", "message": "⚠️ Tool loop handover failed - messages unchanged"}
+            return
+
+        new_messages, new_rounds_start = messages_after_handover(messages, self.rounds_start, handover, language)
+        # What the old messages were in our count, what the new ones are: the server's count of the loop (which
+        # includes the tool definitions) moves by the difference.
+        new_used = used_tokens - estimate_tokens(messages) + estimate_tokens(new_messages)
+        _log(
+            f"✅ Tool loop handover: {format_number(timer.elapsed(), 1)} s, {len(handover)} chars; "
+            f"~{format_number(used_tokens)} → ~{format_number(new_used)} tok, {len(messages)}→{len(new_messages)} msg"
+        )
+        yield {
+            "type": "debug",
+            "message": (
+                f"📦 Tool loop handover: {format_number(timer.elapsed(), 1)} s, {format_number(len(handover))} chars; "
+                f"~{format_number(used_tokens)} → ~{format_number(new_used)} tok ({len(messages)}→{len(new_messages)} msg)"
+            ),
+        }
+        yield {"type": "loop_compressed", "messages": new_messages, "rounds_start": new_rounds_start, "used_tokens": new_used}
+
+    async def _handover_round(self, request: list[dict[str, Any]]) -> str:
+        """One request that is no round of the turn: the model writes its handover. The tool definitions go
+        along (many chat templates render them at the very front of the prompt, and the server's prefix cache
+        only holds when they stay) but ``forbid_tool_calls`` forbids a call; thinking is off, which changes only
+        the end of the prompt. A tool call that comes back anyway (Ollama has no ``tool_choice``) is not run, only
+        logged; thinking is dropped. Counts into the turn's work, not into its prompt size. Returns the text."""
+        from aifred.lib.context_manager import strip_thinking_blocks
+
+        options = replace(self.options, forbid_tool_calls=True, enable_thinking=False)
+        parts: list[str] = []
+        end: RoundEnd | None = None
+        async for piece in self.backend.stream_round(self.model, request, options, self.tools):
+            if isinstance(piece, RoundEnd):
+                end = piece
+            elif isinstance(piece, ToolCallStarted):
+                _log(f"⚠️ Handover round: tool call '{piece.name}' ignored (not run)")
+            elif isinstance(piece, TextDelta):
+                parts.append(piece.text)
+        if end is None:
+            raise BackendInferenceError(f"{self.model}: the handover request ended without its end marker")
+        self.work = self.work + end.work
+        if end.tool_calls:
+            _log(f"⚠️ Handover round: {len(end.tool_calls)} tool call(s) in the answer, not run")
+        if end.finish_reason == "length":
+            raise BackendInferenceError(f"{self.model}: the handover was cut off (finish_reason=length), it is not used")
+        return strip_thinking_blocks("".join(parts)).strip()
+
     async def _guard_or_interject(self, round_result_tokens: int) -> AsyncIterator[dict[str, Any]]:
         """Context guard: the loop's context is bounded by the same thresholds as the history before a
         message. Compared are the server-reported usage of this round (prompt + completion) plus the
@@ -417,10 +533,7 @@ class _Turn:
         used_tokens = self.prompt_tokens + self.completion_tokens + round_result_tokens
         num_ctx = self.options.num_ctx
         if num_ctx and used_tokens >= HISTORY_COMPRESSION_TRIGGER * num_ctx and self.compression is not None:
-            from aifred.lib.context_manager import compress_tool_loop
-            async for item in compress_tool_loop(
-                self.messages, self.rounds_start, used_tokens, num_ctx, self.compression, self.kept_results,
-            ):
+            async for item in self._compress(used_tokens, num_ctx, self.compression.language):
                 if item["type"] == "loop_compressed":
                     self.messages = item["messages"]
                     self.rounds_start = item["rounds_start"]
@@ -461,8 +574,8 @@ async def run_tool_loop(
 ) -> AsyncIterator[dict[str, Any]]:
     """Stream the answer; with a ``toolkit`` the tools run in rounds.
 
-    ``compression``: who summarizes when the loop's messages reach HISTORY_COMPRESSION_TRIGGER
-    (context_manager.compress_tool_loop); without it the loop ends the tool phase there.
+    ``compression``: the loop hands over when its messages reach HISTORY_COMPRESSION_TRIGGER (the model writes
+    where it stands, ``_Turn._compress``); without it the loop ends the tool phase there.
     ``interjections``: asked after every tool round for the texts the user sent meanwhile; each becomes
     a user message the next request carries (not after the context guard stopped the tool rounds). Before they are
     taken in, an ``interjection_split`` item ends the answer so far.
