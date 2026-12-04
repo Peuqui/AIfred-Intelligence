@@ -1230,21 +1230,27 @@ def _session_gone(session_id: str) -> bool:
 
 def _save_partial(session_id: str, agent: str, text: str, lang: str) -> None:
     """A cancelled answer keeps what had streamed (tool notes included, as the bubble showed it), marked as interrupted
-    (as in the browser); the model's history gets it without the notes (``assistant_history_entry``)."""
+    (as in the browser), and the files it wrote (the bar of the session's files is made of the saved bubbles: before
+    04.12.2026 a stop dropped them from it); the model's history gets it without the notes (``assistant_history_entry``)."""
     from .i18n import t
 
     if not text.strip() or _session_gone(session_id):
         return
-    post_bubble(session_id, agent, f"{text}\n\n{t('generation_interrupted', lang=lang)}", lang, in_history=True)
+    files = [file.to_dict() for file in turn_files.files_of(session_id)]
+    post_bubble(session_id, agent, f"{text}\n\n{t('generation_interrupted', lang=lang)}", lang, in_history=True, files=files)
     debug(f"⚠️ Partial response rescued ({len(text)} chars) after aborted generation")
 
 
-def post_bubble(session_id: str, agent: str, content: str, lang: str, *, in_history: bool) -> dict[str, Any]:
+def post_bubble(
+    session_id: str, agent: str, content: str, lang: str, *, in_history: bool, files: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """An agent's bubble that no model call wrote (a rescued partial answer, a transcript, a note):
-    saved, told to the clients, and in the llm history when the model should know it."""
+    saved, told to the clients, and in the llm history when the model should know it; ``files`` are those it wrote."""
     from .formatting import assistant_history_entry, build_agent_panel_entry
 
     entry = build_agent_panel_entry(agent, content, lang=lang)
+    if files:
+        entry["files"] = files
     history_entry = assistant_history_entry(agent, content) if in_history else None
     _append(session_id, chat=[entry], llm=[history_entry] if history_entry else [])
     session_events.publish(session_id, "message_added", {"entry": entry})

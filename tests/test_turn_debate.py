@@ -489,6 +489,32 @@ def test_a_stop_in_the_middle_of_a_tool_round_keeps_it(world: dict[str, Any]) ->
     history_units(history)                                                   # no result torn from its round
 
 
+def test_a_stop_keeps_the_files_the_bubble_wrote(world: dict[str, Any]) -> None:
+    """The bar of the session's files is made of the saved bubbles: the rescued part of a stopped one keeps its files
+    (04.12.2026: a stop in a CAD run left the bar empty, 74 files written)."""
+    from aifred.lib import turn_files
+
+    _mode("critical_review")
+    world["block_label"] = "Sokrates"
+    world["replies"] = {"Sokrates": ["Halb gebaut"]}
+    world["loop_events"] = {"Sokrates": [
+        {"type": "turn_files", "files": [turn_files.turn_file("cad/teil.step", 5.0)], "deleted": []},
+    ]}
+
+    async def scenario() -> None:
+        world["streamed"] = asyncio.Event()
+        task = turn_service.start_turn(turn_service.TurnRequest(SESSION, "Bau das Teil"))
+        await world["streamed"].wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    rescued = _data()["chat_history"][-1]
+    assert "Halb gebaut" in rescued["content"]
+    assert [file["path"] for file in rescued["files"]] == ["cad/teil.step"]
+
+
 def test_a_finished_tool_round_is_not_kept_twice_by_a_stop(world: dict[str, Any]) -> None:
     from aifred.lib.history_entries import is_round
 
