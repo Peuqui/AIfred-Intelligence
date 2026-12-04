@@ -165,11 +165,11 @@ class LLMBackend(ABC):
     """
 
     # Turn-internes Reasoning in den Runden-Messages des Tool-Loops
-    # zurückreichen (Feld ``reasoning_content``). Default aus: Cloud-APIs
-    # lehnen das Feld teils hart ab (DeepSeek: 400) und vLLM verwirft es
-    # still (Issue #38488, nutzt ``reasoning``). llama.cpp akzeptiert es
-    # und rendert es trainingsgemäß ins Template — das llamacpp-Backend
-    # schaltet frei. Bewusst ein Backend-Gate, kein Modell-Gate: Templates
+    # zurückreichen (in der Schleife Feld ``reasoning_content``, auf der Leitung
+    # das Feld des Servers, ``REASONING_FIELD``). Default aus: Cloud-APIs
+    # lehnen das Feld teils hart ab (DeepSeek: 400). llama.cpp und vLLM
+    # (Feld ``reasoning``) akzeptieren es und rendern es trainingsgemäß ins
+    # Template — ihre Backends schalten frei. Bewusst ein Backend-Gate, kein Modell-Gate: Templates
     # ohne Reasoning-Support ignorieren das Feld einfach. Ollama: aus, bis ein
     # Live-Test belegt, dass die Chat-Vorlage ``thinking`` rendert.
     SEND_TURN_REASONING: bool = False
@@ -776,13 +776,23 @@ class OpenAICompatibleBackend(LLMBackend):
 
     # === One request of the tool loop ===
 
+    def _wire_messages(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The loop keeps a round's reasoning as ``reasoning_content``; the server reads it from the field it sends it
+        in (vLLM: ``reasoning``, which its tokenizer also counts; reasoning_content it would take, but not count)."""
+        if self.REASONING_FIELD in (None, "reasoning_content"):
+            return messages
+        return [
+            {(self.REASONING_FIELD if key == "reasoning_content" else key): value for key, value in message.items()}
+            for message in messages
+        ]
+
     def _chat_stream_kwargs(
         self, model: str, messages: list[dict[str, Any]], options: LLMOptions, tools: list[dict[str, Any]] | None,
     ) -> dict[str, Any]:
         """The streamed completion request; without ``tools`` the key is left out."""
         kwargs: dict[str, Any] = {
             "model": model,
-            "messages": messages,
+            "messages": self._wire_messages(messages),
             "temperature": options.temperature,
             "top_p": options.top_p,
             "stream": True,

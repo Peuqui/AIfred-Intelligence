@@ -80,6 +80,25 @@ def test_llamacpp_keeps_reading_reasoning_content() -> None:
     assert text == "<think>denke</think>\n\nAntwort"
 
 
+def test_the_reasoning_of_a_round_goes_back_in_the_servers_own_field_unchanged() -> None:
+    """vLLM reads a sent-back reasoning from ``reasoning`` (its tokenizer counts only that field), llama.cpp from
+    ``reasoning_content``; byte for byte as it was streamed, or the server's prefix cache misses from there on
+    (04.12.2026, measured on the 1Cat GLM server)."""
+    from aifred.backends.base import LLMOptions
+
+    reasoning = "  erst suchen\n"
+    messages: list[dict[str, Any]] = [
+        {"role": "user", "content": "Frage"},
+        {"role": "assistant", "content": None, "reasoning_content": reasoning, "tool_calls": []},
+    ]
+    assert vLLMBackend.SEND_TURN_REASONING and LlamaCppBackend.SEND_TURN_REASONING
+    vllm_sent = vLLMBackend()._chat_stream_kwargs("m", messages, LLMOptions(), None)["messages"]
+    assert vllm_sent[1]["reasoning"] == reasoning and "reasoning_content" not in vllm_sent[1]
+    llamacpp_sent = LlamaCppBackend()._chat_stream_kwargs("m", messages, LLMOptions(), None)["messages"]
+    assert llamacpp_sent[1]["reasoning_content"] == reasoning
+    assert messages[1]["reasoning_content"] == reasoning   # the loop's own list stays as it is
+
+
 def _toolkit() -> ToolKit:
     return ToolKit(
         tools=[Tool(name="search_bible", description="x", parameters={},

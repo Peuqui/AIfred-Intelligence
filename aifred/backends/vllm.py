@@ -35,6 +35,10 @@ class vLLMBackend(OpenAICompatibleBackend):
     # --reasoning-parser: vLLM liefert den Denkteil im Feld ``reasoning``
     # (DeltaMessage/ChatMessage), NICHT ``reasoning_content``.
     REASONING_FIELD = "reasoning"
+    # The round's reasoning goes back within the tool loop, exactly as it was streamed: the GLM template renders it,
+    # the server's prefix cache hits as before, and the messages are what the model really reads (04.12.2026: the
+    # 1Cat server restored the reasoning itself, our estimate missed ~47 % of the loop's context).
+    SEND_TURN_REASONING = True
     # 900 s wie llama.cpp: Der erste Request stößt bei llama-swap den
     # Ladevorgang an und muss ihn überleben. Mit 300 s gab der Client beim
     # Flash-Next (127 GB, 6,5 min Ladezeit) auf, bevor das Modell fertig war
