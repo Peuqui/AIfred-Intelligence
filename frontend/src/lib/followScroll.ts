@@ -13,6 +13,8 @@
 
 /** The reader is following within this distance (px) of the end of the box. */
 export const FOLLOW_WITHIN_PX = 80;
+/** One line of the jog (the scroll strip beside the box) in px: about the line height of the answers' text (Agent-Orc's number). */
+export const JOG_LINE_PX = 24;
 /** The room kept above what is read from its top (a line, a bubble) at the upper edge of the box. */
 export const TOP_ROOM_PX = 12;
 

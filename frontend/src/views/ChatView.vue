@@ -25,6 +25,7 @@ import { useChatScroll } from "../lib/useChatScroll";
 import { type Press, isPlainClick, isUnread, lineBeforeIndex } from "../lib/unread";
 import { useSessionsColumn } from "../lib/sessionsColumn";
 import HelpButton from "../components/help/HelpButton.vue";
+import JogScroller from "../components/JogScroller.vue";
 import PluginSlot from "../components/PluginSlot.vue";
 import { saveAs } from "../lib/download";
 import { type StreamSection, renderStream } from "../lib/streamBlocks";
@@ -202,7 +203,7 @@ async function remove(sessionIds: string[]): Promise<void> {
 // the "read up to here" line, else to where the reader was, else to the end; what comes in keeps the box at the end only
 // while the reader follows, and when the turn is done the follower goes up to the line; sending something takes it to the end.
 const unreadKeys = computed(() => chat.history.filter((entry) => isUnread(entry, chat.readUntil)).map(entryKey));
-const { unreadBelow, place, placeIncoming, expectOwn, ownFailed, onScroll, takenByHand, onKey, onPointerDown, showNewBelow } = useChatScroll(
+const { following, unreadBelow, place, placeIncoming, expectOwn, ownFailed, onScroll, takenByHand, onKey, onPointerDown, showNewBelow, toTop, toEnd, jog } = useChatScroll(
   messages,
   () => chat.sessionId,
   () => unreadKeys.value,
@@ -336,6 +337,9 @@ onMounted(() => void start());
         </div>
         <!-- Shown while unread bubbles lie below the view; it marks nothing as read. -->
         <button v-if="unreadBelow > 0" class="new-below" @click="showNewBelow">{{ tCount("unread_below", unreadBelow) }}</button>
+        <!-- Beside the box, as unzoomed as it: unread below the view, or the answer being written out of sight (the reader
+             does not follow), light up the arrow to the end. -->
+        <JogScroller :new-below="unreadBelow > 0 || (!following && chat.running)" @scroll="jog" @top="toTop" @end="toEnd" />
       </div>
       <ResizeGrip :target="messages" :min-height="MESSAGES_MIN_HEIGHT" :max-screens="1" @resize="(height) => (chatHeight = height)" @reset="chatHeight = null" />
       <MediaPlayer />
@@ -434,9 +438,10 @@ h2 { margin: 0; font-size: 1.1rem; }
 .zoom:disabled { opacity: 0.5; cursor: default; }
 /* The box keeps 70 % of the screen whatever the sizes; only its content takes the chat's size. Unzoomed: its screen
    units are the plain ones. */
-.messages-box { position: relative; --vw: 1vw; --vh: 1vh; --dvh: 1dvh; }
-/* Over the lower edge of the box, above the sticking question (z-index 3); a control, in the interface's size. */
-.new-below { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 4; box-shadow: 0 2px 8px var(--aifred-page-bg); zoom: var(--ui-zoom); }
+.messages-box { position: relative; display: flex; gap: var(--jog-gap); --jog-width: 28px; --jog-gap: 6px; --vw: 1vw; --vh: 1vh; --dvh: 1dvh; }
+.messages { flex: 1; min-width: 0; }
+/* Over the lower edge of the box (the middle of the box, not of the jog beside it), above the sticking question (z-index 3); a control, in the interface's size. */
+.new-below { position: absolute; left: calc((100% - var(--jog-width) - var(--jog-gap)) / 2); bottom: 12px; transform: translateX(-50%); z-index: 4; box-shadow: 0 2px 8px var(--aifred-page-bg); zoom: var(--ui-zoom); }
 .messages {
   box-sizing: border-box; /* the grip's height is the one the box takes */
   height: var(--chat-height-desktop);

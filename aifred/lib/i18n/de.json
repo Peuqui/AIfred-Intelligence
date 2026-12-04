@@ -1083,6 +1083,9 @@
   "unread_line": "neu",
   "unread_below": "{count} neue ↓",
   "unread_below_plural": "{count} neue ↓",
+  "jog_track": "Schnell scrollen: Griff nach oben oder unten ziehen – je weiter, desto schneller",
+  "jog_to_top": "Zum Anfang",
+  "jog_to_end": "Zum Ende",
   "session_unread": "{count} neu",
   "session_unread_plural": "{count} neu"
 }

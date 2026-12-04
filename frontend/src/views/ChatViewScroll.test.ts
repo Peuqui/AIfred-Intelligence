@@ -5,6 +5,7 @@ import { flushPromises, shallowMount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { savePlace } from "../lib/chatPlace";
+import { JOG_LINE_PX } from "../lib/followScroll";
 
 window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
 
@@ -106,7 +107,7 @@ async function shown(readUntil: string, list = history, sessionId = "s1") {
   chat.sessionId = sessionId;
   chat.history = list as never;
   chat.readUntil = readUntil;
-  const wrapper = shallowMount(ChatView, { global: { stubs: { MessageBubble: false, ReadMark: false } } });
+  const wrapper = shallowMount(ChatView, { global: { stubs: { MessageBubble: false, ReadMark: false, JogScroller: false } } });
   await flushPromises();
   const box = wrapper.find(".messages").element as HTMLElement;
   return { chat, wrapper, box };
@@ -444,4 +445,59 @@ test("the mark moved on: the line stands above the oldest unread bubble that is 
   await wrapper.find("button.new-below").trigger("click");
   // The line in the gap above entry 9; the question of its turn (entry 8) sticks above it.
   expect(box.scrollTop).toBe(at(9) - LINE_ABOVE - 12 - BUBBLE);
+});
+
+// --- the jog beside the box: arrows to the start and the end, the grip ---
+
+const endArrow = (wrapper: Awaited<ReturnType<typeof shown>>["wrapper"]) => wrapper.find("button.jog-end");
+
+test("the arrow up takes the box to its start, by hand: a growth does not pull it back or down", async () => {
+  const { chat, wrapper, box } = await shown("t11");
+  expect(box.scrollTop).toBe(FIRST_FOLLOWING_END);
+  await wrapper.find("button.jog-top").trigger("click");
+  expect(box.scrollTop).toBe(0);
+  box.dispatchEvent(new Event("scroll"));
+  chat.running = true;
+  chat.history = [...history, entry("assistant", "t12")] as never;
+  await flushPromises();
+  await grow();
+  expect(box.scrollTop).toBe(0);
+});
+
+test("the arrow down takes a reader up the chat to the end and makes them follow again: what grows stays in view at the end", async () => {
+  const { chat, wrapper, box } = await shown("t11");
+  await readerScrollsTo(wrapper, 200);
+  chat.running = true;
+  await wrapper.find("button.jog-end").trigger("click");
+  expect(box.scrollTop).toBe(FIRST_FOLLOWING_END);
+  chat.history = [...history, entry("assistant", "t12")] as never;
+  await flushPromises();
+  expect(box.scrollTop).toBe(box.scrollHeight - VIEW);
+  heights[keyOf(11)] = 400; // the answer being written grows
+  await grow();
+  expect(box.scrollTop).toBe(box.scrollHeight - VIEW);
+});
+
+test("the grip takes the box in hand: nothing holds it at the end while it is pulled", async () => {
+  const { wrapper, box } = await shown("t11");
+  expect(box.scrollTop).toBe(FIRST_FOLLOWING_END);
+  wrapper.findComponent({ name: "JogScroller" }).vm.$emit("scroll", -5);
+  expect(box.scrollTop).toBe(FIRST_FOLLOWING_END - 5 * JOG_LINE_PX);
+  heights[keyOf(11)] = 150; // the content grows (a picture loads): a held box would go back to the end
+  await grow();
+  expect(box.scrollTop).toBe(FIRST_FOLLOWING_END - 5 * JOG_LINE_PX);
+});
+
+test("the arrow down is lit when unread bubbles lie below the view, or when the answer being written is out of sight", async () => {
+  const { chat, wrapper } = await shown("t05"); // opens at the line: unread entries 7, 9, 11 lie below
+  expect(endArrow(wrapper).classes()).toContain("lit");
+  chat.readUntil = stamp(11);
+  await flushPromises();
+  await readerScrollsTo(wrapper, 500);
+  expect(endArrow(wrapper).classes()).not.toContain("lit"); // reading, nothing running, nothing unread
+  chat.running = true;
+  await flushPromises();
+  expect(endArrow(wrapper).classes()).toContain("lit"); // reading while the answer is written below
+  await wrapper.find("button.jog-end").trigger("click");
+  expect(endArrow(wrapper).classes()).not.toContain("lit"); // following again
 });

@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { onBeforeUnmount, ref } from "vue";
+import { t } from "../i18n";
+import { useJog } from "../lib/jog/useJog";
+
+// Fast scrolling beside the chat's box: a grip that scrolls while it is pulled away from the middle (the mechanics are the
+// shared ones in lib/jog/useJog.ts, also in Agent-Orc), with an arrow above it to the start and one below it to the end.
+// The width is the parent's (--jog-width): a finger needs about 28 px or more.
+defineProps<{
+  /** The arrow to the end is lit: below the view waits something the reader has not seen. */
+  newBelow?: boolean;
+}>();
+const emit = defineEmits<{ scroll: [lines: number]; top: []; end: [] }>();
+
+const track = ref<HTMLElement>();
+const { offset, pulling, onPointerDown, onPointerMove, stop } = useJog(track, (lines) => emit("scroll", lines));
+onBeforeUnmount(stop);
+</script>
+
+<template>
+  <div class="jog">
+    <button type="button" class="arrow jog-top" :title="t('jog_to_top')" :aria-label="t('jog_to_top')" @click="emit('top')">▲</button>
+    <div
+      ref="track"
+      class="track"
+      :title="t('jog_track')"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="stop"
+      @pointercancel="stop"
+    >
+      <div class="rail" />
+      <div class="grip" :class="{ pulling }" :style="{ marginTop: `${offset}px` }" />
+    </div>
+    <button type="button" class="arrow jog-end" :class="{ lit: newBelow }" :title="t('jog_to_end')" :aria-label="t('jog_to_end')" @click="emit('end')">▼</button>
+  </div>
+</template>
+
+<style scoped>
+.jog { display: flex; flex-direction: column; flex: none; width: var(--jog-width); }
+.arrow {
+  flex: none; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent;
+  color: var(--aifred-text-secondary); font-size: 0.8rem; cursor: pointer;
+}
+.arrow:hover { background: var(--aifred-input-bg); }
+.arrow.lit { background: var(--aifred-primary); color: var(--aifred-text-on-accent); }
+.arrow.lit:hover { background: var(--aifred-primary-hover); }
+/* touch-action none: a finger on the track pulls the grip instead of scrolling the page. */
+.track { position: relative; flex: 1; min-height: 0; cursor: ns-resize; touch-action: none; user-select: none; }
+.rail { position: absolute; top: 8px; bottom: 8px; left: 50%; width: 2px; transform: translateX(-50%); border-radius: 1px; background: var(--aifred-border); }
+.grip {
+  position: absolute; top: 50%; left: 0; width: 100%; height: 48px; transform: translateY(-50%); box-sizing: border-box;
+  border: 1px solid var(--aifred-border-light); border-radius: 999px; background: var(--aifred-input-bg);
+}
+.grip.pulling { border-color: var(--aifred-primary); background: var(--aifred-primary-bg); }
+</style>

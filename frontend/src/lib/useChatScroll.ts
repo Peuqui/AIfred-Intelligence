@@ -1,6 +1,6 @@
 import { type Ref, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { type ChatPlace, readPlace, savePlace } from "./chatPlace";
-import { type Move, type Reason, TOP_ROOM_PX, isFollowing, moveFor } from "./followScroll";
+import { JOG_LINE_PX, type Move, type Reason, TOP_ROOM_PX, isFollowing, moveFor } from "./followScroll";
 
 // Keys that scroll a box when it has the focus.
 const SCROLL_KEYS = new Set(["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "]);
@@ -160,6 +160,24 @@ export function useChatScroll(box: Ref<HTMLElement | null>, sessionId: () => str
     });
   }
 
+  /** The jog's arrow up: the start of the chat, by hand (nothing holds the box at the end any more). */
+  function toTop(): void {
+    takenByHand();
+    if (box.value) box.value.scrollTop = 0;
+  }
+
+  /** The jog's arrow down: the end of the chat; the box follows again and stays there while the content grows. */
+  function toEnd(): void {
+    const scroller = box.value;
+    if (scroller) goTo(() => endTop(scroller));
+  }
+
+  /** The jog's grip pulled: so many lines up (negative) or down; the reader has the box in hand. */
+  function jog(lines: number): void {
+    takenByHand();
+    if (box.value) box.value.scrollTop += lines * JOG_LINE_PX;
+  }
+
   onMounted(() => {
     const content = box.value?.firstElementChild;
     if (content) {
@@ -174,5 +192,5 @@ export function useChatScroll(box: Ref<HTMLElement | null>, sessionId: () => str
   });
   onBeforeUnmount(() => observer?.disconnect());
 
-  return { unreadBelow, place, placeIncoming, expectOwn, ownFailed, onScroll, takenByHand, onKey, onPointerDown, showNewBelow };
+  return { following, unreadBelow, place, placeIncoming, expectOwn, ownFailed, onScroll, takenByHand, onKey, onPointerDown, showNewBelow, toTop, toEnd, jog };
 }
