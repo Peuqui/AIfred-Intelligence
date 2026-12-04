@@ -56,7 +56,7 @@ test("a click on the link does not fold, a click on the toggle does, and the fol
   expect(bar.find(".list").exists()).toBe(false);
   await bar.find(".toggle").trigger("click");
   expect(bar.find(".toggle").attributes("aria-expanded")).toBe("true");
-  expect(bar.findAll(".list li:not(.rule) a").map((a) => a.text().replace(/[↗⬇]$/, ""))).toEqual(["p.html", "a.css"]);
+  expect(bar.findAll(".list li:not(.rule) a").map((a) => a.text())).toEqual(["p.html", "a.css"]);
   expect(bar.find(".rule").exists()).toBe(true);
   await nextTick();
   expect(localStorage.getItem("aifred-results-open")).toBe("true");
@@ -69,13 +69,13 @@ test("the fold of this device decides whether it starts open", async () => {
   expect(bar.find(".rule").exists()).toBe(false);   // no line without both groups
 });
 
-test("a file a tab cannot show is saved with ⬇, one it shows opens in a new tab with ↗", async () => {
+test("a file a tab cannot show is saved (download icon), one it shows opens in a new tab (external-link icon)", async () => {
   const bar = await mountBar([file("teil.step", 9, false, false), file("p.html", 5, true)]);
   await bar.find(".toggle").trigger("click");
   const [page, step] = bar.findAll(".list li:not(.rule) a");
-  expect(page?.text()).toContain("↗");
+  expect(page?.find("svg").classes()).toContain("lucide-external-link");
   expect(page?.attributes()).toMatchObject({ href: "/u/p.html", target: "_blank" });
-  expect(step?.text()).toContain("⬇");
+  expect(step?.find("svg").classes()).toContain("lucide-download");
   expect(step?.attributes("download")).toBe("");
   expect(step?.attributes("target")).toBeUndefined();
 });

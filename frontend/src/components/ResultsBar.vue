@@ -2,11 +2,12 @@
 // The files of the whole session, in a bar of its own above the input field: while a long turn builds a page one opens the
 // half-finished result from here, without looking for it in the chat. Folded it shows the number of files and the page
 // changed last as a link; unfolded the pages (newest first), a thin line, the other files. Shown only when the session has files.
-// A file a tab cannot show (STEP, GLB, a script) is saved with ⬇ instead of opening a tab that only downloads it.
+// A file a tab cannot show (STEP, GLB, a script) is saved (Download icon) instead of opening a tab that only downloads it.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { tCount } from "../i18n";
 import { resultsOpen } from "../lib/devicePrefs";
-import { agoText, latestResult, linkAttributes, linkMark, sortResults } from "../lib/resultFiles";
+import { Download, ExternalLink } from "lucide-vue-next";
+import { agoText, latestResult, linkAttributes, sortResults } from "../lib/resultFiles";
 import { useChat } from "../stores/chat";
 
 const chat = useChat();
@@ -27,17 +28,17 @@ onBeforeUnmount(() => window.clearInterval(clock));
       <button type="button" class="toggle" :aria-expanded="resultsOpen" @click="resultsOpen = !resultsOpen">
         <span class="arrow" aria-hidden="true">{{ resultsOpen ? "▾" : "▸" }}</span>{{ tCount("results_files", count) }}
       </button>
-      <a class="link latest" v-bind="linkAttributes(latest)"><span class="name">{{ latest.path }}</span><span class="mark" aria-hidden="true">{{ linkMark(latest) }}</span></a>
+      <a class="link latest" v-bind="linkAttributes(latest)"><span class="name">{{ latest.path }}</span><span class="mark" aria-hidden="true"><component :is="latest.opens ? ExternalLink : Download" :size="17" :stroke-width="2.25" /></span></a>
       <span class="age">{{ agoText(latest.changed_at, now) }}</span>
     </div>
     <ul v-if="resultsOpen" class="list">
       <li v-for="file in sorted.pages" :key="file.path">
-        <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true">{{ linkMark(file) }}</span></a>
+        <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true"><component :is="file.opens ? ExternalLink : Download" :size="17" :stroke-width="2.25" /></span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
       </li>
       <li v-if="sorted.pages.length && sorted.others.length" class="rule" role="separator" />
       <li v-for="file in sorted.others" :key="file.path">
-        <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true">{{ linkMark(file) }}</span></a>
+        <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true"><component :is="file.opens ? ExternalLink : Download" :size="17" :stroke-width="2.25" /></span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
       </li>
     </ul>
@@ -53,7 +54,7 @@ onBeforeUnmount(() => window.clearInterval(clock));
   text-align: left; cursor: pointer; white-space: nowrap;
 }
 .arrow { display: inline-block; width: 1.3em; }
-/* The name shortens with … at the end; ↗ / ⬇ is a small button behind it (Peuqui 04.12.2026: the bare sign was hard to
+/* The name shortens with … at the end; the icon (ExternalLink or Download) is a small button behind it (Peuqui 04.12.2026: the bare sign was hard to
    hit, by mouse and more so by finger). The whole link stays the target, the button shows where to tap and what happens. */
 .link { display: inline-flex; align-items: center; min-width: 0; color: var(--aifred-radix-blue-text); text-decoration: none; }
 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -61,7 +62,7 @@ onBeforeUnmount(() => window.clearInterval(clock));
 .mark {
   display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.2em; height: 1.9em;
   margin-left: 0.5em; border: 1px solid var(--aifred-border); border-radius: 5px; background: var(--aifred-input-bg);
-  color: var(--aifred-text-primary); font-size: 1.05em;
+  color: var(--aifred-text-primary);
 }
 .link:hover .mark { background: var(--aifred-button-soft-bg-hover); }
 .latest { min-height: 2.75em; max-width: 55%; }
