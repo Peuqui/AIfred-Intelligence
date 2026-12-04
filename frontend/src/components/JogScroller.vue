@@ -19,7 +19,9 @@ onBeforeUnmount(stop);
 
 <template>
   <div class="jog">
-    <button type="button" class="arrow jog-top" :title="t('jog_to_top')" :aria-label="t('jog_to_top')" @click="emit('top')">▲</button>
+    <button type="button" class="arrow jog-top" :title="t('jog_to_top')" :aria-label="t('jog_to_top')" @click="emit('top')">
+      <svg viewBox="0 0 12 10" aria-hidden="true"><path d="M6 0 12 10H0Z" fill="currentColor" /></svg>
+    </button>
     <div
       ref="track"
       class="track"
@@ -32,18 +34,25 @@ onBeforeUnmount(stop);
       <div class="rail" />
       <div class="grip" :class="{ pulling }" :style="{ marginTop: `${offset}px` }" />
     </div>
-    <button type="button" class="arrow jog-end" :class="{ lit: newBelow }" :title="t('jog_to_end')" :aria-label="t('jog_to_end')" @click="emit('end')">▼</button>
+    <button type="button" class="arrow jog-end" :class="{ lit: newBelow }" :title="t('jog_to_end')" :aria-label="t('jog_to_end')" @click="emit('end')">
+      <svg viewBox="0 0 12 10" aria-hidden="true"><path d="M0 0H12L6 10Z" fill="currentColor" /></svg>
+    </button>
   </div>
 </template>
 
 <style scoped>
 .jog { display: flex; flex-direction: column; flex: none; width: var(--jog-width); }
+/* The arrows look like the grip (a pill across the track) with a drawn triangle almost as wide: as easy to see and hit. */
 .arrow {
-  flex: none; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent;
-  color: var(--aifred-text-secondary); font-size: 0.8rem; cursor: pointer;
+  flex: none; display: flex; align-items: center; justify-content: center; height: 40px; padding: 0; box-sizing: border-box;
+  border: 1px solid var(--aifred-border-light); border-radius: 999px; background: var(--aifred-input-bg);
+  color: var(--aifred-text-secondary); cursor: pointer;
 }
-.arrow:hover { background: var(--aifred-input-bg); }
-.arrow.lit { background: var(--aifred-primary); color: var(--aifred-text-on-accent); }
+.arrow svg { width: 70%; }
+.jog-top { margin-bottom: 4px; }
+.jog-end { margin-top: 4px; }
+.arrow:hover { color: var(--aifred-text-primary); }
+.arrow.lit { border-color: var(--aifred-primary); background: var(--aifred-primary); color: var(--aifred-text-on-accent); }
 .arrow.lit:hover { background: var(--aifred-primary-hover); }
 /* touch-action none: a finger on the track pulls the grip instead of scrolling the page. */
 .track { position: relative; flex: 1; min-height: 0; cursor: ns-resize; touch-action: none; user-select: none; }
