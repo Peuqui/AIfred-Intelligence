@@ -76,6 +76,22 @@ const linkItem: Item = {
   order: 100,
 };
 
+// A folder as one ZIP: VueFinder offers a download for files only. For a folder in the list, and for the open folder
+// (a right click beside the entries; ``link`` then gets no items), the entry is a link to the server's ZIP stream, the
+// way VueFinder's own "Download" is one: the server names the file (Content-Disposition).
+const zipItem: Item = {
+  id: "aifred_download_zip",
+  title: () => t("files_download_zip"),
+  action: () => {},
+  link: (app, items) => {
+    const folder = items[0]?.path ?? app.fs.path.get().path;
+    return `${apiUrl(`files/${props.area}/download-folder`)}?path=${encodeURIComponent(folder)}`;
+  },
+  show: (_app, context) => !!info.value?.actions.includes("download_folder") && !context.searchQuery
+    && (context.items.length === 0 ? !context.target : context.items.length === 1 && context.items[0]?.type === "dir"),
+  order: 95,
+};
+
 // The menu entry "Preview" goes to the embedder, not to VueFinder's own; "Preview as" (text/image) would open VueFinder's
 // own viewer, a second one beside ours, which picks the kind of a file itself.
 const menu = [
@@ -85,6 +101,7 @@ const menu = [
       : item,
   ),
   linkItem,
+  zipItem,
   ...(props.menuItems ?? []),
 ];
 

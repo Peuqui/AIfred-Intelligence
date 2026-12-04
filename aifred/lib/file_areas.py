@@ -16,7 +16,7 @@ from .source_ops import SourceOps, source_actions
 from .user_error import Missing, Refused
 
 # The actions of the requester, named as VueFinder names its features (newfolder, upload …); "symlink" is AIfred's.
-ACTIONS = frozenset({"newfolder", "rename", "delete", "upload", "download", "preview", "search", "copy", "move", "symlink"})
+ACTIONS = frozenset({"newfolder", "rename", "delete", "upload", "download", "download_folder", "preview", "search", "copy", "move", "symlink"})
 
 
 @dataclass(frozen=True)
@@ -72,7 +72,7 @@ CHAT_OUTPUT_PREFIX = "chat-output-"
 # A further document source (lib/document_sources.py) of an enabled plugin: "source-<key>", for every user as the
 # documents page offers it. What it may do, the source says itself.
 SOURCE_PREFIX = "source-"
-CHAT_OUTPUT_ACTIONS = frozenset({"rename", "delete", "download", "preview", "search"})
+CHAT_OUTPUT_ACTIONS = frozenset({"rename", "delete", "download", "download_folder", "preview", "search"})
 
 
 def file_area(name: str, user: str) -> FileArea:

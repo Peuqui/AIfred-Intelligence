@@ -340,6 +340,7 @@
   "model_lifecycle_help_calibration_resweep": "Nachmessen misst nur die Topologie des gespeicherten Betriebspunkts neu, nach Änderungen an Sonde, Drafter oder Kernel. Der Trockenlauf misst und schreibt nur die Matrix. Beides als Ankreuzfeld im Kalibrier-Panel der Einstellungen; im Terminal: scripts/vllm_resweep.py.",
   "model_lifecycle_help_tooltip": "Modell-Lebenszyklus — wann lädt was",
   "files_make_link": "Verknüpfung erstellen",
+  "files_download_zip": "Ordner als ZIP herunterladen",
   "files_chosen_folder": "Gewählt:",
   "files_pick_folder": "Diesen Ordner übernehmen",
   "files_link_target": "Ziel:",

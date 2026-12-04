@@ -86,6 +86,9 @@ class SourceOps:
 
         return await source_response(await self.source.download(rel), inline=False)
 
+    async def download_folder(self, rel: str) -> Response:
+        raise Refused("file_action_not_allowed", action="download_folder")   # never offered (source_actions)
+
     async def text(self, rel: str) -> DocumentPreview:
         from .api.file_preview import preview_of_download
 

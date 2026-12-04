@@ -5,10 +5,13 @@ the area or beyond its actions."""
 
 from __future__ import annotations
 
+import io
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from httpx2 import Response
 from starlette.testclient import TestClient
 
 from aifred.lib import file_areas
@@ -310,3 +313,43 @@ def test_the_reading_ways_are_methods_of_the_areas_ops(area: Path) -> None:
     for read in (view, ops.download, ops.text):
         with pytest.raises(Invalid):                                    # a folder is no file
             asyncio.run(read("Musik"))
+
+
+def _zip(response: Response) -> zipfile.ZipFile:
+    assert response.status_code == 200
+    return zipfile.ZipFile(io.BytesIO(response.content))
+
+
+def test_a_folder_downloads_as_one_zip_named_like_it_with_all_below_it(client: TestClient, area: Path) -> None:
+    (area / "Hörbücher" / "Notiz äöü.txt").write_text("Grüße", encoding="utf-8")
+    (area / "Hörbücher" / "leer").mkdir()
+    response = client.get("/files/test/download-folder", params={"path": "test://Hörbücher"})
+    assert response.headers["content-type"] == "application/zip"
+    assert response.headers["content-disposition"] == "attachment; filename*=UTF-8''H%C3%B6rb%C3%BCcher.zip"
+    archive = _zip(response)
+    assert sorted(archive.namelist()) == [
+        "Hörbücher/", "Hörbücher/Kafka/", "Hörbücher/Kafka/Prozess.mp3", "Hörbücher/Notiz äöü.txt", "Hörbücher/leer/",
+    ]
+    assert archive.read("Hörbücher/Kafka/Prozess.mp3") == b"x" * 2048
+    # Compressed, not stored: ZipInfo.from_file brings "stored" along (STL and STEP shrink a lot).
+    assert archive.getinfo("Hörbücher/Kafka/Prozess.mp3").compress_type == zipfile.ZIP_DEFLATED
+    assert archive.read("Hörbücher/Notiz äöü.txt").decode("utf-8") == "Grüße"
+
+
+def test_the_zip_of_the_root_is_named_like_the_area_folder_and_never_follows_a_link_out(client: TestClient, area: Path) -> None:
+    (area / "Hörbücher" / "heimlich.txt").symlink_to(area.parent / "draussen" / "geheim.txt")
+    (area / "Hörbücher" / "innen.txt").symlink_to(area / "Musik" / "gross.flac")
+    archive = _zip(client.get("/files/test/download-folder"))
+    names = archive.namelist()
+    assert all(name.startswith("sandbox/") for name in names)
+    assert not any("geheim" in name or "heimlich" in name or "Ausgang" in name for name in names)
+    assert "sandbox/Musik/gross.flac" in names and "sandbox/Hörbücher/Kafka/Prozess.mp3" in names
+    assert "sandbox/Hörbücher/innen.txt" in names
+
+
+def test_a_folder_zip_needs_the_action_and_a_folder(client: TestClient, area: Path) -> None:
+    assert client.get("/files/lesen/download-folder", params={"path": "lesen://Musik"}).status_code == 403
+    assert client.get("/files/test/download-folder", params={"path": "test://gibt-es-nicht"}).status_code == 404
+    assert client.get("/files/test/download-folder", params={"path": "test://Musik/gross.flac"}).status_code == 422
+    assert client.get("/files/test/download-folder", params={"path": "test://../draussen"}).status_code == 422
+    assert "download_folder" in client.get("/files/test/info").json()["actions"]

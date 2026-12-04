@@ -36,6 +36,7 @@ class AreaOps(Protocol):
     async def symlink(self, rel: str, name: str, target_rel: str) -> None: ...
     async def view(self, rel: str, opener: PageOpener) -> Response: ...
     async def download(self, rel: str) -> Response: ...
+    async def download_folder(self, rel: str) -> Response: ...
     async def text(self, rel: str) -> DocumentPreview: ...
 
 
@@ -72,6 +73,22 @@ class FolderOps:
         from .api.file_download import download_response
 
         return await asyncio.to_thread(lambda: download_response(self._file(rel)))
+
+    async def download_folder(self, rel: str) -> Response:
+        """The folder with everything below it as one ZIP, streamed (lib/folder_zip.py), named like the folder."""
+        from fastapi.responses import StreamingResponse
+
+        from .api.file_download import attachment
+        from .folder_zip import zip_chunks
+
+        def folder() -> Path:
+            target = file_browser.resolve(self.root, rel)
+            if not target.is_dir():
+                raise Invalid("not_a_folder", path=rel)
+            return target
+
+        target = await asyncio.to_thread(folder)
+        return StreamingResponse(zip_chunks(target), media_type="application/zip", headers=attachment(f"{target.name}.zip"))
 
     async def text(self, rel: str) -> DocumentPreview:
         from .api.file_preview import preview_of_file

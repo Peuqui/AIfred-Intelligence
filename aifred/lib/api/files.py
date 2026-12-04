@@ -236,6 +236,12 @@ async def files_download(http: Request, area: str, path: str = Query(...)) -> Re
     return await _ops(http, area, "download").download(_rel(area, path))
 
 
+@api_app.get("/files/{area}/download-folder", tags=["Files"])
+async def files_download_folder(http: Request, area: str, path: str = Query("")) -> Response:
+    """The folder (the area's root without ``path``) with all below it as one ZIP file, streamed."""
+    return await _ops(http, area, "download_folder").download_folder(_rel(area, path))
+
+
 @api_app.get("/files/{area}/search", response_model=SearchResult, tags=["Files"])
 async def files_search(http: Request, area: str, path: str = Query(""), filter: str = Query(""), deep: str = Query(""),
                        size: str = Query("all")) -> SearchResult:

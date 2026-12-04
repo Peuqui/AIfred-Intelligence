@@ -340,6 +340,7 @@
   "model_lifecycle_help_calibration_resweep": "Re-measuring measures only the topology of the stored operating point again, after changes to probe, drafter or kernel. The dry run measures and writes only the matrix. Both as checkboxes in the calibration panel of the settings; in a terminal: scripts/vllm_resweep.py.",
   "model_lifecycle_help_tooltip": "Model lifecycle — when does what load",
   "files_make_link": "Create link",
+  "files_download_zip": "Download folder as ZIP",
   "files_chosen_folder": "Chosen:",
   "files_pick_folder": "Use this folder",
   "files_link_target": "Target:",
