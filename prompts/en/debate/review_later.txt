@@ -1,3 +1,4 @@
 THIS REVIEW: re-check after fix {round_num}. {main_agent} has corrected after your last review.
 → First check whether your findings are fixed, then whether the correction broke anything new.
+→ Compare your measurements with those of your last review and name under WORSE every value that got worse, with both numbers.
 → In your review, also name under FIXED which earlier findings are done.

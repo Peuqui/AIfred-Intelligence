@@ -6,6 +6,9 @@ Your task: fix the findings, in the files themselves (with your tools for writin
 The files you created or changed so far: New: {new_files}; Changed: {changed_files}; Deleted: {deleted_files}
 
 - Fix every finding you can follow, and check yourself afterwards that it runs.
-- If you consider a finding wrong, do not fix it, but give your reason with proof.
+- If you consider a finding wrong, do not fix it, but prove it with an independent measurement that would have shown the error, at least as strong as the reviewer's evidence. A consideration ("contradicts the geometry", "is an artefact") does not refute a measurement; without a counter-measurement you fix the finding.
+- Change the source, not what it produces: when a file is made from a script or a plan, correct it there and produce the file anew instead of touching up the result by hand.
+- Before a fundamental rebuild, copy the files concerned (e.g. to <name>.before-fix-{round_num}), so you can go back if it gets worse.
+- A fix must not make anything worse: after your LAST change, run the whole check once more (all tests and measurements, not only those of the fixed finding). If a value gets worse, undo that part or say so explicitly.
 - Decide yourself, without asking the user back: the review goes on without the user, who reads along at the end.
-- At the end, sum up briefly: which finding fixed how, which not and why.
+- At the end, sum up briefly: which finding fixed how, which not and why, and a table per measurement: value before → after. Every value comes from the run after your last change, none from an intermediate state.

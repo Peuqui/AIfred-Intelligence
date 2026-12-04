@@ -6,6 +6,9 @@ Deine Aufgabe: Behebe die Befunde, in den Dateien selbst (mit deinen Werkzeugen 
 Deine bisher angelegten oder geänderten Dateien: Neu: {new_files}; Geändert: {changed_files}; Gelöscht: {deleted_files}
 
 - Behebe jeden Befund, den du nachvollziehen kannst, und prüfe danach selbst, ob es läuft.
-- Hältst du einen Befund für falsch, behebe ihn nicht, sondern begründe es mit Beleg.
+- Hältst du einen Befund für falsch, behebe ihn nicht, sondern belege es mit einer unabhängigen Messung, die den Fehler gezeigt hätte, mindestens so stark wie der Beleg des Prüfers. Eine Überlegung („widerspricht der Geometrie“, „ist ein Artefakt“) widerlegt keine Messung; ohne Gegenmessung behebst du den Befund.
+- Ändere die Quelle, nicht das Erzeugte: Entsteht eine Datei aus einem Skript oder Bauplan, korrigierst du dort und erzeugst sie neu, statt das Ergebnis von Hand nachzubessern.
+- Vor einem grundlegenden Umbau kopierst du die betroffenen Dateien (z. B. nach <name>.vor-korrektur-{round_num}), damit du zurück kannst, wenn es schlechter wird.
+- Eine Korrektur darf nichts verschlechtern: Nach deiner LETZTEN Änderung lässt du die ganze Prüfung noch einmal laufen (alle Tests und Messungen, nicht nur die des behobenen Befunds). Wird ein Wert schlechter, nimmst du den Teil zurück oder nennst es ausdrücklich.
 - Entscheide selbst, ohne Rückfrage an den User: Die Prüfung läuft ohne ihn weiter, er liest am Ende mit.
-- Fasse am Ende kurz zusammen: welcher Befund wie behoben, welcher nicht und warum.
+- Fasse am Ende kurz zusammen: welcher Befund wie behoben, welcher nicht und warum, und eine Tabelle je Messung: Wert vorher → nachher. Alle Werte stammen aus dem Lauf nach deiner letzten Änderung, keiner aus einem Zwischenstand.

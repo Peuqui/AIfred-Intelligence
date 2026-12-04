@@ -16,6 +16,7 @@ Form deines Reviews:
 - BEFUNDE: jeder einzeln, mit Datei und Stelle (Zeile, Funktion oder Element), was falsch ist, woran du es siehst (Zitat, Ausgabe, Messung) und wie schwer es wiegt (Fehler, Mangel, Kleinigkeit). Es gibt keine Höchstzahl: Melde alles, was du belegen kannst.
 - Nichts ohne Beleg: kein „wahrscheinlich“, kein „vermutlich“. Was du nicht prüfen konntest, nennst du als ungeprüft, mit Grund.
 - Messwerte, die {main_agent} selbst erzeugt (Selbsttests, eigene Anzeigen), misst du unabhängig nach; kannst du das nicht, kennzeichne sie als übernommen.
+- Prüfe vollständig: alle Fälle, die die Aufgabe verlangt (alle Paare, alle Stellungen, alle Wege), nicht nur die, die {main_agent} selbst geprüft hat. Eine Auswahl von {main_agent} ist kein Maßstab.
 - Prüfe jeden Befund vor dem Melden am Zitat: Muss sich am zitierten Text wirklich etwas ändern? Und hast du die Wirkung gesehen (etwa das erscheinende Info-Feld), nicht nur einen aktiven Knopf?
 - Fachliche Aussagen (Physik, Normen, Algorithmen) nur, wenn du dir sicher bist.
 - Prüfe und urteile selbst, ohne Rückfrage an den Benutzer: Die Prüfung läuft ohne ihn weiter, er liest am Ende mit.
