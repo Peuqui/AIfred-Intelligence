@@ -56,7 +56,7 @@ test("a click on the link does not fold, a click on the toggle does, and the fol
   expect(bar.find(".list").exists()).toBe(false);
   await bar.find(".toggle").trigger("click");
   expect(bar.find(".toggle").attributes("aria-expanded")).toBe("true");
-  expect(bar.findAll(".list li:not(.rule) a").map((a) => a.text().replace(" ↗", ""))).toEqual(["p.html", "a.css"]);
+  expect(bar.findAll(".list li:not(.rule) a").map((a) => a.text().replace(/[↗⬇]$/, ""))).toEqual(["p.html", "a.css"]);
   expect(bar.find(".rule").exists()).toBe(true);
   await nextTick();
   expect(localStorage.getItem("aifred-results-open")).toBe("true");

@@ -27,17 +27,17 @@ onBeforeUnmount(() => window.clearInterval(clock));
       <button type="button" class="toggle" :aria-expanded="resultsOpen" @click="resultsOpen = !resultsOpen">
         <span class="arrow" aria-hidden="true">{{ resultsOpen ? "▾" : "▸" }}</span>{{ tCount("results_files", count) }}
       </button>
-      <a class="link latest" v-bind="linkAttributes(latest)">{{ latest.path }}<span aria-hidden="true">{{ " " + linkMark(latest) }}</span></a>
+      <a class="link latest" v-bind="linkAttributes(latest)">{{ latest.path }}<span class="mark" aria-hidden="true">{{ linkMark(latest) }}</span></a>
       <span class="age">{{ agoText(latest.changed_at, now) }}</span>
     </div>
     <ul v-if="resultsOpen" class="list">
       <li v-for="file in sorted.pages" :key="file.path">
-        <a class="link" v-bind="linkAttributes(file)">{{ file.path }}<span aria-hidden="true">{{ " " + linkMark(file) }}</span></a>
+        <a class="link" v-bind="linkAttributes(file)">{{ file.path }}<span class="mark" aria-hidden="true">{{ linkMark(file) }}</span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
       </li>
       <li v-if="sorted.pages.length && sorted.others.length" class="rule" role="separator" />
       <li v-for="file in sorted.others" :key="file.path">
-        <a class="link" v-bind="linkAttributes(file)">{{ file.path }}<span aria-hidden="true">{{ " " + linkMark(file) }}</span></a>
+        <a class="link" v-bind="linkAttributes(file)">{{ file.path }}<span class="mark" aria-hidden="true">{{ linkMark(file) }}</span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
       </li>
     </ul>
@@ -56,6 +56,8 @@ onBeforeUnmount(() => window.clearInterval(clock));
 .link { color: var(--aifred-radix-blue-text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link:hover { text-decoration: underline; }
 .latest { display: inline-flex; align-items: center; min-height: 2.75em; max-width: 55%; }
+/* A margin, not a space: the head's link is a flex box, which drops a space at the start of its item. */
+.mark { margin-left: 0.3em; }
 .age { color: var(--aifred-text-muted); white-space: nowrap; }
 .list { list-style: none; margin: 0; padding: 0.2em 0.8em 0.4em; max-height: 9em; overflow-y: auto; border-top: 1px solid var(--aifred-border); }
 .list li { display: flex; justify-content: space-between; align-items: center; gap: 0.8em; min-height: 2em; }
