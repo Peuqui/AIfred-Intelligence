@@ -49,7 +49,7 @@ The document tools give the LLM direct file access to the documents directory (`
 - **Paths are relative to the documents folder:** every tool refuses a path starting with `documents/` (it would land in `documents/documents/`) instead of silently trimming it
 - **Path traversal protection:** All paths validated against `data/documents/` — no escape possible
 - **Answer on writing:** `write_file` and `patch_file` report characters and size (`chars` or `old_chars`/`new_chars`, `size_kb`); the file is not read back. An HTML file shows up embedded in the chat
-- **Allowed write formats:** .txt, .md, .csv, .json, .xml, .html, .htm (`WRITABLE_TEXT_EXTENSIONS`)
+- **Write formats:** any text file, whatever its suffix (.py, .js, .css, .yaml …); the content decides: `patch_file` changes only valid UTF-8 text, `write_file` never overwrites a file that is not text (an image, a GLB, an Office file). Until 04.12.2026 a fixed list of suffixes applied
 
 ### ChromaDB Management
 - **Index:** Supports PDF, TXT, MD, CSV, DOCX, XLSX, PPTX, ODT, ODS, ODP

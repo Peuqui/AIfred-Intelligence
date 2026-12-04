@@ -1320,7 +1320,6 @@ TOOL_OUTPUT_MIN_TOKENS = 2000          # floor — even on tight contexts the to
 DOCUMENT_ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md", ".csv", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp"}
 # Extensions of the text files an agent may create/overwrite in the documents folder — text-based
 # formats only (write_text would corrupt binary formats)
-WRITABLE_TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".xml", ".html", ".htm"}
 # Every HTML page AIfred shows (the viewer, the chat's embedded pages, any link to /_upload/…html) runs its scripts
 # isolated, without an origin (the CSP directive below): it cannot reach AIfred's API with the login cookie. The one definition of that header.
 # default-src keeps it on AIfred's own server (its /vendor/ libraries, the files next to it under /_page/) and data:/blob::
@@ -1331,7 +1330,8 @@ PAGE_CSP = (
     "default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'"
 )
 # Files the viewer shows as their raw text where the search index has no parser for them (an index parser comes first).
-TEXT_PREVIEW_EXTENSIONS = WRITABLE_TEXT_EXTENSIONS | {
+TEXT_PREVIEW_EXTENSIONS = {
+    ".txt", ".md", ".csv", ".json", ".xml", ".html", ".htm", ".svg", ".gcode",
     ".py", ".log", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".sh", ".js", ".ts", ".css", ".tsv", ".sql", ".rst", ".vue",
 }
 

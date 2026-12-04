@@ -49,7 +49,7 @@ Die Dateiwerkzeuge geben dem LLM direkten Dateizugriff auf das Dokumenten-Verzei
 - **Pfade gelten ab dem Dokumentenordner:** ein Pfad, der mit `documents/` beginnt, wird von jedem Werkzeug abgelehnt (er landete sonst in `documents/documents/`), nicht stillschweigend gekürzt
 - **Path-Traversal-Schutz:** Alle Pfade werden gegen `data/documents/` validiert — kein Ausbruch möglich
 - **Antwort beim Schreiben:** `write_file` und `patch_file` melden Zeichenzahl und Größe (`chars` bzw. `old_chars`/`new_chars`, `size_kb`); zurückgelesen wird die Datei nicht. Eine HTML-Datei erscheint eingebettet im Chat
-- **Erlaubte Schreibformate:** .txt, .md, .csv, .json, .xml, .html, .htm (`WRITABLE_TEXT_EXTENSIONS`)
+- **Schreibformate:** jede Textdatei, gleich welche Endung (.py, .js, .css, .yaml …); entscheidend ist der Inhalt: `patch_file` ändert nur gültigen UTF-8-Text, `write_file` überschreibt keine Datei, die kein Text ist (Bild, GLB, Office-Datei). Bis 04.12.2026 galt eine feste Endungsliste
 
 ### ChromaDB-Verwaltung
 - **Index:** Unterstützt PDF, TXT, MD, CSV, DOCX, XLSX, PPTX, ODT, ODS, ODP

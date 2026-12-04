@@ -28,7 +28,6 @@ from .config import (
     PROJECT_ROOT,
     READ_FILE_CHUNK_THRESHOLD_KB,
     READ_MEMORY_GUARD_BYTES,
-    WRITABLE_TEXT_EXTENSIONS,
 )
 from .function_calling import Tool
 from .i18n import t
@@ -70,6 +69,15 @@ def _container_text(file_path: Path) -> str | None:
     if suffix not in CONTAINER_FORMATS:
         return None
     return PARSERS[suffix](file_path)
+
+
+def _is_utf8_text(file_path: Path) -> bool:
+    """Whether the file is text (valid UTF-8): what write_file may replace and patch_file may change."""
+    try:
+        file_path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
 
 
 def _text_for_reading(file_path: Path) -> str:
@@ -323,12 +331,11 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
         if not file_path:
             return json.dumps({"error": f"Invalid path: {filename}"})
 
-        # Only allow text-based writes (tool-level policy; the write
-        # itself goes through the fm.write_file SSOT below)
-        if file_path.suffix.lower() not in WRITABLE_TEXT_EXTENSIONS:
-            return json.dumps({
-                "error": f"Cannot write {file_path.suffix} files. Allowed: {', '.join(sorted(WRITABLE_TEXT_EXTENSIONS))}"
-            })
+        # Any name: the content decides, not the suffix (Peuqui 04.12.2026; before only .txt/.md/.csv/.json/.xml/.html,
+        # and an agent rewrote a .py by a script in the sandbox instead). Text never replaces a file that is not text (a
+        # GLB, an Office file): it would be destroyed.
+        if file_path.is_file() and not await asyncio.to_thread(_is_utf8_text, file_path):
+            return json.dumps({"error": f"Cannot overwrite {filename}: it is not a text file"})
 
         result = await asyncio.to_thread(fm.write_file, filename, content)
         if not result.success:
@@ -363,12 +370,8 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
         if not file_path:
             return json.dumps({"error": f"Invalid path: {filename}"})
 
-        # Same tool-level text-only policy as write_file (write goes
-        # through the fm.write_file SSOT below)
-        if file_path.suffix.lower() not in WRITABLE_TEXT_EXTENSIONS:
-            return json.dumps({
-                "error": f"Cannot patch {file_path.suffix} files. Allowed: {', '.join(sorted(WRITABLE_TEXT_EXTENSIONS))}"
-            })
+        # Any text file, whatever its suffix: the UTF-8 reading below refuses everything else (a GLB, an Office file,
+        # whose read_file text written back would destroy it).
         if not file_path.is_file():
             return json.dumps({"error": f"File not found: {filename}"})
         if not old_string:
