@@ -16,6 +16,7 @@ import finderDe from "vuefinder/dist/locales/de.js";
 import finderEn from "vuefinder/dist/locales/en.js";
 import { ApiError, api, apiUrl } from "../api/client";
 import { CLICK_SETTLE_MS, type Press, plainClick } from "../lib/plainClick";
+import { startWithDetails } from "../lib/finderView";
 import type { FileAreaInfo } from "../api/types";
 import { language, t } from "../i18n";
 
@@ -48,6 +49,8 @@ class AreaDriver extends RemoteDriver {
 }
 
 const finderId = `files-${props.area}`;
+// The list with details, not the icons, at every opening (lib/finderView.ts: VueFinder ignores ``view`` in ``config``).
+startWithDetails(localStorage, finderId);
 const driver = new AreaDriver({ baseURL: apiUrl(`files/${props.area}`) });
 const info = ref<FileAreaInfo | null>(null);
 const notice = ref("");
@@ -161,8 +164,6 @@ onMounted(async () => {
 });
 </script>
 
-<!-- The list with details (name, size, date) is the default view, not the icons (Peuqui 04.12.2026); persist is off,
-     so every browser opens with it. -->
 <template>
   <div class="browser" :class="{ labelled: label }" @pointerdown.capture="pointerDown" @pointerup.capture="pointerUp" @pointercancel.capture="press = null">
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
@@ -172,7 +173,7 @@ onMounted(async () => {
       :driver="driver"
       :features="features"
       :locale="language"
-      :config="{ theme: 'midnight', persist: false, view: 'list', initialPath: `${area}://`, listItemHeight: 48 }"
+      :config="{ theme: 'midnight', persist: false, initialPath: `${area}://`, listItemHeight: 48 }"
       :context-menu-items="menu"
       @file-dclick="doubleClick"
       @folder-dclick="doubleClick"
