@@ -34,6 +34,22 @@ def _read_yaml(config_path: Path) -> dict:
         return yaml.safe_load(f) or {}
 
 
+_models_read: dict[Path, tuple[tuple[int, int], dict]] = {}
+
+
+def _configured_models(config_path: Path) -> dict:
+    """The ``models`` of the llama-swap config, parsed once per change of the file (mtime and size). The lookups below
+    ran once per TTS engine and agent at every turn start, about 17 ms each, on the event loop: up to 2.2 s
+    (04.12.2026). Read only: what it returns is shared, writers read with ``_read_yaml``."""
+    stat = config_path.stat()
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    known = _models_read.get(config_path)
+    if known is None or known[0] != stamp:
+        known = (stamp, _read_yaml(config_path).get("models") or {})
+        _models_read[config_path] = known
+    return known[1]
+
+
 # Matches a dumped ``- CUDA_VISIBLE_DEVICES=GPU-…,GPU-…`` env list item
 # (optionally quoted by yaml.dump). Group 1 = indentation, group 2 = the
 # comma-separated UUID list.
@@ -687,8 +703,7 @@ def has_llamaswap_base(config_path: Path, model_id: str) -> bool:
     """
     if not config_path.exists():
         return False
-    config = _read_yaml(config_path)
-    entry = (config.get("models") or {}).get(model_id) or {}
+    entry = _configured_models(config_path).get(model_id) or {}
     cmd = entry.get("cmd", "") or ""
     if not cmd:
         return False
@@ -712,9 +727,7 @@ def has_llamaswap_speed_variant(config_path: Path, model_id: str) -> bool:
     """
     if not config_path.exists():
         return False
-    config = _read_yaml(config_path)
-    models = config.get("models") or {}
-    entry = models.get(f"{model_id}-speed") or {}
+    entry = _configured_models(config_path).get(f"{model_id}-speed") or {}
     return bool(entry.get("cmd"))
 
 
@@ -745,7 +758,7 @@ def has_llamaswap_tts_variant(
     """
     if not config_path.exists():
         return False
-    models = (_read_yaml(config_path).get("models") or {})
+    models = _configured_models(config_path)
     if require_speed:
         return f"{model_id}-tts-{tts_backend}-speed" in models
     return (
@@ -881,7 +894,7 @@ def resolve_variant_suffix(
         if speed_on and has_speed_variant:
             return "-speed"
         return ""
-    models = (_read_yaml(config_path).get("models") or {})
+    models = _configured_models(config_path)
 
     needs_tts_variant = (
         tts_active
@@ -1074,7 +1087,7 @@ def diagnose_uncalibrated_combo(
     if not needs_tts and not needs_vlm:
         return None
 
-    models = (_read_yaml(config_path).get("models") or {})
+    models = _configured_models(config_path)
 
     if needs_tts and needs_vlm:
         ideal = f"{base_id}-tts-{tts_engine}-vlm-{vlm_key}"

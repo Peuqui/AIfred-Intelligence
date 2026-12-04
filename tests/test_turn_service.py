@@ -990,7 +990,10 @@ def test_a_turn_inside_an_outer_pipeline_leaves_its_registration_and_the_queue_t
         return None
 
     monkeypatch.setattr(turn_service, "_run", nothing)
-    monkeypatch.setattr(turn_service, "start_next_turn", lambda session_id: started.append(session_id))
+    async def start_next(session_id: str) -> None:
+        started.append(session_id)
+
+    monkeypatch.setattr(turn_service, "start_next_turn", start_next)
 
     async def owner() -> None:
         task = asyncio.current_task()

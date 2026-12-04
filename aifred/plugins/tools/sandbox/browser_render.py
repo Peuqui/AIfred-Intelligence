@@ -153,6 +153,20 @@ async def _apply_action(page: Any, action: dict, index: int, result: RenderResul
         result.action_errors.append(f"action {index + 1} {action!r} failed: {exc}{hint}")
 
 
+def _publish_screenshots(shots: list[Path], output_dir: Path) -> list[str]:
+    """Moves the screenshots that hold something into ``output_dir`` under the sandbox naming scheme (stable URLs);
+    the file names, in order."""
+    from ....lib.chat_output import SCREENSHOT_STEM, output_filename
+
+    filenames: list[str] = []
+    for shot in shots:
+        if shot.is_file() and shot.stat().st_size > 0:
+            filename = output_filename(SCREENSHOT_STEM, shot.read_bytes(), ".png")
+            shutil.move(str(shot), output_dir / filename)
+            filenames.append(filename)
+    return filenames
+
+
 async def render_html_in_browser(
     html_url: str,
     session_id: str,
@@ -166,12 +180,7 @@ async def render_html_in_browser(
     screenshot/evaluate), and always takes a final screenshot. Console messages and
     uncaught page errors are collected throughout.
     """
-    from ....lib.chat_output import (
-        SCREENSHOT_STEM,
-        chat_output_url,
-        output_filename,
-        session_output_dir,
-    )
+    from ....lib.chat_output import chat_output_url, session_output_dir
     from .config import (
         BROWSER_RENDER_ACTION_TIMEOUT_MS,
         BROWSER_RENDER_CHANNEL,
@@ -248,7 +257,7 @@ async def render_html_in_browser(
                         if lib is not None:
                             # A module script is fetched with CORS: the page (file:) is another origin.
                             await route.fulfill(
-                                body=lib.read_bytes(),
+                                body=await asyncio.to_thread(lib.read_bytes),
                                 content_type=_vendor_types.get(lib.suffix, "application/octet-stream"),
                                 headers={"access-control-allow-origin": "*"},
                             )
@@ -260,12 +269,12 @@ async def render_html_in_browser(
                         return
                     # A file: page may not fetch() a file: URL (CORS), so a file of the area is fulfilled with the
                     # header the real server's /_page/ sends: the page finds its neighbours here as there.
-                    neighbour = area_file(parsed.path, area) if parsed.scheme == "file" else None
+                    neighbour = await asyncio.to_thread(area_file, parsed.path, area) if parsed.scheme == "file" else None
                     if neighbour is None:
                         await route.abort()
                     else:
                         await route.fulfill(
-                            body=neighbour.read_bytes(),
+                            body=await asyncio.to_thread(neighbour.read_bytes),
                             content_type=mimetypes.guess_type(neighbour.name)[0] or "application/octet-stream",
                             headers={"access-control-allow-origin": "*"},
                         )
@@ -298,13 +307,11 @@ async def render_html_in_browser(
         result.error = f"Browser render failed: {exc}"
 
     # Publish screenshots under the sandbox naming scheme (stable URLs)
-    for shot in tmp_shots:
-        if shot.is_file() and shot.stat().st_size > 0:
-            filename = output_filename(SCREENSHOT_STEM, shot.read_bytes(), ".png")
-            shutil.move(str(shot), output_dir / filename)
-            url = chat_output_url(session_id, filename)
-            if url not in result.screenshot_urls:
-                result.screenshot_urls.append(url)
+    # (in a thread: a screenshot is read, hashed and moved)
+    for filename in await asyncio.to_thread(_publish_screenshots, tmp_shots, output_dir):
+        url = chat_output_url(session_id, filename)
+        if url not in result.screenshot_urls:
+            result.screenshot_urls.append(url)
     if not result.screenshot_urls and not result.error:
         result.error = "Browser produced no screenshot"
     return result

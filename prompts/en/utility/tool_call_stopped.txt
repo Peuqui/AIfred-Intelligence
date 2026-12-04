@@ -1,0 +1,1 @@
+[SYSTEM NOTE] This call did not finish: the user stopped the turn while it ran. Its result is missing, and what it had done by then (files, processes) is uncertain. Check the state before building on it.

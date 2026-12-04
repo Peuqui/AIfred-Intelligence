@@ -366,10 +366,10 @@ def test_a_saved_bubble_keeps_its_files_on_its_entry(monkeypatch: pytest.MonkeyP
     ctx, call = _ctx_and_call()
     _, piped = _run(*_call("execute_code_write"), _files({"a.html": "new", "b.css": "new"}),
                     {"type": "tool_result", "name": "execute_code_write", "result": "ok"})
-    entry = turn_service.finish_call(ctx, call, _Result(piped.artifacts), mode="")  # type: ignore[arg-type]
+    entry = asyncio.run(turn_service.finish_call(ctx, call, _Result(piped.artifacts), mode=""))  # type: ignore[arg-type]
     assert [(f["path"], f["page"]) for f in entry["files"]] == [("a.html", True), ("b.css", False)]
     assert saved == [entry]
-    plain = turn_service.finish_call(ctx, call, _Result([]), mode="")  # type: ignore[arg-type]
+    plain = asyncio.run(turn_service.finish_call(ctx, call, _Result([]), mode=""))  # type: ignore[arg-type]
     assert "files" not in plain
 
 

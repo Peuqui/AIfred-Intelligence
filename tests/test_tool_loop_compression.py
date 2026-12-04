@@ -482,7 +482,7 @@ class Messages:
         self.texts = list(texts)
         self.asked = 0
 
-    def waiting(self) -> bool:
+    async def waiting(self) -> bool:
         return bool(self.texts)
 
     async def take(self) -> list[MessageContent]:
@@ -491,7 +491,7 @@ class Messages:
 
 
 class NeverAsked(Messages):
-    def waiting(self) -> bool:
+    async def waiting(self) -> bool:
         raise AssertionError("asked although the tool phase ended")
 
 

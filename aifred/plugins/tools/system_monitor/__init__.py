@@ -81,9 +81,11 @@ class SystemMonitorPlugin:
             # GPU (nvidia-smi)
             if check_all or "gpu" in parts:
                 from ....lib.nvidia_smi import query
-                rows = query(
+                # nvidia-smi is a subprocess: in a thread, the event loop does not wait for it.
+                rows = await asyncio.to_thread(
+                    query,
                     "index,name,memory.total,memory.used,"
-                    "memory.free,temperature.gpu,utilization.gpu"
+                    "memory.free,temperature.gpu,utilization.gpu",
                 )
                 if rows is None:
                     result["gpus"] = {"error": "nvidia-smi unavailable"}

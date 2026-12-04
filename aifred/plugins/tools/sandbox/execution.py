@@ -200,6 +200,21 @@ def _collect_documents_changes(start_time: float) -> tuple[list[str], list[str]]
     return html_urls, image_urls
 
 
+def _collect_outputs(
+    work_dir: Path, session_id: str, allow_write: bool, docs_snapshot_time: float,
+) -> tuple[list[str], list[str]]:
+    """The URLs of the images and of the HTML pages a run produced. When documents/ is mounted read-write, also any
+    HTML/image artifacts the model wrote there during this run: only files newer than ``docs_snapshot_time`` are
+    picked up."""
+    images = _collect_images(work_dir, session_id)
+    html_urls = _collect_html(work_dir, session_id)
+    if allow_write:
+        doc_html, doc_images = _collect_documents_changes(docs_snapshot_time)
+        html_urls.extend(doc_html)
+        images.extend(doc_images)
+    return images, html_urls
+
+
 async def execute_sandboxed_code(
     code: str,
     session_id: str = "",
@@ -316,7 +331,8 @@ async def execute_sandboxed_code(
     try:
         # NPROC-Budget: aktuelle Tasks der UID + erlaubte Sandbox-Kinder
         # (RLIMIT_NPROC zählt Tasks pro UID — siehe _set_resource_limits).
-        nproc_limit = _count_user_tasks() + SANDBOX_MAX_PROCESSES
+        # In a thread: it walks /proc, one entry per process of the server's user.
+        nproc_limit = await asyncio.to_thread(_count_user_tasks) + SANDBOX_MAX_PROCESSES
         # bwrap itself gets an empty environment: AIfred's holds the secrets of .env (load_dotenv), and
         # bwrap stays inside the sandbox as its PID 1, whose /proc/1/environ the code can read; clearing
         # only the child's environment (--clearenv) left them there.
@@ -345,15 +361,10 @@ async def execute_sandboxed_code(
         result.stdout = stdout_bytes.decode("utf-8", errors="replace")
         result.stderr = stderr_bytes.decode("utf-8", errors="replace")
         result.exit_code = proc.returncode or 0
-        result.images = _collect_images(work_dir, sid)
-        result.html_urls = _collect_html(work_dir, sid)
-        # When documents/ is mounted read-write, also surface any HTML/
-        # image artifacts the model wrote there during this run. Only
-        # files newer than docs_snapshot_time are picked up.
-        if allow_write:
-            doc_html, doc_images = _collect_documents_changes(docs_snapshot_time)
-            result.html_urls.extend(doc_html)
-            result.images.extend(doc_images)
+        # In a thread: reading, hashing and copying what the run wrote (plots of several MB) must not hold the loop.
+        result.images, result.html_urls = await asyncio.to_thread(
+            _collect_outputs, work_dir, sid, allow_write, docs_snapshot_time,
+        )
 
         log_message(
             f"Sandbox({exec_id}): exit={result.exit_code}, "
@@ -367,7 +378,7 @@ async def execute_sandboxed_code(
         log_message(f"Sandbox({exec_id}): {e}")
 
     finally:
-        shutil.rmtree(work_dir, ignore_errors=True)
+        await asyncio.to_thread(shutil.rmtree, work_dir, ignore_errors=True)
 
     return result
 

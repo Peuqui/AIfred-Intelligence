@@ -16,6 +16,7 @@ The reference lookup needs the structured index built by
 aifred/plugins/tools/judaica/scripts/build_judaica_json.py; without it every query simply falls
 through to the thematic search.
 """
+import asyncio
 import json
 from dataclasses import dataclass
 from typing import Any
@@ -48,7 +49,8 @@ class JudaicaPlugin:
             log_message(f"📜 search_judaica: {query}")
 
             # Path 1 — a named reference: exact source text.
-            hit = resolve(query)
+            # In a thread: a lookup loads the JSON of a whole work (a Talmud tractate is several MB).
+            hit = await asyncio.to_thread(resolve, query)
             if hit is not None:
                 return json.dumps(hit, ensure_ascii=False)
 

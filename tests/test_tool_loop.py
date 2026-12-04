@@ -143,7 +143,7 @@ class Messages:
         self.texts = list(texts)
         self.order = order if order is not None else []
 
-    def waiting(self) -> bool:
+    async def waiting(self) -> bool:
         return bool(self.texts)
 
     async def take(self) -> list[MessageContent]:
@@ -193,7 +193,7 @@ def test_the_tool_results_go_back_to_the_model() -> None:
     ])
     toolkit = FakeToolkit()
     items = play(backend, toolkit)
-    assert [item["type"] for item in items] == ["tool_call_start", "tool_call", "tool_result", "tool_round", "content", "done"]
+    assert [item["type"] for item in items] == ["tool_call_start", "tool_call", "tool_result", "tool_call_done", "tool_round", "content", "done"]
     assert items[1] == {"type": "tool_call", "name": "lookup", "arguments": '{"q": 1}'}
     assert toolkit.calls == ['{"q": 1}']
     first, second = backend.requests

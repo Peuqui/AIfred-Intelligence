@@ -45,7 +45,8 @@ async def remember_session(session_id: str) -> SessionRemembered:
     from .turn_service import agent_context, agent_model
     from .user_error import Invalid, NotDone, Unavailable
 
-    history: list[dict[str, Any]] = (load_session(session_id) or {}).get("data", {}).get("chat_history", [])
+    stored_session = await asyncio.to_thread(load_session, session_id)
+    history: list[dict[str, Any]] = (stored_session or {}).get("data", {}).get("chat_history", [])
     if not any(entry.get("role") == "assistant" for entry in history):
         raise Invalid("too_short_to_remember")
     memory = get_agent_memory()
@@ -58,7 +59,10 @@ async def remember_session(session_id: str) -> SessionRemembered:
     num_ctx, _ = agent_context(view, BASE_AGENT)
     lang = get_language()
     room = num_ctx - SESSION_MEMORY_NUM_PREDICT - _tokens(load_prompt("utility/session_memory", lang=lang, conversation=""))
-    conversation = _conversation(history, room, load_prompt("utility/session_memory_user", lang=lang).strip())
+    # In a thread: every line of the chat is counted with the tokenizer.
+    conversation = await asyncio.to_thread(
+        _conversation, history, room, load_prompt("utility/session_memory_user", lang=lang).strip(),
+    )
     prompt = load_prompt("utility/session_memory", lang=lang, conversation=conversation)
     log_message(f"📌 Session summary ({len(history)} messages, {model}) for: {', '.join(agents)}")
     client = LLMClient(backend_type=view.backend_type, base_url=view.backend_url)

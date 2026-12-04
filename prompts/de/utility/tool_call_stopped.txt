@@ -1,0 +1,1 @@
+[SYSTEM-HINWEIS] Dieser Aufruf wurde nicht beendet: Der Benutzer hat den Zug gestoppt, während er lief. Sein Ergebnis fehlt, und was er bis dahin getan hat (Dateien, Prozesse), ist ungewiss. Prüfe den Stand, bevor du darauf aufbaust.

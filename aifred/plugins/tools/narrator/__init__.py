@@ -133,7 +133,7 @@ class NarratorPlugin:
             except (TTSSuiteError, ValueError) as exc:
                 return json.dumps({"error": str(exc)})
 
-            read = fm.read_file(filename)
+            read = await asyncio.to_thread(fm.read_file, filename)
             if not read.success:
                 return json.dumps({"error": read.detail})
             text = read.metadata["content"].strip()
@@ -245,7 +245,8 @@ class NarratorPlugin:
             # WAV — an 80 min narration is ~80 MB instead of ~800 MB, fit for
             # phone download). An explicit '.wav' output skips the encode.
             src = TTS_AUDIO_DIR / combined_url.split("/")[-1]
-            out_path.parent.mkdir(parents=True, exist_ok=True)
+            # The file operations on the (large, possibly cross-device) audio in threads: a move may copy hundreds of MB.
+            await asyncio.to_thread(out_path.parent.mkdir, parents=True, exist_ok=True)
             if out_path.suffix.lower() == ".mp3":
                 import subprocess
                 enc = await loop.run_in_executor(None, lambda: subprocess.run(
@@ -257,16 +258,16 @@ class NarratorPlugin:
                     # Keep the combined WAV (result of potentially hours of
                     # synthesis) in the TTS cache for a retry; remove the
                     # partial MP3 so no broken file lingers in documents.
-                    out_path.unlink(missing_ok=True)
+                    await asyncio.to_thread(out_path.unlink, missing_ok=True)
                     return json.dumps({
                         "error": "ffmpeg mp3 encode failed — combined WAV kept "
                                  f"in TTS cache as {src.name}"
                     })
-                src.unlink(missing_ok=True)
+                await asyncio.to_thread(src.unlink, missing_ok=True)
             else:
-                shutil.move(str(src), str(out_path))
+                await asyncio.to_thread(shutil.move, str(src), str(out_path))
 
-            size_mb = out_path.stat().st_size / (1024 * 1024)
+            size_mb = (await asyncio.to_thread(out_path.stat)).st_size / (1024 * 1024)
             debug(f"✅ narrate_file: wrote {output_filename} ({size_mb:.1f} MB)")
             result: dict[str, Any] = {
                 "written": output_filename,

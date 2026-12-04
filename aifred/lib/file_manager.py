@@ -264,6 +264,12 @@ def create_folder(parent_rel: str, name: str) -> FileOpResult:
     return FileOpResult(True, f"Created: {name}", {"path": str(target.relative_to(DOCUMENTS_DIR))})
 
 
+def _count_tree(folder: Path) -> tuple[int, int]:
+    """The files and the subfolders below ``folder`` (a walk of the whole tree)."""
+    items = list(folder.rglob("*"))
+    return sum(1 for item in items if item.is_file()), sum(1 for item in items if item.is_dir())
+
+
 async def delete_folder(
     parent_rel: str,
     name: str,
@@ -303,9 +309,7 @@ async def delete_folder(
     file_count = 0
     dir_count = 0
     if disk_exists:
-        all_items = list(target.rglob("*"))
-        file_count = sum(1 for p in all_items if p.is_file())
-        dir_count = sum(1 for p in all_items if p.is_dir())
+        file_count, dir_count = await asyncio.to_thread(_count_tree, target)
 
         if from_disk and file_count + dir_count > 0 and not recursive:
             return _refused(Invalid("folder_not_empty", files=file_count, folders=dir_count))
@@ -331,10 +335,10 @@ async def delete_folder(
         actions.append(f"index({chunks_removed} chunks)")
     if from_disk and disk_exists:
         if recursive:
-            shutil.rmtree(target)
+            await asyncio.to_thread(shutil.rmtree, target)
             actions.append(f"disk({file_count} files, {dir_count} subfolders)")
         else:
-            target.rmdir()
+            await asyncio.to_thread(target.rmdir)
             actions.append("disk(empty)")
 
     if not actions:
@@ -467,7 +471,7 @@ async def delete_file(
             actions.append(f"index({chunks_removed} chunks)")
 
     if from_disk and target.exists():
-        target.unlink()
+        await asyncio.to_thread(target.unlink)
         actions.append("disk")
 
     if not actions:

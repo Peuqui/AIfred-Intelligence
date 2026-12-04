@@ -88,7 +88,8 @@ def get_research_tools(
         from .registry import scrape_webpage
 
         try:
-            validate_external_url(url)
+            # In a thread: the check resolves the host name (DNS), which can take seconds.
+            await asyncio.to_thread(validate_external_url, url)
         except UnsafeURLError as e:
             log_message(f"🛑 web_fetch blocked: {e}", "warning")
             yield {"note": load_plugin_prompt(__file__, "notes/web_fetch_failed_result", lang)}

@@ -347,8 +347,9 @@ class VigilantiaPlugin:
         async def _exec() -> str:
             from .camera_utils import resolve_source_label
             sources = []
-            for src in frame_sources.list_all():
-                info = src.info()
+            # In a thread: info() opens each camera (OpenCV) or connects to its host.
+            infos = await asyncio.to_thread(lambda: [src.info() for src in frame_sources.list_all()])
+            for info in infos:
                 # User-facing Anzeigename über die SSoT (Alias > display_name >
                 # source_id) — der Agent sieht "Büro" statt
                 # "OmniVision Technologies, Inc. USB Camera".
@@ -378,13 +379,14 @@ class VigilantiaPlugin:
 
     def _tool_rescan_sources(self, ctx: PluginContext) -> Tool:
         async def _exec() -> str:
-            frame_sources.rescan()
-            sources = frame_sources.list_all()
-            return _ok(
-                count=len(sources),
-                ids=[s.source_id for s in sources],
-                available=[s.source_id for s in sources if s.is_available()],
-            )
+            # In a thread: the scan probes the cameras (OpenCV), is_available() every camera and host again.
+            def rescanned() -> tuple[list[str], list[str]]:
+                frame_sources.rescan()
+                sources = frame_sources.list_all()
+                return [s.source_id for s in sources], [s.source_id for s in sources if s.is_available()]
+
+            ids, available = await asyncio.to_thread(rescanned)
+            return _ok(count=len(ids), ids=ids, available=available)
 
         return Tool(
             name="vigilantia_rescan_sources",
@@ -408,7 +410,7 @@ class VigilantiaPlugin:
             source = frame_sources.get(source_id)
             if source is None:
                 return _err(f"unknown source: {source_id}")
-            if not source.is_available():
+            if not await asyncio.to_thread(source.is_available):
                 return _err(f"source not available: {source_id}")
             if float(duration_s) > 0:
                 try:
@@ -618,7 +620,7 @@ class VigilantiaPlugin:
             source = frame_sources.get(source_id)
             if source is None:
                 return _err(f"unknown source: {source_id}")
-            if not source.is_available():
+            if not await asyncio.to_thread(source.is_available):
                 return _err(f"source not available: {source_id}")
             from .frame_hub import get_default_hub
             try:
@@ -627,7 +629,6 @@ class VigilantiaPlugin:
                 frame = await get_default_hub().snapshot(source)
             except (RuntimeError, TimeoutError) as e:  # no frame from the camera
                 return _err(f"snapshot failed: {e}")
-            import asyncio
             detector = get_default_detector()
             detections = await asyncio.to_thread(detector.detect, frame)
             if not detections:
@@ -860,7 +861,9 @@ class VigilantiaPlugin:
             # limit, then return only `limit` distinct happenings.
             store = _store()
             try:
-                raw = store.query_events(
+                # In a thread: the whole window is read (every event with its classification).
+                raw = await asyncio.to_thread(
+                    store.query_events,
                     source_id=source_id,
                     event_type=store_event_type,
                     since=since,
@@ -903,14 +906,14 @@ class VigilantiaPlugin:
             # Kamera-Anzeigenamen (SSoT) für die Ausgabe — eine Query für alle
             # Quellen, dann Dict-Lookup. So nennt der Assistent dem Nutzer "Büro"
             # statt der technischen source_id.
-            labels = store.source_labels()
+            labels = await asyncio.to_thread(store.source_labels)
             # Klarnamen der Identitäten: face_id → Name aus der faces-Tabelle.
             # BEWUSST über den JOIN statt classification.matched_name — beim
             # Nachtaggen (Personarium) wird nur die face_id gesetzt, der
             # classification-Snapshot bleibt auf dem Erkennungs-Stand.
             try:
                 face_names = {
-                    int(f["id"]): str(f["name"]) for f in store.list_faces()
+                    int(f["id"]): str(f["name"]) for f in await asyncio.to_thread(store.list_faces)
                 }
             except sqlite3.Error:  # busy database: events without face names
                 face_names = {}
@@ -952,7 +955,8 @@ class VigilantiaPlugin:
 
             return _ok(
                 count=len(happenings),
-                events=[_out(ev) for ev in happenings],
+                # In a thread: _out looks for the burst films of every happening on disk.
+                events=await asyncio.to_thread(lambda: [_out(ev) for ev in happenings]),
                 config_defaults={"limit": cfg.get("default_query_limit", 50)},
             )
 

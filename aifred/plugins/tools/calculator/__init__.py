@@ -1,6 +1,7 @@
 """Calculator plugin — exact mathematical expressions (``calculate``), calendar arithmetic (``calculate_date``) and
 unit conversion (``convert_units``)."""
 
+import asyncio
 import json
 from dataclasses import dataclass
 from typing import Any
@@ -10,6 +11,21 @@ from ....lib.security import TIER_READONLY
 from ....lib.plugin_base import PluginContext, load_tool_description, load_tool_parameters
 from . import dates
 from .expression import evaluate, format_value
+
+
+def _convert_units(value: float, from_unit: str, to_unit: str) -> str:
+    """The tool's answer for a unit conversion. pint is imported here, not at the top: calculate must not depend on
+    it, and the import runs in the worker thread with the conversion."""
+    from ....lib.logging_utils import log_message
+    from .units import UNIT_ERRORS, convert
+
+    log_message(f"📏 convert_units: {value} {from_unit} -> {to_unit}")
+    try:
+        result = convert(value, from_unit, to_unit)
+    except UNIT_ERRORS as e:
+        log_message(f"❌ convert_units failed: {e}")
+        return json.dumps({"error": f"Cannot convert {value} '{from_unit}' to '{to_unit}': {e}"})
+    return json.dumps(result, ensure_ascii=False)
 
 
 @dataclass
@@ -57,18 +73,8 @@ class CalculatorPlugin:
 
         async def _execute_units(value: float, from_unit: str, to_unit: str) -> str:
             """Convert a quantity between units with pint."""
-            # pint is imported here, not at the top: the registry costs 0.2 s of import and 0.13 s of building,
-            # and calculate must not depend on it.
-            from ....lib.logging_utils import log_message
-            from .units import UNIT_ERRORS, convert
-
-            log_message(f"📏 convert_units: {value} {from_unit} -> {to_unit}")
-            try:
-                result = convert(value, from_unit, to_unit)
-            except UNIT_ERRORS as e:
-                log_message(f"❌ convert_units failed: {e}")
-                return json.dumps({"error": f"Cannot convert {value} '{from_unit}' to '{to_unit}': {e}"})
-            return json.dumps(result, ensure_ascii=False)
+            # In a thread: importing pint costs 0.2 s, the first conversion builds the registry (0.13 s).
+            return await asyncio.to_thread(_convert_units, value, from_unit, to_unit)
 
         return [
             Tool(

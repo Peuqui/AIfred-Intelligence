@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from dataclasses import dataclass
@@ -330,7 +331,7 @@ class TranslatorPlugin:
             if err:
                 return err
 
-            read = fm.read_file(filename)
+            read = await asyncio.to_thread(fm.read_file, filename)
             if not read.success:
                 return json.dumps({"error": read.detail})
             source_text = str(read.metadata.get("content", ""))
@@ -388,7 +389,7 @@ class TranslatorPlugin:
                     ),
                 })
 
-            written = fm.write_file(output_filename, result_text)
+            written = await asyncio.to_thread(fm.write_file, output_filename, result_text)
             if not written.success:
                 return json.dumps({"error": written.detail})
 

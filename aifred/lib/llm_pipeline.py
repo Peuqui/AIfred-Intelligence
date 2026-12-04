@@ -444,8 +444,9 @@ async def run_llm_stream(
                 add_artifact(BubbleArtifact.from_dict(raw))
             yield chunk
 
-        elif chunk_type == "tool_round":
-            # A round whose calls ran, for the consumer to write into the session's llm_history.
+        elif chunk_type in ("tool_round", "tool_call_done"):
+            # A round whose calls ran (and each of its calls as it finishes), for the consumer to write into the
+            # session's llm_history.
             yield chunk
 
         elif chunk_type == "tool_result":

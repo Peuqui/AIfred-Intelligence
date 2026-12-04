@@ -192,7 +192,7 @@ def _summary_of(entry: dict[str, Any]) -> SessionSummary:
 async def sessions_list(request: Request) -> list[SessionSummary]:
     from ..session_storage import list_sessions
 
-    return [_summary_of(entry) for entry in list_sessions(owner=current_user(request))]
+    return [_summary_of(entry) for entry in await asyncio.to_thread(list_sessions, owner=current_user(request))]
 
 
 @api_app.post("/sessions", response_model=SessionCreated, status_code=201, tags=["Sessions"])
@@ -212,17 +212,17 @@ async def sessions_open(session_id: str, request: Request) -> SessionDetail:
     from ..turn_files import session_files
     from ..turn_service import running_turn_events
 
-    session = owned_session(request, session_id)
-    touch_session(session_id)
+    session = await asyncio.to_thread(owned_session, request, session_id)
+    await asyncio.to_thread(touch_session, session_id)
     data = session.get("data", {})
     chat_history = data.get("chat_history", [])
     running = is_pipeline_running(session_id)
     return SessionDetail(
         session_id=session_id,
         title=data.get("title"),
-        config=_config_of(session_id),
+        config=await asyncio.to_thread(_config_of, session_id),
         chat_history=chat_history,
-        files=session_files(chat_history, session_id),
+        files=await asyncio.to_thread(session_files, chat_history, session_id),
         read_until=session["read_until"],
         debug_messages=[*data.get("debug_messages", []), *debug_bus.pending_lines(session_id)],
         running=running,
@@ -238,7 +238,7 @@ async def sessions_delete(session_id: str, request: Request) -> Response:
     from ..session_trash import trash
     from ..turn_service import end_session_activity
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     end_session_activity(session_id)
     await asyncio.to_thread(trash, session_id, current_user(request))
     return Response(status_code=204)
@@ -256,7 +256,7 @@ async def sessions_delete_many(request: Request, deleting: SessionsToDelete) -> 
     from ..turn_service import end_session_activity
 
     for session_id in deleting.session_ids:
-        owned_session(request, session_id)
+        await asyncio.to_thread(owned_session, request, session_id)
     user = current_user(request)
     for session_id in deleting.session_ids:
         end_session_activity(session_id)
@@ -333,7 +333,7 @@ async def sessions_clear(session_id: str, request: Request) -> Response:
     from ..session_storage import clear_chat
     from ..turn_service import end_session_activity
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     end_session_activity(session_id)
     debug_bus.drop_pending(session_id)
     if not await asyncio.to_thread(clear_chat, session_id):
@@ -353,7 +353,7 @@ async def sessions_mark_read(session_id: str, mark: ReadMark, request: Request) 
     ``read_until``; the session list is announced by the file write (``sessions_changed``)."""
     from ..read_mark import mark_read
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     await asyncio.to_thread(mark_read, session_id, mark.timestamp)
     return Response(status_code=204)
 
@@ -378,11 +378,11 @@ async def sessions_configure(session_id: str, update: SessionConfigUpdate, reque
     same update (lib/mode_lineups.apply_config_changes)."""
     from ..mode_lineups import apply_config_changes
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     changes = update.model_dump(exclude_none=True)
     if changes:
-        apply_config_changes(session_id, changes)
-    public = _config_of(session_id)
+        await asyncio.to_thread(apply_config_changes, session_id, changes)
+    public = await asyncio.to_thread(_config_of, session_id)
     session_events.publish(session_id, "session_config", public.model_dump())
     return public
 
@@ -418,7 +418,7 @@ async def sessions_send(session_id: str, message: MessageIn, request: Request) -
     from ..turn_images import session_images
     from ..turn_service import TurnRequest, submit_turn
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     if not message.text.strip() and not message.images:
         raise Invalid("empty_message")
     if len(message.images) > MAX_IMAGES_PER_MESSAGE:
@@ -442,7 +442,7 @@ async def sessions_read_bubble(session_id: str, bubble: BubbleRef, request: Requ
     from ..reply_speech import bubble_reading_text, read_bubble
     from ..runtime_settings import load_runtime_settings
 
-    session = owned_session(request, session_id)
+    session = await asyncio.to_thread(owned_session, request, session_id)
     entry = next((m for m in session.get("data", {}).get("chat_history", []) if m.get("timestamp") == bubble.timestamp), None)
     if entry is None or entry.get("role") != "assistant":
         raise Missing("no_reply")
@@ -466,7 +466,7 @@ async def sessions_regenerate_speech(session_id: str, request: Request) -> Respo
     from ..debug_bus import session_scope
     from ..runtime_settings import load_runtime_settings
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     view = load_runtime_settings()
     if not view.enable_tts:
         raise Conflict("speech_off")
@@ -507,7 +507,7 @@ async def sessions_upload_images(session_id: str, files: list[UploadFile], reque
     upload folder (deleted with the session). The message names them by URL."""
     from ..vision_utils import check_image_file, get_image_url, save_session_upload
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     uploads = [(file.filename or "image.jpg", await file.read()) for file in files]
     for filename, _content in uploads:
         check_image_file(filename)
@@ -522,7 +522,7 @@ async def sessions_upload_images(session_id: str, files: list[UploadFile], reque
 @api_app.delete("/sessions/{session_id}/images/{name}", status_code=204, tags=["Sessions"])
 async def sessions_delete_image(session_id: str, name: str, request: Request) -> Response:
     """An uploaded image the user took off the next message."""
-    _pending_image(request, session_id, name).path.unlink()
+    (await asyncio.to_thread(_pending_image, request, session_id, name)).path.unlink()
     return Response(status_code=204)
 
 
@@ -535,7 +535,7 @@ async def sessions_rotate_image(session_id: str, name: str, rotation: Rotation, 
     """An uploaded image turned by 90 degrees; it comes back under a new name, the old file is gone."""
     from ..turn_images import rotate_upload
 
-    image = _pending_image(request, session_id, name)
+    image = await asyncio.to_thread(_pending_image, request, session_id, name)
     return _uploaded(await asyncio.to_thread(rotate_upload, session_id, image, rotation.clockwise))
 
 
@@ -552,7 +552,7 @@ async def sessions_crop_image(session_id: str, name: str, box: CropBox, request:
     the whole image leaves it as it is (same name)."""
     from ..turn_images import crop_upload
 
-    image = _pending_image(request, session_id, name)
+    image = await asyncio.to_thread(_pending_image, request, session_id, name)
     return _uploaded(await asyncio.to_thread(crop_upload, session_id, image, box.model_dump()))
 
 
@@ -577,7 +577,7 @@ async def sessions_dictation(
     from ..dictation import accept
     from ..prompt_loader import get_language
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     if source not in ("mic", "file"):
         raise Invalid("unknown_dictation_source", source=source)
     job = await accept(job_id, session_id, file.filename or "audio", file.file, source, get_language())
@@ -589,7 +589,7 @@ async def sessions_dictation_answer(session_id: str, job_id: str, reply: Dictati
     """The user's answer to a dictation's question (a long transcription)."""
     from ..dictation import answer
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     if not answer(session_id, job_id, reply.yes):
         raise Missing("no_dictation_question")
     return Response(status_code=204)
@@ -610,7 +610,7 @@ async def sessions_dictation_text(session_id: str, dictated: DictatedText, reque
     from ..debug_bus import session_scope
     from ..dictation import hand_on
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     text = dictated.text.strip()
     if not text:
         raise Invalid("empty_dictation")
@@ -625,7 +625,7 @@ async def sessions_stop(session_id: str, request: Request) -> dict[str, bool]:
     from .. import reply_speech
     from ..pipeline_registry import cancel_pipeline
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     cancelled = cancel_pipeline(session_id)
     reply_speech.stop(session_id)
     return {"cancelled": cancelled}
@@ -643,7 +643,7 @@ async def sessions_remember(session_id: str, request: Request) -> SessionRemembe
     """„Merken“: the chat summarized by AIfred's model, kept in the memory of every agent that spoke in it."""
     from ..session_memory import remember_session
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     done = await remember_session(session_id)
     return SessionRemembered(agents=list(done.agents), stored=done.stored, updated=done.updated, summary=done.summary)
 
@@ -659,7 +659,7 @@ async def sessions_export(session_id: str, request: Request) -> ChatExported:
     """The chat as one standalone HTML file (images, audio, the output's pages and KaTeX embedded); 422 without a chat."""
     from ..chat_export import export_session
 
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     done = await asyncio.to_thread(export_session, session_id)
     return ChatExported(url=done.url, download_name=done.download_name, messages=done.messages)
 
@@ -680,7 +680,7 @@ async def sessions_events(session_id: str, request: Request, after: int = 0) -> 
     may have missed events the replay no longer holds (a new turn emptied it, or the server started
     anew), the stream begins with ``resync``: the client loads the session again.
     """
-    owned_session(request, session_id)
+    await asyncio.to_thread(owned_session, request, session_id)
     last_event_id = request.headers.get("last-event-id", "")
     after_id = int(last_event_id) if last_event_id.isdigit() else after
 

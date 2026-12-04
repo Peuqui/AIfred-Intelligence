@@ -1,5 +1,7 @@
 """Chat endpoints for callers outside the app: inject a message, poll the status."""
 
+import asyncio
+
 from pydantic import BaseModel, Field
 
 from ..logging_utils import log_message
@@ -42,7 +44,7 @@ async def inject_message(request: ChatInjectRequest):
     from ..turn_service import TurnRequest, submit_turn
     from .sessions import stored_session
     require_service_token("inject", request.token)
-    stored_session(request.session_id)
+    await asyncio.to_thread(stored_session, request.session_id)
 
     log_message(f"📨 API: Injecting message to {request.session_id[:8]}...")
 
@@ -87,7 +89,7 @@ async def get_chat_status(session_id: str):
     from ..pipeline_registry import is_pipeline_running
     from .sessions import stored_session
 
-    session = stored_session(session_id)
+    session = await asyncio.to_thread(stored_session, session_id)
     return ChatStatusResponse(
         is_generating=is_pipeline_running(session_id),
         message_count=len(session.get("data", {}).get("chat_history", [])),

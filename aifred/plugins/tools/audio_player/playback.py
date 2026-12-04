@@ -4,6 +4,7 @@ a saved track with its pre-roll. One place for the tools (audio_play, audio_resu
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any
 
 from ....lib.function_calling import SILENT_REPLY
@@ -12,6 +13,12 @@ from .player_settings import build_configured_resolver, load_player_settings
 if TYPE_CHECKING:
     from ....lib.audio_channels import ResolvedSource
     from ....lib.plugin_base import PluginContext
+
+
+async def resolve_item(item: str) -> ResolvedSource:
+    """The source behind ``item`` (``label`` or ``label/path``). In a thread: a local file is looked at on its mount (a
+    NAS) and its genre in the index (SQLite). Raises ``ValueError`` for an item that is none."""
+    return await asyncio.to_thread(lambda: build_configured_resolver().resolve(item))
 
 
 def resolve_target(ctx: PluginContext, requested: str | None) -> str:
@@ -91,8 +98,7 @@ async def resume_saved(ctx: PluginContext, item: str | None, target: str | None,
     # proper ResolvedSource (with label, is_stream, uri, …) — same
     # path audio_play takes. This is what makes browser routing work.
     try:
-        resolver = build_configured_resolver()
-        src = resolver.resolve(key)
+        src = await resolve_item(key)
     except (ValueError, OSError) as exc:  # unknown or missing source, unreadable settings: nothing to resume
         return {"success": False, "error": f"cannot resolve '{key}': {exc}"}
 

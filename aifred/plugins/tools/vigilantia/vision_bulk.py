@@ -157,7 +157,10 @@ async def _bulk_describe_impl(
     store = store or VisionStore()
     event_types = event_types or list(DEFAULT_EVENT_TYPES)
 
-    events = store.list_events_without_description(  # type: ignore[attr-defined]
+    # In threads: the query reads the window's events, the clustering reads and hashes the frame of every event the
+    # live clustering has not covered (OpenCV), and the clusters are written back.
+    events = await asyncio.to_thread(
+        store.list_events_without_description,  # type: ignore[attr-defined]
         source_id=source_id, event_types=event_types,
         since=since, until=until, limit=limit,
     )
@@ -167,8 +170,8 @@ async def _bulk_describe_impl(
     if progress_cb is not None:
         await progress_cb(len(events), 0, 0)
 
-    mapping = cluster_events(events)
-    write_clusters(store, mapping)  # type: ignore[arg-type]
+    mapping = await asyncio.to_thread(cluster_events, events)
+    await asyncio.to_thread(write_clusters, store, mapping)  # type: ignore[arg-type]
 
     # Unique clusters + representatives. Events without a cluster_id (no
     # readable pHash) get a synthetic solo-cluster keyed by event_id so

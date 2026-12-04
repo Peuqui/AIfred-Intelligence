@@ -72,6 +72,21 @@ def _container_text(file_path: Path) -> str | None:
     return PARSERS[suffix](file_path)
 
 
+def _text_for_reading(file_path: Path) -> str:
+    """What read_file shows of a file that is neither PDF nor image: an Office/ODF file's extracted text, any other
+    file as text in its detected encoding. Runs in a worker thread: a large file took seconds on the event loop."""
+    container_text = _container_text(file_path)
+    if container_text is not None:
+        return container_text
+    try:
+        return file_path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        import chardet
+        raw = file_path.read_bytes()
+        detected = chardet.detect(raw)
+        return raw.decode(str(detected.get("encoding") or "utf-8"), errors="replace")
+
+
 def _read_pdf(file_path: Path, pages: str, session_id: str) -> tuple[dict[str, Any], list[str]]:
     """Text of the selected PDF pages; pages without a text layer (scans) are
     rendered as images into the session's upload folder instead. Returns the
@@ -156,8 +171,9 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
     async def _list_files(subfolder: str = "") -> str:
         """List files in data/documents/ or a subfolder."""
         # SSOT: fm.list_directory (Hidden-Filter, is_dir-Check, Indexed-
-        # Status) — keine zweite iterdir()-Implementierung hier.
-        result = fm.list_directory(subfolder)
+        # Status) — keine zweite iterdir()-Implementierung hier. Im Thread: die Index-Abfrage
+        # an ChromaDB hielt die Event-Loop 2,4 s an (04.12.2026).
+        result = await asyncio.to_thread(fm.list_directory, subfolder)
         if not result.success:
             return json.dumps({"error": result.detail})
 
@@ -250,18 +266,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
                 result, image_urls = await asyncio.to_thread(_read_image, file_path, ctx.session_id)
                 log_message(f"  read_file: image {file_path.name} → {image_urls[0]}")
             else:
-                # Office/ODF: extracted text; everything else: the file as text
-                container_text = await asyncio.to_thread(_container_text, file_path)
-                if container_text is not None:
-                    all_text = container_text
-                else:
-                    try:
-                        all_text = file_path.read_text(encoding="utf-8")
-                    except UnicodeDecodeError:
-                        import chardet
-                        raw = file_path.read_bytes()
-                        detected = chardet.detect(raw)
-                        all_text = raw.decode(str(detected.get("encoding") or "utf-8"), errors="replace")
+                all_text = await asyncio.to_thread(_text_for_reading, file_path)
 
                 text, total_lines, range_info = line_range(all_text, int(line_start), int(line_end))
 
@@ -325,7 +330,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
                 "error": f"Cannot write {file_path.suffix} files. Allowed: {', '.join(sorted(WRITABLE_TEXT_EXTENSIONS))}"
             })
 
-        result = fm.write_file(filename, content)
+        result = await asyncio.to_thread(fm.write_file, filename, content)
         if not result.success:
             return json.dumps({"error": result.detail})
 
@@ -372,7 +377,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
             return json.dumps({"error": "old_string and new_string are identical — nothing to patch"})
 
         try:
-            content = file_path.read_text(encoding="utf-8")
+            content = await asyncio.to_thread(file_path.read_text, encoding="utf-8")
         except UnicodeDecodeError:
             return json.dumps({"error": f"File is not valid UTF-8 text: {filename}"})
 
@@ -396,8 +401,8 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
             })
 
         replaced = count if replace_all else 1
-        result = fm.write_file(
-            filename, content.replace(old_string, new_string, replaced)
+        result = await asyncio.to_thread(
+            fm.write_file, filename, content.replace(old_string, new_string, replaced)
         )
         if not result.success:
             return json.dumps({"error": result.detail})
@@ -445,7 +450,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
             lines = container_text.splitlines()
         else:
             try:
-                lines = file_path.read_text(encoding="utf-8").splitlines()
+                lines = (await asyncio.to_thread(file_path.read_text, encoding="utf-8")).splitlines()
             except UnicodeDecodeError:
                 return json.dumps({
                     "error": f"File is not valid UTF-8 text: {filename} (for PDFs use read_file)"
@@ -492,7 +497,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
         # Split into parent + leaf so file_manager.create_folder can
         # validate the leaf name and resolve the parent independently.
         parent_rel, leaf = _split_parent_leaf(folder_name)
-        result = fm.create_folder(parent_rel, leaf)
+        result = await asyncio.to_thread(fm.create_folder, parent_rel, leaf)
         if not result.success:
             return json.dumps({"error": result.detail})
         return json.dumps({"created": folder_name, "path": result.metadata.get("path", folder_name)})
@@ -560,7 +565,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
 
     async def _copy_file(path: str, target_path: str, overwrite: bool = False) -> str:
         """Copy a file (binary-safe, server-side) inside the documents tree."""
-        result = fm.copy_file(path, target_path, overwrite=overwrite)
+        result = await asyncio.to_thread(fm.copy_file, path, target_path, overwrite=overwrite)
         if not result.success:
             return json.dumps({"error": result.detail})
         return json.dumps({
@@ -700,7 +705,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
             # der LLM würde sonst in einer Suchbegriff-Schleife landen.
             # Dem Aufrufer sofort signalisieren: hör auf zu suchen,
             # ruf list_indexed() auf oder index erst.
-            idx_result = fm.list_indexed()
+            idx_result = await asyncio.to_thread(fm.list_indexed)
             indexed_count = len(idx_result.metadata.get("documents", []))
             if indexed_count == 0:
                 return json.dumps({
@@ -805,7 +810,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
 
     async def _list_indexed() -> str:
         """List all documents indexed in ChromaDB."""
-        result = fm.list_indexed()
+        result = await asyncio.to_thread(fm.list_indexed)
         if not result.success:
             return json.dumps({"error": result.detail})
         docs = result.metadata.get("documents", [])
@@ -825,7 +830,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
 
     async def _list_orphaned() -> str:
         """List indexed documents whose source file is missing on disk."""
-        result = fm.list_orphaned()
+        result = await asyncio.to_thread(fm.list_orphaned)
         if not result.success:
             return json.dumps({"error": result.detail})
         orphans = result.metadata.get("orphans", [])
@@ -858,6 +863,10 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
 
     async def _chromadb_stats() -> str:
         """Show all ChromaDB collections with entry counts."""
+        # The client talks HTTP synchronously: in a worker thread, not on the event loop.
+        return await asyncio.to_thread(_chromadb_stats_now)
+
+    def _chromadb_stats_now() -> str:
         try:
             client = _chroma_client()
             client.heartbeat()
@@ -908,6 +917,10 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
                     "then call again with confirm=true."
                 ),
             })
+        # The client talks HTTP synchronously: in a worker thread, not on the event loop.
+        return await asyncio.to_thread(_chromadb_clear_now, collection_name)
+
+    def _chromadb_clear_now(collection_name: str) -> str:
         try:
             client = _chroma_client()
             col = client.get_collection(collection_name)

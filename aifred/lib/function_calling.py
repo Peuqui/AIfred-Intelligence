@@ -339,7 +339,8 @@ class ToolKit:
 
         # Every call, not only the writing ones: a read-only tool can still lead to writes (a delegated
         # sub-agent writes with its own tools; 14.11.2026 the recensio saw "0 files" after a delegated build).
-        documents_before = document_changes.snapshot()
+        # In threads: the snapshot walks the whole documents folder (a stat per file), twice per call.
+        documents_before = await asyncio.to_thread(document_changes.snapshot)
         t0 = time.perf_counter()
         result_str = ""
         success = True
@@ -420,7 +421,7 @@ class ToolKit:
                 result_str = self._refuse_unchanged_read(name, call_key, result_str)
             yield {"type": "tool_result", "result": result_str}
         finally:
-            documents_after = document_changes.snapshot()
+            documents_after = await asyncio.to_thread(document_changes.snapshot)
             call_changes = document_changes.changes(documents_before, documents_after)
             document_changes.merge(self._changed_documents, call_changes)
             try:

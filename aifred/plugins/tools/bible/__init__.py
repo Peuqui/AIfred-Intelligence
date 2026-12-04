@@ -15,6 +15,7 @@ reference parser, the translation, the book-alias tables) stay
 encapsulated here; the generic search_documents tool stays free of any
 Bible knowledge.
 """
+import asyncio
 import json
 import os
 from dataclasses import dataclass
@@ -79,7 +80,8 @@ class BiblePlugin:
             log_message(f"📖 search_bible: {query}")
 
             # Path 1 — a named scripture reference: exact verse text.
-            hit = resolve(query)
+            # In a thread: the first lookup loads the whole Bible JSON (json.load of several MB).
+            hit = await asyncio.to_thread(resolve, query)
             if hit is not None:
                 return json.dumps(hit, ensure_ascii=False)
 

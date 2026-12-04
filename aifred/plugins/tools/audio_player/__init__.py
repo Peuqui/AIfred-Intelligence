@@ -37,7 +37,7 @@ from .api import router
 from .audio_library import picker_root
 from .library import PLAYER_LIBRARY, PlayerLibrary
 from .player_settings import build_configured_resolver, build_configured_source_map, load_player_settings
-from .playback import resolve_target, resume_saved, route_play
+from .playback import resolve_item, resolve_target, resume_saved, route_play
 from .config import PLUGIN_DIR
 
 
@@ -67,6 +67,57 @@ def _natural_key(p: str) -> list:
         int(part) if part.isdigit() else part.lower()
         for part in _re.split(r"(\d+)", p)
     ]
+
+
+def _audio_files(folder: Path, relative_to: Path) -> list[str]:
+    """The audio files under ``folder`` (recursively) as paths relative to ``relative_to``, in natural order. A walk of
+    the mount: callers run it in a thread."""
+    from ....lib.audio_channels import ALLOWED_EXTENSIONS
+
+    files: list[str] = []
+    for found in folder.rglob("*"):
+        if found.is_file() and found.suffix.lower() in ALLOWED_EXTENSIONS:
+            try:
+                files.append(str(found.relative_to(relative_to)))
+            except ValueError:
+                continue
+    files.sort(key=_natural_key)
+    return files
+
+
+def _audio_files_of_folder(folder: str) -> tuple[str, str, dict[str, Any], Path, list[str]] | str:
+    """``label`` or ``label/sub/path`` of a local source as (label, sub path, its configuration, its root, the audio
+    files under it relative to the root), or the reason it is none (an error text for the model). Blocking (the
+    mount is looked at and walked): callers run it in a thread."""
+    # Parse "label" or "label/sub/path"
+    if "/" in folder:
+        label, sub = folder.split("/", 1)
+        sub = sub.strip("/")
+    else:
+        label, sub = folder, ""
+
+    # Resolve source — must be a local_folder, not an http_stream.
+    sources = build_configured_source_map()
+    cfg = sources.get(label)
+    if cfg is None:
+        return f"Unknown source label: '{label}'. Available: {list(sources.keys())}"
+    if cfg.get("type") != "local_folder":
+        return f"Source '{label}' is not a local folder (type={cfg.get('type')!r})"
+
+    root = Path(str(cfg.get("path", ""))).expanduser().resolve()
+    if not root.is_dir():
+        return f"Source path does not exist: {root}"
+
+    # Path-traversal guard (lib-SSOT, gleiches Muster wie der Resolver)
+    from ....lib.file_browser import safe_subpath
+    target_dir = safe_subpath(root, sub)
+    if target_dir is None:
+        return f"Path '{sub}' escapes source folder"
+    if not target_dir.is_dir():
+        return f"Folder not found in '{label}': {sub or '(root)'}"
+
+    # Sorted with natural-order so 'CD 1' < 'CD 2' < 'CD 10' (ASCII would order 1<10<2).
+    return label, sub, cfg, root, _audio_files(target_dir, root)
 
 
 @dataclass
@@ -147,8 +198,7 @@ class AudioPlayerPlugin:
         async def _play(item: str, target: str | None = None, restart: bool = True) -> str:
             from .audio_state import audio_state
             try:
-                resolver = build_configured_resolver()
-                src = resolver.resolve(item)
+                src = await resolve_item(item)
             except ValueError as exc:
                 return json.dumps({"success": False, "error": str(exc)})
 
@@ -194,63 +244,10 @@ class AudioPlayerPlugin:
             target: str | None = None,
             shuffle: bool = False,
         ) -> str:
-            from ....lib.audio_channels import ALLOWED_EXTENSIONS
-
-            # Parse "label" or "label/sub/path"
-            if "/" in folder:
-                label, sub = folder.split("/", 1)
-                sub = sub.strip("/")
-            else:
-                label, sub = folder, ""
-
-            # Resolve source — must be a local_folder, not an http_stream.
-            sources = build_configured_source_map()
-            cfg = sources.get(label)
-            if cfg is None:
-                available = list(sources.keys())
-                return json.dumps({
-                    "success": False,
-                    "error": f"Unknown source label: '{label}'. Available: {available}",
-                })
-            if cfg.get("type") != "local_folder":
-                return json.dumps({
-                    "success": False,
-                    "error": f"Source '{label}' is not a local folder (type={cfg.get('type')!r})",
-                })
-
-            root = Path(str(cfg.get("path", ""))).expanduser().resolve()
-            if not root.is_dir():
-                return json.dumps({
-                    "success": False,
-                    "error": f"Source path does not exist: {root}",
-                })
-
-            # Path-traversal guard (lib-SSOT, gleiches Muster wie der Resolver)
-            from ....lib.file_browser import safe_subpath
-            target_dir = safe_subpath(root, sub)
-            if target_dir is None:
-                return json.dumps({"success": False, "error": f"Path '{sub}' escapes source folder"})
-            if not target_dir.is_dir():
-                return json.dumps({
-                    "success": False,
-                    "error": f"Folder not found in '{label}': {sub or '(root)'}",
-                })
-
-            # Recursively gather audio files; sort with natural-order so
-            # 'CD 1' < 'CD 2' < 'CD 10' (ASCII would order 1<10<2).
-            files: list[str] = []
-            for f in target_dir.rglob("*"):
-                if not f.is_file():
-                    continue
-                if f.suffix.lower() not in ALLOWED_EXTENSIONS:
-                    continue
-                try:
-                    rel = f.relative_to(root)
-                except ValueError:
-                    continue
-                files.append(str(rel))
-
-            files.sort(key=_natural_key)
+            found = await asyncio.to_thread(_audio_files_of_folder, folder)
+            if isinstance(found, str):
+                return json.dumps({"success": False, "error": found})
+            label, sub, cfg, root, files = found
 
             if shuffle:
                 import random as _random
@@ -591,7 +588,7 @@ class AudioPlayerPlugin:
             if source is None:
                 # Top-level: just list configured sources + per-source counts
                 from .audio_index import audio_index
-                stats = audio_index.stats()
+                stats = await asyncio.to_thread(audio_index.stats)
                 sources = resolver.list_sources()
                 for s in sources:
                     s["indexed"] = stats["per_source"].get(s["label"], 0)
@@ -599,11 +596,10 @@ class AudioPlayerPlugin:
 
             # Prefer index lookup (fast, scales to 100k+ files); fall back
             # to filesystem rglob when index is empty for this source.
-            from ....lib.audio_channels import ALLOWED_EXTENSIONS
             from .audio_index import audio_index
-            stats = audio_index.stats()
+            stats = await asyncio.to_thread(audio_index.stats)
             if stats["per_source"].get(source, 0) > 0:
-                rows = audio_index.list_subdir(source, subdir or "", limit=limit)
+                rows = await asyncio.to_thread(audio_index.list_subdir, source, subdir or "", limit=limit)
                 items = [r["rel_path"] for r in rows]
                 return json.dumps({
                     "source": source,
@@ -661,16 +657,11 @@ class AudioPlayerPlugin:
                     "source": source, "items": [], "count": 0,
                     "error": f"path not found: {root}",
                 })
-            items = [
-                str(p.relative_to(root))
-                for p in root.rglob("*")
-                if p.is_file() and p.suffix.lower() in ALLOWED_EXTENSIONS
-            ]
             # Erst sortieren (Natural-Order wie _play_folder: 'CD 2' vor
             # 'CD 10'), DANN limitieren — vorher brach der Walk mitten in
             # Dateisystem-Reihenfolge ab und lieferte eine willkürliche
             # Teilmenge statt der ersten N.
-            items.sort(key=_natural_key)
+            items = await asyncio.to_thread(_audio_files, root, root)
             truncated = limit is not None and limit > 0 and len(items) > limit
             if truncated:
                 items = items[:limit]
@@ -698,7 +689,7 @@ class AudioPlayerPlugin:
             from .audio_index import audio_index
             # limit=None → all matches. Token-budget cap in tool_output_cap.py
             # protects the context if a query yields very many hits.
-            rows = audio_index.search(query=query, source=source, limit=limit)
+            rows = await asyncio.to_thread(audio_index.search, query=query, source=source, limit=limit)
             results = [
                 {
                     "state_key": f"{r['source']}/{r['rel_path']}",

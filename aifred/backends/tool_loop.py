@@ -218,8 +218,10 @@ class _Turn:
                 self.kept_results[call.id] = kept_result
                 from aifred.lib.context_manager import estimate_tokens
                 from aifred.lib.function_calling import history_arguments
-                round_result_tokens += estimate_tokens([{"content": result}])
+                round_result_tokens += await asyncio.to_thread(estimate_tokens, [{"content": result}])
                 kept_calls.append({"name": call.name, "arguments": history_arguments(call.arguments), "result": kept_result})
+                # Each call as soon as it ran: a stop in the middle of the round keeps the calls that finished.
+                yield {"type": "tool_call_done", "call": kept_calls[-1]}
 
             # Before the context guard takes a message of the user in: the session's history must hold the round
             # first, or the message would stand in front of the round it came after.
@@ -430,7 +432,9 @@ class _Turn:
         from aifred.lib.formatting import format_number
 
         target = int(num_ctx * HISTORY_COMPRESSION_TARGET)
-        messages, cleared_tokens = clear_old_tool_results(self.messages, self.rounds_start, self.kept_results)
+        messages, cleared_tokens = await asyncio.to_thread(
+            clear_old_tool_results, self.messages, self.rounds_start, self.kept_results,
+        )
         used_tokens -= cleared_tokens
         if cleared_tokens:
             _log(
@@ -481,7 +485,7 @@ class _Turn:
         new_messages, new_rounds_start = messages_after_handover(messages, self.rounds_start, handover, language)
         # What the old messages were in our count, what the new ones are: the server's count of the loop (which
         # includes the tool definitions) moves by the difference.
-        new_used = used_tokens - estimate_tokens(messages) + estimate_tokens(new_messages)
+        new_used = used_tokens - await asyncio.to_thread(estimate_tokens, messages) + await asyncio.to_thread(estimate_tokens, new_messages)
         _log(
             f"✅ Tool loop handover: {format_number(timer.elapsed(), 1)} s, {len(handover)} chars; "
             f"~{format_number(used_tokens)} → ~{format_number(new_used)} tok, {len(messages)}→{len(new_messages)} msg"
@@ -557,7 +561,7 @@ class _Turn:
             )
             _log(guard_msg)
             yield {"type": "debug", "message": guard_msg}
-        elif self.interjections is not None and self.interjections.waiting():
+        elif self.interjections is not None and await self.interjections.waiting():
             # The answer so far ends here: the pipeline closes it as a bubble of its own, above the message.
             yield {"type": "interjection_split"}
             for content in await self.interjections.take():

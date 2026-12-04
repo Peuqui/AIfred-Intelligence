@@ -224,17 +224,18 @@ async def run_turn(request: TurnRequest) -> TurnOutcome:
                 unregister_pipeline(session_id, task)
             session_events.publish(session_id, "turn_finished", {"turn_id": turn_id, "status": status})
             if owns_registration:
-                start_next_turn(session_id)
+                await start_next_turn(session_id)
     return TurnOutcome(status, routing.agent, tuple(routing.replies))
 
 
-def start_next_turn(session_id: str) -> None:
+async def start_next_turn(session_id: str) -> None:
     """The next message waiting in the session's queue becomes the next turn, on the server's loop
     (a channel's turn ends on the message hub's). Only the chat queues (``submit_turn``, dictation,
     injection): a waiting message is one written in the chat."""
     from .session_storage import pop_pending_message
 
-    pending = pop_pending_message(session_id)
+    # The session file is read and written whole: in a thread. Starting the turn stays on the loop.
+    pending = await asyncio.to_thread(pop_pending_message, session_id)
     if pending is not None:
         session_events.on_home_loop(start_turn, TurnRequest(session_id, pending.text, images=pending.images))
 
@@ -334,7 +335,7 @@ async def _run(request: TurnRequest, turn_id: str, routing: _Routing) -> None:
         entry = origin.chat_entry
     stamp = user_turn_stamp()
     llm_user_text = stamp_user_turn(history_text(user_text, images) if origin is None else origin.llm_text, stamp)
-    _append(session_id, chat=[entry], llm=[{"role": "user", "content": llm_user_text}])
+    await asyncio.to_thread(_append, session_id, chat=[entry], llm=[{"role": "user", "content": llm_user_text}])
     session_events.publish(session_id, "turn_started", {"turn_id": turn_id, "user_entry": entry})
     debug("📨 User request received")
 
@@ -349,13 +350,16 @@ async def _run(request: TurnRequest, turn_id: str, routing: _Routing) -> None:
         else:
             intent = await _detect_intent(session_id, view, llm_client, user_text)
         turn_language.set(intent.language)
-        config = get_session_config(session_id)
+        # The session file is read and written whole (a long chat is MBs): in threads, not on the event loop.
+        config = await asyncio.to_thread(get_session_config, session_id)
         if intent.mode_switch:
-            config = _apply_mode_switch(session_id, intent)
+            config = await asyncio.to_thread(_apply_mode_switch, session_id, intent)
             if intent.is_pure_command:
-                routing.replies.append(_confirm_mode_switch(session_id, config, intent))
+                routing.replies.append(await asyncio.to_thread(_confirm_mode_switch, session_id, config, intent))
                 return
-        agent, config = _route(session_id, config, intent.addressed_to, origin.pinned_agent if origin else None)
+        agent, config = await asyncio.to_thread(
+            _route, session_id, config, intent.addressed_to, origin.pinned_agent if origin else None,
+        )
         routing.agent = agent
         mode = config["multi_agent_mode"]
         plan = turn_debate.plan_turn(mode, agent, intent.addressed_to, mode_lineup(config))
@@ -622,9 +626,9 @@ async def _compress(ctx: TurnContext, agents: list[str], symposion: bool) -> Non
         if symposion else None
     )
     context_limit = min(agent_context(ctx.view, agent)[0] for agent in agents)
-    prompt_tokens = max(
+    prompt_tokens = await asyncio.to_thread(lambda: max(
         get_direct_prompt_tokens(agent, lang, memory=ctx.memory_enabled, situation=situation) for agent in agents
-    )
+    ))
     # The first speaker summarizes: its model is the one that runs next.
     await compress_history(ctx, agent_model(ctx.view, agents[0]), context_limit, prompt_tokens, 0, "Pre-Message Compression")
 
@@ -642,7 +646,7 @@ async def compress_history(
     from .context_manager import summarize_history_if_needed
     from .session_storage import load_session, session_rmw_lock, update_chat_data
 
-    data = (load_session(ctx.session_id) or {}).get("data", {})
+    data = ((await asyncio.to_thread(load_session, ctx.session_id)) or {}).get("data", {})
     compressing = False   # the summary can fail after it began: the phase ends after the loop
     async for event in summarize_history_if_needed(
         history=data["chat_history"],
@@ -660,15 +664,19 @@ async def compress_history(
             compressing = True
             report_phase("compress")
         elif event["type"] == "history_update":
-            with session_rmw_lock:
-                current = (load_session(ctx.session_id) or {}).get("data", {})
-                llm_history = event.get("llm_history") or current.get("llm_history", [])
-                update_chat_data(
-                    session_id=ctx.session_id,
-                    chat_history=event["chat_history"],
-                    llm_history=llm_history,
-                    debug_messages=current.get("debug_messages", []),
-                )
+            def replace_history(event: dict[str, Any] = event) -> list[dict[str, Any]]:
+                with session_rmw_lock:
+                    current = (load_session(ctx.session_id) or {}).get("data", {})
+                    llm_history: list[dict[str, Any]] = event.get("llm_history") or current.get("llm_history", [])
+                    update_chat_data(
+                        session_id=ctx.session_id,
+                        chat_history=event["chat_history"],
+                        llm_history=llm_history,
+                        debug_messages=current.get("debug_messages", []),
+                    )
+                return llm_history
+
+            llm_history = await asyncio.to_thread(replace_history)
             session_events.publish(ctx.session_id, "history_replaced", {"chat_history": event["chat_history"]})
             debug(f"✅ {label}: {len(event['chat_history'])} UI / {len(llm_history)} LLM messages")
     if compressing:
@@ -732,7 +740,7 @@ async def agent_toolkit(ctx: TurnContext, agent: str) -> tuple[str, Any]:
     from .agent_memory import prepare_agent_toolkit
 
     origin = ctx.origin
-    history = session_llm_history(ctx.session_id)
+    history = await asyncio.to_thread(session_llm_history, ctx.session_id)
     if origin is None:
         return await prepare_agent_toolkit(
             agent, ctx.user_text, lang=ctx.intent.language, memory_enabled=ctx.memory_enabled,
@@ -758,7 +766,7 @@ async def _respond(ctx: TurnContext, agent: str) -> PipelineResult | None:
     result = await stream_call(ctx, call)
     if result is None:
         return None
-    finish_call(ctx, call, result, mode="direct", load_time=ctx.intent.load_time)
+    await finish_call(ctx, call, result, mode="direct", load_time=ctx.intent.load_time)
     debug("────────────────────")
     return result
 
@@ -808,7 +816,7 @@ async def _direct_call(ctx: TurnContext, agent: str) -> AgentCall:
     )
     question = seeing_question(seen, ctx.user_text, ctx.stamp, lang) if seen else ctx.llm_user_text
     messages: list[dict[str, Any]] = [*build_messages_from_llm_history(
-        session_llm_history(ctx.session_id)[:-1], question, perspective=agent, detected_language=lang,
+        (await asyncio.to_thread(session_llm_history, ctx.session_id))[:-1], question, perspective=agent, detected_language=lang,
     )]
     if seen:
         # The agent sees the images itself: they go into its request (in front of the question as
@@ -819,11 +827,12 @@ async def _direct_call(ctx: TurnContext, agent: str) -> AgentCall:
     if memory_ctx:
         # After the system prompt, right before the question: the prefix cache keeps the history.
         inject_before_question(messages, memory_ctx)
-        memory_tokens = estimate_tokens([{"content": memory_ctx}])
+        memory_tokens = await asyncio.to_thread(estimate_tokens, [{"content": memory_ctx}])
         debug(f"🧠 Memory context injected ({format_number(memory_tokens)} tok, before question)")
 
     temperature = resolve_agent_temperature(view, agent)
-    system_tokens, history_tokens, tool_tokens = measure_prompt(messages, toolkit, model)
+    # In a thread: the tokenizer counts the whole history (a second per 200,000 tokens).
+    system_tokens, history_tokens, tool_tokens = await asyncio.to_thread(measure_prompt, messages, toolkit, model)
     total = system_tokens + tool_tokens + history_tokens
     debug(
         f"📊 Prompt: System {format_number(system_tokens)} + Tools {format_number(tool_tokens)} + "
@@ -864,10 +873,10 @@ class _SessionInterjections:
         self.ctx = ctx
         self.call = call
 
-    def waiting(self) -> bool:
+    async def waiting(self) -> bool:
         from .session_storage import peek_pending_message
 
-        return peek_pending_message(self.ctx.session_id) is not None
+        return await asyncio.to_thread(peek_pending_message, self.ctx.session_id) is not None
 
     async def take(self) -> list[MessageContent]:
         from .formatting import build_user_chat_entry
@@ -886,12 +895,12 @@ class _SessionInterjections:
 
         lang = self.ctx.intent.language
         taken: list[MessageContent] = []
-        while (pending := peek_pending_message(self.ctx.session_id)) is not None:
+        while (pending := await asyncio.to_thread(peek_pending_message, self.ctx.session_id)) is not None:
             try:
                 images = session_images(self.ctx.session_id, list(pending.images))
             except Invalid:
                 break   # an image gone meanwhile: the message waits, its own turn refuses it out loud
-            if pop_pending_message(self.ctx.session_id) is None:
+            if await asyncio.to_thread(pop_pending_message, self.ctx.session_id) is None:
                 break
             text = pending.text.strip()
             stamp = user_turn_stamp()
@@ -907,7 +916,7 @@ class _SessionInterjections:
                 if images:
                     llm_text = await _with_description(self.ctx.session_id, self.ctx.view, self.call.model, images, text, llm_text, lang)
                 content = load_prompt("utility/interjection", lang=lang, text=llm_text)
-            _append(self.ctx.session_id, chat=[entry], llm=[{"role": "user", "content": llm_text}])
+            await asyncio.to_thread(_append, self.ctx.session_id, chat=[entry], llm=[{"role": "user", "content": llm_text}])
             session_events.publish(self.ctx.session_id, "message_interjected", {"entry": entry})
             debug(f"💬 Message taken in by {self.call.log_label} between two tool rounds")
             taken.append(content)
@@ -926,6 +935,7 @@ async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | Non
     """
     from . import reply_speech
     from .context_manager import LoopCompression
+    from .function_calling import history_arguments
     from .llm_pipeline import run_llm_stream
     from .tool_output_cap import budget_var
 
@@ -943,6 +953,7 @@ async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | Non
         ctx.session_id, "agent_started", {"agent": call.agent, "display_name": call.label, "emoji": call.emoji},
     )
     stream = _TokenStream(ctx.session_id, speech)
+    open_round = _OpenRound()
     result: PipelineResult | None = None
     streamed = False
     try:
@@ -953,15 +964,23 @@ async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | Non
             interjections=interjection_source(ctx, call), note_language=ctx.view.ui_language,
         ):
             if event["type"] == "tool_round":
-                _keep_tool_round(ctx.session_id, call.agent, event)
+                # Closed before the write: a stop during the write must not keep the round a second time.
+                open_round = _OpenRound()
+                await asyncio.to_thread(_keep_tool_round, ctx.session_id, call.agent, event)
+            elif event["type"] == "tool_call_done":
+                open_round.done.append(event["call"])
+                open_round.running = None
             elif event["type"] == "bubble_part":
                 stream.flush()
-                _post_bubble_part(ctx, call, event)
+                await asyncio.to_thread(_post_bubble_part, ctx, call, event)
                 stream.bubble_text = ""
             else:
-                result = _handle_stream_event(ctx.session_id, event, stream, tool_agent) or result
+                if event["type"] == "tool_call":
+                    open_round.running = {"name": event["name"], "arguments": history_arguments(event["arguments"])}
+                result = await _handle_stream_event(ctx.session_id, event, stream, tool_agent) or result
         streamed = True
     except asyncio.CancelledError:
+        _keep_open_round(ctx.session_id, call.agent, open_round, ctx.intent.language)
         _save_partial(ctx.session_id, call.agent, stream.bubble_text, ctx.view.ui_language)
         raise
     finally:
@@ -995,6 +1014,30 @@ def _post_bubble_part(ctx: TurnContext, call: AgentCall, event: dict[str, Any]) 
     turn_files.forget(ctx.session_id)
 
 
+@dataclass
+class _OpenRound:
+    """The tool round in progress: its calls that finished and the one running. A finished round goes into the llm
+    history whole (``_keep_tool_round``); a stop in the middle keeps what there is (``_keep_open_round``)."""
+
+    done: list[dict[str, str]] = field(default_factory=list)
+    running: dict[str, str] | None = None
+
+
+def _keep_open_round(session_id: str, agent: str, open_round: _OpenRound, lang: str) -> None:
+    """The round a stop interrupted, into the llm history: its finished calls with their results, the call that was
+    running with the note that it did not finish. Continuing after the stop, the model knows where it stood (Peuqui
+    04.12.2026: stopping is the pause, "weiter" continues)."""
+    from .prompt_loader import load_prompt
+
+    calls = list(open_round.done)
+    if open_round.running is not None:
+        calls.append({**open_round.running, "result": load_prompt("utility/tool_call_stopped", lang=lang)})
+    if not calls or _session_gone(session_id):
+        return
+    _keep_tool_round(session_id, agent, {"text": "", "calls": calls})
+    debug(f"⏹️ Interrupted tool round kept: {len(open_round.done)} finished, {int(open_round.running is not None)} stopped")
+
+
 def _keep_tool_round(session_id: str, agent: str, event: dict[str, Any]) -> None:
     """A tool round of ``agent`` into the session's llm history, as soon as its calls ran: the next request of
     the loop (and a cancelled turn) finds it there, and a message the user sends meanwhile lands behind it.
@@ -1010,7 +1053,7 @@ def _keep_tool_round(session_id: str, agent: str, event: dict[str, Any]) -> None
     _append(session_id, chat=[], llm=[round_entry(agent, event["text"], calls), *results])
 
 
-def finish_call(
+async def finish_call(
     ctx: TurnContext,
     call: AgentCall,
     result: PipelineResult,
@@ -1038,7 +1081,7 @@ def finish_call(
     )
     _keep_result_files(entry, result.artifacts)
     history_entry = assistant_history_entry(call.agent, result.answer_text)
-    _append(ctx.session_id, chat=[entry], llm=[history_entry] if history_entry else [])
+    await asyncio.to_thread(_append, ctx.session_id, chat=[entry], llm=[history_entry] if history_entry else [])
     session_events.publish(ctx.session_id, "message_added", {"entry": entry})
     turn_files.forget(ctx.session_id)
     reply_speech.keep_on(ctx.session_id, call, entry)
@@ -1122,7 +1165,7 @@ class _TokenStream:
         self._sent_at = time.monotonic()
 
 
-def _handle_stream_event(session_id: str, event: dict[str, Any], stream: _TokenStream, tool_agent: str) -> Any:
+async def _handle_stream_event(session_id: str, event: dict[str, Any], stream: _TokenStream, tool_agent: str) -> Any:
     """Turn one pipeline event into events and debug lines; returns the result when it arrives.
 
     ``tool_agent`` names the speaker in front of its tool calls (empty: the one agent of the turn).
@@ -1153,7 +1196,8 @@ def _handle_stream_event(session_id: str, event: dict[str, Any], stream: _TokenS
             debug(event["message"])
     elif kind == "tool_result":
         result = event.get("result", "") or ""
-        tokens = estimate_tokens([{"content": result}]) if result else 0
+        # In a thread: a tool result can be hundreds of thousands of characters.
+        tokens = await asyncio.to_thread(estimate_tokens, [{"content": result}]) if result else 0
         debug(f"   ↳ {format_tool_result(result, token_count=tokens)}")
         _tool_status(session_id, "")
     elif kind == "debug":
@@ -1173,17 +1217,23 @@ def _tool_status(session_id: str, text: str) -> None:
     session_events.publish(session_id, "tool_status", {"text": text}, replaces=frozenset({"tool_status"}))
 
 
+def _session_gone(session_id: str) -> bool:
+    """Deleting a chat cancels its turn and moves the file to the trash: the gone chat gets nothing more of it (a
+    write would create the file anew)."""
+    from .session_storage import get_session_path
+
+    if get_session_path(session_id).exists():
+        return False
+    debug(f"⚠️ Rest of the stopped turn dropped: session {session_id[:8]} was deleted")
+    return True
+
+
 def _save_partial(session_id: str, agent: str, text: str, lang: str) -> None:
     """A cancelled answer keeps what had streamed (tool notes included, as the bubble showed it), marked as interrupted
     (as in the browser); the model's history gets it without the notes (``assistant_history_entry``)."""
     from .i18n import t
-    from .session_storage import get_session_path
 
-    if not text.strip():
-        return
-    # Deleting a chat cancels its turn and moves the file to the trash: the gone chat gets nothing more.
-    if not get_session_path(session_id).exists():
-        debug(f"⚠️ Partial response dropped: session {session_id[:8]} was deleted")
+    if not text.strip() or _session_gone(session_id):
         return
     post_bubble(session_id, agent, f"{text}\n\n{t('generation_interrupted', lang=lang)}", lang, in_history=True)
     debug(f"⚠️ Partial response rescued ({len(text)} chars) after aborted generation")
@@ -1242,9 +1292,10 @@ async def _title(session_id: str, view: RuntimeSettings, call: AgentCall) -> Non
     from .session_storage import get_session_title, load_session
     from .session_title import first_exchange, generate_session_title
 
-    if get_session_title(session_id):
+    if await asyncio.to_thread(get_session_title, session_id):
         return
-    exchange = first_exchange((load_session(session_id) or {}).get("data", {}).get("llm_history", []))
+    stored = await asyncio.to_thread(load_session, session_id)
+    exchange = first_exchange((stored or {}).get("data", {}).get("llm_history", []))
     if exchange is None:
         return
     with session_scope(session_id):

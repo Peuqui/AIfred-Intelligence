@@ -747,7 +747,7 @@ async def _execute_job(job: Job) -> None:
         await _run_job(job, store, session_id, channel_id, metadata)
     finally:
         unregister_pipeline(session_id, task)
-        start_next_turn(session_id)
+        await start_next_turn(session_id)
 
 
 async def _run_job(job: Job, store: JobStore, session_id: str, channel_id: str, metadata: dict[str, Any]) -> None:

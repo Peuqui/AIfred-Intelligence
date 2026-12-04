@@ -21,6 +21,7 @@ compression between the calls.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
@@ -223,13 +224,14 @@ def _seat_system(member: _Member, key: str, lang: str, plan: TurnPlan, ctx: Turn
     return _system(member, seat_prompt(key, plan.seats, lang, **variables), lang, plan, ctx)
 
 
-def _prompt_tokens(*prompts: str) -> int:
+async def _prompt_tokens(*prompts: str) -> int:
     from .context_manager import estimate_tokens
 
-    return sum(estimate_tokens([{"content": prompt}]) for prompt in prompts)
+    # In a thread: counted by the tokenizer.
+    return await asyncio.to_thread(lambda: sum(estimate_tokens([{"content": prompt}]) for prompt in prompts))
 
 
-def _call(
+async def _call(
     ctx: TurnContext,
     member: _Member,
     system_prompt: str,
@@ -245,14 +247,14 @@ def _call(
     from .tool_output_cap import compute_budget
 
     history = build_messages_from_llm_history(
-        session_llm_history(ctx.session_id), current_user_text=question, perspective=member.agent,
+        await asyncio.to_thread(session_llm_history, ctx.session_id), current_user_text=question, perspective=member.agent,
         detected_language=ctx.intent.language, observer=observer, close=True,
     )
     messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}, *history]
     if member.memory:
         # Right before the last message, never in the system prompt: the prefix cache keeps the history.
         inject_before_question(messages, member.memory)
-    system_tokens, history_tokens, tool_tokens = measure_prompt(messages, member.toolkit, member.model)
+    system_tokens, history_tokens, tool_tokens = await asyncio.to_thread(measure_prompt, messages, member.toolkit, member.model)
     return AgentCall(
         member.agent, member.label, member.emoji, member.model, messages, member.options, member.toolkit,
         prompt_tokens=system_tokens + history_tokens,
@@ -274,10 +276,8 @@ async def _compress_before(ctx: TurnContext, plan: TurnPlan, member: _Member, sy
     """Between the speakers: the debate itself can fill the context of the next one."""
     from .context_manager import estimate_toolkit_tokens
 
-    await compress_history(
-        ctx, member.model, member.num_ctx, system_prompt_tokens,
-        estimate_toolkit_tokens(member.toolkit, model_name=member.model), "History compressed",
-    )
+    toolkit_tokens = await asyncio.to_thread(estimate_toolkit_tokens, member.toolkit, model_name=member.model)
+    await compress_history(ctx, member.model, member.num_ctx, system_prompt_tokens, toolkit_tokens, "History compressed")
 
 
 async def _speak(ctx: TurnContext, call: AgentCall) -> PipelineResult | None:
@@ -325,14 +325,14 @@ async def _critique(ctx: TurnContext, plan: TurnPlan, answer: str) -> None:
             round_rules=round_rules("critic", round_num == 1, plan.seats, lang),
             voting=seat_prompt("critic_voting", plan.seats, lang) if auto else "",
         )
-        await _compress_before(ctx, plan, critic, _prompt_tokens(system_prompt))
-        call = _call(ctx, critic, system_prompt)
+        await _compress_before(ctx, plan, critic, await _prompt_tokens(system_prompt))
+        call = await _call(ctx, critic, system_prompt)
         debug(_prompt_line(call, f"R{round_num}", critic.num_ctx))
         log_raw_messages(f"{critic.label} R{round_num}", call.messages)
         result = await _speak(ctx, call)
         if result is None:
             break
-        finish_call(ctx, call, result, mode="critical_review", round_num=round_num)
+        await finish_call(ctx, call, result, mode="critical_review", round_num=round_num)
         critique = result.text
         if not auto:
             break
@@ -343,14 +343,14 @@ async def _critique(ctx: TurnContext, plan: TurnPlan, answer: str) -> None:
         system_prompt = _seat_system(
             judge, "mediator", lang, plan, ctx, round_rules=round_rules("mediator", round_num == 1, plan.seats, lang),
         )
-        await _compress_before(ctx, plan, judge, _prompt_tokens(system_prompt))
-        call = _call(ctx, judge, system_prompt, observer=True)
+        await _compress_before(ctx, plan, judge, await _prompt_tokens(system_prompt))
+        call = await _call(ctx, judge, system_prompt, observer=True)
         debug(_prompt_line(call, f"R{round_num}", judge.num_ctx))
         log_raw_messages(f"{judge.label} R{round_num}", call.messages)
         result = await _speak(ctx, call)
         if result is None:
             break
-        finish_call(ctx, call, result, mode="synthesis", round_num=round_num)
+        await finish_call(ctx, call, result, mode="synthesis", round_num=round_num)
         synthesis = result.text
 
         # The author votes from its first refinement on: its direct answer was never asked to vote, so
@@ -377,14 +377,14 @@ async def _critique(ctx: TurnContext, plan: TurnPlan, answer: str) -> None:
             round_num=round_num + 1,
         )
         system_prompt = _system(main, "", lang, plan, ctx)
-        await _compress_before(ctx, plan, main, _prompt_tokens(system_prompt, question))
-        call = _call(ctx, main, system_prompt, question=question, log_label=f"{main.label} Refinement")
+        await _compress_before(ctx, plan, main, await _prompt_tokens(system_prompt, question))
+        call = await _call(ctx, main, system_prompt, question=question, log_label=f"{main.label} Refinement")
         debug(_prompt_line(call, f"R{round_num + 1}", main.num_ctx))
         log_raw_messages(f"{main.label} R{round_num + 1}", call.messages)
         result = await _speak(ctx, call)
         if result is None:
             break
-        finish_call(ctx, call, result, mode="refinement", round_num=round_num + 1)
+        await finish_call(ctx, call, result, mode="refinement", round_num=round_num + 1)
         current_answer = result.text
 
     if auto:
@@ -422,13 +422,13 @@ async def _recensio(ctx: TurnContext, plan: TurnPlan) -> None:
             round_num=round_num, **_file_lists(_author_files(ctx, author.agent)),
         )
         system_prompt = _system(author, "", lang, plan, ctx)
-        await _compress_before(ctx, plan, author, _prompt_tokens(system_prompt, question))
-        call = _call(ctx, author, system_prompt, question=question, log_label=f"{author.label} Fix")
+        await _compress_before(ctx, plan, author, await _prompt_tokens(system_prompt, question))
+        call = await _call(ctx, author, system_prompt, question=question, log_label=f"{author.label} Fix")
         debug(_prompt_line(call, f"R{round_num}", author.num_ctx))
         result = await _speak(ctx, call)
         if result is None:
             return
-        finish_call(ctx, call, result, mode="correctura", round_num=round_num)
+        await finish_call(ctx, call, result, mode="correctura", round_num=round_num)
         review = await _review(ctx, plan, censor, author, round_num)
     if review is not None and _agrees(review):
         debug(f"✅ Recensio passed after {format_number(max_rounds)} fixes")
@@ -452,14 +452,14 @@ async def _review(ctx: TurnContext, plan: TurnPlan, censor: _Member, author: _Me
         round_rules=round_rules("review", fixes == 0, plan.seats, lang, round_num=fixes), **_file_lists(files),
     )
     system_prompt = _system(censor, task, lang, plan, ctx)
-    await _compress_before(ctx, plan, censor, _prompt_tokens(system_prompt))
-    call = _call(ctx, censor, system_prompt)
+    await _compress_before(ctx, plan, censor, await _prompt_tokens(system_prompt))
+    call = await _call(ctx, censor, system_prompt)
     debug(_prompt_line(call, step, censor.num_ctx))
     log_raw_messages(f"{censor.label} {step}", call.messages)
     result = await _speak(ctx, call)
     if result is None:
         return None
-    finish_call(ctx, call, result, mode="recensio", round_num=fixes or None)
+    await finish_call(ctx, call, result, mode="recensio", round_num=fixes or None)
     return result.text
 
 
@@ -526,12 +526,12 @@ async def _tribunal(ctx: TurnContext, plan: TurnPlan) -> None:
         system_prompt = _seat_system(
             critic, "tribunal", lang, plan, ctx, round_rules=round_rules("tribunal", round_num == 1, plan.seats, lang),
         )
-        await _compress_before(ctx, plan, critic, _prompt_tokens(system_prompt))
-        call = _call(ctx, critic, system_prompt)
+        await _compress_before(ctx, plan, critic, await _prompt_tokens(system_prompt))
+        call = await _call(ctx, critic, system_prompt)
         result = await _speak(ctx, call)
         if result is None:
             break
-        finish_call(ctx, call, result, mode="tribunal", round_num=round_num)
+        await finish_call(ctx, call, result, mode="tribunal", round_num=round_num)
         if round_num == max_rounds:
             break
 
@@ -541,22 +541,22 @@ async def _tribunal(ctx: TurnContext, plan: TurnPlan) -> None:
             round_num=round_num + 1,
         )
         system_prompt = _system(main, "", lang, plan, ctx)
-        await _compress_before(ctx, plan, main, _prompt_tokens(system_prompt, question))
-        call = _call(ctx, main, system_prompt, question=question, log_label=f"{main.label} Defense")
+        await _compress_before(ctx, plan, main, await _prompt_tokens(system_prompt, question))
+        call = await _call(ctx, main, system_prompt, question=question, log_label=f"{main.label} Defense")
         result = await _speak(ctx, call)
         if result is None:
             break
-        finish_call(ctx, call, result, mode="tribunal", round_num=round_num + 1)
+        await finish_call(ctx, call, result, mode="tribunal", round_num=round_num + 1)
 
     debug(f"{judge.emoji} {judge.label} rendering verdict...")
     system_prompt = _seat_system(judge, "judge", lang, plan, ctx)
-    await _compress_before(ctx, plan, judge, _prompt_tokens(system_prompt))
-    call = _call(ctx, judge, system_prompt, observer=True)
+    await _compress_before(ctx, plan, judge, await _prompt_tokens(system_prompt))
+    call = await _call(ctx, judge, system_prompt, observer=True)
     debug(_prompt_line(call, "Verdict", judge.num_ctx))
     result = await _speak(ctx, call)
     if result is None:
         raise RuntimeError(f"{judge.label} verdict stream returned no result")
-    finish_call(ctx, call, result, mode="verdict", round_num=max_rounds)
+    await finish_call(ctx, call, result, mode="verdict", round_num=max_rounds)
     debug(f"⚖️ Tribunal completed after {format_number(max_rounds)} rounds + verdict")
 
 
@@ -588,7 +588,9 @@ async def run_symposion(ctx: TurnContext, plan: TurnPlan) -> None:
     for round_num in range(1, max_rounds + 1):
         # The lineup is read again every round: the user can change the selection meanwhile (or switch
         # an agent off), and every speaker is told the participants of the round it speaks in.
-        lineup = _round_table(mode_lineup(get_session_config(ctx.session_id), "symposion").get(SYMPOSION_AGENTS, []))
+        lineup = _round_table(
+            mode_lineup(await asyncio.to_thread(get_session_config, ctx.session_id), "symposion").get(SYMPOSION_AGENTS, []),
+        )
         if len(lineup) < 2:
             debug("⚠️ Symposion requires at least 2 agents")
             break
@@ -605,7 +607,7 @@ async def run_symposion(ctx: TurnContext, plan: TurnPlan) -> None:
             if result is None:
                 debug(f"❌ {config.display_name} returned no result")
                 continue
-            finish_call(ctx, call, result, mode="symposion", round_num=round_num)
+            await finish_call(ctx, call, result, mode="symposion", round_num=round_num)
 
     debug(f"🏛️ Symposion done ({format_number(max_rounds)} rounds, {format_number(len(lineup))} agents)")
     debug("────────────────────")
@@ -639,13 +641,13 @@ async def _symposion_call(
         memory=ctx.memory_enabled,
     )
     messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}, *build_messages_from_llm_history(
-        session_llm_history(ctx.session_id), current_user_text=reflection, perspective=agent,
+        await asyncio.to_thread(session_llm_history, ctx.session_id), current_user_text=reflection, perspective=agent,
         detected_language=lang, close=True,
     )]
     if round_num == 1 and memory:
         inject_before_question(messages, memory)
     options = build_llm_options(view, agent, model, resolve_agent_temperature(view, agent), num_ctx)
-    system_tokens, history_tokens, tool_tokens = measure_prompt(messages, toolkit, model)
+    system_tokens, history_tokens, tool_tokens = await asyncio.to_thread(measure_prompt, messages, toolkit, model)
     return AgentCall(
         agent, config.display_name, config.emoji, model, messages, options, toolkit,
         prompt_tokens=system_tokens + history_tokens,

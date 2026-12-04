@@ -58,7 +58,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
     view.agent_tuning["aifred"].model_id = "qwen3:8b"
     world: dict[str, Any] = {
         "view": view, "replies": {}, "calls": [], "temperatures": [], "compressed_for": [], "block_label": None,
-        "agents_file": agents_file, "memory": [], "tool_rounds": {},
+        "agents_file": agents_file, "memory": [], "tool_rounds": {}, "loop_events": {},
     }
 
     async def intent(_session_id: str, _view: Any, _client: Any, _text: str) -> turn_service._Intent:
@@ -79,6 +79,8 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
         text = scripted.pop(0) if scripted else f"{label} spricht."
         for tool_round in world["tool_rounds"].get(label, []):     # the rounds the speaker's tool loop handed on
             yield {"type": "tool_round", **tool_round}
+        for event in world["loop_events"].get(label, []):         # further events of the loop, as they come
+            yield event
         yield {"type": "content", "text": text}
         if label == world["block_label"]:
             world["streamed"].set()
@@ -451,6 +453,64 @@ def test_a_cancelled_debate_keeps_the_streamed_critique(world: dict[str, Any]) -
     assert reply["agent"] == "sokrates" and reply["content"].startswith("Halb gedacht")
     assert _speakers() == ["[AIFRED]", "[SOKRATES]"]
     assert _events("turn_finished")[0]["status"] == "cancelled"
+
+
+def test_a_stop_in_the_middle_of_a_tool_round_keeps_it(world: dict[str, Any]) -> None:
+    """Stopping is the pause (Peuqui 04.12.2026): the round it interrupts goes into the history with the calls that
+    finished and the one that was running, marked as stopped; "weiter" continues from there."""
+    from aifred.lib.history_entries import history_units, is_round
+    from aifred.lib.prompt_loader import load_prompt
+
+    _mode("critical_review")
+    world["block_label"] = "Sokrates"
+    world["replies"] = {"Sokrates": ["Halb geprüft"]}
+    world["loop_events"] = {"Sokrates": [
+        {"type": "tool_call", "name": "read_file", "arguments": '{"filename": "a.py"}', "status": ""},
+        {"type": "tool_call_done", "call": {"name": "read_file", "arguments": '{"filename": "a.py"}', "result": "inhalt"}},
+        {"type": "tool_call", "name": "execute_code", "arguments": '{"code": "pruefe()"}', "status": ""},
+    ]}
+
+    async def scenario() -> None:
+        world["streamed"] = asyncio.Event()
+        task = turn_service.start_turn(turn_service.TurnRequest(SESSION, "Ist Kaffee gesund?"))
+        await world["streamed"].wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    history = _data()["llm_history"]
+    rounds = [entry for entry in history if is_round(entry)]
+    assert len(rounds) == 1 and rounds[0]["content"].startswith("[SOKRATES]")
+    assert [call["function"]["name"] for call in rounds[0]["tool_calls"]] == ["read_file", "execute_code"]
+    results = [entry["content"] for entry in history if entry["role"] == "tool"]
+    assert results == ["inhalt", load_prompt("utility/tool_call_stopped", lang="de")]
+    assert history[-1]["content"].startswith("[SOKRATES]: Halb geprüft")   # the streamed text after its round
+    history_units(history)                                                   # no result torn from its round
+
+
+def test_a_finished_tool_round_is_not_kept_twice_by_a_stop(world: dict[str, Any]) -> None:
+    from aifred.lib.history_entries import is_round
+
+    _mode("critical_review")
+    world["block_label"] = "Sokrates"
+    call = {"name": "web_fetch", "arguments": "{}", "result": "ok"}
+    world["loop_events"] = {"Sokrates": [   # as the loop hands them on: each call when it ran, then the round
+        {"type": "tool_call", "name": "web_fetch", "arguments": "{}", "status": ""},
+        {"type": "tool_call_done", "call": call},
+        {"type": "tool_round", "text": "Ich prüfe.", "calls": [call]},
+    ]}
+
+    async def scenario() -> None:
+        world["streamed"] = asyncio.Event()
+        task = turn_service.start_turn(turn_service.TurnRequest(SESSION, "Ist Kaffee gesund?"))
+        await world["streamed"].wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    assert len([entry for entry in _data()["llm_history"] if is_round(entry)]) == 1
 
 
 # ── recensio ────────────────────────────────────────────────────────────

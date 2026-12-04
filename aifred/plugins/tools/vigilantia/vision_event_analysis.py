@@ -10,6 +10,7 @@ und vom Bulk-Worker für Cluster-Repräsentanten.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -259,39 +260,11 @@ def _select_keyframes(
     return selected
 
 
-async def analyze_cluster_with_vlm(
-    event_ids: list[int],
-    *,
-    prompt: str | None = None,
-    store: VisionStore | None = None,
-    explicit: bool,
-    max_frames: int | None = None,
-    headcount: int = 0,
-) -> str:
-    """Beschreibt ein Vorkommnis (Cluster) als zeitliche Bildfolge.
-
-    Lädt die Frames der Cluster-Mitglieder, wählt pHash-basiert die
-    aussagekräftigsten Keyframes (``_select_keyframes``) und gibt sie als
-    Sequenz ans VLM — so sieht es den Ablauf (Tür auf, Personen kommen),
-    nicht nur ein statisches Einzelbild. Bei einem Mitglied identisch zur
-    Einzelbild-Analyse. Persistiert die Beschreibung am Repräsentanten
-    (``event_ids[0]``); der Bulk-Worker verteilt sie auf alle Mitglieder.
-
-    ``headcount``: von der Objekterkennung gezählte Personen (Alert-Pfad).
-    """
-    from ....lib.config import VISION_DESCRIBE_MAX_FRAMES
-    from ....lib.frame import Frame
-    from .camera_prompts import get_vision_event_sequence_prompt
-
-    if not event_ids:
-        raise ValueError("analyze_cluster_with_vlm requires at least one event")
-    store = store or VisionStore()
-    cap = max_frames or VISION_DESCRIBE_MAX_FRAMES
-
-    # Ein Zeitpunkt = ein Event mit seinem Tele-Bild (falls vorhanden) und dem
-    # Weitwinkel. Die Keyframe-Auswahl läuft über die Zeitpunkte (pHash des
-    # Weitwinkels), nicht über die Einzelbilder — sonst springt sie zwischen den
-    # Linsen, und die „Zeitfolge" besteht aus Linsenwechseln statt aus Ablauf.
+def _load_moments(
+    store: VisionStore, event_ids: list[int],
+) -> tuple[list[tuple[datetime, int, list[tuple[bytes, str]], str]], list[str]]:
+    """The moments of a happening (time, pHash of the wide-angle picture, its pictures with their source, source) and
+    the names of the identities recognised in it. Blocking (SQLite, files, OpenCV): callers run it in a thread."""
     moments: list[tuple[datetime, int, list[tuple[bytes, str]], str]] = []
     identity_names: list[str] = []
     for eid in event_ids:
@@ -333,6 +306,44 @@ async def analyze_cluster_with_vlm(
         if moment_phash is not None:
             moments.append((ts, moment_phash, images, str(ev["source_id"])))
 
+    return moments, identity_names
+
+
+async def analyze_cluster_with_vlm(
+    event_ids: list[int],
+    *,
+    prompt: str | None = None,
+    store: VisionStore | None = None,
+    explicit: bool,
+    max_frames: int | None = None,
+    headcount: int = 0,
+) -> str:
+    """Beschreibt ein Vorkommnis (Cluster) als zeitliche Bildfolge.
+
+    Lädt die Frames der Cluster-Mitglieder, wählt pHash-basiert die
+    aussagekräftigsten Keyframes (``_select_keyframes``) und gibt sie als
+    Sequenz ans VLM — so sieht es den Ablauf (Tür auf, Personen kommen),
+    nicht nur ein statisches Einzelbild. Bei einem Mitglied identisch zur
+    Einzelbild-Analyse. Persistiert die Beschreibung am Repräsentanten
+    (``event_ids[0]``); der Bulk-Worker verteilt sie auf alle Mitglieder.
+
+    ``headcount``: von der Objekterkennung gezählte Personen (Alert-Pfad).
+    """
+    from ....lib.config import VISION_DESCRIBE_MAX_FRAMES
+    from ....lib.frame import Frame
+    from .camera_prompts import get_vision_event_sequence_prompt
+
+    if not event_ids:
+        raise ValueError("analyze_cluster_with_vlm requires at least one event")
+    store = store or VisionStore()
+    cap = max_frames or VISION_DESCRIBE_MAX_FRAMES
+
+    # Ein Zeitpunkt = ein Event mit seinem Tele-Bild (falls vorhanden) und dem
+    # Weitwinkel. Die Keyframe-Auswahl läuft über die Zeitpunkte (pHash des
+    # Weitwinkels), nicht über die Einzelbilder — sonst springt sie zwischen den
+    # Linsen, und die „Zeitfolge" besteht aus Linsenwechseln statt aus Ablauf.
+    # In a thread: the frames of the happening are read from disk and hashed (OpenCV), the events come from SQLite.
+    moments, identity_names = await asyncio.to_thread(_load_moments, store, event_ids)
     if not moments:
         raise ValueError("cluster has no readable frames on disk")
     moments.sort(key=lambda x: x[0])
