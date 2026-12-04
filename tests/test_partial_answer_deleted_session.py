@@ -32,3 +32,14 @@ def test_partial_answer_of_a_living_chat_is_kept() -> None:
 
     chat = (session_storage.load_session(SESSION) or {})["data"]["chat_history"]
     assert "halbe Antwort" in chat[-1]["content"]
+
+
+def test_debug_lines_of_a_deleted_chat_do_not_bring_it_back() -> None:
+    """The cancelled turn's debug scope ends after the file went; its flush created the chat again, empty."""
+    from aifred.lib import debug_bus
+
+    session_storage.get_session_path(SESSION).unlink()
+
+    debug_bus._flush_to_session(SESSION, ["⏹️ Turn cancelled"])
+
+    assert not session_storage.get_session_path(SESSION).exists()

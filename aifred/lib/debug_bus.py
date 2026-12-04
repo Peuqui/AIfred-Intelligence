@@ -128,21 +128,19 @@ def drop_pending(session_id: str) -> None:
 
 
 def _flush_to_session(session_id: str, messages: list[str]) -> None:
-    """Write buffered debug messages to the session file."""
-    from .config import MESSAGE_HUB_OWNER
+    """Write buffered debug messages to the session file. A deleted session gets nothing: deleting cancels its
+    turn, whose scope ends after the file went (04.12.2026: the flush created it again, empty, as a new chat)."""
     from .session_storage import load_session, session_rmw_lock, update_chat_data
 
     # M4: load→append→save as ONE unit — debug flushes run concurrently
     # with hub/browser chat writes on the same file (see session_rmw_lock).
     with session_rmw_lock:
         session = load_session(session_id)
-        data = session.get("data", {}) if session else {}
-        existing = data.get("debug_messages", [])
-        existing.extend(messages)
-
+        if session is None:
+            return
+        data = session.get("data", {})
         update_chat_data(
             session_id=session_id,
             chat_history=data.get("chat_history", []),
-            debug_messages=existing,
-            owner=MESSAGE_HUB_OWNER,
+            debug_messages=[*data.get("debug_messages", []), *messages],
         )
