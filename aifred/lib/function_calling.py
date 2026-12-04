@@ -440,7 +440,7 @@ class ToolKit:
             except Exception as audit_error:  # noqa: BLE001 — audit must never block tool execution
                 logger.warning(f"Audit log for tool '{name}' failed: {audit_error}")
         if call_changes:
-            # After the result, so the consumer has it first; the files this call wrote, for the bubble's result line.
+            # After the result, so the consumer has it first; the files this call wrote, for the bubble's list of files (the bar of the session's files).
             yield {
                 "type": "tool_files",
                 "changes": call_changes,

@@ -3,7 +3,6 @@
 // own. ChatView places it in the last turn, where the answer lands once done, so that the turn's question sticks above it.
 import type { StreamSection } from "../lib/streamBlocks";
 import type { ProgressLine } from "../lib/turnProgress";
-import { renderMarkdown } from "../lib/markdown";
 import { useChat } from "../stores/chat";
 import TurnProgress from "./TurnProgress.vue";
 
@@ -18,9 +17,6 @@ const chat = useChat();
     <div v-for="(section, part) in sections" :key="part" v-html="section.html" />
     <!-- The line of the call in flight; once the call is complete its note stands in the text (markdown.css). -->
     <p v-if="chat.toolStatus" class="tool-note">{{ chat.toolStatus }}</p>
-    <!-- The files the turn has written so far, as the saved bubble ends with them (bubble.result_files_markup). -->
-    <!-- eslint-disable-next-line vue/no-v-html -- sanitized by renderMarkdown (DOMPurify) -->
-    <div v-if="chat.resultFiles" v-html="renderMarkdown(chat.resultFiles.markup)" />
     <TurnProgress v-if="progress" :line="progress" />
   </article>
   <TurnProgress v-else-if="progress" class="waiting" :line="progress" />

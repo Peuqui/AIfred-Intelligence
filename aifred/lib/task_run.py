@@ -374,7 +374,7 @@ class TaskSession:
             "sections": transcript,
             "footer": footer,
         })
-        # Without the sub-agent's result line: the caller's own covers what the sub-agent wrote (ToolKit brackets every call).
+        # Without the sub-agent's list of files: the caller's own covers what the sub-agent wrote (ToolKit brackets every call).
         inner = [a for a in pipeline_result.artifacts if a.kind != KIND_RESULT_FILES] if pipeline_result is not None else []
         yield {"artifacts": [a.to_dict() for a in (transcript_artifact, *inner)]}
         # What a follow-up continues from: the report is the assistant's turn, even an empty one, so that

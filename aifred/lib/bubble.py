@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import html
 import re
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -32,10 +31,10 @@ KIND_VLM_OUTPUT = "vlm_output"        # {"body": str}
 KIND_DOCUMENT_PAGES = "document_pages"  # {"urls": [str]} — images a file tool prepared for viewing
 KIND_TOOL_NOTE = "tool_note"          # {"text": str} — the status line of a tool call, kept where the call happened
 KIND_SCREENSHOTS = "screenshots"      # {"urls": [str]} — every screenshot of the bubble, one collapsed gallery
-KIND_RESULT_FILES = "result_files"    # {"files": [{"path": str, "url": str, ...}]} — the files the bubble's turn wrote, at its end
+KIND_RESULT_FILES = "result_files"    # {"files": [{"path": str, "url": str, ...}]} — the files the bubble's turn wrote:
+#   no markup (the entry keeps them as ``files``, the bar of the session's files above the input field shows them)
 
 # The note's markup: a block of its own whose look the page sets by this class (assets/markdown.css, chat_export.html).
-RESULT_FILES_CLASS = "result-files"
 TOOL_NOTE_CLASS = "tool-note"
 TOOL_NOTE_OPEN = f'<div class="{TOOL_NOTE_CLASS}">'
 _TOOL_NOTE_RE = re.compile(rf'{re.escape(TOOL_NOTE_OPEN)}[^<]*</div>\n*')
@@ -105,22 +104,6 @@ def tool_note_markup(text: str) -> str:
     """The bubble markup of a tool call's status line: the one form of the stored bubble (``render_artifact``) and
     of the streaming one (turn_service), so the bubble looks the same before and after its reload."""
     return f"{TOOL_NOTE_OPEN}{html.escape(text)}</div>"
-
-
-def result_files_markup(files: Iterable[Mapping[str, Any]]) -> str:
-    """The result line of a bubble: the files its turn wrote, each a link that opens it ("" without files). One form
-    for the finished bubble (``render_artifact``) and for the running one (turn_files.publish)."""
-    from .formatting import get_ui_locale
-    from .i18n import t
-
-    links = " ".join(
-        f'<a href="{html.escape(file["url"], quote=True)}" target="_blank" rel="noopener noreferrer">'
-        f'{html.escape(file["path"])}</a>'
-        for file in files
-    )
-    if not links:
-        return ""
-    return f'<div class="{RESULT_FILES_CLASS}"><b>{t("result_files_label", lang=get_ui_locale())}</b> {links}</div>'
 
 
 def screenshots_markup(urls: list[str]) -> str:
@@ -245,7 +228,8 @@ def render_artifact(artifact: BubbleArtifact, model_name: str | None) -> str:
     if kind == KIND_SCREENSHOTS:
         return screenshots_markup(data["urls"])
     if kind == KIND_RESULT_FILES:
-        return result_files_markup(data["files"])
+        # Shown in the bar of the session's files only: a list in the bubble as well was twice the same (Peuqui 04.12.2026).
+        return ""
     if kind == KIND_VLM_OUTPUT:
         # The VLM's own text is a tag collapsible like <think>.
         return format_thinking_process(f"<vlm_output>{data['body']}</vlm_output>", model_name=model_name)

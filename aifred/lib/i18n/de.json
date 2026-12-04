@@ -385,7 +385,6 @@
   "collapsible_vlm": "VLM-Analyse",
   "collapsible_image_descriptions": "Bildbeschreibungen",
   "collapsible_source_code": "Quelltext",
-  "result_files_label": "Ergebnis:",
   "screenshots_gallery_title": "Screenshots",
   "results_files": "{count} Datei",
   "results_files_plural": "{count} Dateien",

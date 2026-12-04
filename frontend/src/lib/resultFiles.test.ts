@@ -6,7 +6,7 @@ vi.mock("../i18n", () => ({
 }));
 const { agoText, latestResult, sortResults } = await import("./resultFiles");
 
-const file = (path: string, changed_at: number, page = false): ResultFile => ({ path, url: `/u/${path}`, changed_at, page });
+const file = (path: string, changed_at: number, page = false): ResultFile => ({ path, url: `/u/${path}`, changed_at, page, opens: true });
 
 test("pages come first and each group is newest first", () => {
   const sorted = sortResults([file("a.css", 5), file("old.html", 1, true), file("b.js", 9), file("new.html", 3, true)]);

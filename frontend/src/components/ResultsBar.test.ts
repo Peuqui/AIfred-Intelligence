@@ -19,7 +19,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
 });
 
-const file = (path: string, changed_at: number, page = false) => ({ path, url: `/u/${path}`, changed_at, page });
+const file = (path: string, changed_at: number, page = false, opens = true) => ({ path, url: `/u/${path}`, changed_at, page, opens });
 
 async function mountBar(files: ReturnType<typeof file>[]) {
   const { useChat } = await import("../stores/chat");
@@ -67,4 +67,15 @@ test("the fold of this device decides whether it starts open", async () => {
   const bar = await mountBar([file("p.html", 5, true)]);
   expect(bar.find(".list").exists()).toBe(true);
   expect(bar.find(".rule").exists()).toBe(false);   // no line without both groups
+});
+
+test("a file a tab cannot show is saved with ⬇, one it shows opens in a new tab with ↗", async () => {
+  const bar = await mountBar([file("teil.step", 9, false, false), file("p.html", 5, true)]);
+  await bar.find(".toggle").trigger("click");
+  const [page, step] = bar.findAll(".list li:not(.rule) a");
+  expect(page?.text()).toContain("↗");
+  expect(page?.attributes()).toMatchObject({ href: "/u/p.html", target: "_blank" });
+  expect(step?.text()).toContain("⬇");
+  expect(step?.attributes("download")).toBe("");
+  expect(step?.attributes("target")).toBeUndefined();
 });

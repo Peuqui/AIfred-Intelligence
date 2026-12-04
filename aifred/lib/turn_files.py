@@ -11,6 +11,7 @@ all to the files of the whole session (what is still there), for the bar of resu
 
 from __future__ import annotations
 
+import mimetypes
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -29,9 +30,21 @@ class TurnFile:
     url: str             # opens the file (a page opens at its /_page/ address through it)
     changed_at: float    # modification time, seconds since the epoch
     page: bool           # a page (PAGE_SUFFIXES): what the result bar offers first
+    opens: bool          # the browser shows it in a tab (``opens_in_browser``); any other file the bar saves (⬇)
 
     def to_dict(self) -> dict[str, str | float | bool]:
-        return {"path": self.path, "url": self.url, "changed_at": self.changed_at, "page": self.page}
+        return {"path": self.path, "url": self.url, "changed_at": self.changed_at, "page": self.page, "opens": self.opens}
+
+
+# What a tab shows, by the type the folders serve a file with (mimetypes, as Starlette's FileResponse): pages, pictures,
+# PDF, plain text and JSON. Everything else (STEP, GLB, a script) the bar saves with ⬇: a click on such a link opened a
+# tab that only downloaded it, and nobody could tell beforehand (Peuqui 04.12.2026).
+_OPENING_TYPES = frozenset({"text/html", "application/pdf", "text/plain", "application/json"})
+
+
+def opens_in_browser(path: str) -> bool:
+    served = mimetypes.guess_type(path)[0] or ""
+    return served in _OPENING_TYPES or served.startswith("image/")
 
 
 def file_url(path: str) -> str:
@@ -39,7 +52,7 @@ def file_url(path: str) -> str:
 
 
 def turn_file(path: str, changed_at: float) -> TurnFile:
-    return TurnFile(path, file_url(path), changed_at, path.lower().endswith(PAGE_SUFFIXES))
+    return TurnFile(path, file_url(path), changed_at, path.lower().endswith(PAGE_SUFFIXES), opens_in_browser(path))
 
 
 class TurnFiles:
@@ -85,17 +98,14 @@ def forget(session_id: str) -> None:
 
 def publish(session_id: str, files: list[TurnFile], deleted: list[str]) -> None:
     """Make ``files`` the running bubble's list and tell the session's clients (``turn_files``, the newest replaces
-    the earlier ones; ``markup`` is the result line as the finished bubble has it, ``deleted`` the paths the bubble
-    deleted). An empty list ends it."""
-    from .bubble import result_files_markup
-
+    the earlier ones; ``deleted`` the paths the bubble deleted). An empty list ends it."""
     if files:
         _running[session_id] = files
     else:
         _running.pop(session_id, None)
     entries = [file.to_dict() for file in files]
     session_events.publish(
-        session_id, EVENT_KIND, {"files": entries, "deleted": deleted, "markup": result_files_markup(entries)},
+        session_id, EVENT_KIND, {"files": entries, "deleted": deleted},
         replaces=frozenset({EVENT_KIND}),
     )
 

@@ -2,10 +2,11 @@
 // The files of the whole session, in a bar of its own above the input field: while a long turn builds a page one opens the
 // half-finished result from here, without looking for it in the chat. Folded it shows the number of files and the page
 // changed last as a link; unfolded the pages (newest first), a thin line, the other files. Shown only when the session has files.
+// A file a tab cannot show (STEP, GLB, a script) is saved with ⬇ instead of opening a tab that only downloads it.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { tCount } from "../i18n";
 import { resultsOpen } from "../lib/devicePrefs";
-import { agoText, latestResult, sortResults } from "../lib/resultFiles";
+import { agoText, latestResult, linkAttributes, linkMark, sortResults } from "../lib/resultFiles";
 import { useChat } from "../stores/chat";
 
 const chat = useChat();
@@ -26,17 +27,17 @@ onBeforeUnmount(() => window.clearInterval(clock));
       <button type="button" class="toggle" :aria-expanded="resultsOpen" @click="resultsOpen = !resultsOpen">
         <span class="arrow" aria-hidden="true">{{ resultsOpen ? "▾" : "▸" }}</span>{{ tCount("results_files", count) }}
       </button>
-      <a class="link latest" :href="latest.url" target="_blank" rel="noopener">{{ latest.path }}<span aria-hidden="true"> ↗</span></a>
+      <a class="link latest" v-bind="linkAttributes(latest)">{{ latest.path }}<span aria-hidden="true">{{ " " + linkMark(latest) }}</span></a>
       <span class="age">{{ agoText(latest.changed_at, now) }}</span>
     </div>
     <ul v-if="resultsOpen" class="list">
       <li v-for="file in sorted.pages" :key="file.path">
-        <a class="link" :href="file.url" target="_blank" rel="noopener">{{ file.path }}<span aria-hidden="true"> ↗</span></a>
+        <a class="link" v-bind="linkAttributes(file)">{{ file.path }}<span aria-hidden="true">{{ " " + linkMark(file) }}</span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
       </li>
       <li v-if="sorted.pages.length && sorted.others.length" class="rule" role="separator" />
       <li v-for="file in sorted.others" :key="file.path">
-        <a class="link" :href="file.url" target="_blank" rel="noopener">{{ file.path }}<span aria-hidden="true"> ↗</span></a>
+        <a class="link" v-bind="linkAttributes(file)">{{ file.path }}<span aria-hidden="true">{{ " " + linkMark(file) }}</span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
       </li>
     </ul>

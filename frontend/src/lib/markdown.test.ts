@@ -16,17 +16,12 @@ describe("renderMarkdown", () => {
     expect(html.indexOf("tool-note")).toBeLessThan(html.indexOf("Danach."));
   });
 
-  it("keeps the result line (links that open in a new tab) and the collapsed screenshot gallery of a bubble", () => {
-    const line = '<div class="result-files"><b>Ergebnis:</b> <a href="/_upload/documents/a.html" target="_blank" rel="noopener noreferrer">a.html</a></div>';
+  it("keeps the collapsed screenshot gallery of a bubble", () => {
     const gallery = '<details data-gallery><summary>🖼️ Screenshots (2)</summary><div class="aifred-thumbrow"><img src="/_upload/chat_output/s/a.png" style="width:50px"><img src="/_upload/chat_output/s/b.png" style="width:50px"></div></details>';
-    const html = renderMarkdown(`Antwort.\n\n${gallery}\n\n${line}`);
-    expect(html).toContain('<div class="result-files">');
-    expect(html).toContain('href="/_upload/documents/a.html"');
-    expect(html).toContain('target="_blank"');
+    const html = renderMarkdown(`Antwort.\n\n${gallery}`);
     expect(html).toMatch(/<details data-gallery(="")?>/);
     expect(html).not.toContain("<details data-gallery open");
     expect(html.match(/<img /g)).toHaveLength(2);
-    expect(html.indexOf("data-gallery")).toBeLessThan(html.indexOf("result-files"));
   });
 
   it("removes what could run script, from a model's answer", () => {

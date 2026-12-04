@@ -146,25 +146,11 @@ test("a page that opens during the turn finds the notes in its answer so far, on
   expect(chat.toolStatus).toBe("");
 });
 
-// The files the turn has written (turn_files): in the answer being written as soon as a tool has reported them, the saved
-// bubble ends with the same line and takes the running one's place.
+// The files the turn has written (turn_files): the bar of the session's files has them as soon as a tool reported them
+// (the bubble shows no list of its own).
 const written = (...paths: string[]) => ({
-  files: paths.map((path) => ({ path, url: `/_upload/documents/${path}`, changed_at: 5 })),
+  files: paths.map((path) => ({ path, url: `/_upload/documents/${path}`, changed_at: 5, page: true, opens: true })),
   deleted: [] as string[],
-  markup: `<div class="result-files">${paths.join(" ")}</div>`,
-});
-
-test("the files of the running bubble arrive during the turn and give way to the saved bubble", async () => {
-  detail.live_events = [{ kind: "agent_started", data: { agent: "codine", display_name: "Codine", emoji: "🛠️" } }];
-  const chat = useChat();
-  await chat.open("s1");
-  expect(chat.resultFiles).toBeNull();
-  followed[0]?.handle("turn_files", written("a.html"));
-  followed[0]?.handle("turn_files", written("a.html", "b.html"));
-  expect(chat.resultFiles?.files.map((file) => file.path)).toEqual(["a.html", "b.html"]);
-  expect(chat.resultFiles?.markup).toContain("result-files");
-  followed[0]?.handle("message_added", { entry: { role: "assistant", content: "x", timestamp: "t9" } });
-  expect(chat.resultFiles).toBeNull();
 });
 
 test("a page that opens during the turn finds the files so far", async () => {
@@ -174,22 +160,11 @@ test("a page that opens during the turn finds the files so far", async () => {
   ];
   const chat = useChat();
   await chat.open("s1");
-  expect(chat.resultFiles?.files).toHaveLength(1);
-});
-
-test("a bubble from outside the turn leaves the files of the running answer", async () => {
-  detail.live_events = [
-    { kind: "agent_started", data: { agent: "codine", display_name: "Codine", emoji: "🛠️" } },
-    { kind: "turn_files", data: written("a.html") },
-  ];
-  const chat = useChat();
-  await chat.open("s1");
-  followed[0]?.handle("message_added", { entry: { role: "assistant", content: "Alarm", timestamp: "t1" }, ends_turn: false });
-  expect(chat.resultFiles).not.toBeNull();
+  expect([...chat.sessionFiles.keys()]).toEqual(["a.html"]);
 });
 
 // The files of the whole session (sessionFiles, the bar of results above the input field).
-const sessionFile = (path: string, changed_at = 5) => ({ path, url: `/_upload/documents/${path}`, changed_at, page: path.endsWith(".html") });
+const sessionFile = (path: string, changed_at = 5) => ({ path, url: `/_upload/documents/${path}`, changed_at, page: path.endsWith(".html"), opens: true });
 
 test("the session's files come with the session, grow with each turn_files and bubble, shrink with what was deleted", async () => {
   Object.assign(detail, { files: [sessionFile("alt.html", 1)], live_events: [] });

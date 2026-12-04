@@ -12,7 +12,6 @@ Contract:
 from __future__ import annotations
 
 import asyncio
-import re
 from pathlib import Path
 from types import SimpleNamespace
 from collections.abc import AsyncIterator
@@ -141,7 +140,8 @@ def test_toolkit_passes_on_the_files_a_sub_agent_writes_while_it_still_runs(monk
     assert items[0]["changes"] == {"seite.html": "new"} and items[0]["mtimes"] == {"seite.html": 7}
 
 
-def test_a_bubble_ends_with_the_files_of_its_turn_each_once_in_the_order_of_first_change_none_deleted() -> None:
+def test_a_bubble_keeps_the_files_of_its_turn_each_once_in_the_order_of_first_change_none_deleted() -> None:
+    """The bubble keeps them as data and shows no list: the bar of the session's files does (Peuqui 04.12.2026)."""
     _, result = _run(
         {"type": "content", "text": "Ich baue."},
         *_call("execute_code_write"), _files({"b.html": "new", "wo/c.css": "new"}),
@@ -155,27 +155,30 @@ def test_a_bubble_ends_with_the_files_of_its_turn_each_once_in_the_order_of_firs
     last = result.artifacts[-1]
     assert last.kind == KIND_RESULT_FILES
     assert [file["path"] for file in last.data["files"]] == ["b.html", "a.html"]
+    assert [file["url"] for file in last.data["files"]] == [f"{DOCUMENTS_URL}/b.html", f"{DOCUMENTS_URL}/a.html"]
     html = _html(result)
-    assert html.rstrip().endswith("</div>") and html.rindex("Fertig.") < html.rindex('class="result-files"')
-    assert re.findall(r'<a href="([^"]+)"', html[html.rindex('class="result-files"'):]) == [
-        f"{DOCUMENTS_URL}/b.html", f"{DOCUMENTS_URL}/a.html",
-    ]
-    assert "c.css" not in html
-    assert "Ergebnis" in html or "Result" in html
+    assert "b.html" not in html and "a.html" not in html
+    assert html.rstrip().endswith("Fertig.")
 
 
 def test_a_turn_that_wrote_nothing_has_no_result_line() -> None:
     _, result = _run({"type": "content", "text": "Hallo."})
     assert KIND_RESULT_FILES not in [a.kind for a in result.artifacts]
-    assert "result-files" not in _html(result)
 
 
-def test_file_names_are_escaped_and_addresses_quoted() -> None:
+def test_file_addresses_are_quoted() -> None:
     _, result = _run(*_call("execute_code_write"), _files({'x"<b>/ä y.html': "new"}),
                      {"type": "tool_result", "name": "execute_code_write", "result": "ok"})
-    html = _html(result)
-    assert "<b>/" not in html.split('class="result-files"')[1].split("</a>")[0].replace("<b>Ergebnis:</b>", "").replace("<b>Result:</b>", "")
-    assert "%C3%A4%20y.html" in html
+    assert result.artifacts[-1].data["files"][0]["url"].endswith("%C3%A4%20y.html")
+
+
+@pytest.mark.parametrize(("path", "opens"), [
+    ("a/viewer.html", True), ("bild.png", True), ("plan.pdf", True), ("notiz.txt", True), ("k.json", True),
+    ("teil.step", False), ("glb/lauf.glb", False), ("cad/build_all.py", False), ("x.stl", False),
+])
+def test_the_bar_knows_which_files_a_tab_shows(path: str, opens: bool) -> None:
+    """A link to a STEP or GLB file opened a tab that only downloaded it (Peuqui 04.12.2026): the bar saves those (⬇)."""
+    assert turn_files.turn_file(path, 1.0).opens is opens
 
 
 def test_each_bubble_part_after_an_interjection_has_its_own_files() -> None:
@@ -213,10 +216,9 @@ def test_turn_files_publish_the_session_event_and_answer_the_query() -> None:
     assert len(events) == 1                                   # the newest replaces the earlier ones
     assert [f["path"] for f in events[0].data["files"]] == ["a.html", "b.html"]
     assert events[0].data["files"][0] == {
-        "path": "a.html", "url": f"{DOCUMENTS_URL}/a.html", "changed_at": 5.0, "page": True,
+        "path": "a.html", "url": f"{DOCUMENTS_URL}/a.html", "changed_at": 5.0, "page": True, "opens": True,
     }
     assert events[0].data["deleted"] == ["alt.css"]
-    assert 'class="result-files"' in events[0].data["markup"]
     assert [f.path for f in turn_files.files_of(session)] == ["a.html", "b.html"]
     turn_files.forget(session)
     assert turn_files.files_of(session) == []
@@ -431,7 +433,7 @@ def test_opening_a_session_hands_over_its_files(documents: Path, monkeypatch: py
     session_storage.create_empty_session(session_id, owner="ki")
     session_storage.update_chat_data(
         session_id=session_id, llm_history=[], debug_messages=[],
-        chat_history=[{"role": "assistant", "content": "x", "files": [{"path": "s.html", "url": "u", "changed_at": 1.0, "page": True}]}],
+        chat_history=[{"role": "assistant", "content": "x", "files": [{"path": "s.html", "url": "u", "changed_at": 1.0, "page": True, "opens": True}]}],
     )
     client = TestClient(api_app)
     client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
