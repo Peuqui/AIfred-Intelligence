@@ -1121,8 +1121,13 @@ def _save_partial(session_id: str, agent: str, text: str, lang: str) -> None:
     """A cancelled answer keeps what had streamed (tool notes included, as the bubble showed it), marked as interrupted
     (as in the browser); the model's history gets it without the notes (``assistant_history_entry``)."""
     from .i18n import t
+    from .session_storage import get_session_path
 
     if not text.strip():
+        return
+    # Deleting a chat cancels its turn and moves the file to the trash: the gone chat gets nothing more.
+    if not get_session_path(session_id).exists():
+        debug(f"⚠️ Partial response dropped: session {session_id[:8]} was deleted")
         return
     post_bubble(session_id, agent, f"{text}\n\n{t('generation_interrupted', lang=lang)}", lang, in_history=True)
     debug(f"⚠️ Partial response rescued ({len(text)} chars) after aborted generation")
