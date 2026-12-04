@@ -7,7 +7,9 @@ Handles the complete flow for inbound messages (channels, scheduled jobs, alerts
 3. The replies back to the channel (auto-reply)
 """
 
+import asyncio
 import contextvars
+import functools
 import secrets
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -877,8 +879,12 @@ async def announce_into_rooms(
     require_channel_on(channel)
     reached: list[str] = []
     for room in rooms:
-        bubble = record_autonomous_turn(
-            channel, room, sender.name, text, sender=sender, speaker=sender.name, voice_route=voice_route,
+        # The session file is read and written whole: in a thread, not on the event loop.
+        bubble = await asyncio.to_thread(
+            functools.partial(
+                record_autonomous_turn,
+                channel, room, sender.name, text, sender=sender, speaker=sender.name, voice_route=voice_route,
+            ),
         )
         if await announce_to_channel(
             channel, room, text, sender=sender, session_id=bubble.session_id, bubble=bubble.timestamp, metadata=metadata,

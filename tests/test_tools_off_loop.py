@@ -155,3 +155,56 @@ def test_pending_message_checks_of_the_turn_run_off_the_loop(monkeypatch: pytest
     monkeypatch.setattr(session_storage, "peek_pending_message", _recorder(threads, None))
     source = turn_service._SessionInterjections(SimpleNamespace(session_id="s"), SimpleNamespace())  # type: ignore[arg-type]
     _run_off_loop(threads, source.waiting)
+
+
+def test_opening_a_session_builds_its_answer_off_the_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A long chat (12 MB) turned into JSON by FastAPI held the loop for half a second (04.12.2026)."""
+    import json
+
+    from aifred.lib.api import sessions
+
+    session_id = "b" * 32
+    monkeypatch.setattr(session_storage, "SESSION_DIR", tmp_path)
+    session_storage._session_meta_cache.clear()
+    session_storage.create_empty_session(session_id, owner="mp")
+    stored = session_storage.load_session(session_id)
+    monkeypatch.setattr(sessions, "owned_session", lambda _request, _session_id: stored)
+    threads: list[threading.Thread] = []
+    real_dump = sessions.SessionDetail.model_dump_json
+
+    def dump(self: Any, *args: Any, **kwargs: Any) -> str:
+        threads.append(threading.current_thread())
+        return real_dump(self, *args, **kwargs)
+
+    monkeypatch.setattr(sessions.SessionDetail, "model_dump_json", dump)
+    answers: list[Any] = []
+
+    async def call() -> None:
+        answers.append(await sessions.sessions_open(session_id, None))  # type: ignore[arg-type]
+
+    _run_off_loop(threads, call)
+    body = json.loads(answers[0].body)
+    assert body["session_id"] == session_id and body["chat_history"] == []
+    session_storage._session_meta_cache.clear()
+
+
+def test_an_announcement_records_its_bubble_off_the_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from aifred.lib import message_processor, plugin_registry
+    from aifred.lib.tts_voices import Sender
+
+    threads: list[threading.Thread] = []
+    monkeypatch.setattr(message_processor, "record_autonomous_turn",
+                        _recorder(threads, SimpleNamespace(session_id="s", timestamp="t")))
+    monkeypatch.setattr(plugin_registry, "require_channel_on", lambda _channel: None)
+
+    async def unreached(*_args: Any, **_kwargs: Any) -> bool:
+        return False
+
+    monkeypatch.setattr(message_processor, "announce_to_channel", unreached)
+
+    async def call() -> None:
+        await message_processor.announce_into_rooms("freeecho2", ["Küche"], "Hallo", Sender("Test", None), {})
+
+    _run_off_loop(threads, call)

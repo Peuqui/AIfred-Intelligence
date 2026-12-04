@@ -802,7 +802,11 @@ async def _run_job(job: Job, store: JobStore, session_id: str, channel_id: str, 
     # The coverage line of a plan is appended by the code, not written by the model; the session shows it too.
     text = f"{outbound.text}\n\n{plan_run.coverage}" if plan_run else outbound.text
     if plan_run:
-        message_processor.record_chat_only_bubble(session_id, "scheduler", job.name, plan_run.coverage, sender=Sender.of_agent(job.agent))
+        await asyncio.to_thread(
+            lambda: message_processor.record_chat_only_bubble(
+                session_id, "scheduler", job.name, plan_run.coverage, sender=Sender.of_agent(job.agent),
+            ),
+        )
     store.add_run(job.job_id, outbound_session_id, text)
     await _deliver_result(job, text, outbound_session_id)
 
@@ -823,7 +827,9 @@ async def _deliver_unclosed_plan(
 ) -> None:
     """The closing turn of a plan failed: the run still delivers what the parts found, with the notice and the coverage line
     (and the session shows it). The run stays failed (the caller re-raises): the closing step is missing."""
-    text = _record_plan_results(plan_run, channel_id, job, "plan_closing_failed", reason=reason)
+    text = await asyncio.to_thread(
+        lambda: _record_plan_results(plan_run, channel_id, job, "plan_closing_failed", reason=reason),
+    )
     text = f"{text}\n\n{plan_run.coverage}"
     store.add_run(job.job_id, session_id, text)
     await _deliver_result(job, text, session_id)

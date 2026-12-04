@@ -205,7 +205,10 @@ async def sessions_create(request: Request) -> SessionCreated:
 
 
 @api_app.get("/sessions/{session_id}", response_model=SessionDetail, tags=["Sessions"])
-async def sessions_open(session_id: str, request: Request) -> SessionDetail:
+async def sessions_open(session_id: str, request: Request) -> Response:
+    """The session with its chat. The answer is built and turned into JSON in a thread, not by FastAPI on the event
+    loop: a long chat (12 MB) held the loop for half a second, every stream of the server with it (04.12.2026). The
+    live parts (running turn, its events, pending debug lines) are read on the loop, where they change."""
     from .. import reply_speech
     from ..pipeline_registry import is_pipeline_running
     from ..session_storage import touch_session
@@ -217,19 +220,27 @@ async def sessions_open(session_id: str, request: Request) -> SessionDetail:
     data = session.get("data", {})
     chat_history = data.get("chat_history", [])
     running = is_pipeline_running(session_id)
-    return SessionDetail(
-        session_id=session_id,
-        title=data.get("title"),
-        config=await asyncio.to_thread(_config_of, session_id),
-        chat_history=chat_history,
-        files=await asyncio.to_thread(session_files, chat_history, session_id),
-        read_until=session["read_until"],
-        debug_messages=[*data.get("debug_messages", []), *debug_bus.pending_lines(session_id)],
-        running=running,
-        speech_regenerating=reply_speech.regenerating(session_id),
-        live_events=[LiveEvent(kind=event.kind, data=event.data) for event in running_turn_events(session_id)] if running else [],
-        last_event_id=session_events.last_event_id(session_id),
-    )
+    debug_messages = [*data.get("debug_messages", []), *debug_bus.pending_lines(session_id)]
+    live_events = [LiveEvent(kind=event.kind, data=event.data) for event in running_turn_events(session_id)] if running else []
+    speech_regenerating = reply_speech.regenerating(session_id)
+    last_event_id = session_events.last_event_id(session_id)
+
+    def answer() -> str:
+        return SessionDetail(
+            session_id=session_id,
+            title=data.get("title"),
+            config=_config_of(session_id),
+            chat_history=chat_history,
+            files=session_files(chat_history, session_id),
+            read_until=session["read_until"],
+            debug_messages=debug_messages,
+            running=running,
+            speech_regenerating=speech_regenerating,
+            live_events=live_events,
+            last_event_id=last_event_id,
+        ).model_dump_json()
+
+    return Response(await asyncio.to_thread(answer), media_type="application/json")
 
 
 @api_app.delete("/sessions/{session_id}", status_code=204, tags=["Sessions"])

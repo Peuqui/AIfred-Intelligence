@@ -15,6 +15,7 @@ core only orchestrates. See docs/de/architecture/proactive-alerts.md.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
@@ -328,11 +329,14 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
 
     if not recorded:
         try:
-            bubble = record_autonomous_turn(
-                ev.producer, ev.session_key or ev.source_id or ev.producer,
-                sender.name, text + _film_players(ev.attachments),
-                sender=sender, media_gallery=ev.media_gallery,
-            ).timestamp
+            # The session file (an alert chat grows long) is read and written whole: in a thread.
+            bubble = (await asyncio.to_thread(
+                lambda: record_autonomous_turn(
+                    ev.producer, ev.session_key or ev.source_id or ev.producer,
+                    sender.name, text + _film_players(ev.attachments),
+                    sender=sender, media_gallery=ev.media_gallery,
+                ),
+            )).timestamp
             recorded = True
         except OSError as e:  # the session file; the alert is delivered anyway
             logger.warning("alert: session record failed: %s", e)

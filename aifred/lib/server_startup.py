@@ -67,7 +67,7 @@ async def start_process_tasks() -> None:
     asyncio.create_task(cleanup_vllm_compile_cache_task())
 
     # Whisper STT: Docker container (started on demand or always-on)
-    if get_stt_client().is_ready():
+    if await asyncio.to_thread(get_stt_client().is_ready):
         log_message("✅ Whisper: Docker service ready")
     else:
         log_message("⚠️ Whisper: Docker service not running (will start on first STT request)")

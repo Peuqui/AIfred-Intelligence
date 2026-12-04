@@ -11,6 +11,7 @@ more user message into the same run (same toolkit instance, the report as the as
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from collections.abc import AsyncGenerator, Sequence
@@ -297,10 +298,16 @@ class TaskSession:
 
         # Own tool-output budget for the inner loop (ContextVar is task-local;
         # reset afterwards so the caller's budget is untouched).
-        sys_tok = estimate_tokens([{"content": messages[0]["content"]}], model_name=params.model)
-        # Everything but the system prompt: the task, and in a follow-up the earlier reports and the new text.
-        task_tok = estimate_tokens(messages[1:], model_name=params.model)
-        tools_tok = estimate_toolkit_tokens(toolkit, model_name=params.model)
+        # Counted by the tokenizer, the tool definitions too (thousands of tokens): in a thread, not on the event loop.
+        def counted() -> tuple[int, int, int]:
+            return (
+                estimate_tokens([{"content": messages[0]["content"]}], model_name=params.model),
+                # Everything but the system prompt: the task, and in a follow-up the earlier reports and the new text.
+                estimate_tokens(messages[1:], model_name=params.model),
+                estimate_toolkit_tokens(toolkit, model_name=params.model),
+            )
+
+        sys_tok, task_tok, tools_tok = await asyncio.to_thread(counted)
         budget_token = budget_var.set(compute_budget(params.num_ctx, sys_tok, task_tok, 0, tools_tok))
         llm_client = LLMClient(backend_type=params.backend_type, base_url=params.backend_url)
         try:

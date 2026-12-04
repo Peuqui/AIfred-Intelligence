@@ -383,18 +383,19 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             )
             # Ein Fehler ohne Text (ReadTimeout) soll nicht als „Typ: “ enden.
             reason = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
-            record_routed_voice_turn(
-                "freeecho2", room, sender=room, text=text, route=route,
-                outcome=plugin_text(PLUGIN_DIR, "voice_route_outcome_failed", channel_language(), reason=reason),
-                metadata=device_metadata(),
-            )
+            failed = plugin_text(PLUGIN_DIR, "voice_route_outcome_failed", channel_language(), reason=reason)
+            metadata = device_metadata()
+            # The session file is read and written whole: in a thread, not on the event loop.
+            await asyncio.to_thread(lambda: record_routed_voice_turn(
+                "freeecho2", room, sender=room, text=text, route=route, outcome=failed, metadata=metadata,
+            ))
             await self.send_done(room, reason="route_failed")
             return
         self.channel_log(f"[FreeEcho.2 {room}] voice routed to '{route.name}': {outcome}")
-        record_routed_voice_turn(
-            "freeecho2", room, sender=room, text=text, route=route,
-            outcome=self._routed_outcome_text(room, outcome), metadata=device_metadata(),
-        )
+        routed, metadata = self._routed_outcome_text(room, outcome), device_metadata()
+        await asyncio.to_thread(lambda: record_routed_voice_turn(
+            "freeecho2", room, sender=room, text=text, route=route, outcome=routed, metadata=metadata,
+        ))
         await self.send_done(room, reason=f"routed_to_{route.name}")
 
     def _routed_outcome_text(self, room: str, outcome: dict[str, Any]) -> str:
