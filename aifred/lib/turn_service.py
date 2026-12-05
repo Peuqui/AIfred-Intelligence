@@ -942,6 +942,7 @@ async def stream_call(ctx: TurnContext, call: AgentCall) -> PipelineResult | Non
     ctx.calls.append(call)
     turn_files.forget(ctx.session_id)
     if call.toolkit:
+        call.toolkit.begin_request()
         debug(f"🔧 Toolkit: {[tool.name for tool in call.toolkit.tools]} for {call.log_label}")
     budget_var.set(call.tool_budget)
     # Several agents speak in a multi-agent turn: their tool lines carry the speaker.

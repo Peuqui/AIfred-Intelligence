@@ -627,6 +627,40 @@ def test_the_reviewer_gets_the_files_the_author_changed(
     assert tools_of == {"AIfred": ["execute_code_write"], "Sokrates": []}
 
 
+def test_every_round_of_the_recensio_has_the_whole_tool_budget(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The chain limit counts the calls of one request: a fix round starts again at zero."""
+    from aifred.lib import agent_memory, config, llm_pipeline
+    from aifred.lib.function_calling import Tool, ToolKit
+
+    monkeypatch.setattr(config, "SECURITY_MAX_TOOL_CHAIN_DEPTH", 2)
+
+    async def toolkit(agent: str, *_args: Any, **_kwargs: Any) -> tuple[str, ToolKit]:
+        tools = [Tool(name="execute_code_write", description="x", parameters={}, executor=lambda step: "ok", tier=2)]
+        return "", ToolKit(tools=tools, _source="browser", _max_tier=4)
+
+    scripted = llm_pipeline.run_llm_stream
+    results: list[str] = []
+
+    async def stream(client: Any, model: str, messages: list[dict[str, Any]], options: Any, label: str,
+                     **kwargs: Any) -> AsyncIterator[dict[str, Any]]:
+        if label.startswith("AIfred"):
+            for step in range(2):
+                results.append(await kwargs["toolkit"].execute("execute_code_write", {"step": step}))
+        async for event in scripted(client, model, messages, options, label, **kwargs):
+            yield event
+
+    monkeypatch.setattr(agent_memory, "prepare_agent_toolkit", toolkit)
+    monkeypatch.setattr(llm_pipeline, "run_llm_stream", stream)
+    _mode("recensio")
+    world["view"].max_debate_rounds = 2
+    _turn("Bau mir einen Rechner.")
+    # Answer and two fixes, two calls each. Before 05.12.2026 the author's fixes shared one budget for the
+    # whole recensio: in the Glock run the second fix round could not change a file, and the censor blamed the author.
+    assert results == ["ok"] * 6
+
+
 # ── where the message came from ──────────────────────────────────────────
 
 

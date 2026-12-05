@@ -142,7 +142,7 @@ class ToolKit:
     _agent_id: str = ""     # Audit context (which agent acted — 9+ configurable)
     _source: str = ""       # Audit context (browser, a channel's name, …)
     _max_tier: int = 4      # Resolved max tier for this context
-    _call_count: int = 0    # Chain depth counter, one per ToolKit: in chat one ToolKit per request, in a plan one per part (run and reminder share it)
+    _call_count: int = 0    # Chain depth counter of one request (begin_request); in a plan one per part (run and reminder share it)
     # Addresses the tools of this toolkit reported as read (``{"read": [...]}``), normalized (url_utils).
     read_urls: set[str] = field(default_factory=set)
 
@@ -161,6 +161,14 @@ class ToolKit:
         # Files in the documents the calls changed, path → new/changed/deleted
         # (lib/document_changes.py); kept for the whole turn, the recensio reads it.
         self._changed_documents: dict[str, str] = {}
+
+    def begin_request(self) -> None:
+        """A new LLM request with this toolkit: chain budget and loop breakers start again; the changed documents
+        stay, they belong to the whole turn. A debate member keeps one toolkit for all its rounds (05.12.2026:
+        the recensio's second fix round started with the chain limit already used up)."""
+        self._call_count = 0
+        self._identical_calls.clear()
+        self._unchanged_reads.clear()
 
     def tool(self, name: str) -> Tool | None:
         """The tool of that name, None when the toolkit has none."""
