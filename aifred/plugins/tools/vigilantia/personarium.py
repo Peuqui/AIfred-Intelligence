@@ -14,6 +14,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
+from ....lib.envelope import ADDRESS_MODES
 from ....lib.user_error import Conflict, Invalid, Missing
 from .config import PLUGIN_DIR
 from .vision_store import VisionStore
@@ -30,8 +31,9 @@ def _recognisers_reload() -> None:
 
 
 def persons() -> list[dict[str, Any]]:
-    """Every person: ``id, name, notes, embedding_count, last_seen`` (ISO, '' = never), ``last_seen_display`` (as the
-    lists show a moment) and ``crop_url`` (its picture), by name."""
+    """Every person: ``id, name, notes, address, greeting`` (how a channel addresses it and its own greeting, see
+    ``set_address``), ``embedding_count, last_seen`` (ISO, '' = never), ``last_seen_display`` (as the lists show a
+    moment) and ``crop_url`` (its picture), by name."""
     from datetime import datetime
 
     from ....lib.formatting import format_stamp
@@ -49,6 +51,16 @@ def rename(face_id: int, name: str) -> None:
     if not VisionStore().rename_face(face_id, clean):
         raise Missing("no_person", catalog=PLUGIN_DIR, person=face_id)
     _recognisers_reload()
+
+
+def set_address(face_id: int, address: str, greeting: str) -> None:
+    """How a channel that speaks to the people present addresses this person (``address``: one of
+    ``envelope.ADDRESS_MODES``) and its own greeting ('' = the channel's general one). Invalid for another
+    ``address``, Missing for no such person. The people of an alert carry them (``vision_alerts.people_present``)."""
+    if address not in ADDRESS_MODES:
+        raise Invalid("person_address_invalid", catalog=PLUGIN_DIR, value=address)
+    if not VisionStore().set_face_address(face_id, address, greeting.strip()):
+        raise Missing("no_person", catalog=PLUGIN_DIR, person=face_id)
 
 
 def delete(face_id: int) -> tuple[str, int]:

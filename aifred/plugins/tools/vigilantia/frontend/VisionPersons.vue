@@ -5,6 +5,8 @@
 // recognition guesses a person) and the unknown ones. A card is assigned to a person, an existing or a new one (the
 // face model learns it from the picture), or dismissed (several at once too, all after asking). Every open face can be
 // recognised again against what was learned; that is a run of the server, this page follows it.
+// "At the door" per person: how a channel that speaks to visitors addresses it (by name, not at all, like a stranger)
+// and its own greeting; chosen here, saved with one button, the explanation stays visible above the list.
 import { Camera, Dna, Hourglass, ListVideo, Pencil, RefreshCw, Trash2, User, UserPlus, X } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { RouterLink } from "vue-router";
@@ -14,6 +16,12 @@ import { formatNumber, t } from "@core/i18n";
 import EnrollPoses from "./EnrollPoses.vue";
 
 const persons = ref<FaceSummary[]>([]);
+const doorChoices = [
+  { value: "by_name", label: "vigilantia.personarium_door_by_name" },
+  { value: "not", label: "vigilantia.personarium_door_not" },
+  { value: "as_stranger", label: "vigilantia.personarium_door_as_stranger" },
+];
+const door = reactive<Record<number, { address: string; greeting: string }>>({});   // what is chosen, per person, saved or not
 const open = ref<OpenFace[]>([]);
 const notice = ref("");
 const renaming = reactive({ id: 0, name: "" });
@@ -42,6 +50,13 @@ const send = <T,>(path: string, method: string, body?: object): Promise<T> =>
 
 async function loadPersons(): Promise<void> {
   persons.value = (await call(() => api<{ faces: FaceSummary[] }>("vigilantia/face/list")))?.faces ?? persons.value;
+  for (const person of persons.value) door[person.id] ??= { address: person.address, greeting: person.greeting };
+}
+const doorChanged = (person: FaceSummary): boolean =>
+  door[person.id]?.address !== person.address || door[person.id]?.greeting !== person.greeting;
+async function saveDoor(person: FaceSummary): Promise<void> {
+  const chosen = door[person.id];
+  if (chosen && (await call(() => send(`vigilantia/face/${person.id}/address`, "POST", chosen)))) await loadPersons();
 }
 async function loadOpen(): Promise<void> {
   open.value = (await call(() => api<OpenFace[]>("vigilantia/face/open"))) ?? open.value;
@@ -144,6 +159,7 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
       <p class="hint grow">{{ t("vigilantia.personarium_subtitle") }}</p>
       <button @click="enrolling = { faceId: 0, name: '' }"><Camera :size="16" /> {{ t("vigilantia.multipose_new_person") }}</button>
     </div>
+    <p class="hint">{{ t("vigilantia.personarium_door_help") }}</p>
     <p v-if="!persons.length" class="hint">{{ t("vigilantia.personarium_empty") }}</p>
     <article v-for="person in persons" :key="person.id" class="person">
       <div class="line">
@@ -168,6 +184,17 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
           <button class="danger" @click="remove(person)">{{ t("vigilantia.personarium_delete") }}</button>
           <button @click="deleting = 0">{{ t("vigilantia.personarium_cancel") }}</button>
         </template>
+      </div>
+      <div v-if="door[person.id]" class="door">
+        <label class="field"><span class="meta">{{ t("vigilantia.personarium_door_title") }}</span>
+          <select :value="door[person.id]!.address" @change="door[person.id]!.address = value($event)">
+            <option v-for="choice in doorChoices" :key="choice.value" :value="choice.value">{{ t(choice.label) }}</option>
+          </select>
+        </label>
+        <label class="field grow"><span class="meta">{{ t("vigilantia.personarium_door_greeting") }}</span>
+          <input :value="door[person.id]!.greeting" @input="door[person.id]!.greeting = value($event)" @keydown.enter="saveDoor(person)" />
+        </label>
+        <button :disabled="!doorChanged(person)" @click="saveDoor(person)">{{ t("vigilantia.personarium_save") }}</button>
       </div>
       <div v-if="shown === person.id" class="embeddings">
         <p v-if="!embeddings.length" class="hint">{{ t("vigilantia.personarium_no_embeddings") }}</p>
@@ -248,6 +275,8 @@ select, input { background: var(--aifred-input-bg); color: inherit; border: 1px 
 button, .button { padding: 3px 8px; font-size: 0.85rem; }
 .button { text-decoration: none; }
 input[type="checkbox"] { accent-color: var(--aifred-primary); }
+.door { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 2px; }
 .embeddings { display: flex; gap: 8px; flex-wrap: wrap; }
 .embeddings figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .embeddings img, .embeddings .none { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid var(--aifred-border); display: inline-flex; align-items: center; justify-content: center; }

@@ -392,6 +392,17 @@ recognised again. The rules live in `plugins/tools/vigilantia/personarium.py`; t
 persons tab of the Vue page and the REST endpoints under `/api/vigilantia/face/*`
 share them.
 
+**At the door** (per person, on the persons tab): when a channel speaks to visitors, this choice decides how it
+addresses the person: *greet by name* (the default for every known person), *do not address* (residents, say) or
+*treat like strangers*. Plus an optional **own greeting** (empty = the channel's general greeting). Both live in the
+columns `address` and `greeting` of the `faces` table, so with the person: deleting the person deletes both, and the
+data-protection view (`GET /api/vigilantia/face/list`, also while the plugin is off) shows both. To change it:
+`POST /api/vigilantia/face/{id}/address` with `{"address": "by_name" | "not" | "as_stranger", "greeting": "…"}` (any
+other value: 422). Vigilantia puts the choice into every face alert (`AlertEvent.people`, see the
+[alert pipeline](../../architecture/proactive-alerts.md)): each known person with name, choice and greeting; a face that
+was seen but not recognised (every unsure one too, whose guessed name never counts as a name) without a name and as
+"treat like strangers". A person alert without a face names nobody.
+
 `vigilantia_enroll_face` is the LLM-facing single-shot path. Calling it again with an
 existing name appends another embedding to the same person — iterative
 enrollment is the intended workflow.

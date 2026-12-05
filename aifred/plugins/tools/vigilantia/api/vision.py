@@ -289,6 +289,8 @@ class FaceSummary(BaseModel):
     last_seen_display: str = Field(description="The last sighting as the lists show a moment ('' = never seen)")
     crop_url: str
     notes: str = ""
+    address: str = Field(description="How a channel that speaks to the people present addresses this person: by_name, not or as_stranger")
+    greeting: str = Field(description="The person's own greeting ('' = the channel's general one)")
 
 
 class FaceSummaryList(BaseModel):
@@ -359,6 +361,26 @@ async def vision_face_rename(face_id: int, request: FaceRenameRequest) -> System
 
     await asyncio.to_thread(rename, face_id, request.name)
     return SystemActionResponse(success=True, message=f"renamed to '{request.name.strip()}'")
+
+
+class FaceAddressRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    address: str = Field(description="by_name (the default), not or as_stranger; any other value is refused with 422")
+    greeting: str = Field("", description="The person's own greeting; '' = the channel's general one")
+
+
+@router.post(
+    "/vigilantia/face/{face_id}/address",
+    response_model=SystemActionResponse,
+    tags=["Vigilantia"],
+)
+async def vision_face_address(face_id: int, request: FaceAddressRequest) -> SystemActionResponse:
+    """How a channel that speaks to the people present (at a door, say) addresses this person, and its own greeting;
+    422 for another ``address``, 404 for no such person."""
+    from ..personarium import set_address
+
+    await asyncio.to_thread(set_address, face_id, request.address, request.greeting)
+    return SystemActionResponse(success=True, message=f"{face_id}: {request.address}")
 
 
 class StoredVisionData(BaseModel):

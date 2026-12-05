@@ -11,6 +11,7 @@ from datetime import datetime
 
 import aifred.plugins.tools.vigilantia.vision_alerts as va
 from aifred.lib.alert_bus import AlertEvent
+from aifred.lib.envelope import PersonPresent
 
 _TS = datetime(2026, 6, 3, 14, 5, 0)
 
@@ -177,6 +178,9 @@ class _StubStore:
     """Nur das, was der Burst-Report vom Store braucht."""
 
     def get_source(self, source_id):
+        return None
+
+    def get_face_by_name(self, name):
         return None
 
     def list_cluster_event_ids(self, cluster_id):
@@ -411,3 +415,67 @@ def test_a_busy_event_store_keeps_the_description_for_the_alert(monkeypatch, cap
     text = asyncio.run(va._describe_happening("cam", "", None, _TS, {"cluster_id": "c2"}))
     assert text == "Zwei Personen am Tor."
     assert any("persist VLM description failed" in record.getMessage() for record in caplog.records)
+
+
+# ── Wer da ist: die Personen der Meldung mit ihrer Auswahl „An der Tür“ ──
+
+
+@pytest.fixture
+def door_store(tmp_path, monkeypatch):
+    """Anna (not addressed, own greeting), Bernd (the defaults), Carla (treated like a stranger)."""
+    from aifred.plugins.tools.vigilantia import personarium, vision_store
+    from aifred.plugins.tools.vigilantia.vision_store import VisionStore
+
+    monkeypatch.setattr(vision_store, "DEFAULT_DB_PATH", tmp_path / "vigilantia.db")
+    store = VisionStore()
+    for name, address, greeting in (("Anna", "not", "Hallo Anna!"), ("Bernd", "by_name", ""), ("Carla", "as_stranger", "")):
+        personarium.set_address(store.add_face(name), address, greeting)
+    return store
+
+
+def _emitted(monkeypatch, store, event_type, names, count):
+    disp = _dispatcher_with_urls(monkeypatch)
+    asyncio.run(va.emit_face_alert(
+        source_id="cam/door", event_type=event_type, cluster_id="c1", names=names, count=count,
+        timestamp=_TS, store=store, describe=False,
+    ))
+    (ev,) = disp.events
+    return ev
+
+
+def test_a_known_face_alert_names_each_person_with_the_choice_and_greeting_it_holds(monkeypatch, door_store):
+    ev = _emitted(monkeypatch, door_store, "face_known", ["Anna", "Bernd", "Carla"], 3)
+    assert ev.people == [PersonPresent("Anna", "not", "Hallo Anna!"), PersonPresent("Bernd", "by_name", ""),
+                         PersonPresent("Carla", "as_stranger", "")]
+
+
+def test_a_face_beyond_the_named_ones_is_a_stranger(monkeypatch, door_store):
+    ev = _emitted(monkeypatch, door_store, "face_known", ["Bernd"], 2)
+    assert ev.people == [PersonPresent("Bernd", "by_name", ""), PersonPresent(None, "as_stranger", "")]
+
+
+def test_a_guess_is_never_a_name_every_unsure_and_unknown_face_is_a_stranger(monkeypatch, door_store):
+    unsure = _emitted(monkeypatch, door_store, "face_unsure", ["Anna"], 2)
+    assert unsure.people == [PersonPresent(None, "as_stranger", "")] * 2
+    unknown = _emitted(monkeypatch, door_store, "face_unknown", [], 1)
+    assert unknown.people == [PersonPresent(None, "as_stranger", "")]
+
+
+def test_a_known_name_without_an_entry_or_store_gets_the_defaults(monkeypatch, door_store):
+    assert _emitted(monkeypatch, door_store, "face_known", ["Dora"], 1).people == [PersonPresent("Dora", "by_name", "")]
+    assert _emitted(monkeypatch, None, "face_known", ["Anna"], 1).people == [PersonPresent("Anna", "by_name", "")]
+
+
+def test_a_person_without_a_face_says_nothing_of_who_is_there(monkeypatch):
+    disp = _dispatcher_with_urls(monkeypatch)
+    asyncio.run(va.emit_person_alert(source_id="cam/door", cluster_id="c1", count=2, timestamp=_TS, store=None, describe=False))
+    assert disp.events[0].people == []
+
+
+def test_the_burst_report_of_a_known_person_carries_the_choice(monkeypatch, door_store):
+    disp = _dispatcher_with_urls(monkeypatch)
+    report = va.BurstReport("cam/door", "cluster-1", door_store)
+    report.observe_face("face_known", "Anna", 0.9)
+    asyncio.run(report.send())
+    (first,) = disp.events
+    assert first.people == [PersonPresent("Anna", "not", "Hallo Anna!")]

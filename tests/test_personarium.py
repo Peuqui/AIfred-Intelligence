@@ -215,3 +215,69 @@ def test_recognising_again_checks_exactly_the_events_behind_the_open_cards(store
     expected = [np.full(512, event, dtype=np.float32).tobytes() for card in personarium.open_faces() for event in card.member_ids]
     assert sorted(checked) == sorted(expected)
     assert result == {"checked": 4, "resolved": 0, "by_name": {}}      # the sighting of three and the unsure face
+
+
+# ── "At the door": how a channel that speaks to the people present addresses a person ────────────────────────────
+
+
+def test_a_person_is_greeted_by_name_unless_chosen_otherwise(store: VisionStore) -> None:
+    anna = store.get_face_by_name("Anna")
+    assert anna is not None
+    assert (anna["address"], anna["greeting"]) == ("by_name", "")      # the default of every person, a new one too
+    personarium.set_address(int(anna["id"]), "not", "  Hallo Anna!  ")
+    assert [(row["address"], row["greeting"]) for row in personarium.persons()] == [("not", "Hallo Anna!")]
+    personarium.set_address(int(anna["id"]), "as_stranger", "")
+    assert [(row["address"], row["greeting"]) for row in personarium.persons()] == [("as_stranger", "")]
+
+
+def test_another_way_of_addressing_is_refused_and_changes_nothing(store: VisionStore) -> None:
+    anna = store.get_face_by_name("Anna")
+    assert anna is not None
+    with pytest.raises(Invalid) as refused:
+        personarium.set_address(int(anna["id"]), "shout", "x")
+    assert refused.value.key == "person_address_invalid"
+    with pytest.raises(KeyError):
+        personarium.set_address(9999, "not", "")
+    assert [(row["address"], row["greeting"]) for row in personarium.persons()] == [("by_name", "")]
+
+
+def test_deleting_a_person_takes_its_choice_and_greeting_with_it(store: VisionStore) -> None:
+    anna = store.get_face_by_name("Anna")
+    assert anna is not None
+    personarium.set_address(int(anna["id"]), "not", "Hallo Anna!")
+    personarium.delete(int(anna["id"]))
+    assert store.get_face_by_name("Anna") is None
+    store.add_face("Anna")      # a person of the same name afterwards starts with the defaults
+    again = store.get_face_by_name("Anna")
+    assert again is not None
+    assert (again["address"], again["greeting"]) == ("by_name", "")
+
+
+def test_the_persons_of_a_database_from_before_are_greeted_by_name(tmp_path: Path) -> None:
+    import sqlite3
+
+    path = tmp_path / "before.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE faces (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, notes TEXT NOT NULL DEFAULT '', "
+                "enrolled_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
+    old.execute("INSERT INTO faces (name, created_at, updated_at) VALUES ('Anna', 'x', 'x')")
+    old.commit()
+    old.close()
+    face = VisionStore(path).get_face_by_name("Anna")
+    assert face is not None
+    assert (face["address"], face["greeting"]) == ("by_name", "")
+
+
+def test_the_choice_over_the_api_and_in_the_privacy_view(client: TestClient, store: VisionStore) -> None:
+    anna = store.get_face_by_name("Anna")
+    assert anna is not None
+    answer = client.post(f"/vigilantia/face/{anna['id']}/address", json={"address": "as_stranger", "greeting": "Grüß dich!"})
+    assert answer.status_code == 200
+    (listed,) = client.get("/vigilantia/face/list").json()["faces"]      # a privacy endpoint: the stored data are viewable
+    assert (listed["address"], listed["greeting"]) == ("as_stranger", "Grüß dich!")
+    refused = client.post(f"/vigilantia/face/{anna['id']}/address", json={"address": "shout"})
+    assert refused.status_code == 422
+    assert "shout" in refused.json()["detail"] and "Tür" in refused.json()["detail"]     # worded in the plugin's texts
+    assert client.post("/vigilantia/face/9999/address", json={"address": "not"}).status_code == 404
+    assert client.delete(f"/vigilantia/face/{anna['id']}").status_code == 200
+    assert client.get("/vigilantia/face/list").json()["faces"] == []

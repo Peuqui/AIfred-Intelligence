@@ -407,6 +407,17 @@ werden zugeordnet (und gelernt), verworfen oder neu erkannt. Die Regeln stehen i
 `plugins/tools/vigilantia/personarium.py`; der Reiter Personen der Vue-Seite und die
 REST-Endpoints unter `/api/vigilantia/face/*` nutzen sie gemeinsam.
 
+**An der Tür** (je Person, im Reiter Personen): Spricht ein Kanal Besucher an, entscheidet diese Auswahl, wie er die
+Person anredet: *mit Namen begrüßen* (Standard für jede bekannte Person), *nicht ansprechen* (z. B. Bewohner) oder
+*wie Unbekannte behandeln*. Dazu gibt es eine optionale **eigene Begrüßung** (leer = die allgemeine Begrüßung des
+Kanals). Beides liegt in den Spalten `address` und `greeting` der `faces`-Tabelle, also bei der Person: Wer die Person
+löscht, löscht beides mit, und die Datenschutz-Einsicht (`GET /api/vigilantia/face/list`, auch bei abgeschaltetem
+Plugin) zeigt beides. Ändern: `POST /api/vigilantia/face/{id}/address` mit `{"address": "by_name" | "not" |
+"as_stranger", "greeting": "…"}` (ein anderer Wert: 422). Vigilantia trägt die Auswahl in jede Gesichts-Meldung
+(`AlertEvent.people`, siehe [Alert-Pipeline](../../architecture/proactive-alerts.md)): je bekannter Person mit Namen,
+Auswahl und Begrüßung; ein erkanntes, aber unbekanntes Gesicht (auch jedes unsichere, dessen vermuteter Name nie als
+Name gilt) ohne Namen und mit „wie Unbekannte behandeln“. Eine Personen-Meldung ohne Gesicht nennt niemanden.
+
 `vigilantia_enroll_face` ist der LLM-zugewandte Single-Shot-Pfad. Erneuter Aufruf mit
 bestehendem Namen hängt ein weiteres Embedding an dieselbe Person an —
 iteratives Enrollment ist der vorgesehene Workflow.

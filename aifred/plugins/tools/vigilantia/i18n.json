@@ -1606,5 +1606,33 @@
   "chat_toolbar_help_vision": {
     "de": "Kamerawache (Vigilantia): 🙈 aus, 👁️ scharf; die Zahl sind die Ereignisse der letzten Minuten, ein Klick zeigt die neuesten.",
     "en": "Camera watch (Vigilantia): 🙈 off, 👁️ armed; the number counts the last minutes' events, a click shows the newest."
+  },
+  "error_person_address_invalid": {
+    "de": "„{value}“ ist keine Möglichkeit, eine Person an der Tür anzusprechen: erlaubt sind mit Namen begrüßen, nicht ansprechen und wie Unbekannte behandeln.",
+    "en": "“{value}” is no way to address a person at the door: the choices are greet by name, do not address and treat like strangers."
+  },
+  "personarium_door_title": {
+    "de": "An der Tür",
+    "en": "At the door"
+  },
+  "personarium_door_by_name": {
+    "de": "mit Namen begrüßen",
+    "en": "greet by name"
+  },
+  "personarium_door_not": {
+    "de": "nicht ansprechen",
+    "en": "do not address"
+  },
+  "personarium_door_as_stranger": {
+    "de": "wie Unbekannte behandeln",
+    "en": "treat like strangers"
+  },
+  "personarium_door_greeting": {
+    "de": "Eigene Begrüßung (leer = allgemeine)",
+    "en": "Own greeting (empty = the general one)"
+  },
+  "personarium_door_help": {
+    "de": "Wenn ein Kanal Besucher an der Tür anspricht, richtet er sich nach dieser Auswahl: Mit Namen begrüßen ist der Standard; nicht ansprechen passt für Bewohner; wie Unbekannte behandeln spricht die Person an wie jemanden, den niemand erkannt hat. Die eigene Begrüßung ersetzt die allgemeine des Kanals für diese Person.",
+    "en": "When a channel speaks to visitors at the door it follows this choice: greeting by name is the default; do not address suits residents; treat like strangers speaks to the person like someone nobody recognised. The own greeting replaces the channel's general one for this person."
   }
 }

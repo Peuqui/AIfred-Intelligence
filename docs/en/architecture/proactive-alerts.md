@@ -48,6 +48,13 @@ Stays small forever and producer/channel-agnostic.
     wants a description, see below),
   - `session_key` (optional: several sources of one device share one browser
     session), `session_title` (fixed title of the routed session),
+  - `people` (optional: who is there, `list[envelope.PersonPresent]`; empty = the producer says nothing of it): per
+    person `name` (`None` = nobody recognised them), `address` (how a channel that speaks to those present addresses
+    them: `by_name`, `not` or `as_stranger`, the `ADDRESS_*` constants in `envelope.py`) and `greeting` (their own
+    greeting, `""` = the channel's general one). The producer that knows who is there fills it (Vigilantia from its face
+    recognition and the "At the door" choice per person); the bus hands it to every channel as plain data in the sink
+    metadata (`metadata["people"]`, a list of dicts with `name`, `address`, `greeting`; no key without `people`); a
+    channel that speaks to those present reads it, every other ignores it. The channel does not know the producer.
   - `timestamp`.
   - No producer-specific fields in the core: the bus imports no module of the camera and names none of its words,
     no channel reads a lens out of a file name (guards in `tests/test_core_names_no_plugin.py`).
@@ -119,7 +126,8 @@ through the same SSoT path as all other sinks (`send_reply` with a dummy
 - **Sound choice via metadata.audio_type** — `_default_deliver` maps
   `ev.severity`: `critical` and `warning` → `"alarm"`, otherwise (`info`) →
   `"notification"`. The value travels via `announce_to_channel(..., metadata=
-  {"audio_type": ...})` and is read by the channel; the sink metadata carries nothing else. Other sinks (Telegram, email, …) silently ignore the
+  {"audio_type": ...})` and is read by the channel; the sink metadata carries nothing else (except `people`, when the
+  producer says who is there, see `AlertEvent.people`). Other sinks (Telegram, email, …) silently ignore the
   field. Schema drift (unknown `audio_type`) falls back to
   `"notification"`, so that a caller bug doesn't swallow the push.
 - **User wake reply** stays unchanged (no chime), because `send_reply`

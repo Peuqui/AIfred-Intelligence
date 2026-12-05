@@ -18,12 +18,12 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Coroutine
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from .atomic_write import write_text_atomic
-from .envelope import Attachment
+from .envelope import PEOPLE_METADATA_KEY, Attachment, PersonPresent
 from .user_error import Conflict
 
 if TYPE_CHECKING:
@@ -70,6 +70,10 @@ class AlertEvent:
     # Fixed title for the routed session. Applied when the session is created or still untitled — autonomous
     # turns get no LLM title generation, so without this the session shows up as an unnamed chat.
     session_title: str | None = None
+    # Who is there, when the producer knows (a camera's face recognition): each person with how a channel that
+    # speaks to the people present addresses them. The bus hands it to every channel as plain data in the sink
+    # metadata (``PEOPLE_METADATA_KEY``); empty = the producer says nothing of who is there, the channels get no key.
+    people: list[PersonPresent] = field(default_factory=list)
 
 
 @dataclass
@@ -359,6 +363,8 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
     # den sanften Hinweiston. Andere Sinks ignorieren das Feld.
     audio_type = "alarm" if ev.severity in ("critical", "warning") else "notification"
     sink_metadata: dict[str, Any] = {"audio_type": audio_type}
+    if ev.people:
+        sink_metadata[PEOPLE_METADATA_KEY] = [asdict(person) for person in ev.people]
 
     # Sink-Format: "channel" oder "channel:ziel". ziel ist kanalspezifisch — für einen Kanal, der in Räumen
     # spricht, ein Raum, "@gruppe" oder "*" (alle; BaseChannel.announce_rooms). Die Expansion auf konkrete

@@ -25,6 +25,7 @@ from typing import Any
 import numpy as np
 
 from ....lib.config import DATA_DIR
+from ....lib.envelope import ADDRESS_BY_NAME
 from ....lib.user_error import Conflict
 from .camera_utils import cluster_film_files, scale_jpeg
 from .config import PLUGIN_DIR, VIGILANTIA_DB_PATH, VISION_THUMB_WIDTH
@@ -186,6 +187,13 @@ def _init_schema(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE face_embeddings ADD COLUMN crop_url TEXT NOT NULL DEFAULT ''"
         )
+    # Additive Migration, auch für eine frische Datenbank (so steht der Standard nur hier): wie ein Kanal die Person
+    # anspricht (``address``, Standard mit Namen) und ihre eigene Begrüßung (leer = die allgemeine des Kanals).
+    face_cols = {row[1] for row in conn.execute("PRAGMA table_info(faces)")}
+    if "address" not in face_cols:
+        conn.execute(f"ALTER TABLE faces ADD COLUMN address TEXT NOT NULL DEFAULT '{ADDRESS_BY_NAME}'")
+    if "greeting" not in face_cols:
+        conn.execute("ALTER TABLE faces ADD COLUMN greeting TEXT NOT NULL DEFAULT ''")
 
 
 def _embedding_to_blob(emb: np.ndarray) -> bytes:
@@ -445,6 +453,16 @@ class VisionStore:
             )
             return cur.rowcount > 0
 
+    def set_face_address(self, face_id: int, address: str, greeting: str) -> bool:
+        """Wie ein Kanal die Person anspricht und ihre eigene Begrüßung; False für keine solche Person. Die Prüfung
+        der Werte macht der Aufrufer (``personarium.set_address``)."""
+        with self._conn() as conn:
+            cur = conn.execute(
+                "UPDATE faces SET address = ?, greeting = ?, updated_at = ? WHERE id = ?",
+                (address, greeting, _now_iso(), face_id),
+            )
+            return cur.rowcount > 0
+
     def list_faces_with_summary(self) -> list[dict[str, Any]]:
         """Für das Personarium-Modal: pro Face-Identity ein Dict mit
         Name, Anzahl Embeddings, letzter Sichtungs-Zeitpunkt und URL
@@ -455,7 +473,7 @@ class VisionStore:
         """
         with self._conn() as conn:
             face_rows = conn.execute(
-                "SELECT id, name, notes, enrolled_by, created_at, updated_at "
+                "SELECT id, name, notes, enrolled_by, created_at, updated_at, address, greeting "
                 "FROM faces ORDER BY name"
             ).fetchall()
             result: list[dict[str, Any]] = []
@@ -503,6 +521,8 @@ class VisionStore:
                     "enrolled_by": str(f["enrolled_by"] or ""),
                     "created_at": str(f["created_at"]),
                     "updated_at": str(f["updated_at"]),
+                    "address": str(f["address"]),
+                    "greeting": str(f["greeting"]),
                     "embedding_count": emb_count,
                     "last_seen": last_seen,
                     "crop_url": crop_url,

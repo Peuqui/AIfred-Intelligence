@@ -14,6 +14,33 @@ from datetime import datetime
 # (scheduler); every other channel ignores them.
 AUDIO_TYPES = ("notification", "alarm")
 
+# How a channel that speaks to the people present at an alert addresses one of them (``PersonPresent.address``): by
+# name, not at all, or like someone it does not know. The producer chooses per person; the channel only follows it.
+ADDRESS_BY_NAME = "by_name"
+ADDRESS_NOT = "not"
+ADDRESS_AS_STRANGER = "as_stranger"
+ADDRESS_MODES = (ADDRESS_BY_NAME, ADDRESS_NOT, ADDRESS_AS_STRANGER)
+
+# The key of the people present in ``OutboundMessage.metadata`` of an alert: a list of ``dataclasses.asdict``
+# dicts of :class:`PersonPresent`, plain data. Absent when the alert says nothing of who is there.
+PEOPLE_METADATA_KEY = "people"
+
+
+@dataclass(frozen=True)
+class PersonPresent:
+    """One person present at an alert, for a channel that speaks to them. The producer that knows who is there
+    fills ``AlertEvent.people`` (the face recognition of a camera, a presence sensor, …); the alert bus hands the list
+    to every channel in ``metadata[PEOPLE_METADATA_KEY]``; a channel that addresses people reads it, any other ignores
+    it. The channel knows nothing of the producer."""
+
+    name: str | None           # None = a person nobody recognised
+    address: str               # one of ``ADDRESS_MODES``: how the channel addresses this person
+    greeting: str = ""         # the person's own greeting; "" = the channel's general one
+
+    def __post_init__(self) -> None:
+        if self.address not in ADDRESS_MODES:
+            raise ValueError(f"address must be one of {ADDRESS_MODES}, not {self.address!r}")
+
 
 @dataclass
 class InboundMessage:

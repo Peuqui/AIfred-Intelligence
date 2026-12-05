@@ -48,6 +48,14 @@ Bleibt für immer klein und producer-/kanal-agnostisch.
     eine Regel eine Beschreibung will, s.u.),
   - `session_key` (optional: mehrere Quellen eines Geräts teilen sich eine
     Browser-Session), `session_title` (fester Titel der gerouteten Session),
+  - `people` (optional: wer da ist, `list[envelope.PersonPresent]`; leer = der Erzeuger sagt dazu nichts): je Person
+    `name` (`None` = niemand hat sie erkannt), `address` (wie ein Kanal, der Anwesende anspricht, sie anredet:
+    `by_name`, `not` oder `as_stranger`, die Konstanten `ADDRESS_*` in `envelope.py`) und `greeting` (eigene
+    Begrüßung, `""` = die allgemeine des Kanals). Der Erzeuger, der weiß, wer da ist, füllt es (Vigilantia aus seiner
+    Gesichtserkennung und der Auswahl „An der Tür“ je Person); der Bus reicht es an jeden Kanal als reine Daten in der
+    Sink-Metadata weiter (`metadata["people"]`, eine Liste von Dicts mit `name`, `address`, `greeting`; ohne `people`
+    kein Schlüssel); ein Kanal, der Anwesende anspricht, liest es, jeder andere ignoriert es. Der Kanal kennt den
+    Erzeuger nicht.
   - `timestamp`.
   - Keine producer-spezifischen Felder im Kern: Der Bus importiert kein Modul der Kamera und nennt keins ihrer Wörter,
     kein Kanal liest eine Linse aus einem Dateinamen (Wächter in `tests/test_core_names_no_plugin.py`).
@@ -120,7 +128,8 @@ das durch denselben SSoT-Pfad wie alle anderen Sinks (`send_reply` mit dummy
 - **Sound-Wahl per metadata.audio_type** — `_default_deliver` mappt
   `ev.severity`: `critical` und `warning` → `"alarm"`, sonst (`info`) →
   `"notification"`. Der Wert reist via `announce_to_channel(..., metadata=
-  {"audio_type": ...})` durch und wird vom Channel ausgelesen; mehr trägt die Sink-Metadata nicht. Andere Sinks (Telegram, Email, …) ignorieren das
+  {"audio_type": ...})` durch und wird vom Channel ausgelesen; mehr trägt die Sink-Metadata nicht (außer `people`, wenn der Erzeuger
+  sagt, wer da ist, s. `AlertEvent.people`). Andere Sinks (Telegram, Email, …) ignorieren das
   Feld stillschweigend. Schema-Drift (unbekanntes `audio_type`) fällt auf
   `"notification"` zurück, damit ein Caller-Bug nicht den Push verschluckt.
 - **User-Wake-Reply** bleibt unverändert (kein Chime), weil `send_reply`

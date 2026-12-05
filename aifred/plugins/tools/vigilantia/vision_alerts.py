@@ -20,7 +20,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from ....lib.envelope import Attachment
+from ....lib.envelope import (
+    ADDRESS_AS_STRANGER,
+    ADDRESS_BY_NAME,
+    Attachment,
+    PersonPresent,
+)
 from ....lib.plugin_base import plugin_text
 from ....lib.user_error import Invalid
 from .config import (
@@ -104,6 +109,23 @@ def _session_routing(source_id: str, store: Any) -> tuple[str, str]:
     rec = store.get_source(source_id) if store else None
     key = ((rec or {}).get("settings") or {}).get("session_group") or source_id
     return key, f"Vigilantia: {_source_alias(key, store)}"
+
+
+def people_present(event_type: str, names: list[str], count: int, store: Any) -> list[PersonPresent]:
+    """The people a face alert names, for the channels that speak to them (``AlertEvent.people``): each known person
+    (``face_known``) with the choice and greeting its entry in the persons holds ("At the door", ``personarium``);
+    a person without an entry (or without a ``store``) gets the defaults, by name and no greeting of its own. Every
+    face beyond the named ones, and every face of a ``face_unsure`` or ``face_unknown`` alert, is a person nobody
+    recognised: no name, addressed like a stranger. The names of ``face_unsure`` are only guesses and stay out
+    (the same trap as the description's: a guessed name would be spoken as fact)."""
+    named = names if event_type == "face_known" else []
+    people: list[PersonPresent] = []
+    for name in named:
+        face = store.get_face_by_name(name) if store else None
+        people.append(PersonPresent(name, str(face["address"]), str(face["greeting"])) if face
+                      else PersonPresent(name, ADDRESS_BY_NAME))
+    people.extend(PersonPresent(None, ADDRESS_AS_STRANGER) for _ in range(max(count - len(named), 0)))
+    return people
 
 
 def _range_suffix(similarities: list[float]) -> str:
@@ -271,6 +293,7 @@ async def _emit(
     describe: bool = True,
     media_album: list[str] | None = None,
     description: str = "",
+    people: list[PersonPresent] | None = None,
 ) -> None:
     """Build + dispatch one AlertEvent. A busy event database costs this alert
     (logged); the dispatcher guards each rule's delivery itself. The shared
@@ -329,6 +352,7 @@ async def _emit(
             timestamp=timestamp,
             session_key=session_key,
             session_title=session_title,
+            people=people or [],
         )
         await get_default_dispatcher().emit(ev)
     except sqlite3.Error as e:  # busy database: this alert is lost, logged
@@ -416,6 +440,7 @@ async def emit_face_alert(
         describe=describe,
         media_album=media_album,
         description=description,
+        people=people_present(event_type, names, count, store),
     )
 
 

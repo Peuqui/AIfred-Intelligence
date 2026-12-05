@@ -5,11 +5,14 @@ a recording fake — the real SSoT delivery is covered separately."""
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import datetime, timedelta
 from typing import Any
 
+import pytest
+
 from aifred.lib.alert_bus import AlertDispatcher, AlertEvent, AlertRule
-from aifred.lib.envelope import Attachment
+from aifred.lib.envelope import ADDRESS_AS_STRANGER, ADDRESS_BY_NAME, ADDRESS_NOT, Attachment, PersonPresent
 from aifred.lib.read_mark import BubbleRef
 from aifred.lib.tts_voices import ANNOUNCE_VOICE
 
@@ -400,3 +403,58 @@ class TestDeliveryInTheAlertsSession:
         assert asked == [("vigilantia", "Hauseingang")]      # the same key record_autonomous_turn writes under
         assert seen == ["vigilantia-session"]
         assert _current_session.get() is None            # the scope ends with the delivery
+
+
+class TestPeoplePresent:
+    """Who is there (``AlertEvent.people``) goes to every channel as plain data in the outbound metadata; an alert
+    without people leaves the metadata as it was. A stand-in channel receives what ``announce_to_channel`` builds."""
+
+    def _received(self, monkeypatch, ev: AlertEvent) -> list[Any]:
+        import aifred.lib.message_processor as mp
+        from aifred.lib import plugin_registry
+        from aifred.lib.alert_bus import _default_deliver
+        from aifred.lib.routing_table import routing_table
+
+        received: list[Any] = []
+
+        class _Channel:     # what ``announce_to_channel`` asks of a channel, nothing more
+            speaks_in_rooms = False
+
+            def recipient_from_mapping(self, entry: Any) -> str:
+                return ""
+
+            def fallback_recipient(self) -> str:
+                return "1"
+
+            async def send_reply(self, outbound: Any, inbound: Any) -> None:
+                received.append(outbound)
+
+        channel = _Channel()
+        monkeypatch.setattr(plugin_registry, "get_channel", lambda name: channel)
+        monkeypatch.setattr(plugin_registry, "require_channel_on", lambda name: None)
+        monkeypatch.setattr(mp, "resolve_announce_targets", lambda name, target: ["1"])
+        monkeypatch.setattr(mp, "record_autonomous_turn", lambda *a, **k: BubbleRef("sess", "t1"))
+        monkeypatch.setattr(mp, "session_for_channel", lambda *a, **k: "sess")
+        monkeypatch.setattr(routing_table, "get_route", lambda *a, **k: None)
+        asyncio.run(_default_deliver(ev, AlertRule(producer=ev.producer, sinks=["door:1"], rule_id="r")))
+        return received
+
+    def test_the_people_reach_the_channel_as_plain_data(self, monkeypatch):
+        people = [PersonPresent("Anna", ADDRESS_BY_NAME, "Hallo Anna"), PersonPresent("Bernd", ADDRESS_NOT),
+                  PersonPresent(None, ADDRESS_AS_STRANGER)]
+        (outbound,) = self._received(monkeypatch, _ev(people=people))
+        assert outbound.metadata["people"] == [
+            {"name": "Anna", "address": "by_name", "greeting": "Hallo Anna"},
+            {"name": "Bernd", "address": "not", "greeting": ""},
+            {"name": None, "address": "as_stranger", "greeting": ""},
+        ]
+        json.dumps(outbound.metadata)       # plain data: serialisable
+
+    def test_an_alert_without_people_leaves_the_metadata_as_it_was(self, monkeypatch):
+        (outbound,) = self._received(monkeypatch, _ev())
+        assert "people" not in outbound.metadata
+        assert outbound.metadata["audio_type"] == "alarm"
+
+    def test_a_person_needs_one_of_the_ways_to_address_them(self):
+        with pytest.raises(ValueError, match="address"):
+            PersonPresent("Anna", "shout")
