@@ -154,6 +154,15 @@ def test_the_text_is_synthesised_and_said_at_the_door_as_8_khz_samples_with_sile
     assert door.tts.speaks[0]["text"] == "Hallo an der Tür." and door.tts.speaks[0]["language"] == "de"
 
 
+def test_the_sound_at_a_quieter_door_is_scaled_by_its_volume(door):
+    run(PortalChannel().send_reply(reply(), system_turn()))
+    full = door.said[0][1]
+    save_doors({**FRONT_DOOR, "volume": 50, "password": ""})
+    run(PortalChannel().send_reply(reply(), system_turn()))
+    half = door.said[1][1]
+    assert len(half) == len(full) and max(half) == round(max(full) * 0.5) and min(half) == round(min(full) * 0.5)
+
+
 def test_the_language_of_the_form_is_the_language_of_the_speech(door, monkeypatch):
     monkeypatch.setenv("PORTAL_LANGUAGE", "en")
     run(PortalChannel().send_reply(reply(), system_turn()))

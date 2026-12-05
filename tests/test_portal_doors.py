@@ -19,12 +19,12 @@ from aifred.plugins.channels.portal_channel import PortalChannel_instance, backc
 FRONT_PASSWORD = "pw-front-d41c"
 BACK_PASSWORD = "pw-back-77ab"
 FRONT: TableRow = {
-    "name": "Haustür", "host": "192.168.0.251", "port": "", "speaker_stream": "", "mic_stream": "", "user": "admin",
-    "password": FRONT_PASSWORD,
+    "name": "Haustür", "host": "192.168.0.251", "port": "", "speaker_stream": "", "mic_stream": "", "volume": "",
+    "user": "admin", "password": FRONT_PASSWORD,
 }
 BACK: TableRow = {
-    "name": "Garten", "host": "garden.test", "port": 8554, "speaker_stream": "speaker", "mic_stream": "mic", "user": "gardener",
-    "password": BACK_PASSWORD,
+    "name": "Garten", "host": "garden.test", "port": 8554, "speaker_stream": "speaker", "mic_stream": "mic", "volume": 60,
+    "user": "gardener", "password": BACK_PASSWORD,
 }
 
 
@@ -52,12 +52,13 @@ def test_the_doors_are_saved_without_their_password_and_read_back_with_it(portal
     save(FRONT, BACK)
     assert json.loads(portal_doors.read_text(encoding="utf-8")) == [
         {"name": "Haustür", "host": "192.168.0.251", "user": "admin"},
-        {"name": "Garten", "host": "garden.test", "port": 8554, "speaker_stream": "speaker", "mic_stream": "mic", "user": "gardener"},
+        {"name": "Garten", "host": "garden.test", "port": 8554, "speaker_stream": "speaker", "mic_stream": "mic", "volume": 60,
+         "user": "gardener"},
     ]
     assert FRONT_PASSWORD not in portal_doors.read_text(encoding="utf-8") and BACK_PASSWORD not in portal_doors.read_text(encoding="utf-8")
     (table,) = PortalChannel_instance.table_settings
     assert table.load() == [
-        {**FRONT, "port": ""}, {**BACK, "port": 8554},
+        {**FRONT, "port": "", "volume": ""}, {**BACK, "port": 8554, "volume": 60},
     ]
     assert doors.door_names() == ["Haustür", "Garten"]
 
@@ -196,6 +197,20 @@ def test_the_channel_is_configured_with_one_complete_door(portal_doors: Path) ->
     assert not PortalChannel_instance.is_configured()
 
 
+def test_a_door_is_as_loud_as_its_row_says_and_full_loud_when_the_row_leaves_it_empty(portal_doors: Path) -> None:
+    save(FRONT, BACK)
+    assert doors.door_volume("Haustür") == 1.0 and doors.door_volume("Garten") == 0.6
+    with pytest.raises(Missing):
+        doors.door_volume("Keller")
+
+
+@pytest.mark.parametrize("volume", [0, 101, 55.5, "laut", -10])
+def test_a_volume_outside_1_to_100_is_refused_naming_the_door(portal_doors: Path, volume: object) -> None:
+    with pytest.raises(Invalid, match="Haustür"):
+        save(row(volume=volume))
+    assert not portal_doors.exists()
+
+
 # ---- the form ---------------------------------------------------------------------------------------------------
 
 
@@ -203,7 +218,7 @@ def test_the_form_has_the_doors_as_a_table_and_the_language_as_its_only_field(po
     (table,) = PortalChannel_instance.table_settings
     assert [(column.key, column.is_number, column.is_password) for column in table.columns] == [
         ("name", False, False), ("host", False, False), ("port", True, False), ("speaker_stream", False, False),
-        ("mic_stream", False, False), ("user", False, False), ("password", False, True),
+        ("mic_stream", False, False), ("volume", True, False), ("user", False, False), ("password", False, True),
     ]
     assert [field.env_key for field in PortalChannel_instance.credential_fields] == ["PORTAL_LANGUAGE"]
 

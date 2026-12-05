@@ -63,6 +63,7 @@ Der Kanal lässt sich einschalten, sobald mindestens eine Tür vollständig ist 
 | Port | RTSP-Port, 1 bis 65535; leer = 554. |
 | Strom des Lautsprechers | Strom, dessen DESCRIBE den Rückkanal anbietet; leer = `h264Preview_01_main`. |
 | Strom des Mikrofons | Strom, dessen Audiospur das Mikrofon ist; leer = `h264Preview_01_sub` (vorerst nur vom Testskript benutzt). |
+| Lautstärke (%) | Macht den Ton an dieser Tür leiser, 1 bis 100 (Amplitude); leer = 100, so laut wie die Kamera eingestellt ist. 60 % klingt nur etwas leiser, deutlich leiser wird es ab etwa 30 bis 40 %. Gilt für gesprochenen Text und Aufnahmen vom Puck gleich (`backchannel.scaled`, an der einen Stelle `_say_at_door`). |
 | Benutzer | Benutzer der Kamera. Pflicht. |
 | Passwort | Passwort der Kamera (Passwortfeld). Wird nie angezeigt: ein leeres Feld behält das gespeicherte, eine Eingabe ersetzt es. |
 

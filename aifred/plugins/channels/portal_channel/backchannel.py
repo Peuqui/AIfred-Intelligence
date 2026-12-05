@@ -224,6 +224,11 @@ def silence(seconds: float) -> list[int]:
     return [0] * int(seconds * SEND_RATE)
 
 
+def scaled(samples: Sequence[int], factor: float) -> list[int]:
+    """The samples ``factor`` times as loud (in amplitude; 1.0 leaves them as they are)."""
+    return list(samples) if factor == 1.0 else [round(sample * factor) for sample in samples]
+
+
 def ffmpeg_samples(input_args: Sequence[str], data: bytes | None = None) -> list[int]:
     """What ffmpeg makes of the input (its arguments, e.g. ``["-i", "file.mp3"]``; ``data``: what it reads from
     ``pipe:0``) as 8 kHz mono samples, the backchannel's format. Blocking: a caller on an event loop runs it in a

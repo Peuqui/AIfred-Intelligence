@@ -23,7 +23,7 @@ from ....lib.plugin_base import (
     TableSetting,
 )
 from ....lib.security import TIER_COMMUNICATE
-from .backchannel import SEND_RATE, ffmpeg_samples, silence, speak
+from .backchannel import SEND_RATE, ffmpeg_samples, scaled, silence, speak
 from .config import (
     DEFAULT_LANGUAGE,
     DEFAULT_MIC_STREAM,
@@ -33,7 +33,7 @@ from .config import (
     SERVICE,
     TAIL_SILENCE_S,
 )
-from .doors import door, door_names, door_rows, has_complete_door, save_door_rows
+from .doors import door, door_names, door_rows, door_volume, has_complete_door, save_door_rows
 from .speech import spoken_samples
 
 if TYPE_CHECKING:
@@ -116,6 +116,7 @@ class PortalChannel(BaseChannel):
                     TableColumn("port", "portal_door_port", is_number=True, placeholder=str(DEFAULT_PORT)),
                     TableColumn("speaker_stream", "portal_door_speaker_stream", placeholder=DEFAULT_SPEAKER_STREAM),
                     TableColumn("mic_stream", "portal_door_mic_stream", placeholder=DEFAULT_MIC_STREAM),
+                    TableColumn("volume", "portal_door_volume", is_number=True, placeholder="100"),
                     TableColumn("user", "portal_door_user"),
                     TableColumn("password", "portal_door_password", is_password=True),
                 ],
@@ -153,11 +154,11 @@ class PortalChannel(BaseChannel):
         await self._say_at_door(room, f"{label} → Portal {room}", lambda: asyncio.to_thread(ffmpeg_samples, ["-i", wav_path]))
 
     async def _say_at_door(self, room: str, label: str, make_samples: Callable[[], Awaitable[list[int]]]) -> None:
-        """The one way to the camera's speaker: the samples ``make_samples`` makes, said at the door ``room`` with silence
-        before and after, under the lock of the door."""
-        camera = door(room)      # before the samples: a door that is not set up needs no speech
+        """The one way to the camera's speaker: the samples ``make_samples`` makes, at the door's volume, said at the
+        door ``room`` with silence before and after, under the lock of the door."""
+        camera, volume = door(room), door_volume(room)     # before the samples: a door that is not set up needs no speech
         async with self._door_locks.setdefault(room, asyncio.Lock()):
-            samples = await make_samples()
+            samples = scaled(await make_samples(), volume)
             result = await asyncio.to_thread(
                 speak, camera, [*silence(LEAD_SILENCE_S), *samples, *silence(TAIL_SILENCE_S)],
             )

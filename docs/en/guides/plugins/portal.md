@@ -63,6 +63,7 @@ channel can be switched on as soon as at least one door is complete (name, addre
 | Port | RTSP port, 1 to 65535; empty = 554. |
 | Speaker stream | Stream whose DESCRIBE offers the backchannel; empty = `h264Preview_01_main`. |
 | Microphone stream | Stream whose audio track is the microphone; empty = `h264Preview_01_sub` (only the test script uses it for now). |
+| Volume (%) | Makes the sound at this door quieter, 1 to 100 (amplitude); empty = 100, as loud as the camera is set. 60 % sounds only a little quieter, it gets clearly quieter from about 30 to 40 %. Applies to spoken text and puck recordings alike (`backchannel.scaled`, in the one place `_say_at_door`). |
 | User | The camera's user. Required. |
 | Password | The camera's password (password field). Never shown: an empty field keeps the stored one, typing replaces it. |
 

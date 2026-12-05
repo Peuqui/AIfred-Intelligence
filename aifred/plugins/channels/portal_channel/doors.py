@@ -32,6 +32,9 @@ from .config import (
 
 DOORS_FILE = Path(__file__).parent / "doors.json"   # read at the call, so tests can point it elsewhere
 PORT_RANGE = (1, 65535)
+# The loudness of a door in percent of what is sent (the amplitude): only quieter, the camera's own setting is the top.
+# Empty is 100, the sound as it is (05.12.2026: the neighbour in the garden hears every announcement at the door).
+VOLUME_RANGE = (1, 100)
 PASSWORD_KEY = "password"
 
 
@@ -40,20 +43,17 @@ def password_service(name: str) -> str:
     return f"{SERVICE}_door_{hashlib.sha256(name.encode('utf-8')).hexdigest()[:16]}"
 
 
-def _port_of(value: object, door: str) -> int | None:
-    """The port a cell holds: ``None`` for an empty cell (the default), the number otherwise; ``Invalid`` outside the
-    range or for anything that is no whole number."""
+def _whole_number(value: object, low: int, high: int) -> int | None:
+    """The whole number a cell holds: ``None`` for an empty cell (the default applies), ``ValueError`` outside
+    ``low``..``high`` or for anything that is no whole number."""
     if isinstance(value, str):
         value = value.strip()
         if value == "":
             return None
-        try:
-            value = float(value)
-        except ValueError:
-            raise Invalid("door_port_range", catalog=PLUGIN_DIR, door=door, low=PORT_RANGE[0], high=PORT_RANGE[1]) from None
+        value = float(value)    # ValueError for text that is no number
     if isinstance(value, bool) or not isinstance(value, int | float) or not float(value).is_integer() \
-            or not PORT_RANGE[0] <= value <= PORT_RANGE[1]:
-        raise Invalid("door_port_range", catalog=PLUGIN_DIR, door=door, low=PORT_RANGE[0], high=PORT_RANGE[1])
+            or not low <= value <= high:
+        raise ValueError(value)
     return int(value)
 
 
@@ -74,8 +74,18 @@ def _checked_entry(row: Mapping[str, object]) -> dict[str, str | int]:
     if not (user := _text(row, "user")):
         raise Invalid("door_needs_user", catalog=PLUGIN_DIR, door=name)
     entry["host"], entry["user"] = host, user
-    if (port := _port_of(row.get("port", ""), name)) is not None:
+    try:
+        port = _whole_number(row.get("port", ""), *PORT_RANGE)
+    except ValueError:
+        raise Invalid("door_port_range", catalog=PLUGIN_DIR, door=name, low=PORT_RANGE[0], high=PORT_RANGE[1]) from None
+    if port is not None:
         entry["port"] = port
+    try:
+        volume = _whole_number(row.get("volume", ""), *VOLUME_RANGE)
+    except ValueError:
+        raise Invalid("door_volume_range", catalog=PLUGIN_DIR, door=name, low=VOLUME_RANGE[0], high=VOLUME_RANGE[1]) from None
+    if volume is not None:
+        entry["volume"] = volume
     for key in ("speaker_stream", "mic_stream"):
         if value := _text(row, key):
             entry[key] = value
@@ -125,6 +135,15 @@ def door(name: str) -> Camera:
     return _camera(entry)
 
 
+def door_volume(name: str) -> float:
+    """The factor the samples of the door ``name`` are scaled with (1.0 for an empty cell). ``Missing`` for a name
+    that is no door."""
+    entry = next((entry for entry in _read_entries() if entry["name"] == name), None)
+    if entry is None:
+        raise Missing("no_door", catalog=PLUGIN_DIR, door=name)
+    return int(entry.get("volume", VOLUME_RANGE[1])) / 100
+
+
 def has_complete_door() -> bool:
     """Whether at least one door has everything it needs (address and user are in every entry of the file; the password
     is the one thing that can be missing, e.g. a .env restored from an older copy)."""
@@ -140,7 +159,7 @@ def door_rows() -> list[TableRow]:
         {
             "name": entry["name"], "host": entry["host"], "port": entry.get("port", ""),
             "speaker_stream": entry.get("speaker_stream", ""), "mic_stream": entry.get("mic_stream", ""),
-            "user": entry["user"], "password": broker.get(password_service(str(entry["name"])), PASSWORD_KEY),
+            "volume": entry.get("volume", ""), "user": entry["user"], "password": broker.get(password_service(str(entry["name"])), PASSWORD_KEY),
         }
         for entry in _read_entries()
     ]

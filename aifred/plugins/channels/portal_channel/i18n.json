@@ -16,8 +16,8 @@
     "en": "Doors"
   },
   "portal_doors_hint": {
-    "de": "Eine Zeile je Tür (Kamera). Der Name ist der Raum: Ansagen, Aufträge und Alarm-Regeln nennen die Tür mit diesem Namen, ein leeres Ziel oder * meint alle Türen. Adresse ist der Rechner der Kamera im Netz; Port, Strom des Lautsprechers (bietet den Rückkanal an) und Strom des Mikrofons (Audiospur des Stroms) dürfen leer bleiben, dann gelten 554, h264Preview_01_main und h264Preview_01_sub. Das Passwort wird nie angezeigt: Ein leeres Feld behält das gespeicherte, eine Eingabe ersetzt es. Wer eine Tür umbenennt, muss das Passwort neu eingeben (es hängt am Namen); eine gelöschte Tür nimmt ihr Passwort mit. Die Zeilen stehen in der Datei doors.json dieses Rechners, die Passwörter in der .env; die Änderung gilt ab der nächsten Ansage.",
-    "en": "One row per door (camera). The name is the room: announcements, jobs and alert rules name the door by it, an empty target or * means all doors. Address is the camera's host on the network; port, speaker stream (offers the backchannel) and microphone stream (the stream's audio track) may stay empty, then 554, h264Preview_01_main and h264Preview_01_sub apply. The password is never shown: an empty field keeps the stored one, typing replaces it. Renaming a door needs the password entered again (it hangs on the name); a deleted door takes its password with it. The rows are stored in this machine's doors.json file, the passwords in the .env; a change applies from the next announcement."
+    "de": "Eine Zeile je Tür (Kamera). Der Name ist der Raum: Ansagen, Aufträge und Alarm-Regeln nennen die Tür mit diesem Namen, ein leeres Ziel oder * meint alle Türen. Adresse ist der Rechner der Kamera im Netz; Port, Strom des Lautsprechers (bietet den Rückkanal an) und Strom des Mikrofons (Audiospur des Stroms) dürfen leer bleiben, dann gelten 554, h264Preview_01_main und h264Preview_01_sub. Die Lautstärke in Prozent macht den Ton an dieser Tür leiser (leer = 100, so laut wie die Kamera eingestellt ist; 60 % klingt nur etwas leiser, deutlich leiser wird es ab etwa 30 bis 40 %). Das Passwort wird nie angezeigt: Ein leeres Feld behält das gespeicherte, eine Eingabe ersetzt es. Wer eine Tür umbenennt, muss das Passwort neu eingeben (es hängt am Namen); eine gelöschte Tür nimmt ihr Passwort mit. Die Zeilen stehen in der Datei doors.json dieses Rechners, die Passwörter in der .env; die Änderung gilt ab der nächsten Ansage.",
+    "en": "One row per door (camera). The name is the room: announcements, jobs and alert rules name the door by it, an empty target or * means all doors. Address is the camera's host on the network; port, speaker stream (offers the backchannel) and microphone stream (the stream's audio track) may stay empty, then 554, h264Preview_01_main and h264Preview_01_sub apply. The volume in percent makes the sound at this door quieter (empty = 100, as loud as the camera is set; 60 % sounds only a little quieter, it gets clearly quieter from about 30 to 40 %). The password is never shown: an empty field keeps the stored one, typing replaces it. Renaming a door needs the password entered again (it hangs on the name); a deleted door takes its password with it. The rows are stored in this machine's doors.json file, the passwords in the .env; a change applies from the next announcement."
   },
   "portal_door_name": {
     "de": "Name (= Raum)",
@@ -38,6 +38,10 @@
   "portal_door_mic_stream": {
     "de": "Strom des Mikrofons",
     "en": "Microphone stream"
+  },
+  "portal_door_volume": {
+    "de": "Lautstärke (%)",
+    "en": "Volume (%)"
   },
   "portal_door_user": {
     "de": "Benutzer",
@@ -66,6 +70,10 @@
   "error_door_port_range": {
     "de": "Die Tür „{door}“: Der Port muss eine ganze Zahl von {low} bis {high} sein.",
     "en": "The door “{door}”: the port must be a whole number from {low} to {high}."
+  },
+  "error_door_volume_range": {
+    "de": "Die Tür „{door}“: Die Lautstärke muss eine ganze Zahl von {low} bis {high} sein.",
+    "en": "The door “{door}”: the volume must be a whole number from {low} to {high}."
   },
   "error_door_needs_password": {
     "de": "Die Tür „{door}“ hat kein gespeichertes Passwort: bitte eines eingeben (nach dem Umbenennen einer Tür ist das nötig).",
