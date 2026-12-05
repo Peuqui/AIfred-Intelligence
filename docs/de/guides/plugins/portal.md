@@ -15,23 +15,35 @@ Die Kamera bietet ihren Lautsprecher als **ONVIF-Rückkanal** ihres RTSP-Servers
 Header `Require: www.onvif.org/ver20/backchannel` liefert eine dritte Spur `PCMU/8000 sendonly`. Pro Ansage:
 
 1. Der Text geht durch den TTS-Dienst (`lib/speech_synthesis`, mit der Stimme des Absenders, Sprache aus der Einstellung
-   des Kanals).
-2. ffmpeg macht aus dem 48-kHz-PCM 8 kHz mono; daraus wird G.711 µ-law.
-3. Eine **Rückkanal-Sitzung je Ansage**: DESCRIBE, SETUP (`RTP/AVP/TCP;interleaved=0-1`), PLAY, RTP-Pakete zu 20 ms in
-   Echtzeit auf derselben Verbindung, TEARDOWN, Verbindung schließen. Vor und nach dem Text steht je eine halbe Sekunde
-   Stille (so lief der Gerätetest vom 05.12.2026, Öffnen dauerte dort 140 ms).
+   des Kanals). Der Dienst liefert die Sprache stückweise, je Satz oder Absatz.
+2. EIN ffmpeg je Ansage macht fortlaufend aus dem 48-kHz-PCM 8 kHz mono (`speech.spoken_samples`: das PCM geht stückweise
+   hinein, die 8-kHz-Samples kommen stückweise heraus, ohne Naht zwischen den Stücken); die Lautstärke der Tür wirkt auf jedes
+   Stück. Daraus wird G.711 µ-law.
+3. Eine **Rückkanal-Sitzung je Ansage**, **geöffnet, sobald das erste Stück Sprache da ist** (vorher nicht: der Besucher
+   hörte sonst Stille, während der Dienst arbeitet): DESCRIBE, SETUP (`RTP/AVP/TCP;interleaved=0-1`), PLAY, RTP-Pakete zu
+   20 ms in Echtzeit auf derselben Verbindung, TEARDOWN, Verbindung schließen. Der erste Satz klingt an der Tür, sobald er
+   fertig ist; die weiteren entstehen währenddessen. Vor dem Text steht `LEAD_SILENCE_S` Stille (0,5 s), nach dem Ende der
+   Sprache `TAIL_SILENCE_S` (0,5 s; so lief der Gerätetest vom 05.12.2026, Öffnen dauerte dort 140 ms).
+   **Kommt das nächste Stück nicht rechtzeitig, sendet der Kanal Stille im Takt** (die Pakete laufen weiter, keine Lücke im
+   RTP-Strom; die Sprache geht danach genau dort weiter, wo sie war). Wie lange insgesamt so überbrückt wurde, steht im Log.
 
-Der Rückkanal-Client liegt an einer Stelle: `backchannel.py` (`RtspSession`, `tracks_of`, `mulaw`, `send`, `speak`).
-Kanal und Testskript benutzen beide dieses Modul. Das Senden blockiert (Socket, Echtzeit) und läuft deshalb in einem
-Thread (`asyncio.to_thread`), nie auf der Event-Loop.
+Der Rückkanal-Client liegt an einer Stelle: `backchannel.py` (`RtspSession`, `tracks_of`, `mulaw`, `SampleStream`, `send`,
+`speak`). Kanal und Testskript benutzen beide dieses Modul. Die Samples laufen über einen `SampleStream` vom Erzeuger (dem
+Kanal auf der Event-Loop, der den TTS-Strom einspeist) zum Sender: Der Sender-Thread (`asyncio.to_thread`, nie auf der
+Event-Loop) nimmt Paket um Paket in Echtzeit heraus und prüft vor jedem Paket ein Stopp-Signal. Eine Datei (Aufnahme, Programm
+des Testskripts) ist derselbe Strom, nur sofort vollständig (`SampleStream.complete`): es gibt EINEN Sendeweg.
 
 Die Ansage spielt über denselben Weg wie bei jedem Kanal, der in Räumen spricht: das Ansage-Werkzeug, Horarium und die
 Alarm-Regeln nennen den Kanal `portal` (Ziel leer oder `*` = alle Türen, sonst der Name einer Tür); `announce_rooms`
 liefert dann die Namen der Türen, die gemeint sind (ein unbekannter Name: keine). `send_reply` sucht die Tür nach dem
 Namen des Raums; eine Tür, die es nicht gibt, ist ein Fehler mit ihrem Namen. Schlägt eine Ansage fehl (Kamera nicht
 erreichbar, Anmeldung abgelehnt, kein Rückkanal, TTS ohne Audio), meldet der Kanal den Fehler mit Grund und Traceback im
-Log und der Raum gilt als nicht erreicht. Im Log stehen außerdem die Zeit bis zum ersten Audio und bis zum ganzen Text
-des TTS-Dienstes, das Öffnen des Rückkanals und die Sendedauer.
+Log und der Raum gilt als nicht erreicht. Bricht der TTS-Strom mitten in der Ansage ab, endet die Ansage nach dem schon
+Gesagten (laut im Log), und der Aufrufer bekommt den Fehler „the speech stream broke off“; liefert der Dienst gar nichts, wird der
+Rückkanal nie geöffnet. Je Ansage steht im Log: die Zeit bis zum ersten Audio und bis zur ganzen Sprache des TTS-Dienstes
+(`speech.py`), und in der Zeile des Kanals die Zeit bis zum ersten fertigen Stück, das Öffnen des Rückkanals, **der erste Ton an
+der Tür ab der Anfrage** (nach dem Lock der Tür; die Vorstille `LEAD_SILENCE_S` zählt mit), die Sendedauer und die mit Stille
+überbrückte Zeit.
 
 **Eine Ansage nach der anderen je Tür, verschiedene Türen gleichzeitig:** Je Tür hält der Kanal ein `asyncio.Lock` um
 TTS und Senden. Zwei Rückkanal-Sitzungen an einer Kamera sind ungetestet (ob sie sich stören); der Eigentümer hat das
@@ -42,8 +54,8 @@ so entschieden (05.12.2026). Ein Lock über alle Türen gibt es nicht.
 Der Kanal meldet dem Kern, dass er auch **fertige Aufnahmen** an der Tür abspielt (`plays_recordings`, `play_recording`).
 So erreicht eine Durchsage am Puck („Hallo Durchsage, an Portal, ich komme gleich“) die Tür, ohne dass FreeEcho.2 und
 Portal voneinander wissen: der Kern fragt jeden Kanal, der an ist (`message_processor.recording_rooms_of_other_channels`),
-und die Durchsage ruft `play_recording_in_room`. `play_recording` wandelt die WAV mit ffmpeg in 8 kHz mono, setzt dieselbe
-Stille davor und danach und sendet über denselben Weg wie `send_reply`: eine gemeinsame Hilfsmethode (`_say_at_door`) hält
+und die Durchsage ruft `play_recording_in_room`. `play_recording` wandelt die WAV mit ffmpeg in 8 kHz mono (ein einziges,
+sofort vollständiges Stück), setzt dieselbe Stille davor und danach und sendet über denselben Weg wie `send_reply`: eine gemeinsame Hilfsmethode (`_say_at_door`) hält
 das **Lock der Tür**, eine Aufnahme und ein gesprochener Text an einer Tür laufen also nacheinander. Fehler (Tür
 unbekannt, ffmpeg, Kamera nicht erreichbar, kein Rückkanal) gehen mit Grund hoch; die Durchsage meldet die Tür dann als
 nicht erreicht. „An alle“ am Puck erreicht die Türen nie, nur ihr Name. Im Modus „Text“ der Durchsage spricht die Tür nur
@@ -93,8 +105,11 @@ Senden):
 
 **Halbduplex:** Der eigene Lautsprecher kommt sehr laut ins Mikrofon zurück. Deshalb ist die Tür taub, solange sie spricht,
 und `HALF_DUPLEX_TAIL_S` danach. Die Markierung ist EINE Stelle je Tür im Kanal (`PortalChannel._speaking`, ein
-`Speaking(start, until)`): `_say_at_door` setzt sie vor dem Senden (bis unendlich) und beendet sie nach dem Senden,
-auch bei einem Fehler, auf das Sendeende plus Nachlauf. Das Hören liest sie je Stück: Was in dieser Zeit ankommt
+`Speaking(start, until)`): `_say_at_door` setzt sie vor dem Senden (bis unendlich: die Dauer steht vorher nicht fest, der Rest der
+Sprache entsteht ja noch) und beendet sie, wenn das Senden zu Ende ist, auch bei einem Fehler, auf das Sendeende plus Nachlauf.
+Wird die Ansage abgebrochen (Cancel), stoppt der Sende-Thread wirklich: Er endet nach dem laufenden Paket, die Sitzung endet mit
+TEARDOWN, ffmpeg wird beendet und die noch laufende Spracherzeugung verworfen (`TTSBuffer.discard`); der Nachlauf läuft ab diesem
+echten Stopp (kein „taub bis zum geplanten Ende“ mehr). Das Hören liest sie je Stück: Was in dieser Zeit ankommt
 (Ankunftszeit des Stücks), wird verworfen, und eine angefangene Äußerung wird vergessen (`UtteranceDetector.reset()`).
 Sprache und Aufnahmen vom Puck (`play_recording`) laufen beide durch `_say_at_door` und markieren also gleich.
 
@@ -171,8 +186,11 @@ AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scri
 hören, `listen` und `hear` zeichnen an der Tür auf. Die Aufnahmen liegen in `.agent-orc/previews/door-test-<Zeit>/` (`sent.wav`, `mic.wav`,
 `report.txt`). `probe` und `prepare` sind jederzeit harmlos.
 
-Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP-Pakete, Sitzungen, ffmpeg, Auswertung des Mikrofons) und
-`tests/test_portal_channel.py` (Räume, `send_reply`, `play_recording`, das Lock je Tür, mit dem Fake-TTS-Dienst, ohne Kamera) und
+Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP-Pakete, `SampleStream` mit Lücke und Stopp, Sitzungen, ffmpeg, Auswertung
+des Mikrofons; die Sitzung ohne Kamera: `tests/fake_portal_session.py`) und
+`tests/test_portal_channel.py` (Räume, `send_reply`, `play_recording`, das Lock je Tür, mit dem Fake-TTS-Dienst, ohne Kamera; am Ende
+das Senden ab dem ersten Satz in Echtzeit: Rückkanal öffnet mit dem ersten Stück, verspätetes Stück, Lautstärke je Stück, Abbruch,
+nahtlose Umwandlung) und
 `tests/test_portal_doors.py` (die Tabelle der Türen: Prüfungen, Passwörter, Formular, Testskript), `tests/test_portal_utterances.py` (die Erkennung
 auf künstlichen Pegelfolgen), `tests/test_portal_listening.py` (Hören mit Stellvertretern für Mikrofon und Spracherkennung, der
 Mikrofon-Prozess mit einem Python-Prozess statt ffmpeg) und der Abschnitt Halbduplex und Mikrofon in `tests/test_portal_channel.py`

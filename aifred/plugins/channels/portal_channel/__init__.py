@@ -3,7 +3,8 @@
 A door is an RTSP camera with an ONVIF backchannel (e.g. a Reolink TrackMix); the doors are a list, a table in the
 plugin's form (``doors.py``), and a door's name is a room. An announcement to this channel (the announce tool, Horarium,
 alert rules) is spoken at the door it names, or at all of them: the text through the TTS service, as 8 kHz G.711 µ-law
-over the backchannel of the camera's RTSP server (``backchannel.py``, one session per announcement).
+over the backchannel of the camera's RTSP server (``backchannel.py``, one session per announcement). The speech is sent
+from the first finished sentence on, while the TTS service makes the rest (``_say_at_door``).
 
 The channel can listen at a door: ``listen`` opens the door's microphone (``microphone.py``), finds the utterances in
 it (``utterances.py``) and returns what a visitor says as text (``listening.py``). The microphone is open only on request and
@@ -20,8 +21,9 @@ from __future__ import annotations
 
 import asyncio
 import math
+import threading
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING
 
 from ....lib.plugin_base import (
@@ -31,7 +33,7 @@ from ....lib.plugin_base import (
     TableSetting,
 )
 from ....lib.security import TIER_COMMUNICATE
-from .backchannel import SEND_RATE, ffmpeg_samples, scaled, silence, speak
+from .backchannel import SampleStream, Spoken, speak
 from .config import (
     DEFAULT_LANGUAGE,
     DEFAULT_MIC_STREAM,
@@ -44,7 +46,7 @@ from .config import (
 )
 from .doors import door, door_names, door_rows, door_volume, has_complete_door, save_door_rows
 from .listening import Listening, Speaking
-from .speech import spoken_samples
+from .speech import recorded_samples, spoken_samples
 
 if TYPE_CHECKING:
     from ....lib.envelope import InboundMessage, OutboundMessage
@@ -162,37 +164,73 @@ class PortalChannel(BaseChannel):
 
     async def send_reply(self, outbound: OutboundMessage, original: InboundMessage) -> None:
         """Say the text at the door ``outbound.channel_id``. A text that cannot be said (unknown door, no TTS audio,
-        camera not reachable, no backchannel) raises with its reason; the caller (``announce_to_channel``) logs it with
-        the traceback and reports the room as not reached."""
+        camera not reachable, no backchannel, speech that breaks off) raises with its reason; the caller
+        (``announce_to_channel``) logs it with the traceback and reports the room as not reached."""
         label = f"Portal {outbound.channel_id}"
-        await self._say_at_door(outbound.channel_id, label, lambda: spoken_samples(outbound, label))
+        await self._say_at_door(outbound.channel_id, label, spoken_samples(outbound, label))
 
     async def play_recording(self, room: str, wav_path: str, label: str) -> None:
         """Play the WAV file at the door ``room``, in the same way as a spoken text: converted to 8 kHz mono, with silence
         around it, one announcement at a time per door. A recording that cannot be played (unknown door, ffmpeg fails,
         camera not reachable, no backchannel) raises with its reason."""
-        await self._say_at_door(room, f"{label} → Portal {room}", lambda: asyncio.to_thread(ffmpeg_samples, ["-i", wav_path]))
+        await self._say_at_door(room, f"{label} → Portal {room}", recorded_samples(wav_path))
 
-    async def _say_at_door(self, room: str, label: str, make_samples: Callable[[], Awaitable[list[int]]]) -> None:
-        """The one way to the camera's speaker: the samples ``make_samples`` makes, at the door's volume, said at the
-        door ``room`` with silence before and after, under the lock of the door."""
-        camera, volume = door(room), door_volume(room)     # before the samples: a door that is not set up needs no speech
+    async def _say_at_door(self, room: str, label: str, pieces: AsyncGenerator[list[int]]) -> None:
+        """The one way to the camera's speaker: the pieces of samples, at the door's volume, said at the door ``room`` with
+        silence before and after, under the lock of the door. The backchannel is opened when the first piece is there (not
+        before: the visitor would hear silence while the speech is made) and sends in real time what comes; a piece that
+        is late is bridged with silence. A cancellation stops the sending (the thread ends after the packet it is
+        sending, the session with TEARDOWN) and the production of the speech."""
+        camera, volume = door(room), door_volume(room)     # before the speech: a door that is not set up needs none
         async with self._door_locks.setdefault(room, asyncio.Lock()):
-            samples = scaled(await make_samples(), volume)
-            # The door is deaf from here on: its own sound comes back into its microphone, loud. After the sending the
-            # echo is still on its way (the camera plays, the stream is late), so the deafness ends a tail later.
-            programme = [*silence(LEAD_SILENCE_S), *samples, *silence(TAIL_SILENCE_S)]
+            asked = time.monotonic()
+            if (first := await anext(pieces, None)) is None:
+                raise RuntimeError("nothing spoken: there is no audio to say")
+            first_s = time.monotonic() - asked
+            stream = SampleStream(LEAD_SILENCE_S, volume)
+            stream.put(first)
+            stop = threading.Event()
+            # The door is deaf from here on: its own sound comes back into its microphone, loud. Nobody knows when the
+            # sending is over (the rest of the speech is still being made), so the mark is endless until it is.
             started = time.monotonic()
             self._speaking[room] = Speaking(started, math.inf)
+            sender = asyncio.ensure_future(asyncio.to_thread(speak, camera, stream, stop))
+            filling = asyncio.ensure_future(self._fill(pieces, stream))
             try:
-                result = await asyncio.to_thread(speak, camera, programme)
+                await asyncio.wait({sender})        # a cancellation of this task leaves the sender running: it is stopped below
             finally:
-                # At least until the planned end: a cancelled announcement leaves its thread sending to the end.
-                over = max(time.monotonic(), started + len(programme) / SEND_RATE)
-                self._speaking[room] = Speaking(started, over + HALF_DUPLEX_TAIL_S)
+                stop.set()                          # no effect on a sending that is over
+                filling.cancel()
+                await asyncio.wait({sender, filling})
+                await pieces.aclose()               # ffmpeg and the speech still being made, when the filling never began
+                # The echo is still on its way after the sending (the camera plays, the stream is late): the deafness
+                # ends a tail after the sending, which is over now.
+                self._speaking[room] = Speaking(started, time.monotonic() + HALF_DUPLEX_TAIL_S)
+                camera_error, speech_error = sender.exception(), (None if filling.cancelled() else filling.exception())
+                if camera_error is None:
+                    self._log_said(label, asked, first_s, sender.result())
+            if camera_error is not None:
+                raise camera_error
+            if speech_error is not None:
+                raise speech_error
+
+    @staticmethod
+    async def _fill(pieces: AsyncGenerator[list[int]], stream: SampleStream) -> None:
+        """The rest of the speech into the stream as it is made; the stream ends with the speech, also with a failing one
+        (what was made is said, the failure is raised after it)."""
+        try:
+            async for piece in pieces:
+                stream.put(piece)
+        finally:
+            stream.close(TAIL_SILENCE_S)
+
+    def _log_said(self, label: str, asked: float, first_s: float, spoken: Spoken) -> None:
+        sent = spoken.sent
+        at_door = f"{sent.first_speech - asked:.2f} s" if sent.first_speech is not None else "never"
         self.channel_log(
-            f"[{label}] said at the door: backchannel opened in {result.open_s * 1000:.0f} ms, "
-            f"sent {result.sent_s:.1f} s ({len(samples) / SEND_RATE:.1f} s of speech)",
+            f"[{label}] {'stopped' if sent.stopped else 'said'} at the door: first speech made after {first_s:.2f} s, "
+            f"backchannel opened in {spoken.open_s * 1000:.0f} ms, first sound at the door {at_door} after the request, "
+            f"sent {sent.sent_s:.1f} s, bridged with silence {sent.bridged_s:.2f} s",
         )
 
     # ── Context ───────────────────────────────────────────────

@@ -14,23 +14,35 @@ The camera offers its speaker as the **ONVIF backchannel** of its RTSP server: a
 `Require: www.onvif.org/ver20/backchannel` returns a third track `PCMU/8000 sendonly`. Per announcement:
 
 1. The text goes through the TTS service (`lib/speech_synthesis`, in the sender's voice, language from the channel's
-   setting).
-2. ffmpeg turns the 48 kHz PCM into 8 kHz mono, which becomes G.711 µ-law.
-3. One **backchannel session per announcement**: DESCRIBE, SETUP (`RTP/AVP/TCP;interleaved=0-1`), PLAY, RTP packets of
-   20 ms in real time on the same connection, TEARDOWN, close the connection. Half a second of silence stands before
-   and after the text (the programme of the device test of 05.12.2026, where opening took 140 ms).
+   setting). The service delivers the speech piece by piece, per sentence or paragraph.
+2. ONE ffmpeg per announcement turns the 48 kHz PCM into 8 kHz mono continuously (`speech.spoken_samples`: the PCM goes in piece
+   by piece, the 8 kHz samples come out piece by piece, with no seam between the pieces); the door's volume applies to every
+   piece. The result becomes G.711 µ-law.
+3. One **backchannel session per announcement**, **opened as soon as the first piece of speech is there** (not before: the
+   visitor would hear silence while the service works): DESCRIBE, SETUP (`RTP/AVP/TCP;interleaved=0-1`), PLAY, RTP packets of
+   20 ms in real time on the same connection, TEARDOWN, close the connection. The first sentence sounds at the door as soon as
+   it is finished; the following ones are made meanwhile. `LEAD_SILENCE_S` of silence (0.5 s) stands before the text and
+   `TAIL_SILENCE_S` (0.5 s) after the end of the speech (the programme of the device test of 05.12.2026, where opening took
+   140 ms). **If the next piece is not there in time, the channel sends silence in the beat** (the packets go on, no gap in
+   the RTP stream; the speech then continues exactly where it was). How long that bridging lasted in total is in the log.
 
-The backchannel client lives in one place: `backchannel.py` (`RtspSession`, `tracks_of`, `mulaw`, `send`, `speak`).
-The channel and the test script both use this module. Sending blocks (socket, real time), so it runs in a thread
-(`asyncio.to_thread`), never on the event loop.
+The backchannel client lives in one place: `backchannel.py` (`RtspSession`, `tracks_of`, `mulaw`, `SampleStream`, `send`,
+`speak`). The channel and the test script both use this module. The samples travel through a `SampleStream` from the producer
+(the channel on the event loop, feeding the TTS stream) to the sender: the sender thread (`asyncio.to_thread`, never on the
+event loop) takes packet after packet in real time and checks a stop signal before each one. A file (a recording, the test
+script's programme) is the same stream, only complete at once (`SampleStream.complete`): there is ONE way to send.
 
 An announcement takes the same path as with every channel that speaks in rooms: the announce tool, Horarium and the
 alert rules name the channel `portal` (target empty or `*` = all doors, otherwise the name of a door); `announce_rooms`
 then returns the names of the doors meant (an unknown name: none). `send_reply` looks the door up by the room's name; a
 door that does not exist is an error naming it. When an announcement fails (camera not reachable, login refused, no
 backchannel, TTS without audio) the channel reports the error with its reason and traceback in the log and the room
-counts as not reached. The log also carries the time to the first audio and to the whole text from the TTS service, the
-opening of the backchannel and the sending time.
+counts as not reached. If the TTS stream breaks off in the middle of an announcement, the announcement ends after what has
+been said (loudly in the log) and the caller gets the error "the speech stream broke off"; if the service delivers nothing at
+all, the backchannel is never opened. Per announcement the log carries: the time to the first audio and to the whole speech from
+the TTS service (`speech.py`), and in the channel's line the time to the first finished piece, the opening of the backchannel,
+**the first sound at the door counted from the request** (after the door's lock; the lead silence `LEAD_SILENCE_S` is included),
+the sending time and the time bridged with silence.
 
 **One announcement at a time per door, different doors at the same time:** the channel holds one `asyncio.Lock` per door
 around TTS and sending. Two backchannel sessions at one camera are untested (whether they disturb each other); the owner
@@ -42,8 +54,8 @@ The channel tells the core that it also plays **finished recordings** at the doo
 This is how an intercom message at the puck ("Hallo Durchsage, an Portal, ich komme gleich") reaches the door without
 FreeEcho.2 and Portal knowing each other: the core asks every channel that is on
 (`message_processor.recording_rooms_of_other_channels`), and the intercom calls `play_recording_in_room`.
-`play_recording` converts the WAV with ffmpeg to 8 kHz mono, puts the same silence before and after, and sends through the
-same path as `send_reply`: a shared helper (`_say_at_door`) holds the **door's lock**, so a recording and a spoken text at
+`play_recording` converts the WAV with ffmpeg to 8 kHz mono (one single piece that is complete at once), puts the same silence
+before and after, and sends through the same path as `send_reply`: a shared helper (`_say_at_door`) holds the **door's lock**, so a recording and a spoken text at
 one door run one after the other. Errors (unknown door, ffmpeg, camera not reachable, no backchannel) go up with their
 reason; the intercom then reports the door as not reached. "To all" at the puck never reaches the doors, only a door's
 name does. In the intercom's "voice" mode the door speaks only the message, without the caller's room (text and paths:
@@ -92,8 +104,11 @@ its own speaker arrived in the microphone at -5.8 dBFS against -73 dBFS backgrou
 
 **Half duplex:** the door's own speaker comes back into its microphone very loudly. So the door is deaf while it speaks and
 `HALF_DUPLEX_TAIL_S` after that. The marker is ONE place per door in the channel (`PortalChannel._speaking`, a
-`Speaking(start, until)`): `_say_at_door` sets it before sending (until infinity) and ends it after sending, also on an
-error, at the end of sending plus the tail. Listening reads it for each piece: what arrives in that time (the piece's
+`Speaking(start, until)`): `_say_at_door` sets it before sending (until infinity: the duration is not known beforehand, the rest
+of the speech is still being made) and ends it when sending is over, also on an error, at the end of sending plus the tail. If the
+announcement is cancelled, the sender thread really stops: it ends after the packet it is sending, the session ends with
+TEARDOWN, ffmpeg is ended and the speech that is still being made is dropped (`TTSBuffer.discard`); the tail runs from that
+actual stop (no more "deaf until the planned end"). Listening reads it for each piece: what arrives in that time (the piece's
 arrival time) is discarded, and an utterance in progress is forgotten (`UtteranceDetector.reset()`). Speech and recordings
 from the puck (`play_recording`) both go through `_say_at_door` and so mark alike.
 
@@ -170,8 +185,11 @@ AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scri
 and `hear` record at the door. The recordings lie in `.agent-orc/previews/door-test-<time>/` (`sent.wav`, `mic.wav`, `report.txt`). `probe`
 and `prepare` are harmless at any time.
 
-Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP packets, sessions, ffmpeg, the microphone evaluation) and
-`tests/test_portal_channel.py` (rooms, `send_reply`, `play_recording`, the lock per door, with the fake TTS service, without a camera) and
+Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP packets, `SampleStream` with gap and stop, sessions, ffmpeg, the
+microphone evaluation; the session without a camera: `tests/fake_portal_session.py`) and
+`tests/test_portal_channel.py` (rooms, `send_reply`, `play_recording`, the lock per door, with the fake TTS service, without a camera; at the
+end sending from the first sentence on in real time: the backchannel opens with the first piece, a late piece, volume per piece,
+cancellation, seamless conversion) and
 `tests/test_portal_doors.py` (the table of the doors: checks, passwords, form, test script), `tests/test_portal_utterances.py` (the detection
 on artificial level sequences), `tests/test_portal_listening.py` (listening with stand-ins for microphone and speech recognition, the
 microphone process with a Python process instead of ffmpeg) and the half duplex and microphone section of `tests/test_portal_channel.py`

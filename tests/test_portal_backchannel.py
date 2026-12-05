@@ -3,20 +3,16 @@ camera: the G.711 encoding, the tracks of the camera's SDP, the RTP packets and 
 measurement of the delay until the microphone hears a beep."""
 
 import math
-import socket
 import struct
+import threading
+import time
 import warnings
-from typing import TYPE_CHECKING
 
 import pytest
+from fake_portal_session import SILENT_PAYLOAD, FakeSession, install_session
 
 from aifred.plugins.channels.portal_channel import backchannel, config
 from aifred.plugins.channels.portal_channel.scripts import door_audio_test as door
-
-if TYPE_CHECKING:
-    _SessionBase = backchannel.RtspSession
-else:
-    _SessionBase = object
 
 # What the TrackMix answered to DESCRIBE with the backchannel header (05.12.2026), shortened.
 SDP = """v=0
@@ -84,53 +80,17 @@ def test_a_beep_the_microphone_never_hears_is_reported_as_such() -> None:
 # ---- sending ----------------------------------------------------------------------------------------------------
 
 
-class RecordingSocket(socket.socket):
-    """A socket that sends nowhere: it keeps what is written and never has anything to read."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.sent: list[bytes] = []
-
-    def sendall(self, data: bytes, flags: int = 0) -> None:    # type: ignore[override]
-        self.sent.append(bytes(data))
-
-    def recv(self, bufsize: int, flags: int = 0) -> bytes:
-        raise TimeoutError
-
-    def settimeout(self, value: float | None) -> None:
-        pass
-
-
-class FakeSession(_SessionBase):
-    """The RTSP session of the camera, without a camera: it records how an announcement uses it."""
-
-    opened: list["FakeSession"] = []
-
-    def __init__(self, cam: backchannel.Camera) -> None:
-        self.cam = cam
-        self.recorder = RecordingSocket()
-        self.sock = self.recorder
-        self.events: list[str] = ["connect"]
-        FakeSession.opened.append(self)
-
-    def open_backchannel(self) -> None:
-        self.events.append("open")
-
-    def teardown(self) -> None:
-        self.events.append("teardown")
-
-    def close(self) -> None:
-        self.events.append("close")
-        self.recorder.close()
-
-
 CAMERA = backchannel.Camera("camera.test", 554, "user", "secret", "main", "sub")
+
+
+def sent(session: FakeSession, source: backchannel.SampleStream, stop: threading.Event | None = None) -> backchannel.Sent:
+    return backchannel.send(session, source, stop or threading.Event())
 
 
 def test_the_samples_go_out_as_interleaved_rtp_packets_of_20_ms() -> None:
     session = FakeSession(CAMERA)
     samples = [100, -100] * 200 + [5]                      # 401 samples: three packets, the last one padded
-    backchannel.send(session, samples)
+    sent(session, backchannel.SampleStream.complete(samples))
     packets = session.recorder.sent
     assert len(packets) == 3
     for number, framed in enumerate(packets):
@@ -144,12 +104,11 @@ def test_the_samples_go_out_as_interleaved_rtp_packets_of_20_ms() -> None:
 
 
 def test_every_announcement_opens_its_own_session_and_ends_it(monkeypatch: pytest.MonkeyPatch) -> None:
-    FakeSession.opened.clear()
-    monkeypatch.setattr(backchannel, "RtspSession", FakeSession)
-    first = backchannel.speak(CAMERA, [0] * 160)
-    backchannel.speak(CAMERA, [0] * 160)
-    assert [session.events for session in FakeSession.opened] == [["connect", "open", "teardown", "close"]] * 2
-    assert len(FakeSession.opened[0].recorder.sent) == 1 and first.sent_s >= 0 and first.open_s >= 0
+    sessions = install_session(monkeypatch)
+    first = backchannel.speak(CAMERA, backchannel.SampleStream.complete([0] * 160), threading.Event())
+    backchannel.speak(CAMERA, backchannel.SampleStream.complete([0] * 160), threading.Event())
+    assert [session.events for session in sessions] == [["connect", "open", "teardown", "close"]] * 2
+    assert len(sessions[0].recorder.sent) == 1 and first.sent.sent_s >= 0 and first.open_s >= 0 and not first.sent.stopped
 
 
 def test_a_session_is_closed_when_the_camera_offers_no_backchannel(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -157,11 +116,11 @@ def test_a_session_is_closed_when_the_camera_offers_no_backchannel(monkeypatch: 
         def open_backchannel(self) -> None:
             raise backchannel.BackchannelError("no backchannel")
 
-    FakeSession.opened.clear()
+    sessions = install_session(monkeypatch)
     monkeypatch.setattr(backchannel, "RtspSession", NoBackchannel)
     with pytest.raises(backchannel.BackchannelError):
-        backchannel.speak(CAMERA, [0] * 160)
-    assert FakeSession.opened[0].events == ["connect", "close"] and FakeSession.opened[0].recorder.sent == []
+        backchannel.speak(CAMERA, backchannel.SampleStream.complete([0] * 160), threading.Event())
+    assert sessions[0].events == ["connect", "close"] and sessions[0].recorder.sent == []
 
 
 def test_a_session_without_backchannel_track_says_what_the_camera_offers() -> None:
@@ -188,3 +147,82 @@ def test_ffmpeg_makes_8_khz_samples_of_what_it_reads() -> None:
 def test_a_failing_ffmpeg_raises_with_its_message() -> None:
     with pytest.raises(RuntimeError, match="ffmpeg failed"):
         backchannel.ffmpeg_samples(["-i", "/nonexistent/file.mp3"])
+
+
+# ---- the stream: filled while it is sent ------------------------------------------------------------------------
+
+
+def test_a_stream_has_its_lead_silence_in_front_its_tail_behind_and_the_volume_on_every_piece() -> None:
+    stream = backchannel.SampleStream(lead_s=0.02, volume=0.5)           # 160 samples of lead
+    stream.put([1000] * 160)
+    stream.put([-400] * 160)                                              # a second piece is scaled as well
+    stream.close(tail_s=0.01)                                             # 80 samples of tail
+    assert stream.speech_from == 160
+    taken = []
+    while (packet := stream.next_packet()) is not None:
+        assert packet[1] is False                                         # everything is there: no gap
+        taken += packet[0]
+    assert taken[:160] == [0] * 160 and taken[160:320] == [500] * 160 and taken[320:480] == [-200] * 160
+    assert taken[480:] == [0] * 160                                       # the tail, padded to a whole packet
+
+
+def test_a_packet_that_is_not_made_yet_is_a_gap_and_takes_nothing() -> None:
+    stream = backchannel.SampleStream()
+    stream.put([7] * 100)                                                 # less than a packet: not sent half, silence instead
+    assert stream.next_packet() == ([0] * 160, True)
+    stream.put([8] * 60)
+    assert stream.next_packet() == ([7] * 100 + [8] * 60, False)
+    assert stream.next_packet() == ([0] * 160, True)
+    stream.close()
+    assert stream.next_packet() is None
+
+
+def test_a_late_piece_is_bridged_with_silence_in_the_beat_and_the_speech_goes_on_where_it_was(monkeypatch: pytest.MonkeyPatch) -> None:
+    sessions = install_session(monkeypatch)
+    stream = backchannel.SampleStream()
+    first, second = [1000 + number for number in range(160)], [2000 + number for number in range(160)]
+    stream.put(first)
+
+    def late_piece() -> None:
+        time.sleep(0.3)                                                   # 15 packets with nothing to send
+        stream.put(second)
+        stream.close()
+
+    threading.Thread(target=late_piece).start()
+    spoken = backchannel.speak(CAMERA, stream, threading.Event())
+    session = sessions[0]
+    payloads = session.payloads
+    speech = [payload for payload in payloads if payload != SILENT_PAYLOAD]
+    assert speech == [bytes(backchannel.mulaw(sample) for sample in piece) for piece in (first, second)]
+    assert payloads[0] == speech[0] and payloads[-1] == speech[1] and len(payloads) >= 12      # the gap between them
+    assert session.sequences == [(session.sequences[0] + number) % 65536 for number in range(len(payloads))]   # no gap in RTP
+    assert spoken.sent.bridged_s == pytest.approx((len(payloads) - 2) * 0.02) and spoken.sent.bridged_s >= 0.25
+
+
+def test_the_first_packet_with_speech_is_told_apart_from_the_lead_silence(monkeypatch: pytest.MonkeyPatch) -> None:
+    install_session(monkeypatch)
+    stream = backchannel.SampleStream(lead_s=0.1)                         # five packets of silence first
+    stream.put([1000] * 160)
+    stream.close()
+    spoken = backchannel.speak(CAMERA, stream, threading.Event())
+    assert spoken.sent.first_speech is not None and spoken.sent.first_speech - spoken.sent.started == pytest.approx(0.1, abs=0.03)
+    assert spoken.sent.bridged_s == 0.0
+
+
+def test_stop_ends_the_sending_at_once_and_the_session_with_a_teardown(monkeypatch: pytest.MonkeyPatch) -> None:
+    sessions = install_session(monkeypatch)
+    stream = backchannel.SampleStream()
+    stream.put([1000] * 160 * 50)                                         # a second of speech and the stream stays open
+    stop = threading.Event()
+    results: list[backchannel.Spoken] = []
+    thread = threading.Thread(target=lambda: results.append(backchannel.speak(CAMERA, stream, stop)))
+    thread.start()
+    time.sleep(0.2)
+    stop.set()
+    stopped_at = time.monotonic()
+    thread.join(5)
+    assert not thread.is_alive() and time.monotonic() - stopped_at < 0.1        # the packet it was waiting for, not the stream's end
+    assert sessions[0].events == ["connect", "open", "teardown", "close"] and results[0].sent.stopped
+    count = len(sessions[0].recorder.sent)
+    time.sleep(0.1)
+    assert len(sessions[0].recorder.sent) == count < 20

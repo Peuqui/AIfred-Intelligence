@@ -2,8 +2,8 @@
 
 The camera offers its speaker as a third track of the RTSP stream (G.711 µ-law 8 kHz, ``sendonly``), only when
 DESCRIBE carries ``Require: www.onvif.org/ver20/backchannel``. Sending: SETUP of that track over TCP, PLAY, then RTP
-packets of 20 ms interleaved on the RTSP connection, in real time. ffmpeg cannot send on a backchannel, so this module
-talks RTSP itself. Stdlib only (the test script imports it before the rest of the application).
+packets of 20 ms interleaved on the RTSP connection, in real time, from a ``SampleStream`` that is filled while it is sent.
+ffmpeg cannot send on a backchannel, so this module talks RTSP itself. Stdlib only (the test script imports it before the rest of the application).
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ import struct
 import subprocess
 import threading
 import time
+from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
 from urllib.parse import quote
@@ -229,63 +230,143 @@ def scaled(samples: Sequence[int], factor: float) -> list[int]:
     return list(samples) if factor == 1.0 else [round(sample * factor) for sample in samples]
 
 
+def ffmpeg_command(input_args: Sequence[str]) -> list[str]:
+    """ffmpeg's command line for the input (its arguments, e.g. ``["-i", "file.mp3"]``) as 8 kHz mono samples on standard
+    output, the backchannel's format (the one place: a file and a stream are converted with the same output)."""
+    return ["ffmpeg", "-loglevel", "error", *input_args, "-ar", str(SEND_RATE), "-ac", "1", "-f", "s16le", "-"]
+
+
+def unpacked(pcm: bytes) -> list[int]:
+    """16-bit little-endian samples as numbers (an even number of bytes)."""
+    return list(struct.unpack(f"<{len(pcm) // 2}h", pcm))
+
+
 def ffmpeg_samples(input_args: Sequence[str], data: bytes | None = None) -> list[int]:
     """What ffmpeg makes of the input (its arguments, e.g. ``["-i", "file.mp3"]``; ``data``: what it reads from
     ``pipe:0``) as 8 kHz mono samples, the backchannel's format. Blocking: a caller on an event loop runs it in a
     thread. Raises ``RuntimeError`` with ffmpeg's message when it fails."""
-    done = subprocess.run(
-        ["ffmpeg", "-loglevel", "error", *input_args, "-ar", str(SEND_RATE), "-ac", "1", "-f", "s16le", "-"],
-        input=data, capture_output=True, check=False,
-    )
+    done = subprocess.run(ffmpeg_command(input_args), input=data, capture_output=True, check=False)
     if done.returncode != 0:
         raise RuntimeError(f"ffmpeg failed ({done.returncode}): {done.stderr.decode(errors='replace').strip()[:300]}")
-    return list(struct.unpack(f"<{len(done.stdout) // 2}h", done.stdout))
+    return unpacked(done.stdout)
 
 
-def send(session: RtspSession, samples: Sequence[int]) -> float:
-    """Plays the samples as RTP in real time (20 ms packets); returns the monotonic time of the first packet."""
+class SampleStream:
+    """The samples of one announcement on their way to the speaker, from the one who makes them to the one who sends.
+
+    The producer ``put``s the samples as they are made (each piece at the stream's volume) and ends with ``close``; the sender
+    (``send``) takes one RTP packet after the other in real time. Thread-safe: the producer is on the event loop, the sender
+    in its own thread. The stream starts with ``lead_s`` of silence (``speech_from`` samples that come before the speech);
+    ``close`` adds ``tail_s`` of silence behind the last piece."""
+
+    def __init__(self, lead_s: float = 0.0, volume: float = 1.0) -> None:
+        self._samples: deque[int] = deque(silence(lead_s))
+        self.speech_from = len(self._samples)
+        self._volume = volume
+        self._closed = False
+        self._lock = threading.Lock()
+
+    @classmethod
+    def complete(cls, samples: Sequence[int]) -> SampleStream:
+        """A stream that has all its samples already (a recording, a programme made beforehand), closed."""
+        stream = cls()
+        stream.put(samples)
+        stream.close()
+        return stream
+
+    def put(self, samples: Sequence[int]) -> None:
+        with self._lock:
+            self._samples.extend(scaled(samples, self._volume))
+
+    def close(self, tail_s: float = 0.0) -> None:
+        with self._lock:
+            self._samples.extend(silence(tail_s))
+            self._closed = True
+
+    def next_packet(self) -> tuple[list[int], bool] | None:
+        """The samples of the next packet and whether they are a gap (the producer is late: silence, nothing is taken, so
+        the speech goes on where it was); ``None`` when everything is sent. The last packet is padded with silence."""
+        with self._lock:
+            if len(self._samples) >= PACKET_SAMPLES or (self._closed and self._samples):
+                taken = [self._samples.popleft() for _ in range(min(PACKET_SAMPLES, len(self._samples)))]
+                return [*taken, *[0] * (PACKET_SAMPLES - len(taken))], False
+            if self._closed:
+                return None
+            return [0] * PACKET_SAMPLES, True
+
+
+@dataclass(frozen=True)
+class Sent:
+    """How sending a stream went: the monotonic time of the first packet and of the first packet with speech in it
+    (``None`` if there was none), how long it took, how long it was bridged with silence for want of samples (the producer
+    was late), and whether ``stop`` ended it before the stream was sent to its end."""
+
+    started: float
+    first_speech: float | None
+    sent_s: float
+    bridged_s: float
+    stopped: bool
+
+
+def send(session: RtspSession, source: SampleStream, stop: threading.Event) -> Sent:
+    """Plays the stream as RTP in real time (20 ms packets) until it is sent to its end or ``stop`` is set (checked
+    before every packet and while waiting for the next). A packet the producer has not made in time is silence: the clock
+    of the packets goes on, there is no gap in the packet stream."""
     sequence, timestamp, ssrc = random.randrange(65536), random.randrange(2**32), random.randrange(2**32)
-    padded = [*samples, *[0] * (-len(samples) % PACKET_SAMPLES)]
     started = time.monotonic()
-    for number, offset in enumerate(range(0, len(padded), PACKET_SAMPLES)):
-        payload = bytes(mulaw(sample) for sample in padded[offset:offset + PACKET_SAMPLES])
+    number = taken = gaps = 0
+    first_speech: float | None = None
+    stopped = False
+    while True:
+        if stop.is_set():
+            stopped = True
+            break
+        if (packet := source.next_packet()) is None:
+            break
+        samples, is_gap = packet
         header = struct.pack(">BBHII", 0x80, 0x80 if number == 0 else 0, sequence, timestamp, ssrc)
-        packet = header + payload
-        session.sock.sendall(b"$\x00" + struct.pack(">H", len(packet)) + packet)
+        payload = header + bytes(mulaw(sample) for sample in samples)
+        session.sock.sendall(b"$\x00" + struct.pack(">H", len(payload)) + payload)
+        if is_gap:
+            gaps += 1
+        else:
+            taken += PACKET_SAMPLES
+            if first_speech is None and taken > source.speech_from:
+                first_speech = time.monotonic()
+        number += 1
         sequence = (sequence + 1) % 65536
         timestamp = (timestamp + PACKET_SAMPLES) % 2**32
-        pause = started + (number + 1) * PACKET_SAMPLES / SEND_RATE - time.monotonic()
-        if pause > 0:
-            time.sleep(pause)
-    return started
+        pause = started + number * PACKET_SAMPLES / SEND_RATE - time.monotonic()
+        if pause > 0 and stop.wait(pause):
+            stopped = True
+            break
+    return Sent(started, first_speech, time.monotonic() - started, gaps * PACKET_SAMPLES / SEND_RATE, stopped)
 
 
 @dataclass(frozen=True)
 class Spoken:
-    """How one ``speak`` went: the time the backchannel took to open (DESCRIBE, SETUP, PLAY), the monotonic time of the
-    first packet and how long sending took."""
+    """How one ``speak`` went: the time the backchannel took to open (DESCRIBE, SETUP, PLAY) and how sending went."""
 
     open_s: float
-    started: float
-    sent_s: float
+    sent: Sent
 
 
-def speak(cam: Camera, samples: Sequence[int]) -> Spoken:
-    """One announcement: opens a backchannel session, sends the samples in real time, ends the session and closes the
-    connection (one session per announcement). Blocking for as long as the samples last; a caller on an event loop runs
-    it in a thread. A camera that cannot be reached, refuses the login or offers no backchannel raises
-    (``OSError``, ``ConnectionError``, ``BackchannelError``)."""
+def speak(cam: Camera, source: SampleStream, stop: threading.Event) -> Spoken:
+    """One announcement: opens a backchannel session, sends the stream in real time until it is over or ``stop`` is set,
+    ends the session (TEARDOWN) and closes the connection (one session per announcement). Blocking for as long as the
+    stream lasts; a caller on an event loop runs it in a thread. A camera that cannot be reached, refuses the login or
+    offers no backchannel raises (``OSError``, ``ConnectionError``, ``BackchannelError``); ``stop`` set during the opening
+    is only seen when the opening is over."""
     opening = time.monotonic()
     session = RtspSession(cam)
-    stop = threading.Event()
+    drain_stop = threading.Event()
     try:
         session.open_backchannel()
         open_s = time.monotonic() - opening
-        threading.Thread(target=drain, args=(session.sock, stop), daemon=True).start()
-        started = send(session, samples)
-        sent_s = time.monotonic() - started
+        threading.Thread(target=drain, args=(session.sock, drain_stop), daemon=True).start()
+        sent = send(session, source, stop)
         session.teardown()
     finally:
-        stop.set()
+        drain_stop.set()
         session.close()
-    return Spoken(open_s, started, sent_s)
+    return Spoken(open_s, sent)

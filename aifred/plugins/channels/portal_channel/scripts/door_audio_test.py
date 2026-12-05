@@ -44,6 +44,7 @@ import os
 import struct
 import sys
 import tempfile
+import threading
 import time
 import wave
 from dataclasses import dataclass, field, replace
@@ -62,6 +63,7 @@ from aifred.plugins.channels.portal_channel.backchannel import (
     BackchannelError,
     Camera,
     RtspSession,
+    SampleStream,
     ffmpeg_samples,
     silence,
     speak,
@@ -310,12 +312,12 @@ def play(cam: Camera, text: str) -> None:
     mic = Recorder(cam)
     mic.wait_for_sound(10)
     time.sleep(2.0)                                # background before anything sounds
-    result = speak(cam, show.samples)
+    result = speak(cam, SampleStream.complete(show.samples), threading.Event())
     time.sleep(3.0)                              # what the stream still brings
     data, arrivals = mic.stop()
     write_wav(folder / "mic.wav", data, MIC_RATE)
 
-    heard, floor = heard_beeps(data, arrivals, [result.started + at for at in show.beep_starts])
+    heard, floor = heard_beeps(data, arrivals, [result.sent.started + at for at in show.beep_starts])
     lines = [
         f"Camera {cam.host}, speaker {cam.speaker_path}, microphone {cam.mic_path}",
         f"Backchannel opened in {result.open_s * 1000:.0f} ms (DESCRIBE, SETUP, PLAY)",

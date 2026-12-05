@@ -1,20 +1,24 @@
 """Portal channel: its rooms (one per door), the lock per door and ``send_reply`` (text -> TTS service -> 8 kHz samples ->
-one backchannel session per announcement) and ``play_recording`` (WAV file -> 8 kHz samples -> the same send) with the fake
-TTS service and without a camera. The table of the doors and
+one backchannel session per announcement, sent from the first finished sentence on) and ``play_recording`` (WAV file ->
+8 kHz samples -> the same send) with the fake TTS service and without a camera. Most tests take the camera's speaker as
+a stand-in that reads the stream at once; the sending in real time (the backchannel opens with the first piece, a late
+piece, a cancellation) is the last section, with the real ``send`` on a recording session. The table of the doors and
 their passwords: ``test_portal_doors.py``."""
 
 import asyncio
 import math
+import re
 import struct
 import threading
 import time
 import wave
-from collections.abc import Sequence
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 from fake_portal_microphone import install_microphone, install_recognition, install_stand_in_ffmpeg, stream
+from fake_portal_session import SILENT_PAYLOAD, FakeSession, install_session
 from fake_tts_service import (
     FakeTTSService,
     audio_frame,
@@ -27,12 +31,14 @@ from fake_tts_service import (
 from aifred.lib import message_processor, plugin_registry, speech_synthesis
 from aifred.lib.credential_broker import broker
 from aifred.lib.envelope import InboundMessage, OutboundMessage, ReplyPart
+from aifred.lib.pcm_buffer import TTSBuffer
 from aifred.lib.tts_voices import Sender
 from aifred.plugins.channels import portal_channel
-from aifred.plugins.channels.portal_channel import PortalChannel, backchannel, config, doors, listening
+from aifred.plugins.channels.portal_channel import PortalChannel, backchannel, config, doors, listening, speech
 
 FRONT_DOOR = {"name": "Portal", "host": "camera.test", "port": "", "speaker_stream": "", "mic_stream": "", "user": "user", "password": "secret"}
 GARDEN_DOOR = {**FRONT_DOOR, "name": "Garten", "host": "garden.test"}
+PADDING = backchannel.PACKET_SAMPLES + 16      # the last packet is padded to 20 ms, and 48 kHz to 8 kHz is not exact
 ONE_SECOND_OF_SPEECH = struct.pack("<48000h", *(int(8000 * math.sin(2 * math.pi * 440 * n / 48000)) for n in range(48000)))
 
 
@@ -45,19 +51,28 @@ async def fake_convert(path: str, label: str) -> bytes:
 
 
 class Door:
-    """What the camera got: every announcement as (camera, samples); ``error`` makes the next one fail. ``tts`` is the
-    service behind the channel."""
+    """What the camera got: every announcement as (camera, samples; the last packet is padded to its 160 samples); ``error``
+    makes the next one fail; ``calls`` counts the backchannels opened. The stand-in reads the stream as fast as it is
+    made, not in real time. ``tts`` is the service behind the channel."""
 
     def __init__(self, tts: FakeTTSService) -> None:
         self.tts = tts
         self.said: list[tuple[backchannel.Camera, list[int]]] = []
         self.error: Exception | None = None
+        self.calls = 0
 
-    def speak(self, camera: backchannel.Camera, samples: Sequence[int]) -> backchannel.Spoken:
+    def speak(self, camera: backchannel.Camera, source: backchannel.SampleStream, stop: threading.Event) -> backchannel.Spoken:
+        self.calls += 1
         if self.error is not None:
             raise self.error
-        self.said.append((camera, list(samples)))
-        return backchannel.Spoken(open_s=0.14, started=0.0, sent_s=len(samples) / backchannel.SEND_RATE)
+        samples: list[int] = []
+        while not stop.is_set() and (packet := source.next_packet()) is not None:
+            if packet[1]:
+                time.sleep(0.001)                      # the speech is still being made
+            else:
+                samples += packet[0]
+        self.said.append((camera, samples))
+        return backchannel.Spoken(0.14, backchannel.Sent(time.monotonic(), time.monotonic(), len(samples) / backchannel.SEND_RATE, 0.0, stop.is_set()))
 
 
 @pytest.fixture
@@ -150,7 +165,7 @@ def test_the_text_is_synthesised_and_said_at_the_door_as_8_khz_samples_with_sile
     camera, samples = door.said[0]
     assert camera.host == "camera.test" and camera.password == "secret"
     expected = (config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S) * backchannel.SEND_RATE
-    assert abs(len(samples) - expected) <= 16                   # one second of speech at 48 kHz became 8 kHz
+    assert abs(len(samples) - expected) <= PADDING                   # one second of speech at 48 kHz became 8 kHz
     lead = int(config.LEAD_SILENCE_S * backchannel.SEND_RATE)
     assert samples[:lead] == [0] * lead and samples[-lead:] == [0] * lead and max(samples) > 6000
     assert door.tts.speaks[0]["text"] == "Hallo an der Tür." and door.tts.speaks[0]["language"] == "de"
@@ -183,18 +198,21 @@ def test_a_camera_without_backchannel_is_an_error(door):
         run(PortalChannel().send_reply(reply(), system_turn()))
 
 
-def test_a_tts_service_that_cannot_speak_is_an_error_and_the_door_stays_silent(door):
+def test_a_tts_service_that_cannot_speak_is_an_error_and_the_backchannel_is_never_opened(door):
     door.tts.script = [503]
     with pytest.raises(RuntimeError, match="nothing spoken"):
         run(PortalChannel().send_reply(reply(), system_turn()))
-    assert door.said == []
+    assert door.said == [] and door.calls == 0
 
 
-def test_a_speech_that_breaks_off_is_not_said_half(door):
+def test_a_speech_that_breaks_off_is_said_as_far_as_it_came_and_the_caller_gets_the_error(door):
     door.tts.script = [audio_frame(ONE_SECOND_OF_SPEECH) + error_frame("boom", "the engine fell over")]
+    channel = PortalChannel()
     with pytest.raises(RuntimeError, match="broke off"):
-        run(PortalChannel().send_reply(reply(), system_turn()))
-    assert door.said == []
+        run(channel.send_reply(reply(), system_turn()))
+    (_, samples), = door.said                                   # the second that was made went out, the rest is not made up
+    assert abs(len(samples) - (config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S) * backchannel.SEND_RATE) <= PADDING
+    assert channel._speaking["Portal"].until != math.inf         # and the door is not deaf for ever
 
 
 def test_a_door_that_is_not_set_up_costs_no_speech_and_the_error_names_it(door):
@@ -256,7 +274,7 @@ def gated_speak(door: Door, monkeypatch, doors_in_speak: threading.Barrier | Non
     peak: dict[str, int] = {}
     guard = threading.Lock()
 
-    def speak(camera: backchannel.Camera, samples: Sequence[int]) -> backchannel.Spoken:
+    def speak(camera: backchannel.Camera, source: backchannel.SampleStream, stop: threading.Event) -> backchannel.Spoken:
         with guard:
             inside[camera.host] = inside.get(camera.host, 0) + 1
             peak[camera.host] = max(peak.get(camera.host, 0), inside[camera.host])
@@ -265,7 +283,7 @@ def gated_speak(door: Door, monkeypatch, doors_in_speak: threading.Barrier | Non
         gate.wait(timeout=5)
         with guard:
             inside[camera.host] -= 1
-        return door.speak(camera, samples)
+        return door.speak(camera, source, stop)
 
     monkeypatch.setattr(portal_channel, "speak", speak)
     return gate, peak
@@ -313,7 +331,7 @@ def test_a_recording_is_converted_to_8_khz_and_said_at_the_door_with_silence_aro
     (camera, samples), = door.said
     assert camera.host == "camera.test" and camera.password == "secret"
     expected = (config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S) * backchannel.SEND_RATE
-    assert abs(len(samples) - expected) <= 16
+    assert abs(len(samples) - expected) <= PADDING
     lead = int(config.LEAD_SILENCE_S * backchannel.SEND_RATE)
     assert samples[:lead] == [0] * lead and samples[-lead:] == [0] * lead and max(samples) > 6000
     assert door.tts.speaks == []                       # a recording is no speech: the TTS service is not asked
@@ -379,9 +397,9 @@ def test_the_door_is_marked_as_speaking_from_before_the_sending_until_a_tail_aft
     channel = PortalChannel()
     seen: list[listening.Speaking] = []
 
-    def speak_and_look(camera, samples):
+    def speak_and_look(camera, source, stop):
         seen.append(channel._speaking["Portal"])            # what the listening of the door sees while it is sent
-        return door.speak(camera, samples)
+        return door.speak(camera, source, stop)
 
     monkeypatch.setattr(portal_channel, "speak", speak_and_look)
     assert "Portal" not in channel._speaking
@@ -391,10 +409,9 @@ def test_the_door_is_marked_as_speaking_from_before_the_sending_until_a_tail_aft
     (during,) = seen
     assert before <= during.start <= after and during.until == math.inf and during.covers(after)
     ended = channel._speaking["Portal"]
-    # The stand-in sends at once, so the planned end of what was sent decides (a real sending lasts as long).
-    planned = during.start + len(door.said[0][1]) / backchannel.SEND_RATE
-    assert ended.start == during.start and ended.until == pytest.approx(planned + config.HALF_DUPLEX_TAIL_S)
-    assert ended.covers(planned + config.HALF_DUPLEX_TAIL_S / 2) and not ended.covers(planned + config.HALF_DUPLEX_TAIL_S + 0.01)
+    # The mark ends a tail after the sending: the stand-in is over when the call is, the sending of the camera is real time.
+    assert ended.start == during.start and after - 0.05 <= ended.until - config.HALF_DUPLEX_TAIL_S <= time.monotonic()
+    assert ended.covers(after + config.HALF_DUPLEX_TAIL_S / 2) and not ended.covers(time.monotonic() + config.HALF_DUPLEX_TAIL_S + 0.01)
 
 
 def test_the_mark_ends_with_its_tail_when_the_sending_fails(door):
@@ -404,25 +421,8 @@ def test_the_mark_ends_with_its_tail_when_the_sending_fails(door):
     with pytest.raises(ConnectionResetError):
         run(channel.send_reply(reply(), system_turn()))
     marker = channel._speaking["Portal"]
-    programme_s = config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S      # one second of speech with its silence
-    assert marker.until != math.inf
-    assert before + programme_s + config.HALF_DUPLEX_TAIL_S - 0.01 <= marker.until <= time.monotonic() + programme_s + config.HALF_DUPLEX_TAIL_S
-
-
-def test_a_cancelled_announcement_keeps_the_door_deaf_until_its_planned_end(door, monkeypatch):
-    """The thread that sends cannot be stopped: cancelled, the announcement goes on at the door to its end, and its echo
-    with it."""
-    channel = PortalChannel()
-
-    def cancelled(camera, samples):
-        raise asyncio.CancelledError        # what the waiting announcement sees when its task is cancelled
-
-    monkeypatch.setattr(portal_channel, "speak", cancelled)
-    before = time.monotonic()
-    with pytest.raises(asyncio.CancelledError):
-        run(channel.send_reply(reply(), system_turn()))
-    programme_s = config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S
-    assert channel._speaking["Portal"].until >= before + programme_s + config.HALF_DUPLEX_TAIL_S - 0.01
+    assert marker.until != math.inf       # the sending is over: no thread goes on, the tail runs from now
+    assert before + config.HALF_DUPLEX_TAIL_S <= marker.until <= time.monotonic() + config.HALF_DUPLEX_TAIL_S
 
 
 def test_a_recording_marks_the_door_like_a_spoken_text(door, tmp_path):
@@ -467,9 +467,9 @@ def test_what_the_door_says_does_not_come_back_as_an_utterance_but_what_a_visito
     after the tail is heard."""
     channel = PortalChannel()
 
-    def slow_speak(camera, samples):
+    def slow_speak(camera, source, stop):
         time.sleep(1.5)                                      # the sending takes its time, as it does at the camera
-        return door.speak(camera, samples)
+        return door.speak(camera, source, stop)
 
     monkeypatch.setattr(portal_channel, "speak", slow_speak)
     run(channel.send_reply(reply(), system_turn()))
@@ -610,3 +610,198 @@ def test_the_microphone_process_ends_when_the_first_sound_does_not_come(door, mo
     with pytest.raises(RuntimeError, match="401 Unauthorized"):
         run(scenario())
     assert running(started) == []
+
+
+# ---- sending from the first sentence on: the real sending in real time, on a recording session -----------------------
+
+
+def tone(seconds: float, amplitude: int = 8000) -> bytes:
+    """``seconds`` of a 440 Hz tone as the TTS service's PCM (48 kHz, 16-bit, mono), a piece of speech that is never silence."""
+    count = round(seconds * 48000)
+    return struct.pack(f"<{count}h", *(int(amplitude * math.sin(2 * math.pi * 440 * index / 48000)) for index in range(count)))
+
+
+class ControlledSpeech:
+    """The TTS service's speech as the test lets it come: ``start_speech_stream`` answers when ``release`` is set (the
+    first piece is in ``buffer`` by then, as the real one answers when its first segment is converted), the rest is appended
+    by the test, the end is ``buffer.close()``."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.buffer = TTSBuffer(growing=True)
+        self.release = asyncio.Event()
+        self.asked = 0
+
+        async def start(parts, paragraph_pause_ms, language, label, session_id=None):
+            self.asked += 1
+            await self.release.wait()
+            return self.buffer
+
+        monkeypatch.setattr(speech, "start_speech_stream", start)
+
+
+async def until(condition: Callable[[], object], seconds: float = 5.0) -> None:
+    deadline = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < deadline, "the condition did not come true"
+        await asyncio.sleep(0.01)
+
+
+def started_ffmpegs(monkeypatch: pytest.MonkeyPatch) -> list[asyncio.subprocess.Process]:
+    """Every process the speech starts (its ffmpeg), to see which of them still run."""
+    started: list[asyncio.subprocess.Process] = []
+    real = asyncio.create_subprocess_exec
+
+    async def recording(*argv, **options):
+        process = await real(*argv, **options)
+        started.append(process)
+        return process
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", recording)
+    return started
+
+
+@pytest.fixture
+def camera(door, monkeypatch) -> list[FakeSession]:
+    """The real sending (``backchannel.speak``, in real time) on a recording session instead of the camera, with short silence
+    around the speech; the sessions it opens."""
+    monkeypatch.setattr(portal_channel, "speak", backchannel.speak)
+    monkeypatch.setattr(portal_channel, "LEAD_SILENCE_S", 0.1)
+    monkeypatch.setattr(portal_channel, "TAIL_SILENCE_S", 0.1)
+    return install_session(monkeypatch)
+
+
+def test_the_backchannel_opens_with_the_first_piece_and_sends_while_the_rest_is_still_made(camera, monkeypatch):
+    controlled = ControlledSpeech(monkeypatch)
+    ffmpegs = started_ffmpegs(monkeypatch)
+    channel = PortalChannel()
+
+    async def scenario():
+        task = asyncio.create_task(channel.send_reply(reply(), system_turn()))
+        await asyncio.sleep(0.4)
+        assert controlled.asked == 1 and camera == [] and "Portal" not in channel._speaking     # no piece yet: the camera is not called
+        controlled.buffer.append(tone(0.3))
+        controlled.release.set()
+        await until(lambda: camera and camera[0].speech_packets >= 5)
+        assert not task.done() and not controlled.buffer.done and camera[0].events == ["connect", "open"]   # the speech is not complete
+        assert channel._speaking["Portal"].until == math.inf       # the door is deaf, and nobody knows for how long
+        controlled.buffer.append(tone(0.3))
+        controlled.buffer.close()
+        await task
+
+    run(asyncio.wait_for(scenario(), 20))
+    assert len(camera) == 1 and camera[0].events == ["connect", "open", "teardown", "close"]
+    assert 29 <= camera[0].speech_packets <= 31                    # 0.6 s of speech in 20 ms packets
+    assert channel._speaking["Portal"].until != math.inf and [p.returncode for p in ffmpegs] == [0]
+
+
+def test_a_piece_that_is_late_is_bridged_with_silence_in_the_beat_and_the_gap_is_logged(camera, monkeypatch):
+    controlled = ControlledSpeech(monkeypatch)
+    spoken: list[backchannel.Spoken] = []
+
+    def recording_speak(*arguments):
+        spoken.append(backchannel.speak(*arguments))
+        return spoken[-1]
+
+    monkeypatch.setattr(portal_channel, "speak", recording_speak)
+    channel = PortalChannel()
+    lines: list[str] = []
+    monkeypatch.setattr(channel, "channel_log", lambda message, level="info": lines.append(message))
+
+    async def scenario():
+        task = asyncio.create_task(channel.send_reply(reply(), system_turn()))
+        controlled.buffer.append(tone(0.2))
+        controlled.release.set()
+        await asyncio.sleep(0.8)                                   # the second sentence takes its time
+        controlled.buffer.append(tone(0.2))
+        controlled.buffer.close()
+        await task
+
+    run(asyncio.wait_for(scenario(), 20))
+    session = camera[0]
+    sounding = [number for number, payload in enumerate(session.payloads) if payload != SILENT_PAYLOAD]
+    assert 19 <= len(sounding) <= 21
+    between = sounding[-1] - sounding[0] + 1 - len(sounding)       # the silent packets between the first and the last sound
+    assert between >= 15 and spoken[0].sent.bridged_s >= between * 0.02 - 0.05
+    (line,) = lines                                                # what the log says of this announcement
+    assert "said at the door" in line and re.search(r"first sound at the door \d\.\d\d s after the request", line)
+    assert f"bridged with silence {spoken[0].sent.bridged_s:.2f} s" in line and "backchannel opened in" in line
+    assert session.sequences == [(session.sequences[0] + number) % 65536 for number in range(len(session.sequences))]
+
+
+def test_the_volume_of_the_door_is_applied_to_every_piece(door, monkeypatch):
+    save_doors({**FRONT_DOOR, "volume": 50, "password": ""})
+    controlled = ControlledSpeech(monkeypatch)
+
+    async def scenario():
+        task = asyncio.create_task(PortalChannel().send_reply(reply(), system_turn()))
+        controlled.buffer.append(tone(0.3))
+        controlled.release.set()
+        await asyncio.sleep(0.3)
+        controlled.buffer.append(tone(0.3))
+        controlled.buffer.close()
+        await task
+
+    run(asyncio.wait_for(scenario(), 20))
+    (_, samples), = door.said
+    lead = int(config.LEAD_SILENCE_S * backchannel.SEND_RATE)
+    first, second = samples[lead + 400:lead + 2000], samples[lead + 2800:lead + 4400]      # inside each piece, away from the seam
+    assert 3900 <= max(first) <= 4010 and 3900 <= max(second) <= 4010        # 8000 at 50 %, the second piece as well
+
+
+def test_a_cancelled_announcement_stops_the_sending_the_conversion_and_the_speech(camera, monkeypatch):
+    controlled = ControlledSpeech(monkeypatch)
+    ffmpegs = started_ffmpegs(monkeypatch)
+    channel = PortalChannel()
+
+    async def scenario():
+        producer = asyncio.create_task(asyncio.sleep(60))         # what makes the rest of the speech
+        controlled.buffer.producer = producer
+        controlled.buffer.append(tone(3.0))                       # more than the test waits for: the stream would not end by itself
+        controlled.release.set()
+        task = asyncio.create_task(channel.send_reply(reply(), system_turn()))
+        await until(lambda: camera and camera[0].speech_packets >= 5)
+        assert [p.returncode for p in ffmpegs] == [None]
+        cancelled_at = time.monotonic()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        stopped_at = time.monotonic()
+        count = len(camera[0].recorder.sent)
+        await asyncio.sleep(0.3)
+        assert len(camera[0].recorder.sent) == count < 100      # the thread sends nothing any more (3 s are 150 packets)
+        assert camera[0].events == ["connect", "open", "teardown", "close"]
+        assert len(ffmpegs) == 1 and ffmpegs[0].returncode is not None      # ffmpeg is ended
+        assert producer.cancelled()                              # the speech that is still being made is dropped
+        marker = channel._speaking["Portal"]
+        assert cancelled_at + config.HALF_DUPLEX_TAIL_S <= marker.until <= stopped_at + config.HALF_DUPLEX_TAIL_S + 0.01
+        assert stopped_at - cancelled_at < 0.5
+
+    run(asyncio.wait_for(scenario(), 20))
+
+
+def test_a_recording_is_sent_through_the_same_stream_in_real_time(camera, tmp_path):
+    run(PortalChannel().play_recording("Portal", recording(tmp_path / "a.wav"), "test"))
+    assert camera[0].events == ["connect", "open", "teardown", "close"] and 49 <= camera[0].speech_packets <= 51
+
+
+def test_the_pieces_of_the_speech_are_converted_continuously_without_a_seam(door, monkeypatch):
+    controlled = ControlledSpeech(monkeypatch)
+    cuts = [2 * 6001, 2 * 20555]                                   # TTS pieces of any length, not of whole milliseconds
+    pcm = ONE_SECOND_OF_SPEECH
+
+    async def scenario() -> list[list[int]]:
+        controlled.buffer.append(pcm[:cuts[0]])
+        controlled.release.set()
+        generator = speech.spoken_samples(reply(), "test")
+        got = [await anext(generator)]                              # the first piece is converted before the others are there
+        assert not controlled.buffer.done
+        controlled.buffer.append(pcm[cuts[0]:cuts[1]])
+        await asyncio.sleep(0.1)
+        controlled.buffer.append(pcm[cuts[1]:])
+        controlled.buffer.close()
+        got += [piece async for piece in generator]
+        return got
+
+    pieces = run(asyncio.wait_for(scenario(), 20))
+    whole = backchannel.ffmpeg_samples(["-f", "s16le", "-ar", "48000", "-ac", "1", "-i", "pipe:0"], pcm)
+    assert len(pieces) > 1 and [sample for piece in pieces for sample in piece] == whole
