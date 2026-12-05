@@ -4,16 +4,132 @@
     "en": "Portal"
   },
   "plugin_description": {
-    "de": "Die Überwachungskameras an den Haustüren als Kanal: AIfred spricht über ihre Lautsprecher an der Tür. Jede Tür ist eine Zeile der Tabelle „Türen“ und ein Raum; Ansagen, Horarium und Alarm-Regeln können eine Tür oder alle als Ziel nennen. Der Text wird mit der Stimme des Absenders erzeugt und über den Rückkanal des RTSP-Servers der Kamera (ONVIF) gesendet. Die Kamera muss einen Rückkanal anbieten; zugehört wird noch nicht. Nötig: mindestens eine Tür mit Name, Adresse, Benutzer und Passwort.",
-    "en": "The surveillance cameras at the house doors as a channel: AIfred speaks through their speakers at the door. Each door is a row of the \"Doors\" table and a room; announcements, Horarium and alert rules can name one door or all of them as a target. The text is synthesised in the sender's voice and sent over the backchannel of the camera's RTSP server (ONVIF). The camera must offer a backchannel; nothing is listened to yet. Required: at least one door with name, address, user and password."
+    "de": "Die Überwachungskameras an den Haustüren als Kanal: AIfred spricht über ihre Lautsprecher an der Tür. Jede Tür ist eine Zeile der Tabelle „Türen“ und ein Raum; Ansagen, Horarium und Alarm-Regeln können eine Tür oder alle als Ziel nennen. Der Text wird mit der Stimme des Absenders erzeugt und über den Rückkanal des RTSP-Servers der Kamera (ONVIF) gesendet. Die Kamera muss einen Rückkanal anbieten. Ihr Mikrofon hört nur auf Anforderung zu (nie dauerhaft) und schweigt, solange die Tür spricht; wann eine Äußerung beginnt und endet, stellen die Felder unten ein. Nötig: mindestens eine Tür mit Name, Adresse, Benutzer und Passwort.",
+    "en": "The surveillance cameras at the house doors as a channel: AIfred speaks through their speakers at the door. Each door is a row of the \"Doors\" table and a room; announcements, Horarium and alert rules can name one door or all of them as a target. The text is synthesised in the sender's voice and sent over the backchannel of the camera's RTSP server (ONVIF). The camera must offer a backchannel. Its microphone listens only on request (never all the time) and is silent while the door speaks; when an utterance begins and ends is set by the fields below. Required: at least one door with name, address, user and password."
   },
   "portal_cred_language": {
     "de": "Sprache der Ansagen",
     "en": "Language of the announcements"
   },
+  "portal_cred_lead_silence": {
+    "de": "Stille vor der Ansage (ms)",
+    "en": "Silence before the announcement (ms)"
+  },
+  "portal_cred_lead_silence_hint": {
+    "de": "So lange kommt vor dem gesprochenen Text nichts aus dem Lautsprecher der Tür, damit der Verstärker nicht in die erste Silbe hinein anläuft. Gilt ab der nächsten Ansage.",
+    "en": "How long nothing comes out of the door's speaker before the spoken text, so that the amplifier does not start up into the first syllable. Applies from the next announcement."
+  },
+  "portal_cred_tail_silence": {
+    "de": "Stille nach der Ansage (ms)",
+    "en": "Silence after the announcement (ms)"
+  },
+  "portal_cred_tail_silence_hint": {
+    "de": "So lange bleibt es nach dem Text still, bevor die Verbindung zur Kamera beendet wird, damit das Ende nicht abgeschnitten wird. Gilt ab der nächsten Ansage.",
+    "en": "How long it stays quiet after the text before the connection to the camera is ended, so that the end is not cut off. Applies from the next announcement."
+  },
+  "portal_cred_start_db": {
+    "de": "Sprechbeginn: Abstand zum Grundrauschen (dB)",
+    "en": "Start of speech: distance above the background noise (dB)"
+  },
+  "portal_cred_start_db_hint": {
+    "de": "Ein Besucher beginnt zu sprechen, wenn der Pegel so viele dB über dem Grundrauschen liegt. 12 dB sind bei einem Grundrauschen von -50 dBFS -38 dBFS, das leise Ende dessen, was gemessen wurde. Gilt ab dem nächsten Gespräch.",
+    "en": "A visitor starts to speak when the level lies this many dB above the background noise. 12 dB are -38 dBFS over a background of -50 dBFS, the quiet end of what was measured. Applies from the next conversation."
+  },
+  "portal_cred_start_min": {
+    "de": "Sprechbeginn: so lange laut (ms)",
+    "en": "Start of speech: loud for at least (ms)"
+  },
+  "portal_cred_start_min_hint": {
+    "de": "So lange muss der Pegel über der Schwelle bleiben, damit es Sprache ist: Ein Klick oder Knall zählt nicht. Kleinste Einheit sind 20 ms. Gilt ab dem nächsten Gespräch.",
+    "en": "How long the level must stay above the threshold to count as speech: a click or a bang does not. The smallest unit is 20 ms. Applies from the next conversation."
+  },
   "portal_cred_end_silence": {
     "de": "Sprachende nach Stille von (ms)",
     "en": "End of speech after silence of (ms)"
+  },
+  "portal_cred_end_silence_hint": {
+    "de": "So lange muss es nach dem Sprechen still sein, bis die Äußerung zu Ende ist und zur Spracherkennung geht. Vorgabe wie am Puck; bei 0,8 Sekunden wurde ein Besucher mitten im Satz abgeschnitten, der nachdachte. Kleinste Einheit sind 20 ms. Gilt ab dem nächsten Gespräch.",
+    "en": "How long it must be quiet after speaking until the utterance is over and goes to the speech recognition. Default as on the puck; with 0.8 seconds a visitor who paused to think in mid-sentence was cut off. The smallest unit is 20 ms. Applies from the next conversation."
+  },
+  "portal_cred_end_db": {
+    "de": "Sprachende: Abstand zum Grundrauschen (dB)",
+    "en": "End of speech: distance above the background noise (dB)"
+  },
+  "portal_cred_end_db_hint": {
+    "de": "Unter Grundrauschen plus diesen Wert gilt es als still (-44 dBFS bei -50 dBFS Grundrauschen, unter den Pegeleinbrüchen der Sprache). Gilt ab dem nächsten Gespräch.",
+    "en": "Below background noise plus this value counts as quiet (-44 dBFS over a background of -50 dBFS, below the dips of speech). Applies from the next conversation."
+  },
+  "portal_cred_utterance_lead": {
+    "de": "Vorlauf vor dem Sprechbeginn (ms)",
+    "en": "Lead before the start of speech (ms)"
+  },
+  "portal_cred_utterance_lead_hint": {
+    "de": "So viel von dem, was kurz vor dem erkannten Sprechbeginn zu hören war, gehört zur Äußerung dazu: Die erste Silbe ist leiser als die Schwelle. Kleinste Einheit sind 20 ms. Gilt ab dem nächsten Gespräch.",
+    "en": "This much of what was heard just before the recognised start of speech belongs to the utterance: the first syllable is quieter than the threshold. The smallest unit is 20 ms. Applies from the next conversation."
+  },
+  "portal_cred_utterance_max": {
+    "de": "Längste Äußerung (s)",
+    "en": "Longest utterance (s)"
+  },
+  "portal_cred_utterance_max_hint": {
+    "de": "Wer länger ohne Pause spricht (oder wo es dauernd laut ist), wird nach dieser Zeit abgeschnitten und in Teilen weitergegeben. Vorgabe wie die längste Äußerung am Puck. Gilt ab dem nächsten Gespräch.",
+    "en": "Anyone who speaks longer without a pause (or where it is loud all the time) is cut after this time and passed on in parts. Default as long as the puck's longest utterance. Applies from the next conversation."
+  },
+  "portal_cred_echo_tail": {
+    "de": "Nach der Ansage taub für (ms)",
+    "en": "Deaf after the announcement for (ms)"
+  },
+  "portal_cred_echo_tail_hint": {
+    "de": "Während die Tür spricht und so lange danach wird ihr Mikrofon nicht ausgewertet, weil der eigene Ton laut zurückkommt (gemessen: 0,47 Sekunden nach dem Senden). Gilt ab der nächsten Ansage.",
+    "en": "While the door speaks and this long after, its microphone is not evaluated, because its own sound comes back loudly (measured: 0.47 seconds after sending). Applies from the next announcement."
+  },
+  "portal_cred_noise_window": {
+    "de": "Grundrauschen: Zeitfenster (s)",
+    "en": "Background noise: time window (s)"
+  },
+  "portal_cred_noise_window_hint": {
+    "de": "Das Grundrauschen wird aus den letzten Sekunden bestimmt, in denen niemand spricht (2 bis 60). Gilt ab dem nächsten Gespräch.",
+    "en": "The background noise is determined from the last seconds in which nobody speaks (2 to 60). Applies from the next conversation."
+  },
+  "portal_cred_noise_percent": {
+    "de": "Grundrauschen: Anteil der leisesten Stücke (%)",
+    "en": "Background noise: share of the quietest pieces (%)"
+  },
+  "portal_cred_noise_percent_hint": {
+    "de": "Als Grundrauschen gilt der Pegel, unter dem so viel Prozent der Stücke des Zeitfensters liegen; ein niedriger Wert bleibt beim Rauschen, auch wenn Sprache einen Teil des Fensters füllt. Gilt ab dem nächsten Gespräch.",
+    "en": "The background noise is the level below which this percentage of the pieces of the window lies; a low value stays at the noise although speech fills a part of the window. Applies from the next conversation."
+  },
+  "portal_cred_noise_warmup": {
+    "de": "Grundrauschen: Einmessen vor der Erkennung (s)",
+    "en": "Background noise: learning time before detection (s)"
+  },
+  "portal_cred_noise_warmup_hint": {
+    "de": "So lange hört die Erkennung zu, bevor sie überhaupt Sprache erkennt (0,1 bis 2, nie mehr als das Zeitfenster). Gilt ab dem nächsten Gespräch.",
+    "en": "How long the detection listens before it recognises speech at all (0.1 to 2, never more than the time window). Applies from the next conversation."
+  },
+  "portal_cred_smoothing": {
+    "de": "Pegel glätten über (ms)",
+    "en": "Level averaged over (ms)"
+  },
+  "portal_cred_smoothing_hint": {
+    "de": "Der Pegel ist der Mittelwert der letzten so vielen Millisekunden: Einzelne Stücke der Sprache fallen weit unter ihren Durchschnitt (Verschlusslaute, Lücken zwischen Silben). Kleinste Einheit sind 20 ms. Gilt ab dem nächsten Gespräch.",
+    "en": "The level is the mean of the last so many milliseconds: single pieces of speech dip far below their average (plosives, gaps between syllables). The smallest unit is 20 ms. Applies from the next conversation."
+  },
+  "portal_cred_mic_timeout": {
+    "de": "Mikrofon: Wartezeit auf den ersten Ton (s)",
+    "en": "Microphone: wait for the first sound (s)"
+  },
+  "portal_cred_mic_timeout_hint": {
+    "de": "So lange wartet das Öffnen des Mikrofons auf den ersten Ton der Kamera (Anmeldung, DESCRIBE, SETUP); kommt keiner, ist das ein Fehler. Gilt ab dem nächsten Gespräch.",
+    "en": "How long opening the microphone waits for the first sound from the camera (login, DESCRIBE, SETUP); if none comes, it is an error. Applies from the next conversation."
+  },
+  "portal_cred_connect_timeout": {
+    "de": "Verbindung zur Kamera: Zeitgrenze (s)",
+    "en": "Connection to the camera: time limit (s)"
+  },
+  "portal_cred_connect_timeout_hint": {
+    "de": "So lange warten der Verbindungsaufbau zur Kamera und jede ihrer Antworten bei einer Ansage; danach ist die Kamera nicht erreichbar. Gilt ab der nächsten Ansage.",
+    "en": "How long the connection to the camera and each of its answers wait during an announcement; after that the camera is not reachable. Applies from the next announcement."
   },
   "portal_doors": {
     "de": "Türen",

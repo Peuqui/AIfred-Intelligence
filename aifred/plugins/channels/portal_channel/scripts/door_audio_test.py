@@ -69,11 +69,16 @@ from aifred.plugins.channels.portal_channel.backchannel import (
     speak,
 )
 from aifred.plugins.channels.portal_channel.config import (
+    CONNECT_TIMEOUT_S,
     DEFAULT_MIC_STREAM,
     DEFAULT_PORT,
     DEFAULT_SPEAKER_STREAM,
+    LEAD_SILENCE_MS,
     MIC_CHUNK_BYTES,
     MIC_RATE,
+    MIC_TIMEOUT_S,
+    TAIL_SILENCE_MS,
+    setting_seconds,
 )
 from aifred.plugins.channels.portal_channel.doors import door, door_names
 from aifred.plugins.channels.portal_channel.microphone import Microphone, Piece
@@ -135,14 +140,14 @@ class Programme:
 
 def programme(text: str) -> Programme:
     show = Programme()
-    show.add(silence(0.5))
+    show.add(silence(setting_seconds(LEAD_SILENCE_MS)))
     for number in range(BEEP_COUNT):
         show.add(beep(), is_beep=True)
         show.add(silence(BEEP_GAP_SECONDS))
     show.add(silence(0.5))
     if text:
         show.add(spoken(text))
-    show.add(silence(0.5))
+    show.add(silence(setting_seconds(TAIL_SILENCE_MS)))
     return show
 
 
@@ -231,7 +236,7 @@ def write_wav(path: Path, data: bytes, rate: int) -> None:
 
 
 def probe(cam: Camera) -> None:
-    session = RtspSession(cam)
+    session = RtspSession(cam, setting_seconds(CONNECT_TIMEOUT_S))
     try:
         base, tracks = session.describe()
     finally:
@@ -249,7 +254,7 @@ def out_folder() -> Path:
 
 def listen(cam: Camera, seconds: float) -> None:
     mic = Recorder(cam)
-    mic.wait_for_sound(10)
+    mic.wait_for_sound(setting_seconds(MIC_TIMEOUT_S))
     time.sleep(seconds)
     data, _ = mic.stop()
     folder = out_folder()
@@ -310,9 +315,9 @@ def play(cam: Camera, text: str) -> None:
     show, folder = prepare(text)
 
     mic = Recorder(cam)
-    mic.wait_for_sound(10)
+    mic.wait_for_sound(setting_seconds(MIC_TIMEOUT_S))
     time.sleep(2.0)                                # background before anything sounds
-    result = speak(cam, SampleStream.complete(show.samples), threading.Event())
+    result = speak(cam, SampleStream.complete(show.samples), threading.Event(), setting_seconds(CONNECT_TIMEOUT_S))
     time.sleep(3.0)                              # what the stream still brings
     data, arrivals = mic.stop()
     write_wav(folder / "mic.wav", data, MIC_RATE)

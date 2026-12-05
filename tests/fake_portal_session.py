@@ -42,8 +42,9 @@ class FakeSession(_SessionBase):
 
     opened: list[FakeSession] = []
 
-    def __init__(self, cam: backchannel.Camera) -> None:
+    def __init__(self, cam: backchannel.Camera, connect_timeout_s: float) -> None:
         self.cam = cam
+        self.connect_timeout_s = connect_timeout_s
         self.recorder = RecordingSocket()
         self.sock = self.recorder
         self.events: list[str] = ["connect"]

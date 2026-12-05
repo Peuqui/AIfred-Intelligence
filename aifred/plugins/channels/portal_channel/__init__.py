@@ -29,23 +29,23 @@ from typing import TYPE_CHECKING
 from ....lib.plugin_base import (
     BaseChannel,
     CredentialField,
-    NumberRange,
     TableColumn,
     TableSetting,
 )
 from ....lib.security import TIER_COMMUNICATE
 from .backchannel import SampleStream, Spoken, speak
 from .config import (
-    DEFAULT_END_SILENCE_MS,
+    CONNECT_TIMEOUT_S,
     DEFAULT_LANGUAGE,
     DEFAULT_MIC_STREAM,
     DEFAULT_PORT,
     DEFAULT_SPEAKER_STREAM,
-    END_SILENCE_KEY,
-    HALF_DUPLEX_TAIL_S,
-    LEAD_SILENCE_S,
+    ECHO_TAIL_MS,
+    LEAD_SILENCE_MS,
     SERVICE,
-    TAIL_SILENCE_S,
+    SETTINGS,
+    TAIL_SILENCE_MS,
+    setting_seconds,
 )
 from .doors import door, door_names, door_rows, door_volume, has_complete_door, save_door_rows
 from .listening import Listening, Speaking
@@ -111,7 +111,8 @@ class PortalChannel(BaseChannel):
 
     @property
     def credential_fields(self) -> list[CredentialField]:
-        # The doors are the table below; the form has the language of the speech and the end of an utterance.
+        # The doors are the table below; the form has the language of the speech and the numbers of ``SETTINGS`` (an empty
+        # one is its default).
         return [
             CredentialField(
                 env_key="PORTAL_LANGUAGE",
@@ -119,11 +120,12 @@ class PortalChannel(BaseChannel):
                 default=DEFAULT_LANGUAGE,
                 options=[("de", "Deutsch"), ("en", "English")],
             ),
-            CredentialField(
-                env_key=END_SILENCE_KEY,
-                label_key="portal_cred_end_silence",
-                default=str(DEFAULT_END_SILENCE_MS),
-                number=NumberRange(1, integer=True),
+            *(
+                CredentialField(
+                    env_key=definition.env_key, label_key=definition.label_key, default=definition.default_text,
+                    number=definition.number, group=definition.group,
+                )
+                for definition in SETTINGS
             ),
         ]
 
@@ -191,20 +193,23 @@ class PortalChannel(BaseChannel):
         is late is bridged with silence. A cancellation stops the sending (the thread ends after the packet it is
         sending, the session with TEARDOWN) and the production of the speech."""
         camera, volume = door(room), door_volume(room)     # before the speech: a door that is not set up needs none
+        # The settings of the form, read for each announcement: a change applies from the next one.
+        lead_s, tail_s = setting_seconds(LEAD_SILENCE_MS), setting_seconds(TAIL_SILENCE_MS)
+        echo_tail_s, connect_timeout_s = setting_seconds(ECHO_TAIL_MS), setting_seconds(CONNECT_TIMEOUT_S)
         async with self._door_locks.setdefault(room, asyncio.Lock()):
             asked = time.monotonic()
             if (first := await anext(pieces, None)) is None:
                 raise RuntimeError("nothing spoken: there is no audio to say")
             first_s = time.monotonic() - asked
-            stream = SampleStream(LEAD_SILENCE_S, volume)
+            stream = SampleStream(lead_s, volume)
             stream.put(first)
             stop = threading.Event()
             # The door is deaf from here on: its own sound comes back into its microphone, loud. Nobody knows when the
             # sending is over (the rest of the speech is still being made), so the mark is endless until it is.
             started = time.monotonic()
             self._speaking[room] = Speaking(started, math.inf)
-            sender = asyncio.ensure_future(asyncio.to_thread(speak, camera, stream, stop))
-            filling = asyncio.ensure_future(self._fill(pieces, stream))
+            sender = asyncio.ensure_future(asyncio.to_thread(speak, camera, stream, stop, connect_timeout_s))
+            filling = asyncio.ensure_future(self._fill(pieces, stream, tail_s))
             try:
                 await asyncio.wait({sender})        # a cancellation of this task leaves the sender running: it is stopped below
             finally:
@@ -214,7 +219,7 @@ class PortalChannel(BaseChannel):
                 await pieces.aclose()               # ffmpeg and the speech still being made, when the filling never began
                 # The echo is still on its way after the sending (the camera plays, the stream is late): the deafness
                 # ends a tail after the sending, which is over now.
-                self._speaking[room] = Speaking(started, time.monotonic() + HALF_DUPLEX_TAIL_S)
+                self._speaking[room] = Speaking(started, time.monotonic() + echo_tail_s)
                 camera_error, speech_error = sender.exception(), (None if filling.cancelled() else filling.exception())
                 if camera_error is None:
                     self._log_said(label, asked, first_s, sender.result())
@@ -224,14 +229,14 @@ class PortalChannel(BaseChannel):
                 raise speech_error
 
     @staticmethod
-    async def _fill(pieces: AsyncGenerator[list[int]], stream: SampleStream) -> None:
-        """The rest of the speech into the stream as it is made; the stream ends with the speech, also with a failing one
-        (what was made is said, the failure is raised after it)."""
+    async def _fill(pieces: AsyncGenerator[list[int]], stream: SampleStream, tail_s: float) -> None:
+        """The rest of the speech into the stream as it is made; the stream ends with the speech and ``tail_s`` of silence,
+        also with a failing one (what was made is said, the failure is raised after it)."""
         try:
             async for piece in pieces:
                 stream.put(piece)
         finally:
-            stream.close(TAIL_SILENCE_S)
+            stream.close(tail_s)
 
     def _log_said(self, label: str, asked: float, first_s: float, spoken: Spoken) -> None:
         sent = spoken.sent

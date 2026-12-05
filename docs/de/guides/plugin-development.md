@@ -386,7 +386,7 @@ Credential-Labels und Tooltips stehen in derselben Datei:
 }
 ```
 
-**Konvention:** Tooltip-Keys heißen `{label_key}_tooltip`.
+**Konvention:** Tooltip-Keys heißen `{label_key}_tooltip`. Was man zum Verstehen eines Felds braucht, gehört nicht in den Tooltip (auf dem Handy gibt es kein Mouse-Over), sondern in `{label_key}_hint`: Das Formular zeigt ihn als Text unter dem Feld, wie den Hinweis einer Tabelle.
 
 Das Settings-Modal löst Credential-Labels, Tooltips und die Labels von Dropdown-Optionen **ausschließlich** über die eigene `i18n.json` des Plugins auf (Tool- wie Channel-Plugins). Ein Key, den die Datei nicht enthält, wird so angezeigt, wie er geschrieben ist; ein fehlender Tooltip bleibt leer. Einen Rückfall auf die zentralen UI-Übersetzungen gibt es nicht — die liegen im Paket `aifred/lib/i18n/` (`de.json`, `en.json`, `TranslationManager` in `__init__.py`) und sind nicht für Plugin-Texte gedacht.
 

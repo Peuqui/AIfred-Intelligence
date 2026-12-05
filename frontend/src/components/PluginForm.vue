@@ -158,6 +158,7 @@ async function disconnect(): Promise<void> {
             :autocomplete="field.password ? 'new-password' : 'off'"
             @input="values[field.key] = ($event.target as HTMLInputElement).value"
           />
+          <span v-if="field.hint" class="hint">{{ field.hint }}</span>
         </label>
       </div>
       <section v-for="table in form.tables" :key="table.key" class="table">

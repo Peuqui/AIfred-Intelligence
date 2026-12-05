@@ -386,7 +386,7 @@ Credential labels and tooltips live in the same file:
 }
 ```
 
-**Convention:** Tooltip keys are `{label_key}_tooltip`.
+**Convention:** Tooltip keys are `{label_key}_tooltip`. What one needs to understand a field does not belong in the tooltip (a phone has no mouse-over) but in `{label_key}_hint`: the form shows it as text under the field, like the hint of a table.
 
 The Settings modal resolves credential labels, tooltips and dropdown-option labels **only** from the plugin's own `i18n.json` (tool and channel plugins alike). A key the file does not contain is shown as written; a missing tooltip stays empty. There is no fallback to the central UI translations — those live in the package `aifred/lib/i18n/` (`de.json`, `en.json`, `TranslationManager` in `__init__.py`) and are not meant for plugin texts.
 

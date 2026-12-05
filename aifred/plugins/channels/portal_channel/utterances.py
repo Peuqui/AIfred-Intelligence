@@ -1,11 +1,11 @@
 """Utterances in the stream of a microphone: pure logic, no input and no output.
 
 ``UtteranceDetector.feed`` takes the 20 ms pieces one after the other and returns an ``Utterance`` when one is over.
-The level of a piece is its RMS in dBFS, smoothed over ``LEVEL_SMOOTHING_S``; the background is a low quantile of the
-levels of the last seconds while nobody speaks. An utterance begins when the level stays ``UTTERANCE_START_DB`` above the
-background for ``UTTERANCE_START_MIN_S`` (the pieces just before that belong to it), it ends after
-the end silence (``config.end_silence_s``) below background + ``UTTERANCE_END_DB`` or at ``UTTERANCE_MAX_S``. The values and where they
-come from: ``config.py``.
+The level of a piece is its RMS in dBFS, smoothed over ``smoothing_s``; the background is a low quantile of the
+levels of the last seconds while nobody speaks. An utterance begins when the level stays ``start_db`` above the
+background for ``start_min_s`` (the pieces just before that belong to it), it ends after the end silence below
+background + ``end_db`` or at ``max_s``. The values are ``DetectorSettings``, which ``from_form`` reads from the form; the
+detector itself reads no configuration. Where the defaults come from: ``config.py``.
 """
 
 from __future__ import annotations
@@ -17,22 +17,25 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .config import (
-    LEVEL_SMOOTHING_S,
+    END_DB,
+    END_SILENCE_MS,
     MIC_CHUNK_S,
     MIC_RATE,
-    NOISE_QUANTILE,
+    NOISE_PERCENT,
     NOISE_WARMUP_S,
     NOISE_WINDOW_S,
     SILENCE_DBFS,
-    UTTERANCE_END_DB,
-    UTTERANCE_LEAD_S,
+    SMOOTHING_MS,
+    START_DB,
+    START_MIN_MS,
+    UTTERANCE_LEAD_MS,
     UTTERANCE_MAX_S,
-    UTTERANCE_START_DB,
-    UTTERANCE_START_MIN_S,
+    setting,
+    setting_seconds,
 )
 from .microphone import Piece
 
-FULL_SCALE = 32768.0
+FULL_SCALE = 32768.0     # what a 16-bit sample is measured against: dBFS is the format's, not a setting
 
 
 def _pieces_of(seconds: float) -> int:
@@ -54,6 +57,33 @@ def to_dbfs(power: float) -> float:
 
 
 @dataclass(frozen=True)
+class DetectorSettings:
+    """What the detector works with, in the units it counts in (seconds, dB, the quantile as a fraction)."""
+
+    start_db: float
+    start_min_s: float
+    end_db: float
+    end_silence_s: float
+    lead_s: float
+    max_s: float
+    noise_window_s: float
+    noise_quantile: float
+    noise_warmup_s: float
+    smoothing_s: float
+
+    @classmethod
+    def from_form(cls) -> DetectorSettings:
+        """The values of the form as they are now (read when a microphone opens, so a change applies from the next
+        conversation)."""
+        return cls(
+            start_db=setting(START_DB), start_min_s=setting_seconds(START_MIN_MS), end_db=setting(END_DB),
+            end_silence_s=setting_seconds(END_SILENCE_MS), lead_s=setting_seconds(UTTERANCE_LEAD_MS), max_s=setting_seconds(UTTERANCE_MAX_S),
+            noise_window_s=setting_seconds(NOISE_WINDOW_S), noise_quantile=setting(NOISE_PERCENT) / 100,
+            noise_warmup_s=setting_seconds(NOISE_WARMUP_S), smoothing_s=setting_seconds(SMOOTHING_MS),
+        )
+
+
+@dataclass(frozen=True)
 class Utterance:
     """What was said between two silences. ``pcm`` is 16 kHz mono 16-bit with the lead before and the silence after;
     ``started`` and ``ended`` are the monotonic arrival times of its first piece and of the piece that closed it (so
@@ -72,19 +102,20 @@ class Utterance:
 
 
 class UtteranceDetector:
-    """Finds utterances in a stream of pieces. One detector per microphone; ``reset`` after a gap in the stream.
-    ``end_silence_s``: how long it is quiet after speech before the utterance is over."""
+    """Finds utterances in a stream of pieces. One detector per microphone, with the ``DetectorSettings`` it was opened
+    with; ``reset`` after a gap in the stream."""
 
-    def __init__(self, end_silence_s: float) -> None:
-        self._smoothing_len = _pieces_of(LEVEL_SMOOTHING_S)
-        self._start_len = _pieces_of(UTTERANCE_START_MIN_S)
-        self._end_len = _pieces_of(end_silence_s)
-        self._max_len = _pieces_of(UTTERANCE_MAX_S)
-        self._warmup_len = _pieces_of(NOISE_WARMUP_S)
+    def __init__(self, settings: DetectorSettings) -> None:
+        self._settings = settings
+        self._smoothing_len = _pieces_of(settings.smoothing_s)
+        self._start_len = _pieces_of(settings.start_min_s)
+        self._end_len = _pieces_of(settings.end_silence_s)
+        self._max_len = _pieces_of(settings.max_s)
+        self._warmup_len = _pieces_of(settings.noise_warmup_s)
         # Levels of the background: kept over a reset (the stream's background does not change because it was cut).
-        self._background: deque[float] = deque(maxlen=_pieces_of(NOISE_WINDOW_S))
+        self._background: deque[float] = deque(maxlen=_pieces_of(settings.noise_window_s))
         self._powers: deque[float] = deque(maxlen=self._smoothing_len)
-        self._recent: deque[Piece] = deque(maxlen=_pieces_of(UTTERANCE_LEAD_S) + self._start_len)
+        self._recent: deque[Piece] = deque(maxlen=_pieces_of(settings.lead_s) + self._start_len)
         self._loud_run = 0
         self._quiet_run = 0
         self._active: list[Piece] | None = None
@@ -100,11 +131,11 @@ class UtteranceDetector:
 
     @property
     def floor_db(self) -> float | None:
-        """The background level now (``None`` before ``NOISE_WARMUP_S`` of it has been seen)."""
+        """The background level now (``None`` before ``noise_warmup_s`` of it has been seen)."""
         if len(self._background) < self._warmup_len:
             return None
         ordered = sorted(self._background)
-        return ordered[int(NOISE_QUANTILE * (len(ordered) - 1))]
+        return ordered[int(self._settings.noise_quantile * (len(ordered) - 1))]
 
     def feed(self, piece: Piece) -> Utterance | None:
         """The next piece. The utterance it completes, if any."""
@@ -121,7 +152,7 @@ class UtteranceDetector:
         self._background.append(level)
         if floor is None:
             return
-        self._loud_run = self._loud_run + 1 if level > floor + UTTERANCE_START_DB else 0
+        self._loud_run = self._loud_run + 1 if level > floor + self._settings.start_db else 0
         if self._loud_run >= self._start_len:
             self._active = list(self._recent)         # the lead and the run that proved it
             self._active_floor = floor                # the background does not follow the speech
@@ -132,7 +163,7 @@ class UtteranceDetector:
         assert self._active is not None
         self._active.append(piece)
         self._peak = max(self._peak, level)
-        self._quiet_run = self._quiet_run + 1 if level < self._active_floor + UTTERANCE_END_DB else 0
+        self._quiet_run = self._quiet_run + 1 if level < self._active_floor + self._settings.end_db else 0
         if self._quiet_run >= self._end_len:
             return self._finish("silence")
         if len(self._active) >= self._max_len:

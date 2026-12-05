@@ -6,7 +6,15 @@ import sys
 import time
 
 import pytest
-from fake_portal_microphone import END_SILENCE_S, install_microphone, install_recognition, short_end_silence, stream
+from fake_portal_microphone import (
+    DETECTOR,
+    END_SILENCE_S,
+    install_microphone,
+    install_recognition,
+    short_end_silence,
+    stream,
+    use_setting,
+)
 
 from aifred.plugins.channels.portal_channel import config, listening, microphone
 from aifred.plugins.channels.portal_channel.backchannel import Camera
@@ -20,7 +28,7 @@ def _short_end_silence(monkeypatch: pytest.MonkeyPatch) -> None:
 
 CAMERA = Camera("camera.test", 554, "user", "secret", "main", "sub")
 BACKGROUND, SPEECH = -50.0, -30.0
-WARMUP = (BACKGROUND, config.NOISE_WARMUP_S + 0.5)
+WARMUP = (BACKGROUND, DETECTOR.noise_warmup_s + 0.5)
 ONE_WORD = [WARMUP, (SPEECH, 1.0), (BACKGROUND, 2.0)]
 # Far enough back that the arrival times of a script lie before "now": the text of an utterance is there after its end.
 LONG_AGO = time.monotonic() - 1000.0
@@ -272,7 +280,7 @@ def test_a_listener_that_fails_stops_the_stream_and_leaves_its_reason_in_the_log
 
 def test_the_end_silence_of_the_form_ends_an_utterance(monkeypatch) -> None:
     """The form's field decides how long a pause ends an utterance: a pause just shorter keeps the sentence together."""
-    monkeypatch.setenv(config.END_SILENCE_KEY, "2000")
+    use_setting(monkeypatch, config.END_SILENCE_MS, 2000)
     pause = (BACKGROUND, 1.5)        # longer than the tests' usual end silence, shorter than the form's
     install_microphone(monkeypatch, stream([WARMUP, (SPEECH, 1.0), pause, (SPEECH, 1.0), (BACKGROUND, 3.0)], LONG_AGO))
     recognition = install_recognition(monkeypatch, "Ein Satz mit Pause")
@@ -281,5 +289,45 @@ def test_the_end_silence_of_the_form_ends_an_utterance(monkeypatch) -> None:
 
 
 def test_without_a_value_in_the_form_the_end_silence_is_the_pucks(monkeypatch) -> None:
-    monkeypatch.delenv(config.END_SILENCE_KEY, raising=False)
-    assert config.DEFAULT_END_SILENCE_MS == 3000 and config.end_silence_s() == 3.0
+    monkeypatch.delenv("PORTAL_END_SILENCE_MS", raising=False)
+    assert config.setting_seconds(config.END_SILENCE_MS) == 3.0
+
+
+# ---- the other settings of the form ---------------------------------------------------------------------------
+
+
+QUIET_SPEECH = BACKGROUND + 8           # 8 dB over the background: under the default start threshold (12 dB), over 6 dB
+QUIET_WORD = [WARMUP, (QUIET_SPEECH, 1.0), (BACKGROUND, 2.0)]
+
+
+def test_the_distance_to_the_background_that_begins_speech_is_the_forms(monkeypatch) -> None:
+    install_microphone(monkeypatch, stream(QUIET_WORD, LONG_AGO))
+    recognition = install_recognition(monkeypatch, "leise")
+    assert run(next_text(timeout_s=0.5)) is None and recognition.asked == []         # the default: not speech
+    use_setting(monkeypatch, config.START_DB, 6)
+    heard = run(next_text())
+    assert heard is not None and heard.text == "leise" and abs(heard.utterance.floor_db - BACKGROUND) < 0.2
+
+
+def test_a_change_of_the_form_applies_when_the_microphone_opens_not_before_and_not_during(monkeypatch) -> None:
+    install_microphone(monkeypatch, stream(QUIET_WORD, LONG_AGO))
+    install_recognition(monkeypatch, "leise")
+
+    async def scenario() -> None:
+        door_listening = Listening("Portal", CAMERA, never_speaking)      # asked for, not opened yet
+        use_setting(monkeypatch, config.START_DB, 6)
+        async with door_listening:
+            use_setting(monkeypatch, config.START_DB, 30)                 # while it is open: no effect on this conversation
+            heard = await door_listening.next_utterance(5.0)
+        assert heard is not None and heard.text == "leise"
+
+    run(scenario())
+
+
+def test_the_time_to_wait_for_the_first_sound_is_the_forms(monkeypatch) -> None:
+    opened = install_microphone(monkeypatch, stream([WARMUP], LONG_AGO))
+    run(next_text(timeout_s=0.1))
+    assert opened[0].waited_s == 10.0                                  # the default
+    use_setting(monkeypatch, config.MIC_TIMEOUT_S, 2.5)
+    run(next_text(timeout_s=0.1))
+    assert opened[1].waited_s == 2.5

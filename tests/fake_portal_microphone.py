@@ -13,10 +13,12 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from aifred.lib import audio_processing
+from aifred.lib.credential_broker import broker
 from aifred.plugins.channels.portal_channel import config, listening, microphone
 from aifred.plugins.channels.portal_channel.backchannel import Camera
 from aifred.plugins.channels.portal_channel.config import MIC_CHUNK_BYTES, MIC_CHUNK_S
 from aifred.plugins.channels.portal_channel.microphone import Piece
+from aifred.plugins.channels.portal_channel.utterances import DetectorSettings
 
 if TYPE_CHECKING:
     _MicrophoneBase = listening.Microphone
@@ -25,12 +27,24 @@ else:
 
 FULL_SCALE = 32768
 # The end silence of the tests' utterances (the form's default, 3 s, would only lengthen the scripted streams): set as
-# the form's field by ``short_end_silence``, given to a detector of its own directly.
+# the form's field by ``short_end_silence``, given to a detector of its own through ``DETECTOR``.
 END_SILENCE_S = 0.8
+# What the detection tests were written with, explicitly (the values of the form's defaults, but the shorter end silence):
+# the tests of the detector hand them to a detector, never reading the form.
+DETECTOR = DetectorSettings(
+    start_db=12.0, start_min_s=0.2, end_db=6.0, end_silence_s=END_SILENCE_S, lead_s=0.3, max_s=30.0,
+    noise_window_s=5.0, noise_quantile=0.2, noise_warmup_s=1.0, smoothing_s=0.1,
+)
+
+
+def use_setting(monkeypatch: pytest.MonkeyPatch, key: str, value: float) -> None:
+    """The form's field ``key`` (a ``config.SETTINGS`` key) with ``value``, in the unit of the field, as the form saves it
+    into the environment."""
+    monkeypatch.setenv(broker.get_env_key(config.SERVICE, key), format(value, "g"))
 
 
 def short_end_silence(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(config.END_SILENCE_KEY, str(round(END_SILENCE_S * 1000)))
+    use_setting(monkeypatch, config.END_SILENCE_MS, round(END_SILENCE_S * 1000))
 
 
 def pcm_at(db: float) -> bytes:
@@ -63,11 +77,13 @@ class FakeMicrophone(_MicrophoneBase):
         self.on_piece = on_piece
         self.on_end = on_end
         self.closed = False
+        self.waited_s: float | None = None          # how long opening waited for the first sound
         FakeMicrophone.opened.append(self)
         for piece in FakeMicrophone.script:
             on_piece(piece)
 
     def wait_for_first_piece(self, timeout_s: float) -> None:
+        self.waited_s = timeout_s
         if FakeMicrophone.failure is not None:
             raise RuntimeError(f"The microphone delivers nothing: {FakeMicrophone.failure}")
 

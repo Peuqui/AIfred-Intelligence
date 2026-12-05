@@ -24,9 +24,9 @@ from typing import TYPE_CHECKING, Self
 
 from ....lib.logging_utils import log_message
 from .backchannel import Camera
-from .config import MIC_FIRST_PIECE_TIMEOUT_S, MIC_RATE, end_silence_s, language
+from .config import MIC_RATE, MIC_TIMEOUT_S, language, setting_seconds
 from .microphone import Microphone, Piece
-from .utterances import Utterance, UtteranceDetector
+from .utterances import DetectorSettings, Utterance, UtteranceDetector
 
 if TYPE_CHECKING:
     from ....lib.audio_processing import Transcription
@@ -88,7 +88,7 @@ class Listening:
         self._label = f"Portal {room}"
         self._camera = camera
         self._speaking = speaking
-        self._detector = UtteranceDetector(end_silence_s())
+        self._detector: UtteranceDetector | None = None      # made when the microphone opens, from the form as it is then
         self._queue: asyncio.Queue[Piece | None] = asyncio.Queue()      # None: the stream ended, see ``_ended``
         self._ended = ""
         self._microphone: Microphone | None = None
@@ -104,7 +104,9 @@ class Listening:
 
     async def open(self) -> None:
         """Opens the microphone and waits for its first sound; raises (``RuntimeError`` with ffmpeg's words, ``OSError``
-        without ffmpeg) when the stream does not come."""
+        without ffmpeg) when the stream does not come. The settings of the form (the detection, the time to wait for the
+        first sound) are read here: a change applies from the next opening."""
+        self._detector = UtteranceDetector(DetectorSettings.from_form())
         loop = asyncio.get_running_loop()
         queue = self._queue
 
@@ -120,7 +122,7 @@ class Listening:
         # process does not wait for anything).
         microphone = Microphone(self._camera, deliver, stream_ended)
         try:
-            await asyncio.to_thread(microphone.wait_for_first_piece, MIC_FIRST_PIECE_TIMEOUT_S)
+            await asyncio.to_thread(microphone.wait_for_first_piece, setting_seconds(MIC_TIMEOUT_S))
         except BaseException:
             microphone.close()
             raise
@@ -154,6 +156,7 @@ class Listening:
                 return heard
 
     def _detect(self, piece: Piece) -> Utterance | None:
+        assert self._detector is not None      # ``next_utterance`` is for an open microphone
         speaking = self._speaking()
         if speaking is not None and speaking.covers(piece.arrived):
             self._detector.reset()          # the echo of the door's own voice; nothing begun before it counts

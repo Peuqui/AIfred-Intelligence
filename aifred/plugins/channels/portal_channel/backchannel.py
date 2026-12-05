@@ -25,7 +25,6 @@ from urllib.parse import quote
 BACKCHANNEL = "www.onvif.org/ver20/backchannel"
 SEND_RATE = 8000          # the backchannel's PCMU clock
 PACKET_SAMPLES = 160      # 20 ms per RTP packet
-CONNECT_TIMEOUT_S = 10    # TCP connect and every read of the camera's answers
 
 
 class BackchannelError(Exception):
@@ -79,9 +78,11 @@ def tracks_of(sdp: str) -> list[Track]:
 class RtspSession:
     """One RTSP connection over TCP, RTP interleaved on it; Digest or Basic login on the first 401."""
 
-    def __init__(self, cam: Camera) -> None:
+    def __init__(self, cam: Camera, connect_timeout_s: float) -> None:
+        """``connect_timeout_s``: how long the TCP connect and every read of the camera's answers wait (a setting of the
+        form, given by the caller: this module knows no configuration)."""
         self.cam = cam
-        self.sock = socket.create_connection((cam.host, cam.port), timeout=CONNECT_TIMEOUT_S)
+        self.sock = socket.create_connection((cam.host, cam.port), timeout=connect_timeout_s)
         self.cseq = 0
         self.auth: dict[str, str] = {}
         self.session = ""
@@ -351,14 +352,14 @@ class Spoken:
     sent: Sent
 
 
-def speak(cam: Camera, source: SampleStream, stop: threading.Event) -> Spoken:
+def speak(cam: Camera, source: SampleStream, stop: threading.Event, connect_timeout_s: float) -> Spoken:
     """One announcement: opens a backchannel session, sends the stream in real time until it is over or ``stop`` is set,
     ends the session (TEARDOWN) and closes the connection (one session per announcement). Blocking for as long as the
     stream lasts; a caller on an event loop runs it in a thread. A camera that cannot be reached, refuses the login or
     offers no backchannel raises (``OSError``, ``ConnectionError``, ``BackchannelError``); ``stop`` set during the opening
-    is only seen when the opening is over."""
+    is only seen when the opening is over. ``connect_timeout_s``: see ``RtspSession``."""
     opening = time.monotonic()
-    session = RtspSession(cam)
+    session = RtspSession(cam, connect_timeout_s)
     drain_stop = threading.Event()
     try:
         session.open_backchannel()

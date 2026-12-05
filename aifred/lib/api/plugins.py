@@ -74,6 +74,7 @@ class FormField(BaseModel):
     key: str
     label: str
     tooltip: str
+    hint: str = Field(description="What the field means, shown as text under it (not a tooltip)")
     placeholder: str
     password: bool = Field(description="Never sent back: is_set says whether one is stored")
     group: str = Field(description="Fields of one group stand in one row")

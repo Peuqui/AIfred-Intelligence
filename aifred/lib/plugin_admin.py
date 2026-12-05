@@ -237,6 +237,7 @@ class FormField:
     key: str                          # its environment variable (also its key in the plugin's settings.json)
     label: str
     tooltip: str
+    hint: str                         # what the field means, shown as text under it (``<label_key>_hint``; not a tooltip)
     placeholder: str
     password: bool                    # never sent: ``is_set`` says whether one is stored
     group: str                        # fields of one group stand in one row
@@ -374,7 +375,8 @@ def form(name: str, lang: str) -> Form:
         value = os.environ.get(field.env_key, field.default) if field.is_secret else stored.get(field.env_key, os.environ.get(field.env_key, field.default))
         described.append(FormField(
             key=field.env_key, label=translated_key(field.label_key, plugin, lang) or field.label_key,
-            tooltip=translated_key(f"{field.label_key}_tooltip", plugin, lang) or "", placeholder=field.placeholder,
+            tooltip=translated_key(f"{field.label_key}_tooltip", plugin, lang) or "",
+            hint=translated_key(f"{field.label_key}_hint", plugin, lang) or "", placeholder=field.placeholder,
             password=field.is_password, group=field.group, width=field.width_ratio,
             options=translated_options(field, plugin, lang), value="" if field.is_password else value,
             is_set=bool(os.environ.get(field.env_key)), number=field.number,

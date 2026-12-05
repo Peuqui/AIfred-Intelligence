@@ -22,8 +22,9 @@ Header `Require: www.onvif.org/ver20/backchannel` liefert eine dritte Spur `PCMU
 3. Eine **Rückkanal-Sitzung je Ansage**, **geöffnet, sobald das erste Stück Sprache da ist** (vorher nicht: der Besucher
    hörte sonst Stille, während der Dienst arbeitet): DESCRIBE, SETUP (`RTP/AVP/TCP;interleaved=0-1`), PLAY, RTP-Pakete zu
    20 ms in Echtzeit auf derselben Verbindung, TEARDOWN, Verbindung schließen. Der erste Satz klingt an der Tür, sobald er
-   fertig ist; die weiteren entstehen währenddessen. Vor dem Text steht `LEAD_SILENCE_S` Stille (0,5 s), nach dem Ende der
-   Sprache `TAIL_SILENCE_S` (0,5 s; so lief der Gerätetest vom 05.12.2026, Öffnen dauerte dort 140 ms).
+   fertig ist; die weiteren entstehen währenddessen. Vor dem Text steht die Stille des Feldes „Stille vor der Ansage“ (Vorgabe 0,5 s), nach dem Ende der
+   Sprache die des Feldes „Stille nach der Ansage“ (0,5 s; so lief der Gerätetest vom 05.12.2026, Öffnen dauerte dort 140 ms);
+   beide werden bei jeder Ansage gelesen.
    **Kommt das nächste Stück nicht rechtzeitig, sendet der Kanal Stille im Takt** (die Pakete laufen weiter, keine Lücke im
    RTP-Strom; die Sprache geht danach genau dort weiter, wo sie war). Wie lange insgesamt so überbrückt wurde, steht im Log.
 
@@ -42,7 +43,7 @@ Log und der Raum gilt als nicht erreicht. Bricht der TTS-Strom mitten in der Ans
 Gesagten (laut im Log), und der Aufrufer bekommt den Fehler „the speech stream broke off“; liefert der Dienst gar nichts, wird der
 Rückkanal nie geöffnet. Je Ansage steht im Log: die Zeit bis zum ersten Audio und bis zur ganzen Sprache des TTS-Dienstes
 (`speech.py`), und in der Zeile des Kanals die Zeit bis zum ersten fertigen Stück, das Öffnen des Rückkanals, **der erste Ton an
-der Tür ab der Anfrage** (nach dem Lock der Tür; die Vorstille `LEAD_SILENCE_S` zählt mit), die Sendedauer und die mit Stille
+der Tür ab der Anfrage** (nach dem Lock der Tür; die Vorstille „Stille vor der Ansage“ zählt mit), die Sendedauer und die mit Stille
 überbrückte Zeit.
 
 **Eine Ansage nach der anderen je Tür, verschiedene Türen gleichzeitig:** Je Tür hält der Kanal ein `asyncio.Lock` um
@@ -88,23 +89,44 @@ eine leere Erkennung zählt nicht als Äußerung (steht im Log). Im Log stehen: 
 ersten Ton, jede Äußerung (Dauer, Spitzenpegel, Grundrauschen, Grund des Endes), die Dauer der Erkennung und die Zahl der
 Zeichen; der erkannte Text selbst steht nicht im Log.
 
-Die Werte stehen als benannte Konstanten in `config.py`, mit Begründung dort. Quelle ist der Gerätetest vom 05.12.2026
-mit der TrackMix (Hintergrund etwa -50 dBFS RMS, Sprache des Eigentümers -28 bis -38 dBFS RMS, auch abgewandt gut erkannt;
-ein Ton aus dem eigenen Lautsprecher kam mit -5,8 dBFS im Mikrofon an, gegen -73 dBFS Hintergrund, 0,43 bis 0,47 s nach dem
-Senden):
+Alle Zahlen stehen als Felder im Formular des Plugins (die EINE Liste `SETTINGS` in `config.py`, daraus baut `credential_fields`
+das Formular; Felder derselben Gruppe stehen in einer Zeile). Ein leeres Feld gilt als Vorgabe, die Werte stehen in der
+`settings.json` des Kanals und in der Umgebung (`PORTAL_<SCHLÜSSEL>`, gelesen über den Credential-Broker). Eine Änderung wirkt ohne
+Neustart: die der Ansage und des Nachlaufs bei jeder Ansage, die des Zuhörens beim Öffnen des Mikrofons (`DetectorSettings.from_form`;
+der Erkenner selbst liest keine Umgebung, ein laufendes Gespräch behält seine Werte), die Zeitgrenzen bei jedem Verbindungsaufbau. Die
+Dauern in ms rechnet `setting_seconds` an der einen Stelle um; was die Erkennung zählt, zählt sie in Stücken zu 20 ms (daher
+die kleinste Einheit 20 ms). Quelle der Vorgaben ist der Gerätetest vom 05.12.2026 mit der TrackMix (Hintergrund etwa -50 dBFS
+RMS, Sprache des Eigentümers -28 bis -38 dBFS RMS, auch abgewandt gut erkannt; ein Ton aus dem eigenen Lautsprecher kam mit
+-5,8 dBFS im Mikrofon an, gegen -73 dBFS Hintergrund, 0,43 bis 0,47 s nach dem Senden):
 
-| Konstante | Wert | Bedeutung |
-|-----------|------|-----------|
-| `UTTERANCE_START_DB` / `UTTERANCE_START_MIN_S` | 12 dB / 0,2 s | Beginn: Pegel so lange über Grundrauschen + 12 dB (-38 dBFS bei -50 dBFS Grundrauschen, das leise Ende der gemessenen Sprache); 200 ms lassen einen Klick oder Knall draußen. Die Mittelung über 100 ms zählt mit: ein Stoß ab etwa 0,12 s und 20 dB über dem Grundrauschen reicht schon. |
-| `UTTERANCE_END_DB` / Feld „Sprachende nach Stille von (ms)“ | 6 dB / 3000 ms | Ende: so lange unter Grundrauschen + 6 dB. Die Stille ist eine Einstellung im Formular (Vorgabe wie am Puck, 3000 ms; mit 0,8 s wurde ein Besucher abgeschnitten, der mitten im Satz überlegt), gelesen bei jedem Öffnen des Mikrofons. |
-| `UTTERANCE_LEAD_S` | 0,3 s | Vorlauf: die Stücke kurz vor dem Beginn gehören dazu (die erste Silbe ist leiser als die Schwelle). |
-| `UTTERANCE_MAX_S` | 30 s | Höchstdauer: Längeres wird geschnitten und in Teilen übergeben. |
-| `NOISE_WINDOW_S` / `NOISE_QUANTILE` / `NOISE_WARMUP_S` | 5 s / 0,2 / 1 s | Grundrauschen = 20-%-Quantil der letzten 5 s; vor 1 s Rauschen wird nichts erkannt. |
-| `LEVEL_SMOOTHING_S` | 0,1 s | Mittelung des Pegels (Sprache fällt zwischen Silben weit unter ihren Durchschnitt). |
-| `HALF_DUPLEX_TAIL_S` | 0,8 s | Nachlauf des Halbduplex (siehe unten). |
+| Feld | Schlüssel | Vorgabe | Grenzen | Bedeutung und Herkunft |
+|------|-----------|---------|---------|------------------------|
+| Sprache der Ansagen | `PORTAL_LANGUAGE` | de | de, en | Sprache der Sprachausgabe (und der Spracherkennung beim Hören). |
+| Stille vor der Ansage (ms) | `PORTAL_LEAD_SILENCE_MS` | 500 | 0 bis 5000, ganze Zahl | Stille vor dem Text, damit der Verstärker des Lautsprechers nicht in die erste Silbe hinein anläuft; dasselbe Programm wie im Audiotest vom 05.12.2026, dessen Sprache laut und deutlich zu hören war. |
+| Stille nach der Ansage (ms) | `PORTAL_TAIL_SILENCE_MS` | 500 | 0 bis 5000, ganze Zahl | Stille nach dem Ende der Sprache, damit das Ende beim TEARDOWN nicht abgeschnitten wird (derselbe Audiotest). |
+| Sprechbeginn: Abstand zum Grundrauschen (dB) | `PORTAL_START_DB` | 12 | 1 bis 60 | Beginn: Der Pegel liegt so weit über dem Grundrauschen. +12 dB über -50 dBFS sind -38 dBFS, das leise Ende der gemessenen Sprache. |
+| Sprechbeginn: so lange laut (ms) | `PORTAL_START_MIN_MS` | 200 | 20 bis 2000, ganze Zahl | So lange muss der Pegel über der Schwelle bleiben; 200 ms lassen einen Klick oder Knall draußen. Die Mittelung (siehe unten) zählt mit: ein Stoß ab etwa 0,12 s und 20 dB über dem Grundrauschen reicht schon. |
+| Sprachende nach Stille von (ms) | `PORTAL_END_SILENCE_MS` | 3000 | 20 bis 30000, ganze Zahl | Ende: So lange muss es unter Grundrauschen + `PORTAL_END_DB` still sein. Vorgabe wie am Puck (das Formular von FreeEcho.2 bietet 3000 ms an); mit 0,8 s wurde ein Besucher abgeschnitten, der mitten im Satz überlegt (Peuqui, 06.12.2026). |
+| Sprachende: Abstand zum Grundrauschen (dB) | `PORTAL_END_DB` | 6 | 1 bis 40 | Unter Grundrauschen + 6 dB gilt es als still (-44 dBFS bei -50 dBFS Grundrauschen, unter den Einbrüchen der Sprache). |
+| Vorlauf vor dem Sprechbeginn (ms) | `PORTAL_UTTERANCE_LEAD_MS` | 300 | 20 bis 5000, ganze Zahl | Die Stücke kurz vor dem erkannten Beginn gehören zur Äußerung (die erste Silbe ist leiser als die Schwelle). |
+| Längste Äußerung (s) | `PORTAL_UTTERANCE_MAX_S` | 30 | 1 bis 600 | Wer ohne Ende spricht (Monolog, gleichmäßiger Lärm), wird hier geschnitten und in Teilen übergeben, nicht ohne Ende gehalten (so lang wie die längste Äußerung am Puck). |
+| Nach der Ansage taub für (ms) | `PORTAL_ECHO_TAIL_MS` | 800 | 0 bis 5000, ganze Zahl | Nachlauf des Halbduplex (siehe unten): Das Echo ist laut (-5,8 dBFS) und kommt 0,47 s nach dem Senden an; der Eigenton klingt in dem Rest ab. |
+| Grundrauschen: Zeitfenster (s) | `PORTAL_NOISE_WINDOW_S` | 5 | 2 bis 60 | Das Grundrauschen ist das Quantil der Pegel der letzten Sekunden, in denen niemand spricht. |
+| Grundrauschen: Anteil der leisesten Stücke (%) | `PORTAL_NOISE_PERCENT` | 20 | 1 bis 99, ganze Zahl | Welches Quantil: ein niedriges bleibt beim Rauschen, auch wenn Sprache einen Teil des Fensters füllt. |
+| Grundrauschen: Einmessen vor der Erkennung (s) | `PORTAL_NOISE_WARMUP_S` | 1 | 0,1 bis 2 | Vor so viel Rauschen wird nichts erkannt. Die Grenzen sorgen dafür, dass das Einmessen immer ins Zeitfenster passt (höchstens 2 s gegen mindestens 2 s). |
+| Pegel glätten über (ms) | `PORTAL_SMOOTHING_MS` | 100 | 20 bis 1000, ganze Zahl | Der Pegel eines Stücks ist der Leistungsmittelwert der letzten so vielen ms (er dehnt einen kurzen Stoß um so viel): Einzelne Stücke der Sprache fallen weit unter ihren Durchschnitt (Verschlusslaute, Lücken zwischen Silben), und Sprache bei -38 dBFS liegt nah an der Startschwelle. |
+| Mikrofon: Wartezeit auf den ersten Ton (s) | `PORTAL_MIC_TIMEOUT_S` | 10 | 1 bis 120 | So lange wartet das Öffnen des Mikrofons auf den ersten Ton des Stroms (Anmeldung, DESCRIBE, SETUP). |
+| Verbindung zur Kamera: Zeitgrenze (s) | `PORTAL_CONNECT_TIMEOUT_S` | 10 | 1 bis 120 | So lange warten der TCP-Verbindungsaufbau und jede Antwort der Kamera (`RtspSession`; das Modul kennt keine Konfiguration, die Zeit kommt als Parameter vom Aufrufer). |
+
+**Fest bleibt, was Format oder Protokoll ist und keine Einstellung:** die Takte (8 kHz Rückkanal, 16 kHz Mikrofon), die Paketgröße von
+20 ms, die µ-law-Tabelle, die Stückgröße des Mikrofons von 20 ms (`MIC_CHUNK_S`, die Einheit, in der die Erkennung zählt), die
+Vollaussteuerung, an der dBFS gemessen wird, der Pegel digitaler Stille (-100 dBFS, der Logarithmus von null hat keinen Wert),
+der ONVIF-Name des Rückkanals, der Bereich der Ports und der Lautstärke, die Vorgaben der Türtabelle und die Sprache `de`, die Zahl
+der ffmpeg-Fehlerzeilen im Log (10), die Lesegröße der Umwandlung und die 5 s, die ffmpeg und die Threads nach dem Schließen zum
+Beenden bekommen, bevor sie erzwungen werden.
 
 **Halbduplex:** Der eigene Lautsprecher kommt sehr laut ins Mikrofon zurück. Deshalb ist die Tür taub, solange sie spricht,
-und `HALF_DUPLEX_TAIL_S` danach. Die Markierung ist EINE Stelle je Tür im Kanal (`PortalChannel._speaking`, ein
+und das Feld „Nach der Ansage taub für“ (Vorgabe 0,8 s) danach. Die Markierung ist EINE Stelle je Tür im Kanal (`PortalChannel._speaking`, ein
 `Speaking(start, until)`): `_say_at_door` setzt sie vor dem Senden (bis unendlich: die Dauer steht vorher nicht fest, der Rest der
 Sprache entsteht ja noch) und beendet sie, wenn das Senden zu Ende ist, auch bei einem Fehler, auf das Sendeende plus Nachlauf.
 Wird die Ansage abgebrochen (Cancel), stoppt der Sende-Thread wirklich: Er endet nach dem laufenden Paket, die Sitzung endet mit
@@ -161,7 +183,9 @@ umbenennt, muss das Passwort neu eingeben (die Oberfläche lehnt es sonst mit de
 oder umbenannte Tür nimmt ihr altes Passwort aus der `.env` mit. Gespeichert wird alles oder nichts: eine falsche Zeile
 (Name oder Adresse oder Benutzer fehlt, Name doppelt, Port außerhalb, kein Passwort) lehnt die ganze Tabelle ab.
 
-Das einzige weitere Feld ist `PORTAL_LANGUAGE`, die Sprache der Ansagen für den TTS-Dienst (`de` oder `en`).
+Die weiteren Felder sind `PORTAL_LANGUAGE` (die Sprache der Ansagen für den TTS-Dienst, `de` oder `en`) und die Zahlen der Ansage, des
+Zuhörens und der Zeitgrenzen: Namen, Vorgaben, Grenzen und Herkunft stehen in der Tabelle im Abschnitt „Zuhören“; sie sind Felder
+des Formulars, nicht mehr Konstanten im Code. Ein Wert außerhalb seiner Grenzen wird beim Speichern abgelehnt.
 
 ## Testskript
 
@@ -191,7 +215,7 @@ des Mikrofons; die Sitzung ohne Kamera: `tests/fake_portal_session.py`) und
 `tests/test_portal_channel.py` (Räume, `send_reply`, `play_recording`, das Lock je Tür, mit dem Fake-TTS-Dienst, ohne Kamera; am Ende
 das Senden ab dem ersten Satz in Echtzeit: Rückkanal öffnet mit dem ersten Stück, verspätetes Stück, Lautstärke je Stück, Abbruch,
 nahtlose Umwandlung) und
-`tests/test_portal_doors.py` (die Tabelle der Türen: Prüfungen, Passwörter, Formular, Testskript), `tests/test_portal_utterances.py` (die Erkennung
+`tests/test_portal_settings.py` (die Felder des Formulars: Vorgaben, Grenzen, leer = Vorgabe, Ablehnungen), `tests/test_portal_doors.py` (die Tabelle der Türen: Prüfungen, Passwörter, Formular, Testskript), `tests/test_portal_utterances.py` (die Erkennung
 auf künstlichen Pegelfolgen), `tests/test_portal_listening.py` (Hören mit Stellvertretern für Mikrofon und Spracherkennung, der
 Mikrofon-Prozess mit einem Python-Prozess statt ffmpeg) und der Abschnitt Halbduplex und Mikrofon in `tests/test_portal_channel.py`
 (Markierung je Tür, kein Mikrofon-Prozess ohne Anforderung, keiner nach dem Schließen, auch nach Fehler und Abbruch).

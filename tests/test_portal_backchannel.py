@@ -3,6 +3,7 @@ camera: the G.711 encoding, the tracks of the camera's SDP, the RTP packets and 
 measurement of the delay until the microphone hears a beep."""
 
 import math
+import socket
 import struct
 import threading
 import time
@@ -81,6 +82,7 @@ def test_a_beep_the_microphone_never_hears_is_reported_as_such() -> None:
 
 
 CAMERA = backchannel.Camera("camera.test", 554, "user", "secret", "main", "sub")
+CONNECT_TIMEOUT_S = 10.0     # what the tests wait for the camera's answers (the form's default)
 
 
 def sent(session: FakeSession, source: backchannel.SampleStream, stop: threading.Event | None = None) -> backchannel.Sent:
@@ -88,7 +90,7 @@ def sent(session: FakeSession, source: backchannel.SampleStream, stop: threading
 
 
 def test_the_samples_go_out_as_interleaved_rtp_packets_of_20_ms() -> None:
-    session = FakeSession(CAMERA)
+    session = FakeSession(CAMERA, CONNECT_TIMEOUT_S)
     samples = [100, -100] * 200 + [5]                      # 401 samples: three packets, the last one padded
     sent(session, backchannel.SampleStream.complete(samples))
     packets = session.recorder.sent
@@ -105,10 +107,29 @@ def test_the_samples_go_out_as_interleaved_rtp_packets_of_20_ms() -> None:
 
 def test_every_announcement_opens_its_own_session_and_ends_it(monkeypatch: pytest.MonkeyPatch) -> None:
     sessions = install_session(monkeypatch)
-    first = backchannel.speak(CAMERA, backchannel.SampleStream.complete([0] * 160), threading.Event())
-    backchannel.speak(CAMERA, backchannel.SampleStream.complete([0] * 160), threading.Event())
+    first = backchannel.speak(CAMERA, backchannel.SampleStream.complete([0] * 160), threading.Event(), CONNECT_TIMEOUT_S)
+    backchannel.speak(CAMERA, backchannel.SampleStream.complete([0] * 160), threading.Event(), CONNECT_TIMEOUT_S)
     assert [session.events for session in sessions] == [["connect", "open", "teardown", "close"]] * 2
     assert len(sessions[0].recorder.sent) == 1 and first.sent.sent_s >= 0 and first.open_s >= 0 and not first.sent.stopped
+
+
+def test_an_announcement_gives_its_session_the_time_limit_it_was_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    sessions = install_session(monkeypatch)
+    backchannel.speak(CAMERA, backchannel.SampleStream.complete([0] * 160), threading.Event(), 7.5)
+    assert [session.connect_timeout_s for session in sessions] == [7.5]
+
+
+def test_the_connection_to_the_camera_waits_as_long_as_it_was_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    waited: list[float | None] = []
+
+    def refuse(address: tuple[str, int], timeout: float | None = None) -> socket.socket:
+        waited.append(timeout)
+        raise ConnectionRefusedError("camera.test:554")
+
+    monkeypatch.setattr(backchannel.socket, "create_connection", refuse)
+    with pytest.raises(ConnectionRefusedError):
+        backchannel.RtspSession(CAMERA, 3.5)
+    assert waited == [3.5]
 
 
 def test_a_session_is_closed_when_the_camera_offers_no_backchannel(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -119,7 +140,7 @@ def test_a_session_is_closed_when_the_camera_offers_no_backchannel(monkeypatch: 
     sessions = install_session(monkeypatch)
     monkeypatch.setattr(backchannel, "RtspSession", NoBackchannel)
     with pytest.raises(backchannel.BackchannelError):
-        backchannel.speak(CAMERA, backchannel.SampleStream.complete([0] * 160), threading.Event())
+        backchannel.speak(CAMERA, backchannel.SampleStream.complete([0] * 160), threading.Event(), CONNECT_TIMEOUT_S)
     assert sessions[0].events == ["connect", "close"] and sessions[0].recorder.sent == []
 
 
@@ -189,7 +210,7 @@ def test_a_late_piece_is_bridged_with_silence_in_the_beat_and_the_speech_goes_on
         stream.close()
 
     threading.Thread(target=late_piece).start()
-    spoken = backchannel.speak(CAMERA, stream, threading.Event())
+    spoken = backchannel.speak(CAMERA, stream, threading.Event(), CONNECT_TIMEOUT_S)
     session = sessions[0]
     payloads = session.payloads
     speech = [payload for payload in payloads if payload != SILENT_PAYLOAD]
@@ -204,7 +225,7 @@ def test_the_first_packet_with_speech_is_told_apart_from_the_lead_silence(monkey
     stream = backchannel.SampleStream(lead_s=0.1)                         # five packets of silence first
     stream.put([1000] * 160)
     stream.close()
-    spoken = backchannel.speak(CAMERA, stream, threading.Event())
+    spoken = backchannel.speak(CAMERA, stream, threading.Event(), CONNECT_TIMEOUT_S)
     assert spoken.sent.first_speech is not None and spoken.sent.first_speech - spoken.sent.started == pytest.approx(0.1, abs=0.03)
     assert spoken.sent.bridged_s == 0.0
 
@@ -215,7 +236,7 @@ def test_stop_ends_the_sending_at_once_and_the_session_with_a_teardown(monkeypat
     stream.put([1000] * 160 * 50)                                         # a second of speech and the stream stays open
     stop = threading.Event()
     results: list[backchannel.Spoken] = []
-    thread = threading.Thread(target=lambda: results.append(backchannel.speak(CAMERA, stream, stop)))
+    thread = threading.Thread(target=lambda: results.append(backchannel.speak(CAMERA, stream, stop, CONNECT_TIMEOUT_S)))
     thread.start()
     time.sleep(0.2)
     stop.set()

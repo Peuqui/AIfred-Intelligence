@@ -14,7 +14,7 @@ vi.mock("../i18n", () => ({ t: (key: string) => key, language: { value: "de" } }
 const { default: PluginForm } = await import("./PluginForm.vue");
 
 const field = (key: string, extra: Record<string, unknown> = {}) => ({
-  key, label: key, tooltip: "", placeholder: "", password: false, group: "", width: 1, options: [], value: "", is_set: false, number: null, ...extra,
+  key, label: key, tooltip: "", hint: "", placeholder: "", password: false, group: "", width: 1, options: [], value: "", is_set: false, number: null, ...extra,
 });
 const devices = (rows: Record<string, string | boolean>[]) => ({
   key: "devices", label: "Verbundene Geräte", hint: "Was die Liste zeigt.", empty: "Kein Gerät verbunden.",
@@ -134,4 +134,14 @@ test("the refresh button reads the list again", async () => {
   expect(api.mock.calls.at(-1)![0]).toBe("plugins/intercom/status");
   expect(wrapper.findAll(".status tbody tr")).toHaveLength(1);
   expect(wrapper.findAll(".status tbody .cell-value")[3]!.text()).toBe("plugin_status_no");
+});
+
+test("the hint of a field is text under it, visible without a mouse; a field without one shows none", async () => {
+  const described = form();
+  described.fields[0] = field("INTERCOM_PORT", { hint: "Der Port, auf dem die Pucks sich melden." });
+  const wrapper = await opened(described);
+  const labels = wrapper.findAll("label.field");
+  expect(labels[0]!.find(".hint").text()).toBe("Der Port, auf dem die Pucks sich melden.");
+  expect(labels[0]!.attributes("title")).toBe("");
+  expect(labels[1]!.find(".hint").exists()).toBe(false);
 });

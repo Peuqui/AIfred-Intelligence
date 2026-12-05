@@ -17,7 +17,14 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from fake_portal_microphone import install_microphone, install_recognition, install_stand_in_ffmpeg, short_end_silence, stream
+from fake_portal_microphone import (
+    install_microphone,
+    install_recognition,
+    install_stand_in_ffmpeg,
+    short_end_silence,
+    stream,
+    use_setting,
+)
 from fake_portal_session import SILENT_PAYLOAD, FakeSession, install_session
 from fake_tts_service import (
     FakeTTSService,
@@ -38,6 +45,9 @@ from aifred.plugins.channels.portal_channel import PortalChannel, backchannel, c
 
 FRONT_DOOR = {"name": "Portal", "host": "camera.test", "port": "", "speaker_stream": "", "mic_stream": "", "user": "user", "password": "secret"}
 GARDEN_DOOR = {**FRONT_DOOR, "name": "Garten", "host": "garden.test"}
+# The settings of the announcement the tests run with (the form's defaults, set explicitly by the fixture ``door``).
+LEAD_SILENCE_S = TAIL_SILENCE_S = 0.5
+ECHO_TAIL_S = 0.8
 PADDING = backchannel.PACKET_SAMPLES + 16      # the last packet is padded to 20 ms, and 48 kHz to 8 kHz is not exact
 ONE_SECOND_OF_SPEECH = struct.pack("<48000h", *(int(8000 * math.sin(2 * math.pi * 440 * n / 48000)) for n in range(48000)))
 
@@ -60,9 +70,13 @@ class Door:
         self.said: list[tuple[backchannel.Camera, list[int]]] = []
         self.error: Exception | None = None
         self.calls = 0
+        self.connect_timeouts: list[float] = []     # the time limit each announcement gave its connection
 
-    def speak(self, camera: backchannel.Camera, source: backchannel.SampleStream, stop: threading.Event) -> backchannel.Spoken:
+    def speak(
+        self, camera: backchannel.Camera, source: backchannel.SampleStream, stop: threading.Event, connect_timeout_s: float,
+    ) -> backchannel.Spoken:
         self.calls += 1
+        self.connect_timeouts.append(connect_timeout_s)
         if self.error is not None:
             raise self.error
         samples: list[int] = []
@@ -80,6 +94,9 @@ def door(monkeypatch, tmp_path, portal_doors):
     """The door named Portal set up, the fake TTS service behind the channel, the camera's speaker as ``Door``."""
     save_doors(FRONT_DOOR)
     monkeypatch.delenv("PORTAL_LANGUAGE", raising=False)
+    use_setting(monkeypatch, config.LEAD_SILENCE_MS, LEAD_SILENCE_S * 1000)
+    use_setting(monkeypatch, config.TAIL_SILENCE_MS, TAIL_SILENCE_S * 1000)
+    use_setting(monkeypatch, config.ECHO_TAIL_MS, ECHO_TAIL_S * 1000)
     fake = FakeTTSService([catalog_row("xtts")])
     install_fake_service(monkeypatch, tmp_path, fake)
     monkeypatch.setattr(speech_synthesis, "convert_to_pcm", fake_convert)
@@ -151,10 +168,9 @@ def test_the_core_finds_the_doors_as_the_rooms_of_the_channel(door):
     assert message_processor.resolve_announce_targets("portal", "Küche") == []
 
 
-def test_the_form_has_the_language_and_the_end_silence_as_its_fields():
+def test_the_end_silence_is_a_whole_number_field_of_milliseconds_with_the_pucks_default():
     fields = {field.env_key: field for field in PortalChannel().credential_fields}
-    assert set(fields) == {"PORTAL_LANGUAGE", config.END_SILENCE_KEY}
-    end = fields[config.END_SILENCE_KEY]
+    end = fields["PORTAL_END_SILENCE_MS"]
     assert end.default == "3000" and end.number is not None and end.number.integer and not end.is_secret
 
 
@@ -166,11 +182,40 @@ def test_the_text_is_synthesised_and_said_at_the_door_as_8_khz_samples_with_sile
     assert len(door.said) == 1
     camera, samples = door.said[0]
     assert camera.host == "camera.test" and camera.password == "secret"
-    expected = (config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S) * backchannel.SEND_RATE
+    expected = (LEAD_SILENCE_S + 1.0 + TAIL_SILENCE_S) * backchannel.SEND_RATE
     assert abs(len(samples) - expected) <= PADDING                   # one second of speech at 48 kHz became 8 kHz
-    lead = int(config.LEAD_SILENCE_S * backchannel.SEND_RATE)
+    lead = int(LEAD_SILENCE_S * backchannel.SEND_RATE)
     assert samples[:lead] == [0] * lead and samples[-lead:] == [0] * lead and max(samples) > 6000
     assert door.tts.speaks[0]["text"] == "Hallo an der Tür." and door.tts.speaks[0]["language"] == "de"
+
+
+def test_the_silence_before_and_after_the_announcement_is_the_forms(door, monkeypatch):
+    use_setting(monkeypatch, config.LEAD_SILENCE_MS, 200)
+    use_setting(monkeypatch, config.TAIL_SILENCE_MS, 1000)
+    run(PortalChannel().send_reply(reply(), system_turn()))
+    (_, samples), = door.said
+    lead, tail = int(0.2 * backchannel.SEND_RATE), int(1.0 * backchannel.SEND_RATE)
+    assert abs(len(samples) - (0.2 + 1.0 + 1.0) * backchannel.SEND_RATE) <= PADDING
+    assert samples[:lead] == [0] * lead and max(samples[lead:lead + 2000]) > 6000        # the speech follows the lead at once
+    assert samples[-tail:] == [0] * tail and max(samples[-tail - 2000:-tail]) > 6000
+
+
+def test_the_silence_is_read_for_each_announcement(door, monkeypatch):
+    channel = PortalChannel()
+    run(channel.send_reply(reply(), system_turn()))
+    use_setting(monkeypatch, config.LEAD_SILENCE_MS, 100)
+    use_setting(monkeypatch, config.TAIL_SILENCE_MS, 100)
+    run(channel.send_reply(reply(), system_turn()))
+    (_, first), (_, second) = door.said
+    assert abs(len(first) - len(second) - 0.8 * backchannel.SEND_RATE) <= 2 * PADDING        # 0.4 s less before and after
+
+
+def test_the_connection_to_the_camera_gets_the_time_limit_of_the_form_for_each_announcement(door, monkeypatch):
+    channel = PortalChannel()
+    run(channel.send_reply(reply(), system_turn()))
+    use_setting(monkeypatch, config.CONNECT_TIMEOUT_S, 4.5)
+    run(channel.send_reply(reply(), system_turn()))
+    assert door.connect_timeouts == [10.0, 4.5]
 
 
 def test_the_sound_at_a_quieter_door_is_scaled_by_its_volume(door):
@@ -213,7 +258,7 @@ def test_a_speech_that_breaks_off_is_said_as_far_as_it_came_and_the_caller_gets_
     with pytest.raises(RuntimeError, match="broke off"):
         run(channel.send_reply(reply(), system_turn()))
     (_, samples), = door.said                                   # the second that was made went out, the rest is not made up
-    assert abs(len(samples) - (config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S) * backchannel.SEND_RATE) <= PADDING
+    assert abs(len(samples) - (LEAD_SILENCE_S + 1.0 + TAIL_SILENCE_S) * backchannel.SEND_RATE) <= PADDING
     assert channel._speaking["Portal"].until != math.inf         # and the door is not deaf for ever
 
 
@@ -276,7 +321,9 @@ def gated_speak(door: Door, monkeypatch, doors_in_speak: threading.Barrier | Non
     peak: dict[str, int] = {}
     guard = threading.Lock()
 
-    def speak(camera: backchannel.Camera, source: backchannel.SampleStream, stop: threading.Event) -> backchannel.Spoken:
+    def speak(
+        camera: backchannel.Camera, source: backchannel.SampleStream, stop: threading.Event, connect_timeout_s: float,
+    ) -> backchannel.Spoken:
         with guard:
             inside[camera.host] = inside.get(camera.host, 0) + 1
             peak[camera.host] = max(peak.get(camera.host, 0), inside[camera.host])
@@ -285,7 +332,7 @@ def gated_speak(door: Door, monkeypatch, doors_in_speak: threading.Barrier | Non
         gate.wait(timeout=5)
         with guard:
             inside[camera.host] -= 1
-        return door.speak(camera, source, stop)
+        return door.speak(camera, source, stop, connect_timeout_s)
 
     monkeypatch.setattr(portal_channel, "speak", speak)
     return gate, peak
@@ -332,9 +379,9 @@ def test_a_recording_is_converted_to_8_khz_and_said_at_the_door_with_silence_aro
     run(PortalChannel().play_recording("Portal", recording(tmp_path / "durchsage.wav"), "FreeEcho.2 Büro"))
     (camera, samples), = door.said
     assert camera.host == "camera.test" and camera.password == "secret"
-    expected = (config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S) * backchannel.SEND_RATE
+    expected = (LEAD_SILENCE_S + 1.0 + TAIL_SILENCE_S) * backchannel.SEND_RATE
     assert abs(len(samples) - expected) <= PADDING
-    lead = int(config.LEAD_SILENCE_S * backchannel.SEND_RATE)
+    lead = int(LEAD_SILENCE_S * backchannel.SEND_RATE)
     assert samples[:lead] == [0] * lead and samples[-lead:] == [0] * lead and max(samples) > 6000
     assert door.tts.speaks == []                       # a recording is no speech: the TTS service is not asked
 
@@ -399,9 +446,9 @@ def test_the_door_is_marked_as_speaking_from_before_the_sending_until_a_tail_aft
     channel = PortalChannel()
     seen: list[listening.Speaking] = []
 
-    def speak_and_look(camera, source, stop):
+    def speak_and_look(camera, source, stop, connect_timeout_s):
         seen.append(channel._speaking["Portal"])            # what the listening of the door sees while it is sent
-        return door.speak(camera, source, stop)
+        return door.speak(camera, source, stop, connect_timeout_s)
 
     monkeypatch.setattr(portal_channel, "speak", speak_and_look)
     assert "Portal" not in channel._speaking
@@ -412,8 +459,8 @@ def test_the_door_is_marked_as_speaking_from_before_the_sending_until_a_tail_aft
     assert before <= during.start <= after and during.until == math.inf and during.covers(after)
     ended = channel._speaking["Portal"]
     # The mark ends a tail after the sending: the stand-in is over when the call is, the sending of the camera is real time.
-    assert ended.start == during.start and after - 0.05 <= ended.until - config.HALF_DUPLEX_TAIL_S <= time.monotonic()
-    assert ended.covers(after + config.HALF_DUPLEX_TAIL_S / 2) and not ended.covers(time.monotonic() + config.HALF_DUPLEX_TAIL_S + 0.01)
+    assert ended.start == during.start and after - 0.05 <= ended.until - ECHO_TAIL_S <= time.monotonic()
+    assert ended.covers(after + ECHO_TAIL_S / 2) and not ended.covers(time.monotonic() + ECHO_TAIL_S + 0.01)
 
 
 def test_the_mark_ends_with_its_tail_when_the_sending_fails(door):
@@ -424,7 +471,18 @@ def test_the_mark_ends_with_its_tail_when_the_sending_fails(door):
         run(channel.send_reply(reply(), system_turn()))
     marker = channel._speaking["Portal"]
     assert marker.until != math.inf       # the sending is over: no thread goes on, the tail runs from now
-    assert before + config.HALF_DUPLEX_TAIL_S <= marker.until <= time.monotonic() + config.HALF_DUPLEX_TAIL_S
+    assert before + ECHO_TAIL_S <= marker.until <= time.monotonic() + ECHO_TAIL_S
+
+
+def test_the_deaf_time_after_the_sending_is_the_echo_tail_of_the_form(door, monkeypatch):
+    use_setting(monkeypatch, config.ECHO_TAIL_MS, 2500)
+    channel = PortalChannel()
+    run(channel.send_reply(reply(), system_turn()))
+    ended = channel._speaking["Portal"]
+    assert 2.4 <= ended.until - time.monotonic() <= 2.5          # the sending is over now: the tail runs from here
+    use_setting(monkeypatch, config.ECHO_TAIL_MS, 0)
+    run(channel.send_reply(reply(), system_turn()))
+    assert channel._speaking["Portal"].until <= time.monotonic()
 
 
 def test_a_recording_marks_the_door_like_a_spoken_text(door, tmp_path):
@@ -469,9 +527,9 @@ def test_what_the_door_says_does_not_come_back_as_an_utterance_but_what_a_visito
     after the tail is heard."""
     channel = PortalChannel()
 
-    def slow_speak(camera, source, stop):
+    def slow_speak(camera, source, stop, connect_timeout_s):
         time.sleep(1.5)                                      # the sending takes its time, as it does at the camera
-        return door.speak(camera, source, stop)
+        return door.speak(camera, source, stop, connect_timeout_s)
 
     monkeypatch.setattr(portal_channel, "speak", slow_speak)
     run(channel.send_reply(reply(), system_turn()))
@@ -669,8 +727,8 @@ def camera(door, monkeypatch) -> list[FakeSession]:
     """The real sending (``backchannel.speak``, in real time) on a recording session instead of the camera, with short silence
     around the speech; the sessions it opens."""
     monkeypatch.setattr(portal_channel, "speak", backchannel.speak)
-    monkeypatch.setattr(portal_channel, "LEAD_SILENCE_S", 0.1)
-    monkeypatch.setattr(portal_channel, "TAIL_SILENCE_S", 0.1)
+    use_setting(monkeypatch, config.LEAD_SILENCE_MS, 100)
+    use_setting(monkeypatch, config.TAIL_SILENCE_MS, 100)
     return install_session(monkeypatch)
 
 
@@ -747,7 +805,7 @@ def test_the_volume_of_the_door_is_applied_to_every_piece(door, monkeypatch):
 
     run(asyncio.wait_for(scenario(), 20))
     (_, samples), = door.said
-    lead = int(config.LEAD_SILENCE_S * backchannel.SEND_RATE)
+    lead = int(LEAD_SILENCE_S * backchannel.SEND_RATE)
     first, second = samples[lead + 400:lead + 2000], samples[lead + 2800:lead + 4400]      # inside each piece, away from the seam
     assert 3900 <= max(first) <= 4010 and 3900 <= max(second) <= 4010        # 8000 at 50 %, the second piece as well
 
@@ -777,7 +835,7 @@ def test_a_cancelled_announcement_stops_the_sending_the_conversion_and_the_speec
         assert len(ffmpegs) == 1 and ffmpegs[0].returncode is not None      # ffmpeg is ended
         assert producer.cancelled()                              # the speech that is still being made is dropped
         marker = channel._speaking["Portal"]
-        assert cancelled_at + config.HALF_DUPLEX_TAIL_S <= marker.until <= stopped_at + config.HALF_DUPLEX_TAIL_S + 0.01
+        assert cancelled_at + ECHO_TAIL_S <= marker.until <= stopped_at + ECHO_TAIL_S + 0.01
         assert stopped_at - cancelled_at < 0.5
 
     run(asyncio.wait_for(scenario(), 20))

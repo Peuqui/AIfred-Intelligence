@@ -21,9 +21,9 @@ The camera offers its speaker as the **ONVIF backchannel** of its RTSP server: a
 3. One **backchannel session per announcement**, **opened as soon as the first piece of speech is there** (not before: the
    visitor would hear silence while the service works): DESCRIBE, SETUP (`RTP/AVP/TCP;interleaved=0-1`), PLAY, RTP packets of
    20 ms in real time on the same connection, TEARDOWN, close the connection. The first sentence sounds at the door as soon as
-   it is finished; the following ones are made meanwhile. `LEAD_SILENCE_S` of silence (0.5 s) stands before the text and
-   `TAIL_SILENCE_S` (0.5 s) after the end of the speech (the programme of the device test of 05.12.2026, where opening took
-   140 ms). **If the next piece is not there in time, the channel sends silence in the beat** (the packets go on, no gap in
+   it is finished; the following ones are made meanwhile. The silence of the field "Silence before the announcement" (default 0.5 s) stands before the text and
+   that of "Silence after the announcement" (0.5 s) after the end of the speech (the programme of the device test of 05.12.2026,
+   where opening took 140 ms); both are read with every announcement. **If the next piece is not there in time, the channel sends silence in the beat** (the packets go on, no gap in
    the RTP stream; the speech then continues exactly where it was). How long that bridging lasted in total is in the log.
 
 The backchannel client lives in one place: `backchannel.py` (`RtspSession`, `tracks_of`, `mulaw`, `SampleStream`, `send`,
@@ -41,7 +41,7 @@ counts as not reached. If the TTS stream breaks off in the middle of an announce
 been said (loudly in the log) and the caller gets the error "the speech stream broke off"; if the service delivers nothing at
 all, the backchannel is never opened. Per announcement the log carries: the time to the first audio and to the whole speech from
 the TTS service (`speech.py`), and in the channel's line the time to the first finished piece, the opening of the backchannel,
-**the first sound at the door counted from the request** (after the door's lock; the lead silence `LEAD_SILENCE_S` is included),
+**the first sound at the door counted from the request** (after the door's lock; the lead silence "Silence before the announcement" is included),
 the sending time and the time bridged with silence.
 
 **One announcement at a time per door, different doors at the same time:** the channel holds one `asyncio.Lock` per door
@@ -88,22 +88,43 @@ an utterance (it is logged). The log carries: opening the microphone with the ti
 (duration, peak level, background, why it ended), the recognition's duration and the number of characters; the recognised
 text itself is not logged.
 
-The values are named constants in `config.py`, with their reasons there. Source is the device test of 05.12.2026 with the
-TrackMix (background about -50 dBFS RMS, the owner's speech -28 to -38 dBFS RMS, also well recognised turned away; a tone from
-its own speaker arrived in the microphone at -5.8 dBFS against -73 dBFS background, 0.43 to 0.47 s after sending):
+All numbers are fields of the plugin's form (the ONE list `SETTINGS` in `config.py`; `credential_fields` builds the form from it,
+fields of the same group stand in one row). An empty field is the default; the values live in the channel's `settings.json` and in the
+environment (`PORTAL_<KEY>`, read through the credential broker). A change applies without a restart: the announcement's and the echo
+tail's with every announcement, the listening's when the microphone opens (`DetectorSettings.from_form`; the detector itself reads no
+environment, a conversation in progress keeps its values), the time limits with every connection. Durations in ms are converted by
+`setting_seconds` in the one place; the detection counts in pieces of 20 ms (hence the smallest unit of 20 ms). The source of the
+defaults is the device test of 05.12.2026 with the TrackMix (background about -50 dBFS RMS, the owner's speech -28 to -38 dBFS RMS,
+also well recognised turned away; a tone from its own speaker arrived in the microphone at -5.8 dBFS against -73 dBFS background,
+0.43 to 0.47 s after sending):
 
-| Constant | Value | Meaning |
-|----------|-------|---------|
-| `UTTERANCE_START_DB` / `UTTERANCE_START_MIN_S` | 12 dB / 0.2 s | Beginning: the level stays that long above background + 12 dB (-38 dBFS on a -50 dBFS background, the quiet end of the measured speech); 200 ms keep a click or a bang out. The 100 ms averaging counts in: a burst from about 0.12 s and 20 dB over the background is already enough. |
-| `UTTERANCE_END_DB` / field "End of speech after silence of (ms)" | 6 dB / 3000 ms | End: that long below background + 6 dB. The silence is a setting of the form (default as on the puck, 3000 ms; with 0.8 s a visitor who paused to think in mid-sentence was cut off), read each time the microphone opens. |
-| `UTTERANCE_LEAD_S` | 0.3 s | Lead: the pieces just before the beginning belong to it (the first syllable is quieter than the threshold). |
-| `UTTERANCE_MAX_S` | 30 s | Maximum duration: longer speech is cut and handed over in parts. |
-| `NOISE_WINDOW_S` / `NOISE_QUANTILE` / `NOISE_WARMUP_S` | 5 s / 0.2 / 1 s | Background = 20 % quantile of the last 5 s; nothing is detected before 1 s of background has been seen. |
-| `LEVEL_SMOOTHING_S` | 0.1 s | Averaging of the level (speech dips far below its average between syllables). |
-| `HALF_DUPLEX_TAIL_S` | 0.8 s | Tail of half duplex (see below). |
+| Field | Key | Default | Bounds | Meaning and origin |
+|-------|-----|---------|--------|--------------------|
+| Language of the announcements | `PORTAL_LANGUAGE` | de | de, en | Language of the speech output (and of the speech recognition when listening). |
+| Silence before the announcement (ms) | `PORTAL_LEAD_SILENCE_MS` | 500 | 0 to 5000, whole number | Silence before the text, so that the speaker's amplifier does not start up into the first syllable; the same programme as the audio test of 05.12.2026, whose speech was heard loud and clear. |
+| Silence after the announcement (ms) | `PORTAL_TAIL_SILENCE_MS` | 500 | 0 to 5000, whole number | Silence after the end of the speech, so that the end is not cut off at the TEARDOWN (the same audio test). |
+| Start of speech: distance above the background noise (dB) | `PORTAL_START_DB` | 12 | 1 to 60 | Beginning: the level lies this far above the background noise. +12 dB over -50 dBFS is -38 dBFS, the quiet end of the measured speech. |
+| Start of speech: loud for at least (ms) | `PORTAL_START_MIN_MS` | 200 | 20 to 2000, whole number | How long the level must stay above the threshold; 200 ms keep a click or a bang out. The averaging (see below) counts in: a burst from about 0.12 s and 20 dB over the background is already enough. |
+| End of speech after silence of (ms) | `PORTAL_END_SILENCE_MS` | 3000 | 20 to 30000, whole number | End: how long it must be quiet below background + `PORTAL_END_DB`. Default as on the puck (the form of FreeEcho.2 offers 3000 ms); with 0.8 s a visitor who paused to think in mid-sentence was cut off (Peuqui, 06.12.2026). |
+| End of speech: distance above the background noise (dB) | `PORTAL_END_DB` | 6 | 1 to 40 | Below background + 6 dB counts as quiet (-44 dBFS over a background of -50 dBFS, under the dips of speech). |
+| Lead before the start of speech (ms) | `PORTAL_UTTERANCE_LEAD_MS` | 300 | 20 to 5000, whole number | The pieces just before the recognised beginning belong to the utterance (the first syllable is quieter than the threshold). |
+| Longest utterance (s) | `PORTAL_UTTERANCE_MAX_S` | 30 | 1 to 600 | Whoever speaks on and on (monologue, steady noise) is cut here and handed over in parts, not held without end (as long as the puck's longest utterance). |
+| Deaf after the announcement for (ms) | `PORTAL_ECHO_TAIL_MS` | 800 | 0 to 5000, whole number | Tail of half duplex (see below): the echo is loud (-5.8 dBFS) and arrives 0.47 s after sending; the speaker's own sound dies away within the rest. |
+| Background noise: time window (s) | `PORTAL_NOISE_WINDOW_S` | 5 | 2 to 60 | The background is the quantile of the levels of the last seconds while nobody speaks. |
+| Background noise: share of the quietest pieces (%) | `PORTAL_NOISE_PERCENT` | 20 | 1 to 99, whole number | Which quantile: a low one stays at the noise although speech fills a part of the window. |
+| Background noise: learning time before detection (s) | `PORTAL_NOISE_WARMUP_S` | 1 | 0.1 to 2 | Nothing is detected before this much background has been seen. The bounds see to it that the warm-up always fits into the window (at most 2 s against at least 2 s). |
+| Level averaged over (ms) | `PORTAL_SMOOTHING_MS` | 100 | 20 to 1000, whole number | The level of a piece is the power mean of the last so many ms (it also stretches a short burst by that much): single pieces of speech dip far below their average (plosives, gaps between syllables), and speech at -38 dBFS lies close to the start threshold. |
+| Microphone: wait for the first sound (s) | `PORTAL_MIC_TIMEOUT_S` | 10 | 1 to 120 | How long opening the microphone waits for the stream's first sound (login, DESCRIBE, SETUP). |
+| Connection to the camera: time limit (s) | `PORTAL_CONNECT_TIMEOUT_S` | 10 | 1 to 120 | How long the TCP connect and every answer of the camera wait (`RtspSession`; the module knows no configuration, the time comes as a parameter from the caller). |
+
+**What stays fixed is format or protocol, not a setting:** the clocks (8 kHz backchannel, 16 kHz microphone), the packet size of 20 ms,
+the µ-law table, the microphone's piece of 20 ms (`MIC_CHUNK_S`, the unit the detection counts in), the full scale dBFS is measured
+against, the level of digital silence (-100 dBFS, the logarithm of zero has no value), the ONVIF name of the backchannel, the range
+of ports and of the volume, the defaults of the doors table and the language `de`, the number of ffmpeg error lines in the log (10),
+the read size of the conversion and the 5 s that ffmpeg and the threads get to end after the close before they are forced.
 
 **Half duplex:** the door's own speaker comes back into its microphone very loudly. So the door is deaf while it speaks and
-`HALF_DUPLEX_TAIL_S` after that. The marker is ONE place per door in the channel (`PortalChannel._speaking`, a
+the field "Deaf after the announcement for" (default 0.8 s) after that. The marker is ONE place per door in the channel (`PortalChannel._speaking`, a
 `Speaking(start, until)`): `_say_at_door` sets it before sending (until infinity: the duration is not known beforehand, the rest
 of the speech is still being made) and ends it when sending is over, also on an error, at the end of sending plus the tail. If the
 announcement is cancelled, the sender thread really stops: it ends after the packet it is sending, the session ends with
@@ -160,7 +181,9 @@ password again (the form refuses it otherwise, naming the door), and a deleted o
 out of the `.env`. Saving is all or nothing: one wrong row (name, address or user missing, name twice, port out of
 range, no password) refuses the whole table.
 
-The only other field is `PORTAL_LANGUAGE`, the language of the announcements for the TTS service (`de` or `en`).
+The other fields are `PORTAL_LANGUAGE` (the language of the announcements for the TTS service, `de` or `en`) and the numbers of the
+announcement, the listening and the time limits: names, defaults, bounds and origin are in the table in the section "Listening";
+they are fields of the form, no longer constants in the code. A value outside its bounds is refused when saving.
 
 ## Test script
 
@@ -190,7 +213,7 @@ microphone evaluation; the session without a camera: `tests/fake_portal_session.
 `tests/test_portal_channel.py` (rooms, `send_reply`, `play_recording`, the lock per door, with the fake TTS service, without a camera; at the
 end sending from the first sentence on in real time: the backchannel opens with the first piece, a late piece, volume per piece,
 cancellation, seamless conversion) and
-`tests/test_portal_doors.py` (the table of the doors: checks, passwords, form, test script), `tests/test_portal_utterances.py` (the detection
+`tests/test_portal_settings.py` (the fields of the form: defaults, bounds, empty = default, refusals), `tests/test_portal_doors.py` (the table of the doors: checks, passwords, form, test script), `tests/test_portal_utterances.py` (the detection
 on artificial level sequences), `tests/test_portal_listening.py` (listening with stand-ins for microphone and speech recognition, the
 microphone process with a Python process instead of ffmpeg) and the half duplex and microphone section of `tests/test_portal_channel.py`
 (marker per door, no microphone process without a request, none after the close, also after an error and a cancellation).

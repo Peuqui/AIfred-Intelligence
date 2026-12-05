@@ -178,6 +178,16 @@ def channels_on(monkeypatch):
     return switch_on
 
 
+@pytest.fixture(autouse=True)
+def _portal_settings_from_defaults(monkeypatch):
+    """Die Einstellungen des Portal-Formulars sind, was der Test sagt, sonst ihre Vorgabe: nie, was die .env oder die
+    settings.json des Entwicklers in die Umgebung legte (der Test setzt sie mit ``use_setting``)."""
+    from aifred.plugins.channels.portal_channel import config
+
+    for definition in config.SETTINGS:
+        monkeypatch.delenv(definition.env_key, raising=False)
+
+
 @pytest.fixture
 def portal_doors(monkeypatch, tmp_path):
     """Die Türen des Portal-Kanals in einem eigenen Ort: ihre Datei im Temp-Ordner, die .env, in die der Credential-Broker
