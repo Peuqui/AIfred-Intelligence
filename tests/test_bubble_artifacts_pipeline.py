@@ -216,3 +216,50 @@ def test_a_tool_that_answered_by_acting_silences_the_reply_whoever_it_is():
 
     assert silent(True) is True
     assert silent("true") is False and silent(False) is False
+
+
+class _LongStreamedTurn:
+    """A long tool turn as a fast model streams it: every round's narration in many small chunks, an artifact
+    between two of them, the answer after the last tool."""
+
+    backend_type = "vllm"
+    rounds = 40
+    chunks_per_round = 2000
+
+    async def chat_stream(self, model, messages, options, toolkit=None, compression=None, interjections=None):
+        for round_number in range(self.rounds):
+            for chunk_number in range(self.chunks_per_round):
+                yield {"type": "content", "text": f"r{round_number}c{chunk_number} "}
+                if chunk_number == self.chunks_per_round // 2:
+                    yield {"type": "tool_artifacts", "name": "render_html", "artifacts": [
+                        {"kind": KIND_OUTPUT_HTML, "data": {"url": f"/_upload/chat_output/s/p{round_number}.html"}},
+                    ]}
+            yield {"type": "tool_call", "name": "read_file", "arguments": "{}"}
+            yield {"type": "tool_result", "name": "read_file", "result": "ok"}
+        yield {"type": "content", "text": "Die "}
+        yield {"type": "content", "text": "Antwort."}
+        yield {"type": "done", "metrics": {}}
+
+
+def test_a_long_turn_in_small_chunks_yields_its_answer_without_holding_the_event_loop():
+    async def run():
+        seconds_after_the_stream = 0.0
+        stream = run_llm_stream(
+            _LongStreamedTurn(), "m", [], SimpleNamespace(enable_thinking=False), "AIfred",  # type: ignore[arg-type]
+            source="browser",
+        )
+        loop = asyncio.get_running_loop()
+        last_chunk_at = loop.time()
+        async for event in stream:
+            if event["type"] == "pipeline_result":
+                seconds_after_the_stream = loop.time() - last_chunk_at
+                return event["result"], seconds_after_the_stream
+            last_chunk_at = loop.time()
+        raise AssertionError("no result")
+
+    result, seconds_after_the_stream = asyncio.run(run())
+    assert result.answer_text == "Die Antwort."
+    assert "r39c1999" in result.text and "r0c0" in result.text
+    # Before 05.12.2026 every chunk was a span of its own, cut out one at a time: 3.3 s of a stuck event loop at
+    # the end of an 828,000-character turn.
+    assert seconds_after_the_stream < 0.5

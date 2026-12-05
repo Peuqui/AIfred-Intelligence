@@ -160,6 +160,17 @@ def _tool_bubbles(tool_name: str, result_text: str) -> list[ToolBubble]:
     return bubbles
 
 
+def _without_spans(text: str, spans: list[tuple[int, int]]) -> str:
+    """``text`` without the given ascending, non-overlapping spans, in one pass."""
+    kept: list[str] = []
+    position = 0
+    for start, end in spans:
+        kept.append(text[position:start])
+        position = end
+    kept.append(text[position:])
+    return "".join(kept)
+
+
 def _image_descriptions_block(text: str, image_descriptions: dict[str, tuple[str, str]]) -> str:
     """The ``<image_descriptions>`` collapsible for the pictures and films ``text`` actually shows (``![alt](url)``
     and ``[text](url)`` alike), each entry headed by its label; "" when none of them has a description."""
@@ -387,7 +398,12 @@ async def run_llm_stream(
 
             span_start = len(full_response)
             full_response += chunk["text"]
-            round_spans.append((span_start, len(full_response)))
+            # One span per stretch of text: a chunk right after the last one lengthens it (05.12.2026: a span per
+            # chunk, tens of thousands of them in a long turn, and cutting them one by one held the event loop 3.3 s).
+            if round_spans and round_spans[-1][1] == span_start:
+                round_spans[-1] = (round_spans[-1][0], len(full_response))
+            else:
+                round_spans.append((span_start, len(full_response)))
             yield chunk  # passthrough
 
         elif chunk_type == "tool_call_start":
@@ -562,9 +578,7 @@ async def run_llm_stream(
     # The bubble shows the whole turn, the answer (history, delivery) only what the model wrote after
     # its last tool call.
     close_bubble()
-    answer_response = full_response
-    for span_start, span_end in reversed(interim_spans):
-        answer_response = answer_response[:span_start] + answer_response[span_end:]
+    answer_response = _without_spans(full_response, interim_spans)
     full_response, anchor_offsets = finalize_text(full_response)
     answer_text, _ = finalize_text(answer_response)
     for index, artifact in enumerate(artifacts):
