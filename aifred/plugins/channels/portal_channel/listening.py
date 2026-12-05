@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Self
 
 from ....lib.logging_utils import log_message
 from .backchannel import Camera
-from .config import MIC_FIRST_PIECE_TIMEOUT_S, MIC_RATE, language
+from .config import MIC_FIRST_PIECE_TIMEOUT_S, MIC_RATE, end_silence_s, language
 from .microphone import Microphone, Piece
 from .utterances import Utterance, UtteranceDetector
 
@@ -88,7 +88,7 @@ class Listening:
         self._label = f"Portal {room}"
         self._camera = camera
         self._speaking = speaking
-        self._detector = UtteranceDetector()
+        self._detector = UtteranceDetector(end_silence_s())
         self._queue: asyncio.Queue[Piece | None] = asyncio.Queue()      # None: the stream ended, see ``_ended``
         self._ended = ""
         self._microphone: Microphone | None = None

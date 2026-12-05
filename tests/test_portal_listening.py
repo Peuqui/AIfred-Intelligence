@@ -6,12 +6,17 @@ import sys
 import time
 
 import pytest
-from fake_portal_microphone import install_microphone, install_recognition, stream
+from fake_portal_microphone import END_SILENCE_S, install_microphone, install_recognition, short_end_silence, stream
 
 from aifred.plugins.channels.portal_channel import config, listening, microphone
 from aifred.plugins.channels.portal_channel.backchannel import Camera
 from aifred.plugins.channels.portal_channel.listening import Listening, Speaking
 from aifred.plugins.channels.portal_channel.microphone import Microphone, Piece
+
+
+@pytest.fixture(autouse=True)
+def _short_end_silence(monkeypatch: pytest.MonkeyPatch) -> None:
+    short_end_silence(monkeypatch)
 
 CAMERA = Camera("camera.test", 554, "user", "secret", "main", "sub")
 BACKGROUND, SPEECH = -50.0, -30.0
@@ -60,7 +65,7 @@ def test_the_language_of_the_form_is_the_language_of_the_recognition(monkeypatch
 
 
 def test_an_utterance_with_no_text_is_not_one_and_the_next_is_awaited(monkeypatch) -> None:
-    pause = (BACKGROUND, config.UTTERANCE_END_SILENCE_S * 2)
+    pause = (BACKGROUND, END_SILENCE_S * 2)
     install_microphone(monkeypatch, stream([WARMUP, (SPEECH, 1.0), pause, (SPEECH, 1.0), (BACKGROUND, 2.0)], LONG_AGO))
     recognition = install_recognition(monkeypatch, "  ", "Zweiter Satz")
     heard = run(next_text())
@@ -263,3 +268,18 @@ def test_a_listener_that_fails_stops_the_stream_and_leaves_its_reason_in_the_log
     assert len(ended) == 1 and "loop is closed" in ended[0] and any("loop is closed" in line for line in logged)
     mic.close()
     assert mic.process.poll() is not None
+
+
+def test_the_end_silence_of_the_form_ends_an_utterance(monkeypatch) -> None:
+    """The form's field decides how long a pause ends an utterance: a pause just shorter keeps the sentence together."""
+    monkeypatch.setenv(config.END_SILENCE_KEY, "2000")
+    pause = (BACKGROUND, 1.5)        # longer than the tests' usual end silence, shorter than the form's
+    install_microphone(monkeypatch, stream([WARMUP, (SPEECH, 1.0), pause, (SPEECH, 1.0), (BACKGROUND, 3.0)], LONG_AGO))
+    recognition = install_recognition(monkeypatch, "Ein Satz mit Pause")
+    heard = run(next_text())
+    assert heard is not None and len(recognition.asked) == 1 and heard.utterance.duration_s > 3.5
+
+
+def test_without_a_value_in_the_form_the_end_silence_is_the_pucks(monkeypatch) -> None:
+    monkeypatch.delenv(config.END_SILENCE_KEY, raising=False)
+    assert config.DEFAULT_END_SILENCE_MS == 3000 and config.end_silence_s() == 3.0

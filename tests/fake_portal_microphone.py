@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from aifred.lib import audio_processing
-from aifred.plugins.channels.portal_channel import listening, microphone
+from aifred.plugins.channels.portal_channel import config, listening, microphone
 from aifred.plugins.channels.portal_channel.backchannel import Camera
 from aifred.plugins.channels.portal_channel.config import MIC_CHUNK_BYTES, MIC_CHUNK_S
 from aifred.plugins.channels.portal_channel.microphone import Piece
@@ -24,6 +24,13 @@ else:
     _MicrophoneBase = object
 
 FULL_SCALE = 32768
+# The end silence of the tests' utterances (the form's default, 3 s, would only lengthen the scripted streams): set as
+# the form's field by ``short_end_silence``, given to a detector of its own directly.
+END_SILENCE_S = 0.8
+
+
+def short_end_silence(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(config.END_SILENCE_KEY, str(round(END_SILENCE_S * 1000)))
 
 
 def pcm_at(db: float) -> bytes:

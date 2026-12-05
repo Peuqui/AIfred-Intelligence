@@ -95,9 +95,9 @@ its own speaker arrived in the microphone at -5.8 dBFS against -73 dBFS backgrou
 | Constant | Value | Meaning |
 |----------|-------|---------|
 | `UTTERANCE_START_DB` / `UTTERANCE_START_MIN_S` | 12 dB / 0.2 s | Beginning: the level stays that long above background + 12 dB (-38 dBFS on a -50 dBFS background, the quiet end of the measured speech); 200 ms keep a click or a bang out. The 100 ms averaging counts in: a burst from about 0.12 s and 20 dB over the background is already enough. |
-| `UTTERANCE_END_DB` / `UTTERANCE_END_SILENCE_S` | 6 dB / 0.8 s | End: that long below background + 6 dB; a pause between two words is shorter, the end of a thought is not. |
+| `UTTERANCE_END_DB` / field "End of speech after silence of (ms)" | 6 dB / 3000 ms | End: that long below background + 6 dB. The silence is a setting of the form (default as on the puck, 3000 ms; with 0.8 s a visitor who paused to think in mid-sentence was cut off), read each time the microphone opens. |
 | `UTTERANCE_LEAD_S` | 0.3 s | Lead: the pieces just before the beginning belong to it (the first syllable is quieter than the threshold). |
-| `UTTERANCE_MAX_S` | 20 s | Maximum duration: longer speech is cut and handed over in parts. |
+| `UTTERANCE_MAX_S` | 30 s | Maximum duration: longer speech is cut and handed over in parts. |
 | `NOISE_WINDOW_S` / `NOISE_QUANTILE` / `NOISE_WARMUP_S` | 5 s / 0.2 / 1 s | Background = 20 % quantile of the last 5 s; nothing is detected before 1 s of background has been seen. |
 | `LEVEL_SMOOTHING_S` | 0.1 s | Averaging of the level (speech dips far below its average between syllables). |
 | `HALF_DUPLEX_TAIL_S` | 0.8 s | Tail of half duplex (see below). |

@@ -96,9 +96,9 @@ Senden):
 | Konstante | Wert | Bedeutung |
 |-----------|------|-----------|
 | `UTTERANCE_START_DB` / `UTTERANCE_START_MIN_S` | 12 dB / 0,2 s | Beginn: Pegel so lange über Grundrauschen + 12 dB (-38 dBFS bei -50 dBFS Grundrauschen, das leise Ende der gemessenen Sprache); 200 ms lassen einen Klick oder Knall draußen. Die Mittelung über 100 ms zählt mit: ein Stoß ab etwa 0,12 s und 20 dB über dem Grundrauschen reicht schon. |
-| `UTTERANCE_END_DB` / `UTTERANCE_END_SILENCE_S` | 6 dB / 0,8 s | Ende: so lange unter Grundrauschen + 6 dB; eine Pause zwischen zwei Wörtern ist kürzer, das Ende eines Gedankens nicht. |
+| `UTTERANCE_END_DB` / Feld „Sprachende nach Stille von (ms)“ | 6 dB / 3000 ms | Ende: so lange unter Grundrauschen + 6 dB. Die Stille ist eine Einstellung im Formular (Vorgabe wie am Puck, 3000 ms; mit 0,8 s wurde ein Besucher abgeschnitten, der mitten im Satz überlegt), gelesen bei jedem Öffnen des Mikrofons. |
 | `UTTERANCE_LEAD_S` | 0,3 s | Vorlauf: die Stücke kurz vor dem Beginn gehören dazu (die erste Silbe ist leiser als die Schwelle). |
-| `UTTERANCE_MAX_S` | 20 s | Höchstdauer: Längeres wird geschnitten und in Teilen übergeben. |
+| `UTTERANCE_MAX_S` | 30 s | Höchstdauer: Längeres wird geschnitten und in Teilen übergeben. |
 | `NOISE_WINDOW_S` / `NOISE_QUANTILE` / `NOISE_WARMUP_S` | 5 s / 0,2 / 1 s | Grundrauschen = 20-%-Quantil der letzten 5 s; vor 1 s Rauschen wird nichts erkannt. |
 | `LEVEL_SMOOTHING_S` | 0,1 s | Mittelung des Pegels (Sprache fällt zwischen Silben weit unter ihren Durchschnitt). |
 | `HALF_DUPLEX_TAIL_S` | 0,8 s | Nachlauf des Halbduplex (siehe unten). |

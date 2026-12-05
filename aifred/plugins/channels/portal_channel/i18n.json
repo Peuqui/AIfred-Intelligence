@@ -11,6 +11,10 @@
     "de": "Sprache der Ansagen",
     "en": "Language of the announcements"
   },
+  "portal_cred_end_silence": {
+    "de": "Sprachende nach Stille von (ms)",
+    "en": "End of speech after silence of (ms)"
+  },
   "portal_doors": {
     "de": "Türen",
     "en": "Doors"

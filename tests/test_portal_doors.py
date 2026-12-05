@@ -214,13 +214,13 @@ def test_a_volume_outside_1_to_100_is_refused_naming_the_door(portal_doors: Path
 # ---- the form ---------------------------------------------------------------------------------------------------
 
 
-def test_the_form_has_the_doors_as_a_table_and_the_language_as_its_only_field(portal_doors: Path) -> None:
+def test_the_form_has_the_doors_as_a_table_and_the_language_and_the_end_silence_as_its_fields(portal_doors: Path) -> None:
     (table,) = PortalChannel_instance.table_settings
     assert [(column.key, column.is_number, column.is_password) for column in table.columns] == [
         ("name", False, False), ("host", False, False), ("port", True, False), ("speaker_stream", False, False),
         ("mic_stream", False, False), ("volume", True, False), ("user", False, False), ("password", False, True),
     ]
-    assert [field.env_key for field in PortalChannel_instance.credential_fields] == ["PORTAL_LANGUAGE"]
+    assert [field.env_key for field in PortalChannel_instance.credential_fields] == ["PORTAL_LANGUAGE", "PORTAL_END_SILENCE_MS"]
 
 
 def test_the_form_never_shows_a_password_and_says_which_doors_hold_one(portal_doors: Path) -> None:

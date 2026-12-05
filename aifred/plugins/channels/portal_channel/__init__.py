@@ -29,16 +29,19 @@ from typing import TYPE_CHECKING
 from ....lib.plugin_base import (
     BaseChannel,
     CredentialField,
+    NumberRange,
     TableColumn,
     TableSetting,
 )
 from ....lib.security import TIER_COMMUNICATE
 from .backchannel import SampleStream, Spoken, speak
 from .config import (
+    DEFAULT_END_SILENCE_MS,
     DEFAULT_LANGUAGE,
     DEFAULT_MIC_STREAM,
     DEFAULT_PORT,
     DEFAULT_SPEAKER_STREAM,
+    END_SILENCE_KEY,
     HALF_DUPLEX_TAIL_S,
     LEAD_SILENCE_S,
     SERVICE,
@@ -108,13 +111,19 @@ class PortalChannel(BaseChannel):
 
     @property
     def credential_fields(self) -> list[CredentialField]:
-        # The doors are the table below; the form needs one field of its own, the language of the speech.
+        # The doors are the table below; the form has the language of the speech and the end of an utterance.
         return [
             CredentialField(
                 env_key="PORTAL_LANGUAGE",
                 label_key="portal_cred_language",
                 default=DEFAULT_LANGUAGE,
                 options=[("de", "Deutsch"), ("en", "English")],
+            ),
+            CredentialField(
+                env_key=END_SILENCE_KEY,
+                label_key="portal_cred_end_silence",
+                default=str(DEFAULT_END_SILENCE_MS),
+                number=NumberRange(1, integer=True),
             ),
         ]
 

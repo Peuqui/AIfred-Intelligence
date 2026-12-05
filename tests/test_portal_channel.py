@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from fake_portal_microphone import install_microphone, install_recognition, install_stand_in_ffmpeg, stream
+from fake_portal_microphone import install_microphone, install_recognition, install_stand_in_ffmpeg, short_end_silence, stream
 from fake_portal_session import SILENT_PAYLOAD, FakeSession, install_session
 from fake_tts_service import (
     FakeTTSService,
@@ -151,9 +151,11 @@ def test_the_core_finds_the_doors_as_the_rooms_of_the_channel(door):
     assert message_processor.resolve_announce_targets("portal", "Küche") == []
 
 
-def test_the_form_has_the_language_as_its_one_field():
+def test_the_form_has_the_language_and_the_end_silence_as_its_fields():
     fields = {field.env_key: field for field in PortalChannel().credential_fields}
-    assert set(fields) == {"PORTAL_LANGUAGE"}
+    assert set(fields) == {"PORTAL_LANGUAGE", config.END_SILENCE_KEY}
+    end = fields[config.END_SILENCE_KEY]
+    assert end.default == "3000" and end.number is not None and end.number.integer and not end.is_secret
 
 
 # ---- send_reply -------------------------------------------------------------------------------------------------
@@ -476,6 +478,7 @@ def test_what_the_door_says_does_not_come_back_as_an_utterance_but_what_a_visito
     marker = channel._speaking["Portal"]
     echo = stream([(-50.0, 1.95), (-6.0, 1.0), (-50.0, 0.2)], marker.start - 1.5)       # loud from 0.45 s after the start
     visitor = stream([(-30.0, 1.0), (-50.0, 2.0)], marker.until + 0.3)
+    short_end_silence(monkeypatch)
     assert echo[0].arrived < marker.start < echo[100].arrived < echo[-1].arrived < marker.until < visitor[0].arrived
     install_microphone(monkeypatch, [*echo, *visitor])
     recognition = install_recognition(monkeypatch, "Wer ist da?")
@@ -492,6 +495,7 @@ def test_what_the_door_says_does_not_come_back_as_an_utterance_but_what_a_visito
 def test_the_script_hears_at_the_door_and_the_door_speaks_first_with_the_same_path_as_the_channel(door, monkeypatch, capsys):
     from aifred.plugins.channels.portal_channel.scripts import door_audio_test
 
+    short_end_silence(monkeypatch)
     install_microphone(monkeypatch, stream([(-50.0, 1.5), (-30.0, 1.0), (-50.0, 2.0)], time.monotonic() - 10.0))
     install_recognition(monkeypatch, "Guten Tag")
     door_audio_test.hear(None, 2.0, "Hallo, hier ist AIfred.", [])

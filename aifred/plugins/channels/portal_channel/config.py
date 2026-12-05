@@ -50,14 +50,17 @@ NOISE_WARMUP_S = 1.0
 # +12 dB over -50 dBFS is -38 dBFS, the quiet end of the measured speech; 200 ms keeps a click or a bang out.
 UTTERANCE_START_DB = 12.0
 UTTERANCE_START_MIN_S = 0.2
-# It ends after UTTERANCE_END_SILENCE_S below background + UTTERANCE_END_DB (-44 dBFS on that background, under the
-# dips of speech): a sentence's pause between two words is shorter than 0.8 s, the end of the thought is not.
+# It ends after the end silence (``end_silence_s``, a setting of the form) below background + UTTERANCE_END_DB (-44 dBFS
+# on that background, under the dips of speech). The default is the puck's (the form of FreeEcho.2 offers 3000 ms):
+# 0.8 s cut a visitor who paused to think in the middle of a sentence (Peuqui, 06.12.2026).
 UTTERANCE_END_DB = 6.0
-UTTERANCE_END_SILENCE_S = 0.8
+END_SILENCE_KEY = "PORTAL_END_SILENCE_MS"
+DEFAULT_END_SILENCE_MS = 3000
 # What lies before the beginning belongs to the utterance (the first syllable is quieter than the threshold) ...
 UTTERANCE_LEAD_S = 0.3
-# ... and what goes on and on (a monologue, steady noise) is cut here and handed over in parts, not held without end.
-UTTERANCE_MAX_S = 20.0
+# ... and what goes on and on (a monologue, steady noise) is cut here and handed over in parts, not held without end
+# (as long as the puck's longest utterance).
+UTTERANCE_MAX_S = 30.0
 # Half duplex: while the door speaks, and this long after the sending ended, its microphone is discarded. The echo
 # is loud (-5.8 dBFS) and arrives 0.47 s after sending; the speaker's own sound dies away within the rest.
 HALF_DUPLEX_TAIL_S = 0.8
@@ -67,3 +70,9 @@ SILENCE_DBFS = -100.0            # the level of a piece that is digital silence 
 def language() -> str:
     """The language the speech is synthesised in (sensitive engines need it)."""
     return broker.get(SERVICE, "language") or DEFAULT_LANGUAGE
+
+
+def end_silence_s() -> float:
+    """How long it must be quiet after speech before the utterance is over and goes to the speech recognition (the
+    form's field ``END_SILENCE_KEY``, in ms; read each time the microphone opens)."""
+    return int(broker.get(SERVICE, "end_silence_ms") or DEFAULT_END_SILENCE_MS) / 1000

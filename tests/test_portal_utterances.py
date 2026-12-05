@@ -1,7 +1,7 @@
 """Utterances in the stream of a door microphone (``utterances.py``): pure logic, tested with pieces of a given level.
 The levels are those of the device test of 05.12.2026: background -50 dBFS, speech -28 to -38 dBFS."""
 
-from fake_portal_microphone import pcm_at, stream
+from fake_portal_microphone import END_SILENCE_S, pcm_at, stream
 
 from aifred.plugins.channels.portal_channel import config
 from aifred.plugins.channels.portal_channel.config import MIC_CHUNK_BYTES, MIC_CHUNK_S
@@ -17,7 +17,7 @@ def level_dbfs(pcm: bytes) -> float:
 
 
 def detect(segments: list[tuple[float, float]]) -> list[Utterance]:
-    detector = UtteranceDetector()
+    detector = UtteranceDetector(END_SILENCE_S)
     return [found for piece in stream(segments) if (found := detector.feed(piece)) is not None]
 
 
@@ -47,20 +47,20 @@ def test_a_burst_of_speech_is_one_utterance_with_the_lead_before_it_and_the_sile
     lead = lead_bytes()
     assert level_dbfs(found.pcm[:lead]) < BACKGROUND + 1       # the lead is the background just before the speech
     assert level_dbfs(found.pcm[lead:lead + MIC_CHUNK_BYTES]) > SPEECH - 1   # the speech follows at once
-    expected = config.UTTERANCE_LEAD_S + 1.0 + config.UTTERANCE_END_SILENCE_S
+    expected = config.UTTERANCE_LEAD_S + 1.0 + END_SILENCE_S
     assert expected - 0.05 <= found.duration_s <= expected + 0.15      # the smoothing delays the recognised end a little
     assert abs(found.floor_db - BACKGROUND) < 0.2 and SPEECH - 1 < found.peak_db <= SPEECH
     assert abs((found.ended - found.started) - (found.duration_s - MIC_CHUNK_S)) < 1e-6
 
 
 def test_a_pause_shorter_than_the_end_silence_keeps_the_utterance_together() -> None:
-    pause = config.UTTERANCE_END_SILENCE_S / 2
+    pause = END_SILENCE_S / 2
     found = detect([WARMUP, (SPEECH, 1.0), (BACKGROUND, pause), (SPEECH, 1.0), (BACKGROUND, 2.0)])
     assert len(found) == 1 and found[0].duration_s > 2.0 + pause
 
 
 def test_a_pause_longer_than_the_end_silence_makes_two_utterances() -> None:
-    found = detect([WARMUP, (SPEECH, 1.0), (BACKGROUND, config.UTTERANCE_END_SILENCE_S * 2), (SPEECH, 1.0), (BACKGROUND, 2.0)])
+    found = detect([WARMUP, (SPEECH, 1.0), (BACKGROUND, END_SILENCE_S * 2), (SPEECH, 1.0), (BACKGROUND, 2.0)])
     assert len(found) == 2 and found[0].ended < found[1].started
 
 
@@ -101,7 +101,7 @@ def test_the_background_does_not_follow_a_long_speech() -> None:
 
 
 def test_a_reset_forgets_the_utterance_in_progress_but_not_the_background() -> None:
-    detector = UtteranceDetector()
+    detector = UtteranceDetector(END_SILENCE_S)
     pieces = stream([WARMUP, (SPEECH, 1.0), (BACKGROUND, 2.0)])
     cut = round(WARMUP[1] / MIC_CHUNK_S) + round(0.6 / MIC_CHUNK_S)      # 0.6 s into the speech: an utterance is in progress
     assert [found for piece in pieces[:cut] if (found := detector.feed(piece))] == []
@@ -109,11 +109,11 @@ def test_a_reset_forgets_the_utterance_in_progress_but_not_the_background() -> N
     assert detector.floor_db is not None                                # the background stayed: no new warm-up
     # what is left of the speech (0.4 s) begins a new utterance; the first 0.6 s are no part of it
     (found,) = [found for piece in pieces[cut:] if (found := detector.feed(piece))]
-    assert found.duration_s < 0.4 + config.UTTERANCE_END_SILENCE_S + 0.2 and found.started >= pieces[cut].arrived
+    assert found.duration_s < 0.4 + END_SILENCE_S + 0.2 and found.started >= pieces[cut].arrived
 
 
 def test_the_background_is_known_after_the_warm_up_only() -> None:
-    detector = UtteranceDetector()
+    detector = UtteranceDetector(END_SILENCE_S)
     pieces = stream([(BACKGROUND, 3.0)])
     warmup_pieces = round(config.NOISE_WARMUP_S / MIC_CHUNK_S)
     for number, piece in enumerate(pieces):

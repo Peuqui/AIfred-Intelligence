@@ -4,7 +4,7 @@
 The level of a piece is its RMS in dBFS, smoothed over ``LEVEL_SMOOTHING_S``; the background is a low quantile of the
 levels of the last seconds while nobody speaks. An utterance begins when the level stays ``UTTERANCE_START_DB`` above the
 background for ``UTTERANCE_START_MIN_S`` (the pieces just before that belong to it), it ends after
-``UTTERANCE_END_SILENCE_S`` below background + ``UTTERANCE_END_DB`` or at ``UTTERANCE_MAX_S``. The values and where they
+the end silence (``config.end_silence_s``) below background + ``UTTERANCE_END_DB`` or at ``UTTERANCE_MAX_S``. The values and where they
 come from: ``config.py``.
 """
 
@@ -25,7 +25,6 @@ from .config import (
     NOISE_WINDOW_S,
     SILENCE_DBFS,
     UTTERANCE_END_DB,
-    UTTERANCE_END_SILENCE_S,
     UTTERANCE_LEAD_S,
     UTTERANCE_MAX_S,
     UTTERANCE_START_DB,
@@ -58,7 +57,7 @@ def to_dbfs(power: float) -> float:
 class Utterance:
     """What was said between two silences. ``pcm`` is 16 kHz mono 16-bit with the lead before and the silence after;
     ``started`` and ``ended`` are the monotonic arrival times of its first piece and of the piece that closed it (so
-    ``ended`` is when the end of the speech was recognised, ``UTTERANCE_END_SILENCE_S`` after the last word)."""
+    ``ended`` is when the end of the speech was recognised, the end silence after the last word)."""
 
     pcm: bytes
     started: float
@@ -73,12 +72,13 @@ class Utterance:
 
 
 class UtteranceDetector:
-    """Finds utterances in a stream of pieces. One detector per microphone; ``reset`` after a gap in the stream."""
+    """Finds utterances in a stream of pieces. One detector per microphone; ``reset`` after a gap in the stream.
+    ``end_silence_s``: how long it is quiet after speech before the utterance is over."""
 
-    def __init__(self) -> None:
+    def __init__(self, end_silence_s: float) -> None:
         self._smoothing_len = _pieces_of(LEVEL_SMOOTHING_S)
         self._start_len = _pieces_of(UTTERANCE_START_MIN_S)
-        self._end_len = _pieces_of(UTTERANCE_END_SILENCE_S)
+        self._end_len = _pieces_of(end_silence_s)
         self._max_len = _pieces_of(UTTERANCE_MAX_S)
         self._warmup_len = _pieces_of(NOISE_WARMUP_S)
         # Levels of the background: kept over a reset (the stream's background does not change because it was cut).
