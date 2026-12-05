@@ -115,6 +115,9 @@ Plugins (`aifred/plugins/`) sind eigenständige, atomare, modulare Gebilde:
   wissen kann (welche Felder geheim sind, welche Hintergrundteile es hat, wie es heißt …), meldet das Plugin selbst;
   der Kern fragt nur ab. Keine zentralen Listen über Plugin-Eigenschaften, die bei jedem neuen Plugin nachgezogen
   werden müssen (so fiel am 22.11. die Namensliste geheimer Argumente `_SENSITIVE_ARG_KEY_RE` weg).
+- **Listen statt Einzelbelegung** (Peuqui 05.12.2026): Wo es mehrere Exemplare geben kann (Kameras, Türen,
+  Konten, Räume), führt ein Plugin von Anfang an eine Liste mit einem Namen je Eintrag, nie genau eins. Muster:
+  `TableSetting` im Formular des Plugins (Portal: Tabelle der Türen), Vigilantias `rtsp_cameras`.
 - **Plugin → aifred/lib: ERLAUBT und erwünscht** — lib ist Kern-Infrastruktur
   und immer da. Gemeinsame Logik zweier Plugins wird als lib-Helper
   konsolidiert, niemals per Plugin-Import geteilt.
