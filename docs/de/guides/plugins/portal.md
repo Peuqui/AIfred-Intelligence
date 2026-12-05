@@ -37,6 +37,18 @@ des TTS-Dienstes, das Öffnen des Rückkanals und die Sendedauer.
 TTS und Senden. Zwei Rückkanal-Sitzungen an einer Kamera sind ungetestet (ob sie sich stören); der Eigentümer hat das
 so entschieden (05.12.2026). Ein Lock über alle Türen gibt es nicht.
 
+## Aufnahmen: Durchsagen von den Pucks
+
+Der Kanal meldet dem Kern, dass er auch **fertige Aufnahmen** an der Tür abspielt (`plays_recordings`, `play_recording`).
+So erreicht eine Durchsage am Puck („Hallo Durchsage, an Portal, ich komme gleich“) die Tür, ohne dass FreeEcho.2 und
+Portal voneinander wissen: der Kern fragt jeden Kanal, der an ist (`message_processor.recording_rooms_of_other_channels`),
+und die Durchsage ruft `play_recording_in_room`. `play_recording` wandelt die WAV mit ffmpeg in 8 kHz mono, setzt dieselbe
+Stille davor und danach und sendet über denselben Weg wie `send_reply`: eine gemeinsame Hilfsmethode (`_say_at_door`) hält
+das **Lock der Tür**, eine Aufnahme und ein gesprochener Text an einer Tür laufen also nacheinander. Fehler (Tür
+unbekannt, ffmpeg, Kamera nicht erreichbar, kein Rückkanal) gehen mit Grund hoch; die Durchsage meldet die Tür dann als
+nicht erreicht. „An alle“ am Puck erreicht die Türen nie, nur ihr Name. Im Modus „Text“ der Durchsage spricht die Tür nur
+die Nachricht, ohne den Raum des Absenders (Text und Wege: `docs/de/architecture/message-hub.md`, Abschnitt Durchsagen).
+
 ## Konfiguration
 
 Einstellungen im Zahnrad des Plugins; eigene Umgebungsvariablen, die Zugangsdaten anderer Plugins werden nicht gelesen.
@@ -87,5 +99,5 @@ zeichnet an der Tür auf. Die Aufnahmen liegen in `.agent-orc/previews/door-test
 `report.txt`). `probe` und `prepare` sind jederzeit harmlos.
 
 Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP-Pakete, Sitzungen, ffmpeg, Auswertung des Mikrofons) und
-`tests/test_portal_channel.py` (Räume, `send_reply`, das Lock je Tür, mit dem Fake-TTS-Dienst, ohne Kamera) und
+`tests/test_portal_channel.py` (Räume, `send_reply`, `play_recording`, das Lock je Tür, mit dem Fake-TTS-Dienst, ohne Kamera) und
 `tests/test_portal_doors.py` (die Tabelle der Türen: Prüfungen, Passwörter, Formular, Testskript).

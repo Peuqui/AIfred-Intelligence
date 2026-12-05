@@ -1,11 +1,13 @@
 """Portal channel: its rooms (one per door), the lock per door and ``send_reply`` (text -> TTS service -> 8 kHz samples ->
-one backchannel session per announcement) with the fake TTS service and without a camera. The table of the doors and
+one backchannel session per announcement) and ``play_recording`` (WAV file -> 8 kHz samples -> the same send) with the fake
+TTS service and without a camera. The table of the doors and
 their passwords: ``test_portal_doors.py``."""
 
 import asyncio
 import math
 import struct
 import threading
+import wave
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -68,6 +70,16 @@ def door(monkeypatch, tmp_path, portal_doors):
     recorder = Door(fake)
     monkeypatch.setattr(portal_channel, "speak", recorder.speak)
     return recorder
+
+
+def recording(path: Path, seconds: float = 1.0, rate: int = 16000) -> str:
+    """A WAV file of the kind an intercom recording is (16 kHz mono, a tone), ``seconds`` long; returns its path."""
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(struct.pack(f"<{round(seconds * rate)}h", *(int(8000 * math.sin(2 * math.pi * 440 * n / rate)) for n in range(round(seconds * rate)))))
+    return str(path)
 
 
 def save_doors(*rows: dict) -> None:
@@ -280,3 +292,70 @@ def test_announcements_at_different_doors_run_at_the_same_time(door, monkeypatch
 
     run(asyncio.wait_for(scenario(), 20))       # a lock over all doors would break the barrier: one door waits in vain
     assert sorted(camera.host for camera, _ in door.said) == ["camera.test", "garden.test"]
+
+
+# ---- play_recording ---------------------------------------------------------------------------------------------
+
+
+def test_a_recording_is_converted_to_8_khz_and_said_at_the_door_with_silence_around_it(door, tmp_path):
+    run(PortalChannel().play_recording("Portal", recording(tmp_path / "durchsage.wav"), "FreeEcho.2 Büro"))
+    (camera, samples), = door.said
+    assert camera.host == "camera.test" and camera.password == "secret"
+    expected = (config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S) * backchannel.SEND_RATE
+    assert abs(len(samples) - expected) <= 16
+    lead = int(config.LEAD_SILENCE_S * backchannel.SEND_RATE)
+    assert samples[:lead] == [0] * lead and samples[-lead:] == [0] * lead and max(samples) > 6000
+    assert door.tts.speaks == []                       # a recording is no speech: the TTS service is not asked
+
+
+def test_a_recording_goes_to_the_door_it_names(door, tmp_path):
+    save_doors(FRONT_DOOR, GARDEN_DOOR)
+    run(PortalChannel().play_recording("Garten", recording(tmp_path / "a.wav"), "test"))
+    assert [camera.host for camera, _ in door.said] == ["garden.test"]
+
+
+def test_a_recording_for_a_door_that_is_not_set_up_is_an_error_and_nothing_is_converted(door, tmp_path):
+    with pytest.raises(KeyError, match="Keller"):
+        run(PortalChannel().play_recording("Keller", str(tmp_path / "missing.wav"), "test"))     # ffmpeg would fail on the file
+    assert door.said == []
+
+
+def test_a_recording_that_cannot_be_converted_is_an_error_and_the_door_stays_silent(door, tmp_path):
+    (tmp_path / "broken.wav").write_bytes(b"not audio")
+    with pytest.raises(RuntimeError, match="ffmpeg failed"):
+        run(PortalChannel().play_recording("Portal", str(tmp_path / "broken.wav"), "test"))
+    assert door.said == []
+
+
+def test_a_camera_that_cannot_be_reached_is_an_error_for_a_recording_too(door, tmp_path):
+    door.error = ConnectionRefusedError("camera.test:554")
+    with pytest.raises(ConnectionRefusedError):
+        run(PortalChannel().play_recording("Portal", recording(tmp_path / "a.wav"), "test"))
+
+
+def test_a_recording_and_a_spoken_text_at_one_door_run_one_after_the_other(door, monkeypatch, tmp_path):
+    gate, peak = gated_speak(door, monkeypatch)
+    wav = recording(tmp_path / "a.wav")
+
+    async def scenario() -> None:
+        channel = PortalChannel()
+        first = asyncio.create_task(channel.play_recording("Portal", wav, "test"))
+        second = asyncio.create_task(channel.send_reply(reply("Danach."), system_turn()))
+        while not peak:                              # the recording is at the camera, held by the gate
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.3)
+        assert door.tts.speaks == [] and not second.done()     # the text waits for its turn, even for its speech
+        gate.set()
+        await asyncio.gather(first, second)
+
+    run(asyncio.wait_for(scenario(), 20))
+    assert peak == {"camera.test": 1} and len(door.said) == 2
+
+
+def test_the_core_offers_the_doors_as_rooms_for_recordings_and_plays_there(door, channels_on, tmp_path):
+    save_doors(FRONT_DOOR, GARDEN_DOOR)
+    channels_on("portal")
+    assert PortalChannel.plays_recordings is True
+    assert message_processor.recording_rooms_of_other_channels("freeecho2") == [("portal", "Portal"), ("portal", "Garten")]
+    run(message_processor.play_recording_in_room("portal", "Garten", recording(tmp_path / "a.wav"), "test"))
+    assert [camera.host for camera, _ in door.said] == ["garden.test"]

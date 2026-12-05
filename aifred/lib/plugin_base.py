@@ -598,6 +598,11 @@ class BaseChannel(ABC):
     # geschickt; Horarium und Meldungen gehen dann über ``message_processor.announce_into_rooms``.
     speaks_in_rooms: bool = False
 
+    # True: der Kanal spielt eine fertige Aufnahme (WAV-Datei) in einem seiner Räume ab (``play_recording``), nicht nur
+    # einen Text. So erreicht eine Durchsage, die ein anderer Kanal aufgenommen hat, auch diese Räume, ohne dass beide
+    # Kanäle voneinander wissen (``message_processor.recording_rooms_of_other_channels``). Setzt ``speaks_in_rooms`` voraus.
+    plays_recordings: bool = False
+
     # ── Security (security.py asks; the channel alone knows its senders) ────
 
     # The highest tool tier a message on this channel may reach unless the user sets one in the Plugin Manager
@@ -762,6 +767,13 @@ class BaseChannel(ABC):
         rooms, ``"@<group>"`` for a group, otherwise one room. A channel that speaks in rooms must name them; any
         other is never asked."""
         raise NotImplementedError(f"channel {self.name} speaks in rooms but names none")
+
+    async def play_recording(self, room: str, wav_path: str, label: str) -> None:
+        """For a channel that ``plays_recordings``: play the WAV file in ``room`` (one of ``announce_rooms("*")``), as
+        loud and as long as it is. Returns when it has been sent; raises with the reason when it cannot be played
+        (the caller then counts the room as not reached: a recording that does not run must not count as sent).
+        ``label`` is the caller's log prefix. A channel that does not play recordings is never asked."""
+        raise NotImplementedError(f"channel {self.name} plays no recordings")
 
     @property
     def side_channels(self) -> list[SideChannel]:

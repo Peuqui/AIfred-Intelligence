@@ -277,7 +277,11 @@ fertig"; the filler words per language are `intercom_filler_words` in the i18n):
 
 - the room name of a known puck (rooms come from the register frame; `_known_rooms` holds every room that registered
   since AIfred started, also while its puck is off), never the caller's own room;
-- "alle" / "all": every other known room;
+- a room of **another channel** that can play recordings (e.g. the doors of the Portal channel): by its name only, never
+  through "all" (an announcement "to all" must not sound out at the front door). The core asks for the names
+  (`message_processor.recording_rooms_of_other_channels`, see below), the plugin knows none of those channels; if a puck
+  room has the same name, the puck wins;
+- "alle" / "all": every other known room (pucks only);
 - "Antwort" / "reply": the room that last sent this room an intercom message, unless that is longer ago than the reply
   window (setting "Intercom: 'reply' works for this long", default 10 min); otherwise the calling puck says "There is
   nothing to answer".
@@ -287,7 +291,16 @@ addressing in Agent-Orc, not imported); the first one to three words count as th
 setting "minimum similarity of the spoken room name" (default 0.75) it is a match. An unknown room is reported with the
 word heard ("Room Keller not found"), and nothing plays.
 
-Reachability: before sending, `_shared.probe_room` probes every target room in parallel (a WebSocket PING; the puck's
+Rooms of other channels (`intercom.other_rooms`: room → channel) are not probed, the probe is for pucks. In mode
+`recording`, `intercom.play_in_other_rooms` plays the trimmed WAV there through `message_processor.play_recording_in_room`
+(the puck's recording, 16 kHz; the other channel converts it itself); in mode `voice` the text goes through
+`announce_to_channel` to the other channel, and **only the message**, without "Announcement from <caller's room>": whoever
+stands outside should not hear which room of the house is speaking. When delivery there fails (camera not reachable,
+room removed meanwhile, channel off), the room counts as not reached and the feedback names it with the unreachable ones;
+a room of another channel is not remembered for "reply" (it cannot send an announcement). In mode `recording` the entry in
+the chat "Intercom" is made only if the recording played somewhere.
+
+Reachability: before sending, `_shared.probe_room` probes every target room of the pucks in parallel (a WebSocket PING; the puck's
 PONG answers the probe, at most `FREEECHO2_PROBE_TIMEOUT_S`). Only the reachable rooms get the message, are remembered
 and documented in the chat; the feedback names the others ("Küche not reachable", with "all": "sent to all, Bad not
 reachable"). The server also drops dead connections itself: the puck pings every 10 s; when no frame arrives for

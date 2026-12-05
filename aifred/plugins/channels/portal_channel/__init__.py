@@ -13,6 +13,7 @@ only with the owner there).
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from ....lib.plugin_base import (
@@ -22,7 +23,7 @@ from ....lib.plugin_base import (
     TableSetting,
 )
 from ....lib.security import TIER_COMMUNICATE
-from .backchannel import SEND_RATE, silence, speak
+from .backchannel import SEND_RATE, ffmpeg_samples, silence, speak
 from .config import (
     DEFAULT_LANGUAGE,
     DEFAULT_MIC_STREAM,
@@ -65,6 +66,7 @@ class PortalChannel(BaseChannel):
 
     markdown_output = False   # the answer is spoken: no formatting rules in the prompt
     speaks_in_rooms = True    # an announcement is spoken at the door
+    plays_recordings = True   # so is a finished recording (an intercom message another channel took)
 
     # ── Security ──────────────────────────────────────────────
 
@@ -142,9 +144,20 @@ class PortalChannel(BaseChannel):
         camera not reachable, no backchannel) raises with its reason; the caller (``announce_to_channel``) logs it with
         the traceback and reports the room as not reached."""
         label = f"Portal {outbound.channel_id}"
-        camera = door(outbound.channel_id)      # before the TTS: a door that is not set up needs no speech
-        async with self._door_locks.setdefault(outbound.channel_id, asyncio.Lock()):
-            samples = await spoken_samples(outbound, label)
+        await self._say_at_door(outbound.channel_id, label, lambda: spoken_samples(outbound, label))
+
+    async def play_recording(self, room: str, wav_path: str, label: str) -> None:
+        """Play the WAV file at the door ``room``, in the same way as a spoken text: converted to 8 kHz mono, with silence
+        around it, one announcement at a time per door. A recording that cannot be played (unknown door, ffmpeg fails,
+        camera not reachable, no backchannel) raises with its reason."""
+        await self._say_at_door(room, f"{label} → Portal {room}", lambda: asyncio.to_thread(ffmpeg_samples, ["-i", wav_path]))
+
+    async def _say_at_door(self, room: str, label: str, make_samples: Callable[[], Awaitable[list[int]]]) -> None:
+        """The one way to the camera's speaker: the samples ``make_samples`` makes, said at the door ``room`` with silence
+        before and after, under the lock of the door."""
+        camera = door(room)      # before the samples: a door that is not set up needs no speech
+        async with self._door_locks.setdefault(room, asyncio.Lock()):
+            samples = await make_samples()
             result = await asyncio.to_thread(
                 speak, camera, [*silence(LEAD_SILENCE_S), *samples, *silence(TAIL_SILENCE_S)],
             )

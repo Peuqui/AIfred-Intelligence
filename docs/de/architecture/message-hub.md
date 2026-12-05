@@ -273,7 +273,11 @@ ist fertig“; die Füllwörter je Sprache stehen in `intercom_filler_words` der
 
 - ein Raumname eines bekannten Pucks (Räume kommen aus dem Register-Frame; `_known_rooms` hält jeden Raum, der sich seit
   dem Start von AIfred registriert hat, auch wenn sein Puck gerade aus ist), nie der eigene Raum;
-- „alle“: jeder andere bekannte Raum;
+- ein Raum eines **anderen Kanals**, der Aufnahmen abspielen kann (etwa die Türen des Kanals Portal): nur mit seinem
+  Namen, nie über „alle“ (eine Durchsage „an alle“ soll nicht an der Haustür nach draußen schallen). Die Namen fragt der
+  Kern (`message_processor.recording_rooms_of_other_channels`, siehe unten), das Plugin kennt keinen der Kanäle; trägt
+  ein Puck-Raum denselben Namen, gewinnt der Puck;
+- „alle“: jeder andere bekannte Raum (nur Pucks);
 - „Antwort“: der Raum, der diesem Raum zuletzt eine Durchsage geschickt hat, wenn das nicht länger her ist als das
   Antwortfenster (Einstellung „Durchsage: Antwort gilt so lange“, Standard 10 min);
   sonst spricht der Absender-Puck „Es gibt nichts zu beantworten“.
@@ -283,7 +287,16 @@ Agentenansprache in Agent-Orc, nicht importiert); die ersten ein bis drei Wörte
 ab der Einstellung „Mindest-Ähnlichkeit des Raumnamens“ (Standard 0,75) ist es ein Treffer. Ein unbekannter Raum
 wird mit dem gehörten Wort gemeldet („Raum Keller nicht gefunden“), gespielt wird dann nichts.
 
-Erreichbarkeit: Vor dem Senden probt `_shared.probe_room` jeden Zielraum parallel (ein WebSocket-PING, das PONG des Pucks
+Räume anderer Kanäle (`intercom.other_rooms`: Raum → Kanal) werden nicht geprobt, die Probe gilt Pucks. Im Modus `recording`
+spielt `intercom.play_in_other_rooms` die zugeschnittene WAV dort über `message_processor.play_recording_in_room` (die
+Aufnahme des Pucks, 16 kHz; der fremde Kanal wandelt sie selbst), im Modus `voice` geht der Text über `announce_to_channel`
+an den fremden Kanal, und zwar **nur die Nachricht**, ohne „Durchsage aus <Absenderraum>“: wer draußen steht, soll nicht
+hören, aus welchem Zimmer gesprochen wird. Scheitert die Zustellung dort (Kamera nicht erreichbar, Raum inzwischen
+entfernt, Kanal aus), gilt der Raum als nicht erreicht und steht in der Rückmeldung bei den nicht erreichbaren; ein
+Raum eines anderen Kanals wird nicht für „Antwort“ gemerkt (er kann keine Durchsage schicken). Die Aufnahme als Eintrag im
+Chat „Durchsagen“ entsteht im Modus `recording` nur, wenn sie irgendwo lief.
+
+Erreichbarkeit: Vor dem Senden probt `_shared.probe_room` jeden Zielraum der Pucks parallel (ein WebSocket-PING, das PONG des Pucks
 löst die Probe auf, höchstens `FREEECHO2_PROBE_TIMEOUT_S`). Gespielt, gemerkt und im Chat dokumentiert wird nur in den
 erreichbaren Räumen; die anderen meldet die Rückmeldung („Küche nicht erreichbar“, bei „alle“: „an alle gesendet, Bad
 nicht erreichbar“). Dazu trennt der Server tote Verbindungen selbst: Der Puck pingt alle 10 s; kommt

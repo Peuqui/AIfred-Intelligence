@@ -26,6 +26,7 @@ from .routing_table import VoiceRoute, channel_route_key, routing_table
 from .session_storage import create_empty_session, update_chat_data
 from .tts_voices import Sender
 from .turn_service import TurnOrigin, TurnReply, TurnRequest, run_turn
+from .user_error import Missing
 
 # Global notification file for Message Hub events (read by UI timer)
 # The phases of a message of a channel (or a job) the open pages show as a hint: what came in from whom, that it is
@@ -613,6 +614,35 @@ def resolve_announce_targets(channel: str, target: str) -> list[str]:
         return plugin.announce_rooms(target)
     single = _resolve_channel_recipient(channel, target)
     return [single] if single else []
+
+
+def recording_rooms_of_other_channels(asking_channel: str) -> list[tuple[str, str]]:
+    """The rooms of the other channels that are on and can play a finished recording (``BaseChannel.plays_recordings``)
+    as (channel, room), sorted by channel. Whoever records something in a room of its own (an intercom message) offers it
+    in these rooms too, and neither channel knows the other: the core is the only place that asks every channel.
+    ``asking_channel`` is left out, its own rooms it knows itself."""
+    from .plugin_registry import on_channels
+
+    return [
+        (name, room)
+        for name, plugin in sorted(on_channels().items())
+        if name != asking_channel and plugin.speaks_in_rooms and plugin.plays_recordings
+        for room in plugin.announce_rooms("*")
+    ]
+
+
+async def play_recording_in_room(channel: str, room: str, wav_path: str, label: str) -> None:
+    """Play a recording (WAV file) in a room of another channel (``BaseChannel.play_recording``). The channel must be on
+    and name the room itself (``recording_rooms_of_other_channels``): a room that went away since the caller looked
+    (a door removed from the table) is an error, not a silent success. Raises with the reason when the recording cannot
+    be played; the caller counts the room as not reached."""
+    from .plugin_registry import get_channel, plugin_label, require_channel_on
+
+    require_channel_on(channel)
+    plugin = get_channel(channel)
+    if plugin is None or not (plugin.speaks_in_rooms and plugin.plays_recordings) or room not in plugin.announce_rooms("*"):
+        raise Missing("no_recording_room", channel=channel if plugin is None else plugin_label(plugin), room=room)
+    await plugin.play_recording(room, wav_path, label)
 
 
 async def announce_to_channel(

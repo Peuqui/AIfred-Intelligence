@@ -36,6 +36,19 @@ opening of the backchannel and the sending time.
 around TTS and sending. Two backchannel sessions at one camera are untested (whether they disturb each other); the owner
 decided so (05.12.2026). There is no lock over all doors.
 
+## Recordings: intercom messages from the pucks
+
+The channel tells the core that it also plays **finished recordings** at the door (`plays_recordings`, `play_recording`).
+This is how an intercom message at the puck ("Hallo Durchsage, an Portal, ich komme gleich") reaches the door without
+FreeEcho.2 and Portal knowing each other: the core asks every channel that is on
+(`message_processor.recording_rooms_of_other_channels`), and the intercom calls `play_recording_in_room`.
+`play_recording` converts the WAV with ffmpeg to 8 kHz mono, puts the same silence before and after, and sends through the
+same path as `send_reply`: a shared helper (`_say_at_door`) holds the **door's lock**, so a recording and a spoken text at
+one door run one after the other. Errors (unknown door, ffmpeg, camera not reachable, no backchannel) go up with their
+reason; the intercom then reports the door as not reached. "To all" at the puck never reaches the doors, only a door's
+name does. In the intercom's "voice" mode the door speaks only the message, without the caller's room (text and paths:
+`docs/en/architecture/message-hub.md`, section Intercom).
+
 ## Configuration
 
 Settings in the plugin's gear; its own environment variables, the credentials of other plugins are not read. The
@@ -86,5 +99,5 @@ door. The recordings lie in `.agent-orc/previews/door-test-<time>/` (`sent.wav`,
 and `prepare` are harmless at any time.
 
 Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP packets, sessions, ffmpeg, the microphone evaluation) and
-`tests/test_portal_channel.py` (rooms, `send_reply`, the lock per door, with the fake TTS service, without a camera) and
+`tests/test_portal_channel.py` (rooms, `send_reply`, `play_recording`, the lock per door, with the fake TTS service, without a camera) and
 `tests/test_portal_doors.py` (the table of the doors: checks, passwords, form, test script).

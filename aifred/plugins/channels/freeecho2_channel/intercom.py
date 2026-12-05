@@ -5,12 +5,17 @@ Raum, „alle“ oder „Antwort“), die Aufnahme selbst, seine eigene Stimme, 
 abgespielt (Alarm-Queue: sie wartet auf eine laufende Antwort oder Musik). Der Text der Spracherkennung dient nur
 dazu, das Ziel zu finden und die Durchsage im Chat „Durchsagen“ zu dokumentieren; dieser Chat ist KEINE Sitzung
 eines Raums, seine Einträge stehen in keinem Modellverlauf.
+
+Ein Raum eines anderen Kanals (eine Tür, ``other_rooms``) ist als Ziel nur mit seinem Namen zu erreichen: „alle“ geht an
+die Pucks und nie dorthin. Er wird nicht auf Erreichbarkeit geprobt (die Probe gilt Pucks), die Kernschnittstellen
+(``message_processor``) sprechen oder spielen dort, und was dort nicht ankommt, gilt als nicht erreicht.
 """
 
 from __future__ import annotations
 
 import asyncio
 import wave
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -111,6 +116,19 @@ def remember_callers(caller: str, rooms: list[str], now: float) -> None:
         _last_intercom_caller[room] = (caller, now)
 
 
+def other_rooms(own_rooms: set[str]) -> dict[str, str]:
+    """Die Räume anderer Kanäle, in denen eine Aufnahme laufen kann, als Raum → Kanal. Ein Name, den schon ein Raum
+    der Pucks trägt (``own_rooms``, auch der des Absenders), gehört dem Puck; heißen zwei fremde Räume gleich,
+    gewinnt der Kanal, der zuerst kommt (Reihenfolge der Kern-Liste: nach Kanalname)."""
+    from ....lib.message_processor import recording_rooms_of_other_channels
+
+    rooms: dict[str, str] = {}
+    for channel, room in recording_rooms_of_other_channels("freeecho2"):
+        if room not in own_rooms:
+            rooms.setdefault(room, channel)
+    return rooms
+
+
 def trim_to_speech(wav_path: str, speech: tuple[float, float], label: str) -> None:
     """Die WAV-Datei in place auf die Sprache zuschneiden: von ``Beginn - Vorlauf`` bis ``Ende + Nachlauf``
     (config.py), begrenzt auf die Dateigrenzen. Davor liegen das „Ping“ des Pucks und Stille, dahinter Stille."""
@@ -142,11 +160,16 @@ def intercom_sender() -> Sender:
     return Sender(channel_display_label(INTERCOM_CHANNEL), None)
 
 
-async def speak_in_rooms(rooms: list[str], caller: str, message: str, language: str, bubble: BubbleRef) -> list[str]:
+async def speak_in_rooms(
+    rooms: list[str], caller: str, message: str, language: str, bubble: BubbleRef, other: Mapping[str, str],
+) -> list[str]:
     """Die Durchsage als Text in den Räumen sprechen lassen, mit der Stimme „Ansagen“: wie jede Ansage in einen
     Raum (Art notification, Beginn- und Ende-Ton laut Plugin-Einstellung, Alarm-Queue des Raums, die auf eine
     laufende Antwort oder Musik wartet). Gibt die Räume zurück, in denen die Zustellung nicht scheiterte; dass dort
     auch Ton ankam, weiß es nicht: ``send_reply`` meldet einen Ausfall der Sprachausgabe nur im Log.
+
+    ``other``: Raum → Kanal der Räume anderer Kanäle (``other_rooms``). Dort steht nur die Nachricht, ohne den Raum
+    des Absenders: wer draußen an der Tür steht, soll nicht hören, aus welchem Zimmer des Hauses gesprochen wird.
 
     ``bubble``: der Eintrag im Chat „Durchsagen“. Jeder Raum liest den Text für sich; nur die erste Zustellung, die
     nicht scheitert, trägt die Blase, damit das Gesprochene genau einmal an ihr landet
@@ -158,8 +181,9 @@ async def speak_in_rooms(rooms: list[str], caller: str, message: str, language: 
     reached: list[str] = []
     for room in rooms:
         keeps = not reached
+        channel = other.get(room)
         if await announce_to_channel(
-            "freeecho2", room, spoken, sender=intercom_sender(), metadata=metadata,
+            channel or "freeecho2", room, message if channel else spoken, sender=intercom_sender(), metadata=metadata,
             session_id=bubble.session_id if keeps else None, bubble=bubble.timestamp if keeps else None,
         ):
             reached.append(room)
@@ -181,6 +205,24 @@ async def play_in_rooms(rooms: list[str], wav_path: str, label: str) -> None:
             room, "notification", pcm,
             start_tone=notification_tone_enabled("start"), end_tone=notification_tone_enabled("end"),
         )
+
+
+async def play_in_other_rooms(rooms: list[str], other: Mapping[str, str], wav_path: str, label: str) -> list[str]:
+    """Die Aufnahme in Räumen anderer Kanäle abspielen (``other``: Raum → Kanal, ``other_rooms``), jeder Raum für
+    sich: scheitert einer (Kamera nicht erreichbar, Raum inzwischen weg, Kanal aus), steht der Grund mit Traceback im
+    Log und der Raum fehlt in der Rückgabe; die übrigen laufen weiter. Gibt die Räume zurück, in denen sie lief."""
+    from ....lib.logging_utils import log_exception
+    from ....lib.message_processor import play_recording_in_room
+
+    reached: list[str] = []
+    for room in rooms:
+        try:
+            await play_recording_in_room(other[room], room, wav_path, label)
+        except Exception as error:  # noqa: BLE001 — Grenze je Raum: ein Raum, der nicht spielt, gilt als nicht erreicht
+            log_exception(f"[{label}] intercom recording not played in {other[room]} room {room}", error)
+        else:
+            reached.append(room)
+    return reached
 
 
 def open_intercom_session(session_id: str) -> None:

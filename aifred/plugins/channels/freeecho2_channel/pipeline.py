@@ -41,7 +41,9 @@ from .intercom import (
     intercom_sender,
     keep_recording,
     open_intercom_session,
+    other_rooms,
     parse_address,
+    play_in_other_rooms,
     play_in_rooms,
     recipients_for,
     record_intercom_message,
@@ -292,13 +294,16 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         label = f"FreeEcho.2 {room}"
         language = channel_language()
         now = time.monotonic()
+        other = other_rooms(_known_rooms)     # doors and the like: reached by their name, never by "alle"
         address = parse_address(
-            text, sorted(_known_rooms - {room}), language, intercom_room_similarity(),
+            text, [*sorted(_known_rooms - {room}), *other], language, intercom_room_similarity(),
         )
         candidates = recipients_for(address, room, now) if address.target is not None else []
         recipients = [
             candidate for candidate, reachable in zip(
-                candidates, await asyncio.gather(*(probe_room(candidate) for candidate in candidates)), strict=True,
+                candidates,
+                await asyncio.gather(*(self._reachable(candidate, other) for candidate in candidates)),
+                strict=True,
             ) if reachable
         ]
         unreachable = [candidate for candidate in candidates if candidate not in recipients]
@@ -314,18 +319,24 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                 # announce_into_rooms; recorded after, a short text could be spoken before its entry existed). A room
                 # the text does not reach is named in the feedback; reached by none, the entry keeps no audio.
                 bubble = record_intercom_message(session_id, room, target_label, address.message, intercom_sender().voice)
-                reached = await speak_in_rooms(recipients, room, address.message, language, bubble)
+                reached = await speak_in_rooms(recipients, room, address.message, language, bubble, other)
                 if not reached:
                     self.channel_log(
                         f"[FreeEcho.2 {room}] intercom entry {bubble.timestamp} keeps no audio: no room was reached",
                         "warning",
                     )
             else:
-                await play_in_rooms(recipients, wav_path, label)
-                reached = recipients
-                await keep_recording(
-                    record_intercom_message(session_id, room, target_label, address.message, None), wav_path, label,
+                pucks = [candidate for candidate in recipients if candidate not in other]
+                if pucks:
+                    await play_in_rooms(pucks, wav_path, label)
+                outside = await play_in_other_rooms(
+                    [candidate for candidate in recipients if candidate in other], other, wav_path, label,
                 )
+                reached = [candidate for candidate in recipients if candidate in pucks or candidate in outside]
+                if reached:     # a recording that played nowhere is no message (mode voice needs its entry before the sending)
+                    await keep_recording(
+                        record_intercom_message(session_id, room, target_label, address.message, None), wav_path, label,
+                    )
             # Sent counts only where it was delivered.
             unreachable += [candidate for candidate in recipients if candidate not in reached]
             recipients = reached
@@ -336,7 +347,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
             feedback = plugin_text(PLUGIN_DIR, feedback_key, language, heard=address.heard, rooms=", ".join(unreachable))
             self.channel_log(f"[FreeEcho.2 {room}] intercom not sent ({reason}): {text!r}", "warning")
         else:
-            remember_callers(room, recipients, now)
+            remember_callers(room, [candidate for candidate in recipients if candidate not in other], now)
             if address.target is not Target.ALL:
                 feedback = plugin_text(PLUGIN_DIR, "intercom_sent_to", language, room=target_label)
             elif unreachable:
@@ -350,6 +361,12 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
         if not await announce_to_channel("freeecho2", room, feedback, sender=intercom_sender(), session_id=None):
             self.channel_log(f"[FreeEcho.2 {room}] intercom feedback not spoken: {feedback!r}", "warning")
         await self.send_done(room, reason=reason)
+
+    @staticmethod
+    async def _reachable(candidate: str, other: dict[str, str]) -> bool:
+        """Ob die Durchsage dort ankommen kann: der Puck antwortet auf die Probe; ein Raum eines anderen Kanals hat keinen
+        Puck und keine Probe (``other_rooms``), ihn nennt der Kern nur, solange sein Kanal an ist und ihn hat."""
+        return candidate in other or await probe_room(candidate)
 
     @staticmethod
     def _intercom_refusal(address: Address, unreachable: list[str]) -> tuple[str, str]:

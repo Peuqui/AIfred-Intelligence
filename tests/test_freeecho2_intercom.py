@@ -18,7 +18,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 import aifred.lib.message_processor as mp
-from aifred.lib import audio_processing, routing_table, session_events, speech_synthesis
+from aifred.lib import audio_processing, plugin_registry, routing_table, session_events, speech_synthesis
 from aifred.lib.api.sessions import _summary_of
 from aifred.lib.audio_processing import Transcription
 from aifred.lib.config import MESSAGE_HUB_OWNER
@@ -568,3 +568,162 @@ def test_an_unknown_playback_mode_is_a_loud_error(world: World, monkeypatch: pyt
     send_done = speak("Küche das Essen ist fertig")
     assert world.played == []
     send_done.assert_awaited_once_with(CALLER, reason="error")    # like any error of the pipeline: loud, round closed
+
+
+# ── Räume anderer Kanäle (die Türen): nur mit ihrem Namen, nie mit „alle“ ───────────────────────────
+
+class OtherChannel:
+    """Ein Stellvertreter für einen anderen Kanal, der in Räumen spricht und Aufnahmen abspielt (die Türen); der Test
+    kennt kein echtes Plugin dieser Art, der Kern auch nicht. ``played``: (Raum, Länge der Aufnahme in s) je Aufruf;
+    ``on``: sein Hauptschalter; ``probed``: die Räume, deren Puck die Durchsage geprobt hat (nie ein Raum dieses Kanals)."""
+
+    speaks_in_rooms = True
+    plays_recordings = True
+
+    def __init__(self, rooms: list[str]) -> None:
+        self.rooms = rooms
+        self.played: list[tuple[str, float]] = []
+        self.labels: list[str] = []
+        self.error: Exception | None = None
+        self.on = True
+        self.probed: list[str] = []
+
+    def announce_rooms(self, target: str) -> list[str]:
+        return self.rooms if target in ("", "*") else [room for room in self.rooms if room == target]
+
+    async def play_recording(self, room: str, wav_path: str, label: str) -> None:
+        if self.error is not None:
+            raise self.error
+        self.played.append((room, wav_seconds(Path(wav_path))))    # read now: the file is gone after the round
+        self.labels.append(label)
+
+
+@pytest.fixture
+def doors(world: World, monkeypatch: pytest.MonkeyPatch) -> Iterator[OtherChannel]:
+    """Ein anderer Kanal „doors“ mit den Räumen Portal und Garten, an; kein Puck-Raum heißt so, und die Probe der Pucks
+    darf für diese Räume nie laufen."""
+    channel = OtherChannel(["Portal", "Garten"])
+    monkeypatch.setattr(plugin_registry, "all_channels", lambda: {"doors": channel})
+    monkeypatch.setattr(plugin_registry, "get_channel", lambda name: channel if name == "doors" else None)
+    monkeypatch.setattr(plugin_registry, "plugin_label", lambda plugin: "Haustüren")
+    monkeypatch.setattr(plugin_registry, "channel_switch", lambda name, switch: name == "doors" and channel.on)
+    real_probe = pipeline.probe_room
+
+    async def probe(room: str) -> bool:
+        channel.probed.append(room)
+        return await real_probe(room)
+
+    monkeypatch.setattr(pipeline, "probe_room", probe)
+    yield channel
+
+
+def test_a_message_to_a_door_plays_the_trimmed_recording_there_and_nowhere_else(world: World, doors: OtherChannel) -> None:
+    send_done = speak("an Portal, ich komme gleich")
+
+    assert doors.played == [("Portal", pytest.approx(SPEECH[1] - SPEECH[0] + LEAD + TRAIL))]
+    assert doors.labels == ["FreeEcho.2 Büro"]
+    assert world.played == []                                # no puck plays it
+    assert doors.probed == []                                # the probe is the pucks'
+    assert spoken_feedback(world) == (CALLER, "an Portal gesendet")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")
+    session = intercom_session()
+    assert session is not None
+    (entry,) = session["data"]["chat_history"]
+    assert "Büro → Portal" in entry["agent_display_name"] and entry["content"] == "ich komme gleich"
+    assert kept_audio(entry).startswith(b"RIFF")
+    assert _shared._last_intercom_caller == {}               # a door cannot answer
+
+
+def test_in_voice_mode_a_door_speaks_only_the_message_not_the_room_it_comes_from(
+    world: World, doors: OtherChannel, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+    send_done = speak("an Portal, ich komme gleich")
+
+    assert doors.played == [] and world.played == [] and doors.probed == []
+    to_door, feedback = spoken_calls(world)
+    assert to_door.args[:3] == ("doors", "Portal", "ich komme gleich")      # no "Durchsage aus Büro: "
+    assert "Büro" not in to_door.args[2]
+    assert to_door.kwargs["sender"].voice == ANNOUNCE_VOICE
+    session = intercom_session()
+    assert session is not None
+    (entry,) = session["data"]["chat_history"]
+    # the door was the first room reached: it carries the entry like a puck would
+    assert (to_door.kwargs["session_id"], to_door.kwargs["bubble"]) == (session["session_id"], entry["timestamp"])
+    assert feedback.args[:3] == ("freeecho2", CALLER, "an Portal gesendet")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")
+
+
+@pytest.mark.parametrize("mode", ["recording", "voice"])
+def test_alle_never_reaches_a_door(world: World, doors: OtherChannel, monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", mode)
+    connect(monkeypatch, "Bad")
+    send_done = speak("an alle, Essen ist fertig")
+
+    assert doors.played == [] and sorted(doors.probed) == ["Bad", "Küche"]       # only the pucks were probed
+    assert all(call.args[0] == "freeecho2" for call in spoken_calls(world))       # nothing to the doors' channel
+    assert sorted(room for room, *_ in world.played) == ([] if mode == "voice" else ["Bad", "Küche"])
+    assert spoken_feedback_of(world) == (CALLER, "an alle gesendet")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")
+
+
+def spoken_feedback_of(w: World) -> tuple[str, str]:
+    """The feedback to the caller: the last announcement (in voice mode the rooms' texts come before it)."""
+    call = w.spoken.await_args_list[-1]
+    return call.args[1], call.args[2]
+
+
+@pytest.mark.parametrize("mode", ["recording", "voice"])
+def test_a_room_name_a_puck_has_stays_the_pucks_and_not_the_doors(
+    world: World, doors: OtherChannel, monkeypatch: pytest.MonkeyPatch, mode: str,
+) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", mode)
+    doors.rooms.append("Küche")
+    send_done = speak("an Küche, das Essen ist fertig")
+
+    assert doors.played == []
+    if mode == "recording":
+        assert [room for room, *_ in world.played] == ["Küche"]
+    else:
+        assert spoken_calls(world)[0].args[:3] == ("freeecho2", "Küche", "Durchsage aus Büro: das Essen ist fertig")
+    assert doors.probed == ["Küche"]                          # the puck was probed: its name is the puck's
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")
+    assert _shared._last_intercom_caller["Küche"][0] == CALLER
+
+
+def test_a_door_that_does_not_play_is_named_as_not_reached_and_leaves_no_entry(world: World, doors: OtherChannel) -> None:
+    doors.error = ConnectionRefusedError("camera.test:554")
+    send_done = speak("an Portal, ich komme gleich")
+
+    assert world.played == []
+    assert spoken_feedback(world) == (CALLER, "Portal nicht erreichbar")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_unreachable")
+    session = intercom_session()
+    assert session is None or session["data"]["chat_history"] == []
+
+
+def test_in_voice_mode_a_door_that_does_not_speak_is_named_as_not_reached(
+    world: World, doors: OtherChannel, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FREEECHO2_INTERCOM_PLAYBACK", "voice")
+
+    async def deliver(channel: str, room: str, text: str, **kwargs: Any) -> bool:
+        return channel == "freeecho2"          # the door's channel fails, only the feedback arrives
+
+    world.spoken.side_effect = deliver
+    send_done = speak("an Portal, ich komme gleich")
+    assert spoken_calls(world)[-1].args[1:3] == (CALLER, "Portal nicht erreichbar")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_unreachable")
+
+
+def test_a_door_whose_channel_is_off_is_no_room(world: World, doors: OtherChannel) -> None:
+    doors.on = False
+    send_done = speak("an Portal ich komme gleich")
+    assert doors.played == []
+    assert spoken_feedback(world) == (CALLER, "Raum Portal nicht gefunden")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_room_not_found")
+
+
+def test_the_second_door_is_found_by_its_name(world: World, doors: OtherChannel) -> None:
+    speak("Garten, Essen ist fertig")
+    assert [room for room, _ in doors.played] == ["Garten"]
