@@ -15,7 +15,7 @@
     "de": "Aufbewahrung (Tage)",
     "en": "Retention (days)"
   },
-  "vigilantia_cred_retention_days_tooltip": {
+  "vigilantia_cred_retention_days_hint": {
     "de": "Wie lange Face-Crops, Motion-Frames, Filme und Datenbank-Ereignisse behalten werden (1 bis 3650). Der Aufräumlauf läuft täglich um 03:00 lokal.",
     "en": "How long face crops, motion frames, films and database events are kept (1 to 3650). The cleanup runs daily at 03:00 local."
   },
@@ -23,7 +23,7 @@
     "de": "Alte Ereignisse nach Frist löschen",
     "en": "Delete old events after the retention"
   },
-  "vigilantia_cred_gc_prune_tooltip": {
+  "vigilantia_cred_gc_prune_hint": {
     "de": "Beim täglichen Aufräumlauf um 03:00 werden Bilder, Filme und Ereignisse nach der Aufbewahrungsfrist gelöscht, auch bei ausgeschaltetem Plugin Vigilantia.",
     "en": "The daily cleanup run at 03:00 deletes pictures, films and events past the retention, also with the Vigilantia plugin off."
   },
@@ -31,7 +31,7 @@
     "de": "Nachts nachbeschreiben",
     "en": "Describe at night"
   },
-  "vigilantia_cred_gc_describe_tooltip": {
+  "vigilantia_cred_gc_describe_hint": {
     "de": "Beim täglichen Aufräumlauf um 03:00 werden unbeschriebene Ereignisse vorher vom Bildmodell beschrieben. Nur bei eingeschaltetem Plugin Vigilantia.",
     "en": "The daily cleanup run at 03:00 first lets the image model describe events that have no description. Only with the Vigilantia plugin on."
   },

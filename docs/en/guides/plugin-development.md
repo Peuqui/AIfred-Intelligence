@@ -359,7 +359,7 @@ Every plugin, tool and channel alike, carries its own user-facing texts in its o
 
 They are read **only** through `plugin_display_name(plugin, lang)` and `plugin_description(plugin, lang)` in `aifred/lib/plugin_base.py`. A missing file, key or language raises a `RuntimeError` (no fallback text); `tests/test_plugin_i18n.py` checks every plugin package. Debug messages use `lang="en"`.
 
-Credential labels and tooltips live in the same file:
+Credential labels and field explanations live in the same file:
 
 ```json
 {
@@ -379,16 +379,16 @@ Credential labels and tooltips live in the same file:
     "de": "Server Port",
     "en": "Server Port"
   },
-  "my_port_label_tooltip": {
+  "my_port_label_hint": {
     "de": "Port auf dem der Server lauscht.",
     "en": "Port the server listens on."
   }
 }
 ```
 
-**Convention:** Tooltip keys are `{label_key}_tooltip`. What one needs to understand a field does not belong in the tooltip (a phone has no mouse-over) but in `{label_key}_hint`: the form shows it as text under the field, like the hint of a table.
+**Convention:** A field's explanation is `{label_key}_hint` and is the only kind of explanation per field; there are no tooltip keys (a phone has no mouse-over). If at least one field has an explanation, the form shows a light bulb at the top: one tap shows the explanations of all fields as text under their fields, a second tap hides them (default: off, nothing is stored). The hints of tables and status lists (the table's own `{label_key}_hint`) stay visible at all times.
 
-The Settings modal resolves credential labels, tooltips and dropdown-option labels **only** from the plugin's own `i18n.json` (tool and channel plugins alike). A key the file does not contain is shown as written; a missing tooltip stays empty. There is no fallback to the central UI translations — those live in the package `aifred/lib/i18n/` (`de.json`, `en.json`, `TranslationManager` in `__init__.py`) and are not meant for plugin texts.
+The Settings modal resolves credential labels, explanations and dropdown-option labels **only** from the plugin's own `i18n.json` (tool and channel plugins alike). A key the file does not contain is shown as written; a missing explanation stays empty (the field then has none). There is no fallback to the central UI translations — those live in the package `aifred/lib/i18n/` (`de.json`, `en.json`, `TranslationManager` in `__init__.py`) and are not meant for plugin texts.
 
 Channel plugins additionally have `translate(key, lang="de")` (see below): it returns the entry for `lang`, otherwise the `de` entry, otherwise the key itself.
 

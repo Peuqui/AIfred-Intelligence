@@ -15,7 +15,7 @@
     "de": "Erlaubte Tiers",
     "en": "Allowed tiers"
   },
-  "subagent_cred_allowed_tiers_tooltip": {
+  "subagent_cred_allowed_tiers_hint": {
     "de": "Welche Werkzeug-Stufen ein Sub-Agent nutzen darf.\n\nVorgabe 0+2:\n• 0 — lesen, recherchieren\n• 2 — Dateien schreiben, Code ausführen\n\nNicht enthalten:\n• 1 — Senden\n• 3 — Löschen\n\nSenden bleibt beim Hauptagenten.",
     "en": "Which tool tiers a sub-agent may use.\n\nDefault 0+2:\n• 0 — read, research\n• 2 — write files, run code\n\nNot included:\n• 1 — send\n• 3 — delete\n\nSending stays with the main agent."
   },
@@ -23,7 +23,7 @@
     "de": "Sub-Agent als anderer Hauptagent",
     "en": "Sub-agent as another main agent"
   },
-  "subagent_cred_delegate_others_tooltip": {
+  "subagent_cred_delegate_others_hint": {
     "de": "Schaltet den Parameter „agent“ frei.\n\nDer Aufrufer (z. B. AIfred) kann den Sub-Agenten dann als anderen Hauptagenten laufen lassen (z. B. Codine): mit dessen Identität und Persönlichkeit, Modell und Werkzeugliste, aber ohne Gespräch und Gedächtnis.\n\n• Angeboten werden alle Hauptagenten außer dem Aufrufer\n• Ein anderes Modell bedeutet einen Modellwechsel je Aufruf",
     "en": "Enables the \"agent\" parameter.\n\nThe caller (e.g. AIfred) can then run the sub-agent as another main agent (e.g. Codine): with its identity and personality, model and tool list, but without conversation and memory.\n\n• Every main agent except the caller is offered\n• A different model means a model swap per call"
   },
@@ -31,7 +31,7 @@
     "de": "Rekursionstiefe",
     "en": "Recursion depth"
   },
-  "subagent_cred_max_depth_tooltip": {
+  "subagent_cred_max_depth_hint": {
     "de": "Wie tief Delegation verschachtelt werden darf.\n\n• 1 — ein Sub-Agent darf selbst nicht delegieren; er bekommt delegate_task gar nicht erst\n• 2 — ein Sub-Agent darf einmal weiterdelegieren, dessen Sub-Agent nicht mehr\n• 3 — eine Stufe mehr",
     "en": "How deep delegation may nest.\n\n• 1 — a sub-agent may not delegate itself; it does not get delegate_task at all\n• 2 — a sub-agent may delegate once more, its sub-agent may not\n• 3 — one level more"
   },

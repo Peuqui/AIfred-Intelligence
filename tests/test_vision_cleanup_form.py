@@ -45,7 +45,7 @@ def test_the_form_offers_the_three_fields_with_their_defaults(world: Path) -> No
     assert _shown() == {"VISION_RETENTION_DAYS": "14", "VISION_GC_PRUNE": "on", "VISION_GC_DESCRIBE": "on"}
     assert [field.label for field in form.fields] == ["Aufbewahrung (Tage)", "Alte Ereignisse nach Frist löschen", "Nachts nachbeschreiben"]
     assert [option for option in form.fields[1].options] == [("on", "an"), ("off", "aus")]
-    assert all(field.tooltip for field in form.fields)
+    assert all(field.hint for field in form.fields)
 
 
 def test_saving_writes_into_the_vision_settings_and_keeps_the_rest(world: Path) -> None:

@@ -19,7 +19,7 @@
     "de": "Bauraum Z (mm)",
     "en": "Build volume Z (mm)"
   },
-  "part_check_cred_build_x_tooltip": {
+  "part_check_cred_build_x_hint": {
     "de": "Größe des Druckbereichs des Druckers in X. Ein Teil passt, wenn sein umschließender Quader hineinpasst (so wie es gespeichert ist, oder nach 90°-Drehung um Z).",
     "en": "Size of the printer's print area in X. A part fits when its bounding box fits (as stored, or after a 90° rotation about Z)."
   },
@@ -27,7 +27,7 @@
     "de": "Düsendurchmesser (mm)",
     "en": "Nozzle diameter (mm)"
   },
-  "part_check_cred_nozzle_tooltip": {
+  "part_check_cred_nozzle_hint": {
     "de": "Steht in der Anleitung des Modells (Wände nie unter zwei Düsenbreiten). Gemessen wird damit nichts.",
     "en": "Goes into the model's instruction (walls never below two nozzle widths). Nothing is measured with it."
   },
@@ -35,7 +35,7 @@
     "de": "Mindestwandstärke (mm)",
     "en": "Minimum wall thickness (mm)"
   },
-  "part_check_cred_min_wall_tooltip": {
+  "part_check_cred_min_wall_hint": {
     "de": "Steht in der Anleitung des Modells: Wände, die das Modell konstruiert, sind mindestens so dick. Gemessen wird damit nichts.",
     "en": "Goes into the model's instruction: the walls it designs are at least this thick. Nothing is measured with it."
   },
@@ -43,7 +43,7 @@
     "de": "Passungsspiel je Seite (mm)",
     "en": "Fit clearance per side (mm)"
   },
-  "part_check_cred_clearance_tooltip": {
+  "part_check_cred_clearance_hint": {
     "de": "Steht in der Anleitung des Modells: Spiel je Seite bei Teilen, die ineinander passen sollen. Gemessen wird damit nichts.",
     "en": "Goes into the model's instruction: the clearance per side for parts that must fit into each other. Nothing is measured with it."
   },
@@ -51,7 +51,7 @@
     "de": "Überhangwinkel (Grad von der Senkrechten)",
     "en": "Overhang angle (degrees from the vertical)"
   },
-  "part_check_cred_overhang_angle_tooltip": {
+  "part_check_cred_overhang_angle_hint": {
     "de": "Bis zu diesem Winkel druckt der Drucker ohne Stütze (senkrechte Wand 0°, waagerechte Decke 90°). Steilere nach unten zeigende Flächen zählt measure_part als Überhang.",
     "en": "Up to this angle the printer prints without support (vertical wall 0°, horizontal ceiling 90°). measure_part counts downward-facing surfaces beyond it as overhang."
   }

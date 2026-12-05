@@ -15,7 +15,7 @@
     "de": "Erlaubte User-IDs (Komma-getrennt; kein '*' — ID geblockter Absender steht im Log)",
     "en": "Allowed user IDs (comma-separated; no '*' — blocked senders' IDs appear in the log)"
   },
-  "telegram_cred_allowed_users_tooltip": {
+  "telegram_cred_allowed_users_hint": {
     "de": "Kommagetrennte Telegram User-IDs.\nUser-ID herausfinden: @userinfobot in Telegram anschreiben.\nBeispiel: 123456789, 987654321\nLeer = niemand erlaubt (fail-closed); '*' wird nicht unterstützt.\nErster Eintrag = Owner (bekommt erhöhte Rechte).",
     "en": "Comma-separated Telegram user IDs.\nFind your ID: message @userinfobot on Telegram.\nExample: 123456789, 987654321\nEmpty = allow none (fail-closed); '*' is not supported.\nFirst entry = owner (gets elevated permissions)."
   },

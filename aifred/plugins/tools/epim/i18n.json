@@ -11,7 +11,7 @@
     "de": "Datenbank-Pfad",
     "en": "Database Path"
   },
-  "epim_cred_db_path_tooltip": {
+  "epim_cred_db_path_hint": {
     "de": "Vollständiger Pfad zur EPIM-Datenbankdatei (.epim).",
     "en": "Full path to the EPIM database file (.epim)."
   },
@@ -59,7 +59,7 @@
     "de": "Passwörter",
     "en": "Passwords"
   },
-  "epim_cred_module_passwords_tooltip": {
+  "epim_cred_module_passwords_hint": {
     "de": "Auch bei „Lesen“ sieht AIfred nur die Titel der Einträge, nie die Zugangsdaten.",
     "en": "Even with \"Read\" AIfred sees only the titles of the entries, never the credentials."
   },
@@ -79,7 +79,7 @@
     "de": "Löschungen in die Groupware übertragen",
     "en": "Carry deletions over to the groupware"
   },
-  "epim_cred_deletion_sync_tooltip": {
+  "epim_cred_deletion_sync_hint": {
     "de": "In EPIM gelöschte Termine, Kontakte und Aufgaben werden auch auf dem Server gelöscht, mit dem EPIM abgleicht. Den Server bietet ein anderes Plugin als Groupware an. Ob der Abgleich läuft, warum nicht und wie der letzte Lauf ausging, steht unten unter „Abgleich der Löschungen“.",
     "en": "Appointments, contacts and tasks deleted in EPIM are deleted on the server EPIM syncs with too. Another plugin offers that server as the groupware. Whether the sync runs, why not and how its last run ended stands below under \"Deletion sync\"."
   },

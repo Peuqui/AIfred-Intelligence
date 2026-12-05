@@ -42,7 +42,7 @@ Unit = Literal["ms", "s", "dB", "%"]
 @dataclass(frozen=True)
 class Setting:
     key: str             # in the credential broker; the environment variable is ``env_key``
-    label_key: str       # the field's text in i18n.json (``<label_key>_tooltip``: its explanation)
+    label_key: str       # the field's text in i18n.json (``<label_key>_hint``: its explanation)
     default: float
     unit: Unit
     number: NumberRange

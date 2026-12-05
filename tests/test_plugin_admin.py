@@ -372,6 +372,23 @@ def test_the_form_tells_a_number_fields_bounds(world: dict[str, Any]) -> None:
     assert shown["MAIL_PORT"].number == NumberRange(1, 65535, integer=True) and shown["MAIL_USER"].number is None
 
 
+def test_a_field_has_one_explanation_its_hint_and_no_tooltip(world: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """``<label_key>_hint`` is the only explanation of a field (the form's light bulb shows it); a ``_tooltip`` key is not read."""
+    from aifred.lib.api.app import api_app
+    from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
+
+    monkeypatch.setattr(plugin_admin, "load_plugin_i18n", lambda folder: {
+        "Port_hint": {"de": "Der Port des Servers.", "en": "The server's port."},
+        "Benutzer_tooltip": {"de": "Ein alter Tooltip.", "en": "An old tooltip."}})
+    shown = {field.key: field for field in plugin_admin.form("mail", "de").fields}
+    assert shown["MAIL_PORT"].hint == "Der Port des Servers." and shown["MAIL_USER"].hint == ""
+    assert not hasattr(shown["MAIL_PORT"], "tooltip")
+    with TestClient(api_app) as client:
+        client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
+        sent = next(field for field in client.get("/plugins/mail/form").json()["fields"] if field["key"] == "MAIL_PORT")
+    assert sent["hint"] == "Der Port des Servers." and "tooltip" not in sent
+
+
 def test_the_page_says_why_a_number_is_refused(world: dict[str, Any]) -> None:
     from aifred.lib.api.app import api_app
     from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username

@@ -60,8 +60,8 @@ def test_every_field_has_its_text_with_the_unit_and_an_explanation_in_both_langu
     assert len(shown) == len(FIELDS) + 1
     for field in shown[1:]:
         assert field.label != field.key and field.label.endswith(f"({units[field.key]})"), (lang, field.label)
-        # the explanation is visible text under the field, not a tooltip (on a phone there is no mouse-over)
-        assert len(field.hint) > 40 and "portal_cred" not in field.hint and field.tooltip == "", (lang, field.key)
+        # the explanation is text (the form's light bulb shows it under the field), not a tooltip (on a phone there is no mouse-over)
+        assert len(field.hint) > 40 and "portal_cred" not in field.hint, (lang, field.key)
 
 
 @pytest.mark.parametrize("definition", config.SETTINGS, ids=lambda definition: definition.key)

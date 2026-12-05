@@ -359,7 +359,7 @@ Jedes Plugin, ob Tool oder Channel, bringt seine nutzersichtbaren Texte in seine
 
 Sie werden **ausschließlich** über `plugin_display_name(plugin, lang)` und `plugin_description(plugin, lang)` in `aifred/lib/plugin_base.py` gelesen. Eine fehlende Datei, ein fehlender Key oder eine fehlende Sprache löst einen `RuntimeError` aus (kein Fallback-Text); `tests/test_plugin_i18n.py` prüft jedes Plugin-Paket. Debug-Meldungen verwenden `lang="en"`.
 
-Credential-Labels und Tooltips stehen in derselben Datei:
+Credential-Labels und Erklärungen der Felder stehen in derselben Datei:
 
 ```json
 {
@@ -379,16 +379,16 @@ Credential-Labels und Tooltips stehen in derselben Datei:
     "de": "Server Port",
     "en": "Server Port"
   },
-  "my_port_label_tooltip": {
+  "my_port_label_hint": {
     "de": "Port auf dem der Server lauscht.",
     "en": "Port the server listens on."
   }
 }
 ```
 
-**Konvention:** Tooltip-Keys heißen `{label_key}_tooltip`. Was man zum Verstehen eines Felds braucht, gehört nicht in den Tooltip (auf dem Handy gibt es kein Mouse-Over), sondern in `{label_key}_hint`: Das Formular zeigt ihn als Text unter dem Feld, wie den Hinweis einer Tabelle.
+**Konvention:** Die Erklärung eines Felds heißt `{label_key}_hint` und ist die einzige Art Erklärung je Feld; Tooltip-Keys gibt es nicht (auf dem Handy gibt es kein Mouse-Over). Hat mindestens ein Feld eine Erklärung, zeigt das Formular oben eine Glühbirne: Ein Tipp blendet die Erklärungen aller Felder als Text unter dem jeweiligen Feld ein, ein zweiter blendet sie aus (Standard: aus, nichts wird gespeichert). Die Hinweise von Tabellen und Status-Listen (`{label_key}_hint` der Tabelle) sind dagegen immer sichtbar.
 
-Das Settings-Modal löst Credential-Labels, Tooltips und die Labels von Dropdown-Optionen **ausschließlich** über die eigene `i18n.json` des Plugins auf (Tool- wie Channel-Plugins). Ein Key, den die Datei nicht enthält, wird so angezeigt, wie er geschrieben ist; ein fehlender Tooltip bleibt leer. Einen Rückfall auf die zentralen UI-Übersetzungen gibt es nicht — die liegen im Paket `aifred/lib/i18n/` (`de.json`, `en.json`, `TranslationManager` in `__init__.py`) und sind nicht für Plugin-Texte gedacht.
+Das Settings-Modal löst Credential-Labels, Erklärungen und die Labels von Dropdown-Optionen **ausschließlich** über die eigene `i18n.json` des Plugins auf (Tool- wie Channel-Plugins). Ein Key, den die Datei nicht enthält, wird so angezeigt, wie er geschrieben ist; eine fehlende Erklärung bleibt leer (dann gibt es für das Feld keine). Einen Rückfall auf die zentralen UI-Übersetzungen gibt es nicht — die liegen im Paket `aifred/lib/i18n/` (`de.json`, `en.json`, `TranslationManager` in `__init__.py`) und sind nicht für Plugin-Texte gedacht.
 
 Channel-Plugins haben zusätzlich `translate(key, lang="de")` (siehe unten): Es liefert den Eintrag für `lang`, sonst den `de`-Eintrag, sonst den Key selbst.
 

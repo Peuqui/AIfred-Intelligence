@@ -11,7 +11,7 @@
     "de": "DeepL API Key",
     "en": "DeepL API Key"
   },
-  "deepl_cred_api_key_tooltip": {
+  "deepl_cred_api_key_hint": {
     "de": "API Key von deepl.com/pro#developer.\nFree Keys enden auf :fx (500.000 Zeichen/Monat kostenlos).",
     "en": "API key from deepl.com/pro#developer.\nFree keys end with :fx (500,000 chars/month free)."
   }

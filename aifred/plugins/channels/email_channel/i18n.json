@@ -39,7 +39,7 @@
     "de": "Erlaubte Absender",
     "en": "Allowed Senders"
   },
-  "email_cred_allowed_senders_tooltip": {
+  "email_cred_allowed_senders_hint": {
     "de": "Kommagetrennte Liste von E-Mail-Adressen oder Domains.\nBeispiel: user@mail.de, @family.de\n* = alle erlaubt, leer = niemand erlaubt.\nErster Eintrag = Owner (bekommt erhöhte Rechte).",
     "en": "Comma-separated email addresses or domains.\nExample: user@mail.de, @family.de\n* = allow all, empty = allow none.\nFirst entry = owner (gets elevated permissions)."
   },
@@ -47,7 +47,7 @@
     "de": "Gesendet-Ordner",
     "en": "Sent folder"
   },
-  "email_cred_sent_folder_tooltip": {
+  "email_cred_sent_folder_hint": {
     "de": "IMAP-Ordnername, in den gesendete Mails kopiert werden.\nProvider-abhängig: GMX = 'Gesendet', viele andere = 'Sent'.\nAlle Ordner anzeigen: email-Tool mit action='list_folders'.",
     "en": "IMAP folder name where sent mails are copied.\nProvider-specific: GMX = 'Gesendet', many others = 'Sent'.\nList all folders: email tool with action='list_folders'."
   },
@@ -55,7 +55,7 @@
     "de": "Lese-Postfach: IMAP Host",
     "en": "Read-only mailbox: IMAP Host"
   },
-  "email_cred_readonly_imap_host_tooltip": {
+  "email_cred_readonly_imap_host_hint": {
     "de": "Zweites Postfach, das Agenten nur lesen: Es wird dort nie gesendet, gelöscht oder verschoben, und Mails bleiben ungelesen.\nVorgabe ist der Server von mail.de.\nOhne Host, Benutzer und Passwort gibt es das Werkzeug email_readonly nicht.",
     "en": "Second mailbox that agents can only read: nothing is ever sent, deleted or moved there, and mails stay unread.\nThe default is the mail.de server.\nWithout host, user and password the email_readonly tool does not exist."
   },

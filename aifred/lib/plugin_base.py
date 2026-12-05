@@ -464,7 +464,7 @@ class CredentialField:
     """
 
     env_key: str            # Environment variable name (also used as settings.json key)
-    label_key: str          # i18n key for the label
+    label_key: str          # i18n key for the label; ``<label_key>_hint`` is its explanation (shown under the field when the form's light bulb is on)
     placeholder: str = ""
     default: str = ""
     is_password: bool = False

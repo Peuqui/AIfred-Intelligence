@@ -27,7 +27,7 @@
     "de": "Erlaubte Peers (Komma-getrennt; kein '*')",
     "en": "Allowed peers (comma-separated; no '*')"
   },
-  "ai_connect_cred_allowed_peers_tooltip": {
+  "ai_connect_cred_allowed_peers_hint": {
     "de": "Kommagetrennte Peer-Namen oder Muster, z. B. Mini:vllm-research, Mini:*.\nPeers sehen Sie mit peer_list.\nLeer = niemand erlaubt (fail-closed); ein einzelnes '*' wird nicht unterstützt.\nNur diese Peers lösen einen AIfred-Durchlauf aus; der Name geblockter Absender steht im Log.",
     "en": "Comma-separated peer names or patterns, e.g. Mini:vllm-research, Mini:*.\nSee peers with peer_list.\nEmpty = allow none (fail-closed); a bare '*' is not supported.\nOnly these peers trigger an AIfred run; the name of blocked senders appears in the log."
   },
@@ -35,7 +35,7 @@
     "de": "Antwort-Limit pro Peer",
     "en": "Reply limit per peer"
   },
-  "ai_connect_cred_reply_limit_tooltip": {
+  "ai_connect_cred_reply_limit_hint": {
     "de": "Schutz vor Endlosschleifen: so viele Nachrichten eines Peers beantwortet AIfred im Zeitfenster. Weitere werden verworfen und im Log vermerkt.",
     "en": "Loop guard: AIfred answers this many messages of one peer within the window. Further ones are dropped and noted in the log."
   },

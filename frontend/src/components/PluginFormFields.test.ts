@@ -3,6 +3,7 @@
 // sends text, and the plugin's status list (the devices connected now) shows with an empty state and a refresh button.
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, expect, test, vi } from "vitest";
+import type { PluginForm } from "../api/types";
 
 const api = vi.fn();
 vi.mock("../api/client", () => ({
@@ -11,10 +12,10 @@ vi.mock("../api/client", () => ({
 }));
 vi.mock("../i18n", () => ({ t: (key: string) => key, language: { value: "de" } }));
 
-const { default: PluginForm } = await import("./PluginForm.vue");
+const { default: PluginFormDialog } = await import("./PluginForm.vue");
 
 const field = (key: string, extra: Record<string, unknown> = {}) => ({
-  key, label: key, tooltip: "", hint: "", placeholder: "", password: false, group: "", width: 1, options: [], value: "", is_set: false, number: null, ...extra,
+  key, label: key, hint: "", placeholder: "", password: false, group: "", width: 1, options: [], value: "", is_set: false, number: null, ...extra,
 });
 const devices = (rows: Record<string, string | boolean>[]) => ({
   key: "devices", label: "Verbundene Geräte", hint: "Was die Liste zeigt.", empty: "Kein Gerät verbunden.",
@@ -26,8 +27,8 @@ const devices = (rows: Record<string, string | boolean>[]) => ({
   ],
   rows,
 });
-const form = (status: ReturnType<typeof devices>[] = []) => ({
-  plugin: "intercom", title: "Sprechanlage", oauth_provider: "", connected: false, rights_missing: false, tables: [], status,
+const form = (status: ReturnType<typeof devices>[] = [], tables: PluginForm["tables"] = []) => ({
+  plugin: "intercom", title: "Sprechanlage", oauth_provider: "", connected: false, rights_missing: false, tables, status,
   fields: [
     field("INTERCOM_PORT", { value: "9777", number: { minimum: 1, maximum: 65535, integer: true } }),
     field("INTERCOM_ROOM_SIMILARITY", { value: "0.75", number: { minimum: 0, maximum: 1, integer: false } }),
@@ -39,7 +40,7 @@ const wohnzimmer = { room: "wohnzimmer", address: "192.168.0.42", since: "2026-1
 
 async function opened(described = form()) {
   api.mockResolvedValueOnce(described);
-  const wrapper = mount(PluginForm, { props: { plugin: "intercom" } });
+  const wrapper = mount(PluginFormDialog, { props: { plugin: "intercom" } });
   await flushPromises();
   return wrapper;
 }
@@ -136,12 +137,78 @@ test("the refresh button reads the list again", async () => {
   expect(wrapper.findAll(".status tbody .cell-value")[3]!.text()).toBe("plugin_status_no");
 });
 
-test("the hint of a field is text under it, visible without a mouse; a field without one shows none", async () => {
+// The light bulb in the head shows the explanations of all fields at once, each as text under its own field (a phone has
+// no mouse-over); it is there only when some field has one. The hints of a table stay visible always.
+const explained = () => {
   const described = form();
   described.fields[0] = field("INTERCOM_PORT", { hint: "Der Port, auf dem die Pucks sich melden." });
+  described.fields[2] = field("INTERCOM_NAME", { hint: "Wie das Haus heißt." });
+  return described;
+};
+const bulb = (wrapper: Awaited<ReturnType<typeof opened>>) => wrapper.find("button.explain");
+const hintsOfFields = (wrapper: Awaited<ReturnType<typeof opened>>) => wrapper.findAll("label.field .hint").map((hint) => hint.text());
+
+// A leftover "tooltip" in the data (the server does not send one any more) is not read: no title, no small light bulb.
+test("no field has an explanation: no light bulb, no hint, and a stray tooltip shows nothing", async () => {
+  const described = form();
+  described.fields[0] = field("INTERCOM_PORT", { tooltip: "Ein alter Tooltip." });
   const wrapper = await opened(described);
+  expect(bulb(wrapper).exists()).toBe(false);
+  expect(hintsOfFields(wrapper)).toEqual([]);
+  expect(wrapper.find("label.field svg").exists()).toBe(false);
+  expect(wrapper.findAll("label.field").every((label) => label.attributes("title") === undefined)).toBe(true);
+});
+
+test("a field has no tooltip any more: its label carries no title attribute and no small light bulb", async () => {
+  const described = explained();
+  described.fields[0] = field("INTERCOM_PORT", { hint: "Der Port.", tooltip: "Ein alter Tooltip." });
+  const wrapper = await opened(described);
+  expect(wrapper.findAll("label.field").every((label) => label.attributes("title") === undefined)).toBe(true);
+  expect(wrapper.find("label.field svg").exists()).toBe(false);
+});
+
+test("with explanations the light bulb is there, off at first: the explanations are not shown", async () => {
+  const wrapper = await opened(explained());
+  expect(bulb(wrapper).exists()).toBe(true);
+  expect(bulb(wrapper).text()).toContain("plugin_form_explanations");
+  expect(bulb(wrapper).attributes("aria-pressed")).toBe("false");
+  expect(bulb(wrapper).classes()).not.toContain("on");
+  expect(hintsOfFields(wrapper)).toEqual([]);
+});
+
+test("one tap on the light bulb shows every explanation under its own field, a second tap hides them again", async () => {
+  const wrapper = await opened(explained());
+  await bulb(wrapper).trigger("click");
+  expect(bulb(wrapper).attributes("aria-pressed")).toBe("true");
+  expect(bulb(wrapper).classes()).toContain("on");
   const labels = wrapper.findAll("label.field");
   expect(labels[0]!.find(".hint").text()).toBe("Der Port, auf dem die Pucks sich melden.");
-  expect(labels[0]!.attributes("title")).toBe("");
   expect(labels[1]!.find(".hint").exists()).toBe(false);
+  expect(labels[2]!.find(".hint").text()).toBe("Wie das Haus heißt.");
+  expect(labels[3]!.find(".hint").exists()).toBe(false);
+  await bulb(wrapper).trigger("click");
+  expect(bulb(wrapper).attributes("aria-pressed")).toBe("false");
+  expect(hintsOfFields(wrapper)).toEqual([]);
+});
+
+test("a reopened form starts with the explanations off (nothing is stored)", async () => {
+  const first = await opened(explained());
+  await bulb(first).trigger("click");
+  first.unmount();
+  const second = await opened(explained());
+  expect(bulb(second).attributes("aria-pressed")).toBe("false");
+  expect(hintsOfFields(second)).toEqual([]);
+});
+
+test("the hint of a table stays visible whether the light bulb is on or off", async () => {
+  const doors = {
+    key: "doors", label: "Türen", hint: "Eine Zeile je Tür.", columns: [{ key: "name", label: "Name", is_number: false, placeholder: "", is_password: false }],
+    rows: [], stored: [],
+  };
+  const wrapper = await opened({ ...explained(), tables: [doors] });
+  expect(wrapper.find(".table .hint").text()).toBe("Eine Zeile je Tür.");
+  await bulb(wrapper).trigger("click");
+  expect(wrapper.find(".table .hint").text()).toBe("Eine Zeile je Tür.");
+  await bulb(wrapper).trigger("click");
+  expect(wrapper.find(".table .hint").text()).toBe("Eine Zeile je Tür.");
 });

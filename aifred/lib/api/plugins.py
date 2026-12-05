@@ -73,8 +73,7 @@ class FormNumber(BaseModel):
 class FormField(BaseModel):
     key: str
     label: str
-    tooltip: str
-    hint: str = Field(description="What the field means, shown as text under it (not a tooltip)")
+    hint: str = Field(description="What the field means: shown as text under the field when the form's light bulb is on; empty when the plugin has no explanation")
     placeholder: str
     password: bool = Field(description="Never sent back: is_set says whether one is stored")
     group: str = Field(description="Fields of one group stand in one row")
@@ -96,7 +95,7 @@ class FormTableColumn(BaseModel):
 class FormTable(BaseModel):
     key: str
     label: str
-    hint: str = Field(description="What the table is for, shown as text (not a tooltip)")
+    hint: str = Field(description="What the table is for, always shown as text")
     columns: list[FormTableColumn]
     rows: list[TableRow] = Field(description="One object per row, by column key; a password cell is always empty")
     stored: list[list[str]] = Field(description="Parallel to rows: the keys of the password columns that hold a password in that row")
@@ -111,7 +110,7 @@ class FormStatusColumn(BaseModel):
 class FormStatus(BaseModel):
     key: str
     label: str
-    hint: str = Field(description="What the list shows, as text (not a tooltip)")
+    hint: str = Field(description="What the list shows, always shown as text")
     empty: str = Field(description="The text for no rows")
     columns: list[FormStatusColumn]
     rows: list[StatusRow] = Field(description="One object per row, by column key; a bool is shown as yes or no")

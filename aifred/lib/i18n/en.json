@@ -956,6 +956,7 @@
   "error_field_number_range": "{field}: “{value}” is not between {minimum} and {maximum}.",
   "plugin_channel_listener": "Listen",
   "plugin_needs_connection": "Connect in its settings first",
+  "plugin_form_explanations": "Show explanations",
   "plugin_password_stored": "stored — leave empty to keep it",
   "plugin_table_add": "Add row",
   "plugin_table_delete": "Delete row",

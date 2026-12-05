@@ -11,7 +11,7 @@
     "de": "Übersetzung",
     "en": "Translation"
   },
-  "bible_cred_translation_tooltip": {
+  "bible_cred_translation_hint": {
     "de": "Welche Bibelübersetzung der Stellen-Lookup verwendet. Die Auswahl listet die Unterordner von data/documents/bibel/.",
     "en": "Which Bible translation the reference lookup uses. The options list the sub-folders of data/documents/bibel/."
   }

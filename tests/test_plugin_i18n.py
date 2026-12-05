@@ -89,6 +89,25 @@ def test_credential_texts_come_from_every_plugins_own_i18n() -> None:
                     assert translated_key(label, plugin, "de"), (plugin, label)
 
 
+def test_a_form_field_is_explained_by_its_hint_only_and_the_hint_is_in_de_and_en() -> None:
+    """The form's light bulb shows ``<label_key>_hint`` under the field; ``<label_key>_tooltip`` is not read any more
+    (a text left under that key would be dead): no plugin has one for a field of its form, and every hint of a field
+    is there in both languages."""
+    from aifred.lib.plugin_base import load_plugin_i18n, plugin_dir_of
+
+    plugins: list[object] = [*discover_tools(), *all_channels().values()]
+    hints = 0
+    for plugin in plugins:
+        i18n = load_plugin_i18n(plugin_dir_of(plugin))
+        for field in getattr(plugin, "credential_fields", []) or []:
+            assert f"{field.label_key}_tooltip" not in i18n, f"{type(plugin).__name__}: {field.label_key}_tooltip (rename it to _hint)"
+            if f"{field.label_key}_hint" in i18n:
+                hints += 1
+                for lang in ("de", "en"):
+                    assert i18n[f"{field.label_key}_hint"].get(lang, "").strip(), f"{type(plugin).__name__}: {field.label_key}_hint[{lang}]"
+    assert hints          # the plugins do explain their fields (a loader that finds none would pass the rest)
+
+
 # A plugin's frontend parts (aifred/plugins/tools/<p>/frontend) read their texts as "<p>.<key>" (the server hands them
 # out so, plugin_registry.plugin_ui_texts): each key is in the plugin's own i18n.json, in de and en, under its own name.
 # A text the core's pages share (e.g. "delete_all") a plugin reads by the core's key (Plugin → Kern is allowed); the core

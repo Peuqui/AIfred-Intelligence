@@ -8,7 +8,9 @@
 // password, only per row whether one is stored (placeholder "stored"); an empty cell keeps it. A row object therefore
 // carries its "stored" mark next to its cells (``EditableRow``), not in them: Save sends the cells only, and deleting a
 // row cannot shift the mark of another. A plugin's read-only status list (the devices connected now) shows above the buttons and is read
-// again by its refresh button. A field that is no credential tells the browser not to fill it (autocomplete off; a
+// again by its refresh button. The light bulb in the head shows the explanations of all fields (each as text under its
+// field; off whenever the form opens, nothing is stored) and is there only when some field has one; the hints of the
+// tables and status lists stay visible, one needs them to use them. A field that is no credential tells the browser not to fill it (autocomplete off; a
 // secret: new-password), or its password manager writes the login's user name into the first text field before it.
 import { CircleCheck, Lightbulb, RefreshCw, TriangleAlert } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
@@ -34,7 +36,10 @@ const notice = ref("");
 const busy = ref(false);
 const link = ref("");
 const connecting = ref(false);
+const explained = ref(false);
 let poll: number | undefined;
+
+const hasExplanations = computed(() => form.value?.fields.some((field) => field.hint) ?? false);
 
 const rows = computed(() => {
   const grouped: PluginForm["fields"][] = [];
@@ -136,13 +141,16 @@ async function disconnect(): Promise<void> {
   <ModalDialog size="wide" @close="emit('close')">
     <header class="head">
       <strong>{{ form?.title ?? plugin }}</strong>
+      <button v-if="hasExplanations" class="explain" :class="{ on: explained }" :aria-pressed="explained" @click="explained = !explained">
+        <Lightbulb :size="16" /> {{ t("plugin_form_explanations") }}
+      </button>
       <button class="icon" :title="t('dialog_close')" @click="emit('close')">×</button>
     </header>
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
     <template v-if="form">
       <div v-for="(row, index) in rows" :key="index" class="row">
-        <label v-for="field in row" :key="field.key" class="field" :style="{ flex: field.width }" :title="field.tooltip">
-          <span class="label">{{ field.label }}<template v-if="field.tooltip"> <Lightbulb :size="14" /></template></span>
+        <label v-for="field in row" :key="field.key" class="field" :style="{ flex: field.width }">
+          <span class="label">{{ field.label }}</span>
           <select v-if="field.options.length" v-model="values[field.key]">
             <option v-for="option in field.options" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
@@ -158,7 +166,7 @@ async function disconnect(): Promise<void> {
             :autocomplete="field.password ? 'new-password' : 'off'"
             @input="values[field.key] = ($event.target as HTMLInputElement).value"
           />
-          <span v-if="field.hint" class="hint">{{ field.hint }}</span>
+          <span v-if="explained && field.hint" class="hint">{{ field.hint }}</span>
         </label>
       </div>
       <section v-for="table in form.tables" :key="table.key" class="table">
@@ -237,6 +245,8 @@ async function disconnect(): Promise<void> {
 <style scoped>
 .head { display: flex; align-items: center; gap: 10px; }
 .head strong { flex: 1; color: var(--aifred-primary); }
+.explain { display: flex; align-items: center; gap: 4px; --icon-own: currentColor; }
+.explain.on { border-color: var(--aifred-primary); color: var(--aifred-primary); background: var(--aifred-primary-bg); }
 .icon { background: none; border: none; color: inherit; font-size: 1.3rem; cursor: pointer; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .field { display: flex; flex-direction: column; gap: 3px; min-width: 160px; font-size: 0.85rem; }

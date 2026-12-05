@@ -23,7 +23,7 @@
     "de": "Nextcloud-Adresse",
     "en": "Nextcloud address"
   },
-  "nextcloud_cred_url_tooltip": {
+  "nextcloud_cred_url_hint": {
     "de": "Adresse deiner Nextcloud, z. B. https://cloud.example.org oder https://example.org/nextcloud.",
     "en": "Address of your Nextcloud, e.g. https://cloud.example.org or https://example.org/nextcloud."
   },
@@ -31,7 +31,7 @@
     "de": "Benutzer",
     "en": "User"
   },
-  "nextcloud_cred_user_tooltip": {
+  "nextcloud_cred_user_hint": {
     "de": "Am besten ein eigener Nextcloud-Benutzer für AIfred: Was du ihm nur lesend freigibst, kann AIfred auch nur lesen — das erzwingt Nextcloud selbst.",
     "en": "Preferably a Nextcloud user of AIfred's own: what you share with it read-only, AIfred can only read — Nextcloud itself enforces that."
   },
@@ -39,7 +39,7 @@
     "de": "App-Passwort",
     "en": "App password"
   },
-  "nextcloud_cred_app_password_tooltip": {
+  "nextcloud_cred_app_password_hint": {
     "de": "In Nextcloud unter Einstellungen → Sicherheit → Neues App-Passwort erzeugen.",
     "en": "Create it in Nextcloud under Settings → Security → new app password."
   },
@@ -87,7 +87,7 @@
     "de": "Agentenordner",
     "en": "Agent folder"
   },
-  "nextcloud_cred_agent_folder_tooltip": {
+  "nextcloud_cred_agent_folder_hint": {
     "de": "Der eine Ordner, in dem Agenten arbeiten dürfen. Fehlt er, legt der erste Schreibvorgang ihn an.",
     "en": "The one folder agents may work in. If it is missing, the first write creates it."
   },
@@ -131,7 +131,7 @@
     "de": "Notizenordner",
     "en": "Notes folder"
   },
-  "nextcloud_cred_notes_folder_tooltip": {
+  "nextcloud_cred_notes_folder_hint": {
     "de": "Der Ordner der Notizen-App. Liegt er im Konto eines anderen Benutzers, muss er mit dem Nextcloud-Benutzer von AIfred geteilt sein.",
     "en": "The folder of the Notes app. If it lies in another user's account, it has to be shared with AIfred's Nextcloud user."
   },
@@ -139,7 +139,7 @@
     "de": "Hinweis nach dem Löschen",
     "en": "Note after deleting"
   },
-  "nextcloud_cred_delete_note_tooltip": {
+  "nextcloud_cred_delete_note_hint": {
     "de": "An: Nach dem Löschen eines Termins, einer Aufgabe, eines Kontakts oder einer Notiz sagt der Agent dazu, dass der Eintrag nur in Nextcloud gelöscht ist und in Programmen, die mit Nextcloud abgleichen (EPIM, Handy), stehen bleibt.\n\nAus, wenn kein anderes Programm mit dieser Nextcloud abgleicht.",
     "en": "On: after deleting an appointment, task, contact or note, the agent mentions that the entry is deleted in Nextcloud only and stays in programs that sync with Nextcloud (EPIM, the phone).\n\nOff when no other program syncs with this Nextcloud."
   },

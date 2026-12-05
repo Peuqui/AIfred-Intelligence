@@ -15,7 +15,7 @@
     "de": "Channel IDs",
     "en": "Channel IDs"
   },
-  "discord_cred_channel_ids_tooltip": {
+  "discord_cred_channel_ids_hint": {
     "de": "Kommagetrennte Discord Channel-IDs.\nChannel-ID herausfinden: Rechtsklick auf Channel → 'ID kopieren'\n(Entwicklermodus muss in Discord aktiviert sein).",
     "en": "Comma-separated Discord channel IDs.\nFind ID: right-click channel → 'Copy ID'\n(Developer mode must be enabled in Discord)."
   },
@@ -23,7 +23,7 @@
     "de": "Erlaubte User-IDs (Komma-getrennt; kein '*' — ID geblockter Absender steht im Log)",
     "en": "Allowed user IDs (comma-separated; no '*' — blocked senders' IDs appear in the log)"
   },
-  "discord_cred_allowed_users_tooltip": {
+  "discord_cred_allowed_users_hint": {
     "de": "Kommagetrennte Discord User-IDs, die den Bot steuern dürfen (gilt auch für DMs).\nUser-ID herausfinden: Rechtsklick auf User → 'ID kopieren' (Entwicklermodus).\nBeispiel: 123456789012345678, 987654321098765432\nLeer = niemand erlaubt (fail-closed); '*' wird nicht unterstützt.\nIDs geblockter Absender stehen im Log.",
     "en": "Comma-separated Discord user IDs allowed to drive the bot (applies to DMs too).\nFind ID: right-click user → 'Copy ID' (developer mode).\nExample: 123456789012345678, 987654321098765432\nEmpty = allow none (fail-closed); '*' is not supported.\nBlocked senders' IDs appear in the log."
   }
