@@ -7,12 +7,14 @@ import asyncio
 import math
 import struct
 import threading
+import time
 import wave
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
 import pytest
+from fake_portal_microphone import install_microphone, install_recognition, install_stand_in_ffmpeg, stream
 from fake_tts_service import (
     FakeTTSService,
     audio_frame,
@@ -27,7 +29,7 @@ from aifred.lib.credential_broker import broker
 from aifred.lib.envelope import InboundMessage, OutboundMessage, ReplyPart
 from aifred.lib.tts_voices import Sender
 from aifred.plugins.channels import portal_channel
-from aifred.plugins.channels.portal_channel import PortalChannel, backchannel, config, doors
+from aifred.plugins.channels.portal_channel import PortalChannel, backchannel, config, doors, listening
 
 FRONT_DOOR = {"name": "Portal", "host": "camera.test", "port": "", "speaker_stream": "", "mic_stream": "", "user": "user", "password": "secret"}
 GARDEN_DOOR = {**FRONT_DOOR, "name": "Garten", "host": "garden.test"}
@@ -368,3 +370,243 @@ def test_the_core_offers_the_doors_as_rooms_for_recordings_and_plays_there(door,
     assert message_processor.recording_rooms_of_other_channels("freeecho2") == [("portal", "Portal"), ("portal", "Garten")]
     run(message_processor.play_recording_in_room("portal", "Garten", recording(tmp_path / "a.wav"), "test"))
     assert [camera.host for camera, _ in door.said] == ["garden.test"]
+
+
+# ---- half duplex: the door is deaf while it speaks, and listening at the door -----------------------------------
+
+
+def test_the_door_is_marked_as_speaking_from_before_the_sending_until_a_tail_after_it(door, monkeypatch):
+    channel = PortalChannel()
+    seen: list[listening.Speaking] = []
+
+    def speak_and_look(camera, samples):
+        seen.append(channel._speaking["Portal"])            # what the listening of the door sees while it is sent
+        return door.speak(camera, samples)
+
+    monkeypatch.setattr(portal_channel, "speak", speak_and_look)
+    assert "Portal" not in channel._speaking
+    before = time.monotonic()
+    run(channel.send_reply(reply(), system_turn()))
+    after = time.monotonic()
+    (during,) = seen
+    assert before <= during.start <= after and during.until == math.inf and during.covers(after)
+    ended = channel._speaking["Portal"]
+    # The stand-in sends at once, so the planned end of what was sent decides (a real sending lasts as long).
+    planned = during.start + len(door.said[0][1]) / backchannel.SEND_RATE
+    assert ended.start == during.start and ended.until == pytest.approx(planned + config.HALF_DUPLEX_TAIL_S)
+    assert ended.covers(planned + config.HALF_DUPLEX_TAIL_S / 2) and not ended.covers(planned + config.HALF_DUPLEX_TAIL_S + 0.01)
+
+
+def test_the_mark_ends_with_its_tail_when_the_sending_fails(door):
+    door.error = ConnectionResetError("camera.test:554")        # the camera may have played a part of it
+    channel = PortalChannel()
+    before = time.monotonic()
+    with pytest.raises(ConnectionResetError):
+        run(channel.send_reply(reply(), system_turn()))
+    marker = channel._speaking["Portal"]
+    programme_s = config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S      # one second of speech with its silence
+    assert marker.until != math.inf
+    assert before + programme_s + config.HALF_DUPLEX_TAIL_S - 0.01 <= marker.until <= time.monotonic() + programme_s + config.HALF_DUPLEX_TAIL_S
+
+
+def test_a_cancelled_announcement_keeps_the_door_deaf_until_its_planned_end(door, monkeypatch):
+    """The thread that sends cannot be stopped: cancelled, the announcement goes on at the door to its end, and its echo
+    with it."""
+    channel = PortalChannel()
+
+    def cancelled(camera, samples):
+        raise asyncio.CancelledError        # what the waiting announcement sees when its task is cancelled
+
+    monkeypatch.setattr(portal_channel, "speak", cancelled)
+    before = time.monotonic()
+    with pytest.raises(asyncio.CancelledError):
+        run(channel.send_reply(reply(), system_turn()))
+    programme_s = config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S
+    assert channel._speaking["Portal"].until >= before + programme_s + config.HALF_DUPLEX_TAIL_S - 0.01
+
+
+def test_a_recording_marks_the_door_like_a_spoken_text(door, tmp_path):
+    channel = PortalChannel()
+    run(channel.play_recording("Portal", recording(tmp_path / "a.wav"), "test"))
+    assert channel._speaking["Portal"].until != math.inf and channel._speaking["Portal"].until > time.monotonic() - 1
+
+
+def test_a_text_that_cannot_be_made_leaves_the_door_unmarked(door):
+    door.tts.script = [503]
+    channel = PortalChannel()
+    with pytest.raises(RuntimeError, match="nothing spoken"):
+        run(channel.send_reply(reply(), system_turn()))
+    assert "Portal" not in channel._speaking
+
+
+def test_every_door_has_its_own_mark(door):
+    save_doors(FRONT_DOOR, GARDEN_DOOR)
+    channel = PortalChannel()
+    run(channel.send_reply(reply("Im Garten.", room="Garten"), system_turn()))
+    assert set(channel._speaking) == {"Garten"}
+
+
+def test_the_listening_of_a_door_reads_the_mark_of_that_door(door):
+    channel = PortalChannel()
+    door_listening = channel.listen("Portal")
+    assert door_listening._speaking() is None and door_listening.room == "Portal"
+    run(channel.send_reply(reply(), system_turn()))
+    assert door_listening._speaking() is channel._speaking["Portal"]
+
+
+def test_a_door_that_is_not_set_up_cannot_be_listened_at(door):
+    with pytest.raises(KeyError, match="Keller"):
+        PortalChannel().listen("Keller")
+    broker.forget(doors.password_service("Portal"), "password")
+    with pytest.raises(ValueError, match="Portal"):
+        PortalChannel().listen("Portal")
+
+
+def test_what_the_door_says_does_not_come_back_as_an_utterance_but_what_a_visitor_says_after_it_does(door, monkeypatch):
+    """The echo of the door's own voice (loud, 0.45 s after the sending) is discarded with the tail; the visitor who answers
+    after the tail is heard."""
+    channel = PortalChannel()
+
+    def slow_speak(camera, samples):
+        time.sleep(1.5)                                      # the sending takes its time, as it does at the camera
+        return door.speak(camera, samples)
+
+    monkeypatch.setattr(portal_channel, "speak", slow_speak)
+    run(channel.send_reply(reply(), system_turn()))
+    marker = channel._speaking["Portal"]
+    echo = stream([(-50.0, 1.95), (-6.0, 1.0), (-50.0, 0.2)], marker.start - 1.5)       # loud from 0.45 s after the start
+    visitor = stream([(-30.0, 1.0), (-50.0, 2.0)], marker.until + 0.3)
+    assert echo[0].arrived < marker.start < echo[100].arrived < echo[-1].arrived < marker.until < visitor[0].arrived
+    install_microphone(monkeypatch, [*echo, *visitor])
+    recognition = install_recognition(monkeypatch, "Wer ist da?")
+
+    async def scenario():
+        async with channel.listen("Portal") as door_listening:
+            return await door_listening.next_utterance(5.0)
+
+    heard = run(scenario())
+    assert heard is not None and heard.text == "Wer ist da?" and len(recognition.asked) == 1
+    assert heard.utterance.started >= marker.until              # the echo made no utterance: the first is the visitor's
+
+
+def test_the_script_hears_at_the_door_and_the_door_speaks_first_with_the_same_path_as_the_channel(door, monkeypatch, capsys):
+    from aifred.plugins.channels.portal_channel.scripts import door_audio_test
+
+    install_microphone(monkeypatch, stream([(-50.0, 1.5), (-30.0, 1.0), (-50.0, 2.0)], time.monotonic() - 10.0))
+    install_recognition(monkeypatch, "Guten Tag")
+    door_audio_test.hear(None, 2.0, "Hallo, hier ist AIfred.", [])
+    shown = capsys.readouterr().out
+    assert len(door.said) == 1 and door.tts.speaks[0]["text"] == "Hallo, hier ist AIfred."      # the door spoke first
+    assert "Guten Tag" in shown and "text after" in shown and "1 utterance(s) with text" in shown
+
+
+def test_the_script_hears_without_saying_anything_when_it_is_not_told_to(door, monkeypatch, capsys):
+    from aifred.plugins.channels.portal_channel.scripts import door_audio_test
+
+    install_microphone(monkeypatch, stream([(-50.0, 1.5)], time.monotonic() - 10.0))
+    install_recognition(monkeypatch)
+    door_audio_test.hear("Portal", 0.3, "", [])
+    assert door.said == [] and door.tts.speaks == [] and "0 utterance(s)" in capsys.readouterr().out
+
+
+def test_the_script_hears_only_through_the_door_of_the_table(door):
+    from aifred.plugins.channels.portal_channel.scripts import door_audio_test
+
+    with pytest.raises(ValueError, match="without --host, --password"):
+        door_audio_test.hear(None, 1.0, "", ["host", "password"])
+    save_doors()
+    with pytest.raises(ValueError, match="needs a door"):
+        door_audio_test.hear(None, 1.0, "", [])
+
+
+# ---- the microphone runs only on request, and never longer than the request -------------------------------------
+
+
+def running(processes) -> list[int]:
+    return [process.pid for process in processes if process.poll() is None]
+
+
+ENDLESS_STREAM = "sys.stdout.buffer.write(b'\\x01\\x00' * 320 * 50)\nsys.stdout.buffer.flush()\ntime.sleep(60)"
+
+
+def test_no_microphone_process_runs_without_a_request(door, monkeypatch):
+    started = install_stand_in_ffmpeg(monkeypatch, ENDLESS_STREAM)
+    channel = PortalChannel()
+    run(channel.listener_loop())                        # the channel's start: it runs nothing and opens nothing
+    run(channel.send_reply(reply(), system_turn()))
+    channel.listen("Portal")                            # asking for a Listening is not opening it
+    assert started == []
+
+
+def test_the_microphone_process_ends_with_the_listening(door, monkeypatch):
+    started = install_stand_in_ffmpeg(monkeypatch, ENDLESS_STREAM)
+
+    async def scenario():
+        async with PortalChannel().listen("Portal"):
+            assert len(started) == 1 and len(running(started)) == 1       # open exactly inside the block
+
+    run(scenario())
+    assert running(started) == []
+
+
+def test_the_microphone_process_ends_when_the_listener_fails_in_the_middle_of_listening(door, monkeypatch):
+    started = install_stand_in_ffmpeg(monkeypatch, ENDLESS_STREAM)
+    install_recognition(monkeypatch)
+
+    async def scenario():
+        async with PortalChannel().listen("Portal") as door_listening:
+            assert len(running(started)) == 1
+            await door_listening.next_utterance(0.2)
+            raise ValueError("the conversation broke off")
+
+    with pytest.raises(ValueError, match="broke off"):
+        run(scenario())
+    assert len(started) == 1 and running(started) == []
+
+
+def test_the_microphone_process_ends_when_the_listening_is_cancelled(door, monkeypatch):
+    started = install_stand_in_ffmpeg(monkeypatch, ENDLESS_STREAM)
+
+    async def scenario():
+        async def listen_for_ever():
+            async with PortalChannel().listen("Portal") as door_listening:
+                await door_listening.next_utterance(None)
+
+        task = asyncio.create_task(listen_for_ever())
+        while not started or not running(started):
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.3)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    run(scenario())
+    assert len(started) == 1 and running(started) == []
+
+
+def test_the_microphone_process_ends_when_opening_is_cancelled_before_the_first_sound(door, monkeypatch):
+    started = install_stand_in_ffmpeg(monkeypatch, "time.sleep(60)")       # a stream that never delivers
+
+    async def scenario():
+        task = asyncio.create_task(PortalChannel().listen("Portal").open())
+        while not started:
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.2)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    run(scenario())
+    assert running(started) == []
+
+
+def test_the_microphone_process_ends_when_the_first_sound_does_not_come(door, monkeypatch):
+    started = install_stand_in_ffmpeg(monkeypatch, "sys.stderr.write('401 Unauthorized\\n')\nsys.exit(1)")
+
+    async def scenario():
+        async with PortalChannel().listen("Portal"):
+            pytest.fail("the block must not be entered")
+
+    with pytest.raises(RuntimeError, match="401 Unauthorized"):
+        run(scenario())
+    assert running(started) == []

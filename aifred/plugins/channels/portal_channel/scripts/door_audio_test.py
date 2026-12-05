@@ -24,9 +24,15 @@ Modes::
     # Speaker test: three beeps and a spoken sentence while the microphone records, then the evaluation
     AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test play
 
-``play`` sounds at the door and ``listen`` records it: both only with Peuqui there (his decision, 02.12.2026).
-The microphone's ffmpeg gets the camera's login in its URL (visible in the process list of this machine while it runs).
-What they record lies in ``.agent-orc/previews/door-test-<time>/`` (sent.wav, mic.wav, report.txt).
+    # Listening as the channel does it: every utterance at the door as text, with the times (end of the speech
+    # recognised -> text); --say lets the door speak first (the echo must not become an utterance)
+    AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test hear --seconds 30 --say "Hallo, hier ist AIfred."
+
+``play`` sounds at the door, ``listen`` and ``hear`` record it (``hear`` and ``--say`` also speak there): all of them only with
+Peuqui there (his decision, 02.12.2026). ``hear`` works through the door of the table, as the channel does (no
+``--host`` and the like). The microphone's ffmpeg gets the camera's login in its URL (visible in the process list of this
+machine while it runs). What ``play`` and ``listen`` record lies in ``.agent-orc/previews/door-test-<time>/`` (sent.wav,
+mic.wav, report.txt).
 """
 
 from __future__ import annotations
@@ -36,13 +42,12 @@ import asyncio
 import math
 import os
 import struct
-import subprocess
 import sys
 import tempfile
-import threading
 import time
 import wave
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[5]  # aifred/plugins/channels/<plugin>/scripts/<script>.py
@@ -50,6 +55,8 @@ sys.path.insert(0, str(REPO_ROOT))
 # A helper, not the app: without CLI mode the first log line of an imported aifred resets the service's live debug log.
 os.environ.setdefault("AIFRED_CLI_MODE", "1")
 
+from aifred.lib.envelope import InboundMessage, OutboundMessage, ReplyPart
+from aifred.plugins.channels.portal_channel import PortalChannel
 from aifred.plugins.channels.portal_channel.backchannel import (
     SEND_RATE,
     BackchannelError,
@@ -63,11 +70,12 @@ from aifred.plugins.channels.portal_channel.config import (
     DEFAULT_MIC_STREAM,
     DEFAULT_PORT,
     DEFAULT_SPEAKER_STREAM,
+    MIC_CHUNK_BYTES,
+    MIC_RATE,
 )
 from aifred.plugins.channels.portal_channel.doors import door, door_names
+from aifred.plugins.channels.portal_channel.microphone import Microphone, Piece
 
-MIC_RATE = 16000          # what ffmpeg delivers of the microphone
-MIC_CHUNK = 640           # bytes read at a time: 20 ms of 16-bit mono
 BEEP_HZ = 1000.0
 BEEP_SECONDS = 0.25
 BEEP_GAP_SECONDS = 0.75
@@ -139,38 +147,24 @@ def programme(text: str) -> Programme:
 # ---- the microphone ---------------------------------------------------------------------------------------------
 
 
-class Microphone:
-    """The camera's microphone through ffmpeg as 16 kHz samples, each 20 ms piece with the time it arrived."""
+class Recorder:
+    """Keeps every piece the microphone delivers (the microphone's thread appends, the main thread reads after the close)."""
 
     def __init__(self, cam: Camera) -> None:
-        self.process = subprocess.Popen(
-            ["ffmpeg", "-loglevel", "error", "-rtsp_transport", "tcp", "-i", cam.url_with_login(cam.mic_path),
-             "-vn", "-ac", "1", "-ar", str(MIC_RATE), "-f", "s16le", "-"],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        )
-        self.pieces: list[tuple[float, bytes]] = []
-        self._reader = threading.Thread(target=self._read, daemon=True)
-        self._reader.start()
-
-    def _read(self) -> None:
-        assert self.process.stdout is not None
-        while chunk := self.process.stdout.read(MIC_CHUNK):
-            self.pieces.append((time.monotonic(), chunk))
+        self.pieces: list[Piece] = []
+        self.microphone = Microphone(cam, self.pieces.append)
 
     def wait_for_sound(self, seconds: float) -> None:
-        deadline = time.monotonic() + seconds
-        while not self.pieces:
-            if time.monotonic() > deadline or self.process.poll() is not None:
-                error = self.process.stderr.read().decode() if self.process.stderr else ""
-                raise SystemExit(f"The microphone delivers nothing: {error.strip()[:300]}")
-            time.sleep(0.05)
+        try:
+            self.microphone.wait_for_first_piece(seconds)
+        except RuntimeError as error:
+            self.microphone.close()
+            raise SystemExit(str(error)) from error
 
     def stop(self) -> tuple[bytes, list[float]]:
         """All samples and, per sample offset of each piece, when it arrived."""
-        self.process.terminate()
-        self.process.wait(timeout=5)
-        self._reader.join(timeout=5)
-        return b"".join(chunk for _, chunk in self.pieces), [arrived for arrived, _ in self.pieces]
+        self.microphone.close()
+        return b"".join(piece.pcm for piece in self.pieces), [piece.arrived for piece in self.pieces]
 
 
 def tone_level(samples: list[int], start: int, length: int, rate: int) -> float:
@@ -198,7 +192,7 @@ def heard_beeps(mic: bytes, arrivals: list[float], beep_times: list[float]) -> t
     """Per beep the delay until the microphone's stream carried it and its level; and the background level."""
     samples = list(struct.unpack(f"<{len(mic) // 2}h", mic))
     window = MIC_RATE // 100                       # 10 ms
-    per_piece = MIC_CHUNK // 2
+    per_piece = MIC_CHUNK_BYTES // 2
 
     def arrival(sample_index: int) -> float:
         return arrivals[min(sample_index // per_piece, len(arrivals) - 1)]
@@ -252,7 +246,7 @@ def out_folder() -> Path:
 
 
 def listen(cam: Camera, seconds: float) -> None:
-    mic = Microphone(cam)
+    mic = Recorder(cam)
     mic.wait_for_sound(10)
     time.sleep(seconds)
     data, _ = mic.stop()
@@ -261,6 +255,45 @@ def listen(cam: Camera, seconds: float) -> None:
     samples = struct.unpack(f"<{len(data) // 2}h", data)
     rms = math.sqrt(sum(sample * sample for sample in samples) / max(len(samples), 1)) / 32768
     print(f"{len(samples) / MIC_RATE:.1f} s recorded, level {db(rms):.1f} dBFS -> {folder.relative_to(REPO_ROOT)}/mic.wav")
+
+
+async def _hear(room: str, seconds: float, say: str) -> None:
+    channel = PortalChannel()
+    async with channel.listen(room) as listening:
+        opened = time.monotonic()
+        speaker = None
+        if say:
+            outbound = OutboundMessage(
+                channel="portal", channel_id=room, recipient=room, text=say, metadata={}, parts=[ReplyPart("aifred", say)],
+            )
+            turn = InboundMessage(channel="portal", channel_id=room, sender="system", text="", timestamp=datetime.now())
+            speaker = asyncio.create_task(channel.send_reply(outbound, turn))
+            print(f"The door speaks: {say!r}")
+        print(f"Listening at {room} for {seconds:.0f} s ...")
+        count = 0
+        while (remaining := opened + seconds - time.monotonic()) > 0:
+            if (heard := await listening.next_utterance(remaining)) is None:
+                break
+            count += 1
+            utterance = heard.utterance
+            print(
+                f"+{utterance.ended - opened:5.1f} s  end of the speech recognised (utterance of {utterance.duration_s:.1f} s, "
+                f"peaking at {utterance.peak_db:.1f} dBFS over a background of {utterance.floor_db:.1f}, ended by {utterance.reason})"
+                f" -> text after {heard.delay_s * 1000:.0f} ms (recognition {heard.stt_s * 1000:.0f} ms on {heard.device}): "
+                f"{heard.text!r}",
+            )
+        print(f"{count} utterance(s) with text in {seconds:.0f} s")
+        if speaker is not None:
+            await speaker       # a failed sentence (TTS, camera) ends the test with its reason
+
+
+def hear(door_name: str | None, seconds: float, say: str, overrides: list[str]) -> None:
+    """Listens at the door of the table as the channel does, ``seconds`` long; ``say`` is spoken at the door first."""
+    if overrides:
+        raise ValueError(f"hear works through the door of the table as the channel does: without --{', --'.join(overrides)}")
+    if (room := chosen_door(door_name)) is None:
+        raise ValueError("hear needs a door in the Portal settings")
+    asyncio.run(_hear(room, seconds, say))
 
 
 def prepare(text: str) -> tuple[Programme, Path]:
@@ -274,7 +307,7 @@ def prepare(text: str) -> tuple[Programme, Path]:
 def play(cam: Camera, text: str) -> None:
     show, folder = prepare(text)
 
-    mic = Microphone(cam)
+    mic = Recorder(cam)
     mic.wait_for_sound(10)
     time.sleep(2.0)                                # background before anything sounds
     result = speak(cam, show.samples)
@@ -303,13 +336,18 @@ def play(cam: Camera, text: str) -> None:
 OVERRIDES = ("host", "port", "user", "password", "speaker_path", "mic_path")
 
 
-def base_camera(door_name: str | None) -> Camera:
-    """The camera the options start from: the named door, the only door, or (no door in the table) the defaults."""
+def chosen_door(door_name: str | None) -> str | None:
+    """The named door, the only door, or ``None`` when the table has no door; several doors and no name is an error."""
     names = door_names()
     if door_name is None and len(names) > 1:
         raise ValueError(f"Several doors, pick one with --door: {', '.join(names)}")
-    if door_name is not None or names:
-        return door(door_name if door_name is not None else names[0])
+    return door_name if door_name is not None else (names[0] if names else None)
+
+
+def base_camera(door_name: str | None) -> Camera:
+    """The camera the options start from: the named door, the only door, or (no door in the table) the defaults."""
+    if (name := chosen_door(door_name)) is not None:
+        return door(name)
     return Camera("", DEFAULT_PORT, "", "", DEFAULT_SPEAKER_STREAM, DEFAULT_MIC_STREAM)
 
 
@@ -326,7 +364,7 @@ def camera_of(args: argparse.Namespace) -> Camera:
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("mode", choices=["probe", "prepare", "listen", "play"])
+    parser.add_argument("mode", choices=["probe", "prepare", "listen", "hear", "play"])
     parser.add_argument("--door", help="the door (name in the Portal's table); without it the only door")
     parser.add_argument("--host", help="the camera's address (default: the door's)")
     parser.add_argument("--port", type=int, help="the RTSP port")
@@ -334,8 +372,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--password", help="the camera's password")
     parser.add_argument("--speaker-path", help="stream that offers the backchannel")
     parser.add_argument("--mic-path", help="stream whose audio track is the microphone")
-    parser.add_argument("--seconds", type=float, default=10.0, help="listen: how long")
+    parser.add_argument("--seconds", type=float, default=10.0, help="listen, hear: how long")
     parser.add_argument("--text", default=SENTENCE, help="play: the sentence after the beeps ('' = only beeps)")
+    parser.add_argument("--say", default="", help="hear: a sentence the door speaks first (the echo must not become an utterance)")
     return parser.parse_args(argv)
 
 
@@ -346,6 +385,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{len(show.samples) / SEND_RATE:.1f} s -> {folder.relative_to(REPO_ROOT)}/sent.wav")
         return
     try:
+        if args.mode == "hear":
+            hear(args.door, args.seconds, args.say, [option for option in OVERRIDES if getattr(args, option) is not None])
+            return
         cam = camera_of(args)
         if args.mode == "probe":
             probe(cam)
@@ -353,7 +395,7 @@ def main(argv: list[str] | None = None) -> None:
             listen(cam, args.seconds)
         else:
             play(cam, args.text)
-    except (BackchannelError, KeyError, ValueError) as error:
+    except (BackchannelError, KeyError, ValueError, RuntimeError) as error:
         raise SystemExit(str(error)) from error
 
 

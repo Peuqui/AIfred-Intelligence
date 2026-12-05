@@ -6,8 +6,8 @@
 
 Channel-Plugin für die Überwachungskameras an den Haustüren (getestet mit einer Reolink TrackMix). Die Türen sind eine
 **Liste**: jede Tür ist eine Kamera und ein Raum (der Name der Tür), AIfred spricht über ihren Lautsprecher. Zuhören
-gibt es in diesem Stand noch nicht (die Mikrofone kommen später); der Kanal hat deshalb keinen Eingang und keine
-Allowlist.
+kann der Kanal auf Anforderung (Abschnitt „Zuhören“); er hat aber noch keinen Eingang (kein Gespräch, kein Auslöser) und
+keine Allowlist.
 
 ## Wie gesprochen wird
 
@@ -49,6 +49,55 @@ unbekannt, ffmpeg, Kamera nicht erreichbar, kein Rückkanal) gehen mit Grund hoc
 nicht erreicht. „An alle“ am Puck erreicht die Türen nie, nur ihr Name. Im Modus „Text“ der Durchsage spricht die Tür nur
 die Nachricht, ohne den Raum des Absenders (Text und Wege: `docs/de/architecture/message-hub.md`, Abschnitt Durchsagen).
 
+## Zuhören
+
+Die Kamera liefert ihr Mikrofon als Audiospur jedes RTSP-Stroms (AAC, 16 kHz). `PortalChannel.listen(room)` gibt ein
+`Listening` zurück (`listening.py`), das man als `async with` benutzt; `next_utterance(timeout_s)` liefert, was ein Besucher
+sagt, als Text (`Heard`: Text, die Äußerung, Dauer der Erkennung und die Zeit, zu der der Text da war; `None`, wenn die
+Zeit vorher abläuft). Es gibt noch kein Gespräch, keinen Agenten und keinen Auslöser: wer den Text weiterverwendet, ist
+der Aufrufer (Paket 2b).
+
+**Das Mikrofon läuft nie dauerhaft.** Es öffnet sich nur auf Anforderung (ein Gespräch, später nach AIfreds Begrüßung;
+ein ausdrücklicher Hörauftrag, also der Testmodus `hear` oder später ein Nutzer, der mithört) und nur innerhalb des
+`async with`. Beim Verlassen des Blocks, am Ende wie bei einem Fehler mitten im Hören oder bei einem Abbruch (Cancel),
+wird ffmpeg beendet (nach 5 s erzwungen und laut geloggt) und der Lese-Thread beendet; ein Stillstand beim Öffnen (der
+Strom liefert nichts, Anmeldung abgelehnt) beendet den Prozess ebenfalls und meldet ffmpegs eigene Worte. Nichts öffnet das
+Mikrofon von selbst, auch der Start des Kanals nicht: `listener_loop` läuft nichts. Ohne Anforderung gibt es keinen
+Mikrofon-Prozess (Test: `test_no_microphone_process_runs_without_a_request`).
+
+**Von den Stücken zur Äußerung:** `microphone.py` (`Microphone`) startet ffmpeg (16 kHz mono, 16 Bit) und schneidet den
+Strom in Stücke zu 20 ms mit der Ankunftszeit (ein Thread, `on_piece` wird dort aufgerufen; `Listening` reicht sie über
+`loop.call_soon_threadsafe` in eine `asyncio.Queue`). Die Anmeldung der Kamera steht in der URL des ffmpeg und ist in der
+Prozessliste dieses Rechners sichtbar, solange das Mikrofon offen ist. `utterances.py` (`UtteranceDetector`, reine Logik)
+findet darin die Äußerungen: Der Pegel eines Stücks ist sein RMS in dBFS, gemittelt über 100 ms; das Grundrauschen ist ein
+niedriges Quantil der Pegel der letzten Sekunden, solange niemand spricht (während einer Äußerung steht es still). Jede
+Äußerung geht als WAV (16 kHz mono) durch `transcribe_audio_auto` (Sprache = Einstellung des Kanals) in einem Thread;
+eine leere Erkennung zählt nicht als Äußerung (steht im Log). Im Log stehen: Öffnen des Mikrofons mit der Zeit bis zum
+ersten Ton, jede Äußerung (Dauer, Spitzenpegel, Grundrauschen, Grund des Endes), die Dauer der Erkennung und die Zahl der
+Zeichen; der erkannte Text selbst steht nicht im Log.
+
+Die Werte stehen als benannte Konstanten in `config.py`, mit Begründung dort. Quelle ist der Gerätetest vom 05.12.2026
+mit der TrackMix (Hintergrund etwa -50 dBFS RMS, Sprache des Eigentümers -28 bis -38 dBFS RMS, auch abgewandt gut erkannt;
+ein Ton aus dem eigenen Lautsprecher kam mit -5,8 dBFS im Mikrofon an, gegen -73 dBFS Hintergrund, 0,43 bis 0,47 s nach dem
+Senden):
+
+| Konstante | Wert | Bedeutung |
+|-----------|------|-----------|
+| `UTTERANCE_START_DB` / `UTTERANCE_START_MIN_S` | 12 dB / 0,2 s | Beginn: Pegel so lange über Grundrauschen + 12 dB (-38 dBFS bei -50 dBFS Grundrauschen, das leise Ende der gemessenen Sprache); 200 ms lassen einen Klick oder Knall draußen. Die Mittelung über 100 ms zählt mit: ein Stoß ab etwa 0,12 s und 20 dB über dem Grundrauschen reicht schon. |
+| `UTTERANCE_END_DB` / `UTTERANCE_END_SILENCE_S` | 6 dB / 0,8 s | Ende: so lange unter Grundrauschen + 6 dB; eine Pause zwischen zwei Wörtern ist kürzer, das Ende eines Gedankens nicht. |
+| `UTTERANCE_LEAD_S` | 0,3 s | Vorlauf: die Stücke kurz vor dem Beginn gehören dazu (die erste Silbe ist leiser als die Schwelle). |
+| `UTTERANCE_MAX_S` | 20 s | Höchstdauer: Längeres wird geschnitten und in Teilen übergeben. |
+| `NOISE_WINDOW_S` / `NOISE_QUANTILE` / `NOISE_WARMUP_S` | 5 s / 0,2 / 1 s | Grundrauschen = 20-%-Quantil der letzten 5 s; vor 1 s Rauschen wird nichts erkannt. |
+| `LEVEL_SMOOTHING_S` | 0,1 s | Mittelung des Pegels (Sprache fällt zwischen Silben weit unter ihren Durchschnitt). |
+| `HALF_DUPLEX_TAIL_S` | 0,8 s | Nachlauf des Halbduplex (siehe unten). |
+
+**Halbduplex:** Der eigene Lautsprecher kommt sehr laut ins Mikrofon zurück. Deshalb ist die Tür taub, solange sie spricht,
+und `HALF_DUPLEX_TAIL_S` danach. Die Markierung ist EINE Stelle je Tür im Kanal (`PortalChannel._speaking`, ein
+`Speaking(start, until)`): `_say_at_door` setzt sie vor dem Senden (bis unendlich) und beendet sie nach dem Senden,
+auch bei einem Fehler, auf das Sendeende plus Nachlauf. Das Hören liest sie je Stück: Was in dieser Zeit ankommt
+(Ankunftszeit des Stücks), wird verworfen, und eine angefangene Äußerung wird vergessen (`UtteranceDetector.reset()`).
+Sprache und Aufnahmen vom Puck (`play_recording`) laufen beide durch `_say_at_door` und markieren also gleich.
+
 ## Konfiguration
 
 Einstellungen im Zahnrad des Plugins; eigene Umgebungsvariablen, die Zugangsdaten anderer Plugins werden nicht gelesen.
@@ -62,7 +111,7 @@ Der Kanal lässt sich einschalten, sobald mindestens eine Tür vollständig ist 
 | Adresse | Adresse der Kamera im Netz. Pflicht. |
 | Port | RTSP-Port, 1 bis 65535; leer = 554. |
 | Strom des Lautsprechers | Strom, dessen DESCRIBE den Rückkanal anbietet; leer = `h264Preview_01_main`. |
-| Strom des Mikrofons | Strom, dessen Audiospur das Mikrofon ist; leer = `h264Preview_01_sub` (vorerst nur vom Testskript benutzt). |
+| Strom des Mikrofons | Strom, dessen Audiospur das Mikrofon ist; leer = `h264Preview_01_sub` (das Hören und das Testskript lesen es). |
 | Lautstärke (%) | Macht den Ton an dieser Tür leiser, 1 bis 100 (Amplitude); leer = 100, so laut wie die Kamera eingestellt ist. 60 % klingt nur etwas leiser, deutlich leiser wird es ab etwa 30 bis 40 %. Gilt für gesprochenen Text und Aufnahmen vom Puck gleich (`backchannel.scaled`, an der einen Stelle `_say_at_door`). |
 | Benutzer | Benutzer der Kamera. Pflicht. |
 | Passwort | Passwort der Kamera (Passwortfeld). Wird nie angezeigt: ein leeres Feld behält das gespeicherte, eine Eingabe ersetzt es. |
@@ -93,12 +142,16 @@ AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scri
 | `probe` | Fragt nur, was die Kamera anbietet (RTSP DESCRIBE): die Spuren, darunter `PCMU/8000 sendonly`. Spielt nichts, nimmt nichts auf. |
 | `prepare` | Baut nur, was gesendet würde (drei Pieptöne und ein Satz), als `sent.wav`. Spielt nichts. |
 | `listen --seconds N` | Nimmt N Sekunden das Mikrofon der Kamera auf. |
+| `hear --seconds N [--say TEXT]` | Öffnet das Mikrofon der Tür so, wie der Kanal es tut (`listen`), und druckt jede erkannte Äußerung mit ihren Zeiten: Ende der Rede erkannt → Text in ms, Dauer der Erkennung, Gerät, Text. Mit `--say` spricht die Tür zuerst den Text über denselben Weg wie der Kanal (`send_reply`): damit prüft man das Halbduplex, das Echo darf keine Äußerung erzeugen. Arbeitet über die Tür der Tabelle, ohne `--host` & Co. |
 | `play` | Drei Pieptöne und ein gesprochener Satz am Lautsprecher, während das Mikrofon mitschneidet; danach die Auswertung (Verzögerung und Pegel der Pieptöne im eigenen Mikrofon). |
 
-**`play` und `listen` laufen nur, wenn der Eigentümer an der Tür steht:** `play` ist an der Tür zu hören, `listen`
-zeichnet an der Tür auf. Die Aufnahmen liegen in `.agent-orc/previews/door-test-<Zeit>/` (`sent.wav`, `mic.wav`,
+**`play`, `listen` und `hear` laufen nur, wenn der Eigentümer an der Tür steht:** `play` und `hear --say` sind an der Tür zu
+hören, `listen` und `hear` zeichnen an der Tür auf. Die Aufnahmen liegen in `.agent-orc/previews/door-test-<Zeit>/` (`sent.wav`, `mic.wav`,
 `report.txt`). `probe` und `prepare` sind jederzeit harmlos.
 
 Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP-Pakete, Sitzungen, ffmpeg, Auswertung des Mikrofons) und
 `tests/test_portal_channel.py` (Räume, `send_reply`, `play_recording`, das Lock je Tür, mit dem Fake-TTS-Dienst, ohne Kamera) und
-`tests/test_portal_doors.py` (die Tabelle der Türen: Prüfungen, Passwörter, Formular, Testskript).
+`tests/test_portal_doors.py` (die Tabelle der Türen: Prüfungen, Passwörter, Formular, Testskript), `tests/test_portal_utterances.py` (die Erkennung
+auf künstlichen Pegelfolgen), `tests/test_portal_listening.py` (Hören mit Stellvertretern für Mikrofon und Spracherkennung, der
+Mikrofon-Prozess mit einem Python-Prozess statt ffmpeg) und der Abschnitt Halbduplex und Mikrofon in `tests/test_portal_channel.py`
+(Markierung je Tür, kein Mikrofon-Prozess ohne Anforderung, keiner nach dem Schließen, auch nach Fehler und Abbruch).

@@ -3,16 +3,24 @@
 A door is an RTSP camera with an ONVIF backchannel (e.g. a Reolink TrackMix); the doors are a list, a table in the
 plugin's form (``doors.py``), and a door's name is a room. An announcement to this channel (the announce tool, Horarium,
 alert rules) is spoken at the door it names, or at all of them: the text through the TTS service, as 8 kHz G.711 µ-law
-over the backchannel of the camera's RTSP server (``backchannel.py``, one session per announcement). The channel hears
-nothing yet; the microphones are the next step.
+over the backchannel of the camera's RTSP server (``backchannel.py``, one session per announcement).
 
-``scripts/door_audio_test.py`` tests a camera by hand (``play`` and ``listen`` sound at the door and record it:
+The channel can listen at a door: ``listen`` opens the door's microphone (``microphone.py``), finds the utterances in
+it (``utterances.py``) and returns what a visitor says as text (``listening.py``). The microphone is open only on request and
+only inside the ``async with`` of that call (closed at its end, by an error and by a cancellation); the channel never opens it
+by itself. While the door speaks its microphone
+is discarded (half duplex, the marker per door is set in ``_say_at_door``). Nobody is called with the text yet: no
+conversation, no trigger.
+
+``scripts/door_audio_test.py`` tests a camera by hand (``play``, ``listen`` and ``hear`` sound at the door or record it:
 only with the owner there).
 """
 
 from __future__ import annotations
 
 import asyncio
+import math
+import time
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
@@ -29,11 +37,13 @@ from .config import (
     DEFAULT_MIC_STREAM,
     DEFAULT_PORT,
     DEFAULT_SPEAKER_STREAM,
+    HALF_DUPLEX_TAIL_S,
     LEAD_SILENCE_S,
     SERVICE,
     TAIL_SILENCE_S,
 )
 from .doors import door, door_names, door_rows, door_volume, has_complete_door, save_door_rows
+from .listening import Listening, Speaking
 from .speech import spoken_samples
 
 if TYPE_CHECKING:
@@ -49,6 +59,9 @@ class PortalChannel(BaseChannel):
         # are untested (whether they disturb each other); the owner decided so on 05.12.2026. Held around the TTS and
         # the sending, so the second announcement's speech is made when its turn comes, not before.
         self._door_locks: dict[str, asyncio.Lock] = {}
+        # When each door speaks, the one marker of half duplex: set before the sending, ended when it is over plus the
+        # tail of the echo (``_say_at_door``), read by the listening of that door.
+        self._speaking: dict[str, Speaking] = {}
 
     # ── Identity ──────────────────────────────────────────────
 
@@ -79,7 +92,7 @@ class PortalChannel(BaseChannel):
 
     @property
     def has_allowlist(self) -> bool:
-        return False    # nobody sends to this channel yet; it only speaks
+        return False    # nobody sends to this channel yet; it speaks, and listens when asked to
 
     def announce_rooms(self, target: str) -> list[str]:
         """Every door for an announcement to everything (empty or ``"*"``), the door for its name; nothing else."""
@@ -135,8 +148,15 @@ class PortalChannel(BaseChannel):
     # ── Listener ──────────────────────────────────────────────
 
     async def listener_loop(self) -> None:
-        """The channel hears nothing yet, so there is nothing to run; the hub takes an end as the worker's own."""
-        self.channel_log("Portal: speaks at the door, listens to nothing yet")
+        """Nothing is heard on its own yet (``listen`` is asked for), so there is nothing to run; the hub takes an end
+        as the worker's own."""
+        self.channel_log("Portal: speaks at the door, listens only when asked to")
+
+    def listen(self, room: str) -> Listening:
+        """The listening at the door ``room`` (use as ``async with``; ``next_utterance`` gives the text of the next
+        thing said). The microphone opens with ``async with``. ``Missing`` for a name that is no door, ``Invalid`` for a
+        door without a stored password."""
+        return Listening(room, door(room), lambda: self._speaking.get(room))
 
     # ── Reply ─────────────────────────────────────────────────
 
@@ -159,9 +179,17 @@ class PortalChannel(BaseChannel):
         camera, volume = door(room), door_volume(room)     # before the samples: a door that is not set up needs no speech
         async with self._door_locks.setdefault(room, asyncio.Lock()):
             samples = scaled(await make_samples(), volume)
-            result = await asyncio.to_thread(
-                speak, camera, [*silence(LEAD_SILENCE_S), *samples, *silence(TAIL_SILENCE_S)],
-            )
+            # The door is deaf from here on: its own sound comes back into its microphone, loud. After the sending the
+            # echo is still on its way (the camera plays, the stream is late), so the deafness ends a tail later.
+            programme = [*silence(LEAD_SILENCE_S), *samples, *silence(TAIL_SILENCE_S)]
+            started = time.monotonic()
+            self._speaking[room] = Speaking(started, math.inf)
+            try:
+                result = await asyncio.to_thread(speak, camera, programme)
+            finally:
+                # At least until the planned end: a cancelled announcement leaves its thread sending to the end.
+                over = max(time.monotonic(), started + len(programme) / SEND_RATE)
+                self._speaking[room] = Speaking(started, over + HALF_DUPLEX_TAIL_S)
         self.channel_log(
             f"[{label}] said at the door: backchannel opened in {result.open_s * 1000:.0f} ms, "
             f"sent {result.sent_s:.1f} s ({len(samples) / SEND_RATE:.1f} s of speech)",

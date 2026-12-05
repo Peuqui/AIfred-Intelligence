@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from aifred.plugins.channels.portal_channel import backchannel
+from aifred.plugins.channels.portal_channel import backchannel, config
 from aifred.plugins.channels.portal_channel.scripts import door_audio_test as door
 
 if TYPE_CHECKING:
@@ -58,7 +58,7 @@ def test_the_backchannel_is_the_sendonly_audio_track() -> None:
 
 
 def test_a_beep_in_the_microphone_gives_the_delay_of_the_loop() -> None:
-    rate, piece = door.MIC_RATE, door.MIC_CHUNK // 2
+    rate, piece = config.MIC_RATE, config.MIC_CHUNK_BYTES // 2
     sent_at, sound_at, stream_lag = 2.0, 2.4, 0.3      # beep sent at 2.0 s, in the samples at 2.4 s, stream 0.3 s late
     samples = [int(30 * math.sin(index * 0.37)) for index in range(4 * rate)]           # a quiet background
     start = int(sound_at * rate)
@@ -73,7 +73,7 @@ def test_a_beep_in_the_microphone_gives_the_delay_of_the_loop() -> None:
 
 
 def test_a_beep_the_microphone_never_hears_is_reported_as_such() -> None:
-    rate, piece = door.MIC_RATE, door.MIC_CHUNK // 2
+    rate, piece = config.MIC_RATE, config.MIC_CHUNK_BYTES // 2
     samples = [int(30 * math.sin(index * 0.37)) for index in range(4 * rate)]
     mic = struct.pack(f"<{len(samples)}h", *samples)
     arrivals = [(number + 1) * piece / rate for number in range(len(samples) // piece)]
