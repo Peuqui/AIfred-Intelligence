@@ -5,7 +5,7 @@
 **File:** `aifred/plugins/channels/portal_channel/`
 
 Channel plugin for the surveillance camera at the front door (tested with a Reolink TrackMix). The camera is a channel
-with exactly one room, **Tür** (the door): AIfred speaks through its speaker. Listening does not exist yet (the
+with exactly one room, **Portal** (the name is a setting): AIfred speaks through its speaker. Listening does not exist yet (the
 microphone comes later), so the channel has no input and no allowlist.
 
 ## How it speaks
@@ -25,7 +25,7 @@ The channel and the test script both use this module. Sending blocks (socket, re
 (`asyncio.to_thread`), never on the event loop.
 
 An announcement takes the same path as with every channel that speaks in rooms: the announce tool, Horarium and the
-alert rules name the channel `portal` (target empty, `*` or the name of the door, default `Tür`); `announce_rooms` then returns that name. When an
+alert rules name the channel `portal` (target empty, `*` or the name of the door, default `Portal`); `announce_rooms` then returns that name. When an
 announcement fails (camera not reachable, login refused, no backchannel, TTS without audio) the channel reports the
 error with its reason and traceback in the log and the room counts as not reached. The log also carries the time to
 the first audio and to the whole text from the TTS service, the opening of the backchannel and the sending time.
@@ -43,7 +43,7 @@ user and password are required (without them the channel cannot be switched on).
 | `PORTAL_MIC_STREAM` | Stream whose audio track is the microphone (default `h264Preview_01_sub`); only the test script uses it for now. |
 | `PORTAL_CAMERA_USER` | The camera's user (the plugin's `settings.json`). |
 | `PORTAL_CAMERA_PASSWORD` | The camera's password (password field, kept in `.env`). |
-| `PORTAL_ROOM` | Name of the door as a room, the target of announcements and jobs (default `Tür`). |
+| `PORTAL_ROOM` | Name of the door as a room, the target of announcements and jobs (default `Portal`). |
 | `PORTAL_LANGUAGE` | Language of the announcements for the TTS service (`de` or `en`). |
 
 ## Test script

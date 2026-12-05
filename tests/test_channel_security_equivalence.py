@@ -77,8 +77,8 @@ DECISIONS: list[tuple[str, str, dict[str, Any], int, str]] = [
     ("freeecho2", "wohnzimmer", {"room": "wohnzimmer"}, 1, "external"),
     ("freeecho2", "wohnzimmer", {DEVICE: 1}, 1, "external"),
     ("freeecho2", "wohnzimmer", {DEVICE: True, "max_tier": 4}, 2, "owner"),
-    ("portal", "Tür", {}, 1, "external"),
-    ("portal", "Tür", {DEVICE: True, "user_id": 111, "author_id": "111"}, 1, "external"),
+    ("portal", "Portal", {}, 1, "external"),
+    ("portal", "Portal", {DEVICE: True, "user_id": 111, "author_id": "111"}, 1, "external"),
 ]
 
 # The same messages with tiers the user set in the Plugin Manager: the owner still gets at least OWNER_TIER.

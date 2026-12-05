@@ -8,7 +8,7 @@ SERVICE = "portal"
 
 # The one room of the channel, the door the camera watches: what an announcement to this channel is spoken in. Its
 # name is a setting of the form; this is the name when the form leaves it empty.
-DEFAULT_ROOM = "Tür"
+DEFAULT_ROOM = "Portal"
 
 # Defaults of the form (an empty value in the form means these).
 DEFAULT_PORT = "554"

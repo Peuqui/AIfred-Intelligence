@@ -5,7 +5,7 @@
 **Datei:** `aifred/plugins/channels/portal_channel/`
 
 Channel-Plugin für die Überwachungskamera an der Haustür (getestet mit einer Reolink TrackMix). Die Kamera ist ein
-Kanal mit genau einem Raum, **Tür**: AIfred spricht über ihren Lautsprecher. Zuhören gibt es in diesem Stand noch nicht
+Kanal mit genau einem Raum, **Portal** (Name einstellbar): AIfred spricht über ihren Lautsprecher. Zuhören gibt es in diesem Stand noch nicht
 (das Mikrofon kommt später); der Kanal hat deshalb keinen Eingang und keine Allowlist.
 
 ## Wie gesprochen wird
@@ -25,7 +25,7 @@ Kanal und Testskript benutzen beide dieses Modul. Das Senden blockiert (Socket, 
 Thread (`asyncio.to_thread`), nie auf der Event-Loop.
 
 Die Ansage spielt über denselben Weg wie bei jedem Kanal, der in Räumen spricht: das Ansage-Werkzeug, Horarium und die
-Alarm-Regeln nennen den Kanal `portal` (Ziel leer, `*` oder der Name der Tür, Standard `Tür`); `announce_rooms` liefert dann diesen Namen. Schlägt eine
+Alarm-Regeln nennen den Kanal `portal` (Ziel leer, `*` oder der Name der Tür, Standard `Portal`); `announce_rooms` liefert dann diesen Namen. Schlägt eine
 Ansage fehl (Kamera nicht erreichbar, Anmeldung abgelehnt, kein Rückkanal, TTS ohne Audio), meldet der Kanal den Fehler
 mit Grund und Traceback im Log und der Raum gilt als nicht erreicht. Im Log stehen außerdem die Zeit bis zum ersten
 Audio und bis zum ganzen Text des TTS-Dienstes, das Öffnen des Rückkanals und die Sendedauer.
@@ -43,7 +43,7 @@ Host, Benutzer und Passwort sind Pflicht (ohne sie lässt sich der Kanal nicht e
 | `PORTAL_MIC_STREAM` | Strom, dessen Audiospur das Mikrofon ist (Standard `h264Preview_01_sub`); vorerst nur vom Testskript benutzt. |
 | `PORTAL_CAMERA_USER` | Benutzer der Kamera (`settings.json` des Plugins). |
 | `PORTAL_CAMERA_PASSWORD` | Passwort der Kamera (Passwortfeld, gespeichert in `.env`). |
-| `PORTAL_ROOM` | Name der Tür als Raum, Ziel von Ansagen und Aufträgen (Standard `Tür`). |
+| `PORTAL_ROOM` | Name der Tür als Raum, Ziel von Ansagen und Aufträgen (Standard `Portal`). |
 | `PORTAL_LANGUAGE` | Sprache der Ansagen für den TTS-Dienst (`de` oder `en`). |
 
 ## Testskript

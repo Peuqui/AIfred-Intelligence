@@ -85,12 +85,12 @@ def system_turn() -> InboundMessage:
 # ---- the room ---------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("target", ["", "*", "Tür", " Tür "])
+@pytest.mark.parametrize("target", ["", "*", "Portal", " Portal "])
 def test_an_announcement_to_all_or_to_the_door_is_spoken_at_the_door(target):
-    assert PortalChannel().announce_rooms(target) == ["Tür"]
+    assert PortalChannel().announce_rooms(target) == ["Portal"]
 
 
-@pytest.mark.parametrize("target", ["@haus", "Küche", "tür", "portal:Tür"])
+@pytest.mark.parametrize("target", ["@haus", "Küche", "portal", "Tür"])
 def test_any_other_room_is_not_reached(target):
     assert PortalChannel().announce_rooms(target) == []
 
@@ -99,14 +99,14 @@ def test_the_door_has_the_name_the_form_gives_it(monkeypatch):
     monkeypatch.setenv("PORTAL_ROOM", "Haustür")
     assert PortalChannel().announce_rooms("Haustür") == ["Haustür"]
     assert PortalChannel().announce_rooms("*") == ["Haustür"]
-    assert PortalChannel().announce_rooms("Tür") == []
+    assert PortalChannel().announce_rooms("Portal") == []
 
 
 def test_the_core_finds_the_door_as_the_room_of_the_channel():
     channel = plugin_registry.get_channel("portal")
     assert channel is not None and channel.speaks_in_rooms and not channel.markdown_output
     assert message_processor.announces_in_rooms("portal")
-    assert message_processor.resolve_announce_targets("portal", "*") == ["Tür"]
+    assert message_processor.resolve_announce_targets("portal", "*") == ["Portal"]
     assert message_processor.resolve_announce_targets("portal", "Küche") == []
 
 
@@ -217,7 +217,7 @@ def test_an_announcement_to_the_channel_reaches_the_door_and_reports_failure(doo
 
     async def announce() -> bool:
         return await message_processor.announce_to_channel(
-            "portal", "Tür", "Es hat geklingelt.", session_id=None, sender=Sender("Horarium", "aifred"),
+            "portal", "Portal", "Es hat geklingelt.", session_id=None, sender=Sender("Horarium", "aifred"),
         )
 
     assert run(announce()) is True and len(door.said) == 1
