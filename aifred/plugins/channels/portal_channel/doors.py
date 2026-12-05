@@ -69,10 +69,11 @@ def _checked_entry(row: Mapping[str, object]) -> dict[str, str | int]:
     if not name:
         raise Invalid("door_needs_name", catalog=PLUGIN_DIR)
     entry: dict[str, str | int] = {"name": name}
-    for key, rule in (("host", "door_needs_host"), ("user", "door_needs_user")):
-        if not (value := _text(row, key)):
-            raise Invalid(rule, catalog=PLUGIN_DIR, door=name)
-        entry[key] = value
+    if not (host := _text(row, "host")):
+        raise Invalid("door_needs_host", catalog=PLUGIN_DIR, door=name)
+    if not (user := _text(row, "user")):
+        raise Invalid("door_needs_user", catalog=PLUGIN_DIR, door=name)
+    entry["host"], entry["user"] = host, user
     if (port := _port_of(row.get("port", ""), name)) is not None:
         entry["port"] = port
     for key in ("speaker_stream", "mic_stream"):
