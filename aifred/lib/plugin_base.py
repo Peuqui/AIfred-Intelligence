@@ -490,12 +490,18 @@ StatusRow = dict[str, str | bool]
 
 @dataclass(frozen=True)
 class TableColumn:
-    """One column of a ``TableSetting``: its key in a row, the i18n key of its heading (plugin's own i18n.json)."""
+    """One column of a ``TableSetting``: its key in a row, the i18n key of its heading (plugin's own i18n.json).
+
+    A password column (``is_password``) follows the rules of a single password field of the form: the plugin keeps the
+    value (for instance in the credential broker), ``TableSetting.load`` returns it (or ``""`` for none), but the core
+    never sends it to the browser. The form shows the cell empty, and says per row whether one is stored. An empty
+    cell sent back by Save means "keep the stored one"; a filled one is a new password."""
 
     key: str
     label_key: str
     is_number: bool = False     # shown and sent as a number, not as text
     placeholder: str = ""
+    is_password: bool = False   # a masked input; its value never reaches the browser (see above)
 
 
 @dataclass(frozen=True)
@@ -503,7 +509,14 @@ class TableSetting:
     """A list of rows a plugin keeps in its own place (a file of its own, not settings.json), edited as a table in
     the plugin's settings form. The plugin lists it in its ``table_settings``; ``label_key`` heads the table and
     ``<label_key>_hint`` (visible text, not a tooltip) explains it. ``save`` validates the rows, raises ``Invalid``
-    with the reason, and writes them; the same rules as when the plugin reads the file."""
+    with the reason, and writes them; the same rules as when the plugin reads the file.
+
+    Passwords (columns with ``is_password``): ``load`` returns the stored value in the row, or ``""``; the core blanks
+    it before the form is built and only reports per row which password columns hold one. ``save`` gets every row as
+    the form sends it: an empty password cell means "keep the stored password of this row". The core knows no row
+    identity, so the plugin matches the cell to its stored value itself (for instance by the row's name) and refuses
+    with ``Invalid`` a row that has no password stored and sends none. A password must not appear in an ``Invalid``
+    message, a log line or any other output of the plugin."""
 
     key: str
     label_key: str

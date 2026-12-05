@@ -89,6 +89,7 @@ class FormTableColumn(BaseModel):
     label: str
     is_number: bool = Field(description="Shown and sent as a number")
     placeholder: str
+    is_password: bool = Field(description="A masked input: its cells are always empty here; an empty cell sent back keeps the stored password")
 
 
 class FormTable(BaseModel):
@@ -96,7 +97,8 @@ class FormTable(BaseModel):
     label: str
     hint: str = Field(description="What the table is for, shown as text (not a tooltip)")
     columns: list[FormTableColumn]
-    rows: list[TableRow] = Field(description="One object per row, by column key")
+    rows: list[TableRow] = Field(description="One object per row, by column key; a password cell is always empty")
+    stored: list[list[str]] = Field(description="Parallel to rows: the keys of the password columns that hold a password in that row")
 
 
 class FormStatusColumn(BaseModel):

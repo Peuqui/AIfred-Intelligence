@@ -4,7 +4,10 @@
 // sign-in page opens in a new tab, the form then asks every few seconds whether the connection has come.
 // A plugin's table setting (several rows kept in a file of the plugin's own) is a table below the fields: rows can be
 // added, edited and deleted, and Save sends them with the values; the plugin refuses a wrong row with the reason,
-// which stays on the form. A plugin's read-only status list (the devices connected now) shows above the buttons and is read
+// which stays on the form. A password column is a masked input like a single password field: the server never sends the
+// password, only per row whether one is stored (placeholder "stored"); an empty cell keeps it. A row object therefore
+// carries its "stored" mark next to its cells (``EditableRow``), not in them: Save sends the cells only, and deleting a
+// row cannot shift the mark of another. A plugin's read-only status list (the devices connected now) shows above the buttons and is read
 // again by its refresh button. A field that is no credential tells the browser not to fill it (autocomplete off; a
 // secret: new-password), or its password manager writes the login's user name into the first text field before it.
 import { CircleCheck, Lightbulb, RefreshCw, TriangleAlert } from "lucide-vue-next";
@@ -22,8 +25,10 @@ const OAUTH_POLL_TIMES = 60;   // five minutes: a sign-in with consent can take 
 
 const form = ref<PluginForm | null>(null);
 type TableRow = Record<string, string | number>;
+// The cells are what Save sends (by column key); ``stored`` names the password columns that hold a password on the server.
+type EditableRow = { cells: TableRow; stored: string[] };
 const values = reactive<Record<string, string>>({});
-const tableRows = reactive<Record<string, TableRow[]>>({});
+const tableRows = reactive<Record<string, EditableRow[]>>({});
 const status = ref<PluginForm["status"]>([]);
 const notice = ref("");
 const busy = ref(false);
@@ -56,7 +61,9 @@ async function load(described: PluginForm | null): Promise<void> {
   form.value = described;
   status.value = described.status;
   for (const field of described.fields) values[field.key] = field.value;
-  for (const table of described.tables) tableRows[table.key] = table.rows.map((row) => ({ ...row }));
+  for (const table of described.tables) {
+    tableRows[table.key] = table.rows.map((row, index) => ({ cells: { ...row }, stored: [...(table.stored[index] ?? [])] }));
+  }
   link.value = "";
   if (described.oauth_provider && !described.connected) {
     const offered = await call(() => api<{ url: string }>(`plugins/${props.plugin}/oauth-link?origin=${encodeURIComponent(window.location.origin)}`));
@@ -83,12 +90,20 @@ function inputType(field: PluginForm["fields"][number]): string {
 }
 
 function addRow(table: PluginForm["tables"][number]): void {
-  tableRows[table.key]?.push(Object.fromEntries(table.columns.map((column) => [column.key, ""])));
+  tableRows[table.key]?.push({ cells: Object.fromEntries(table.columns.map((column) => [column.key, ""])), stored: [] });
+}
+
+function cellPlaceholder(column: PluginForm["tables"][number]["columns"][number], row: EditableRow): string {
+  return column.is_password && row.stored.includes(column.key) ? t("plugin_password_stored") : column.placeholder;
+}
+
+function tablesToSend(): Record<string, TableRow[]> {
+  return Object.fromEntries(Object.entries(tableRows).map(([key, rowsOfTable]) => [key, rowsOfTable.map((row) => row.cells)]));
 }
 
 async function save(): Promise<void> {
   busy.value = true;
-  const saved = await call(() => api<PluginForm>(`plugins/${props.plugin}/form`, { method: "PUT", body: JSON.stringify({ values, tables: tableRows }) }));
+  const saved = await call(() => api<PluginForm>(`plugins/${props.plugin}/form`, { method: "PUT", body: JSON.stringify({ values, tables: tablesToSend() }) }));
   busy.value = false;
   if (!saved) return;
   emit("saved");
@@ -157,14 +172,22 @@ async function disconnect(): Promise<void> {
             <span class="label cell-label">{{ column.label }}</span>
             <input
               v-if="column.is_number"
-              v-model.number="row[column.key]"
+              v-model.number="row.cells[column.key]"
               :aria-label="column.label"
               type="number"
               min="0"
               step="any"
               :placeholder="column.placeholder"
             />
-            <input v-else v-model="row[column.key]" :aria-label="column.label" type="text" :placeholder="column.placeholder" autocomplete="off" />
+            <input
+              v-else-if="column.is_password"
+              v-model="row.cells[column.key]"
+              :aria-label="column.label"
+              type="password"
+              :placeholder="cellPlaceholder(column, row)"
+              autocomplete="new-password"
+            />
+            <input v-else v-model="row.cells[column.key]" :aria-label="column.label" type="text" :placeholder="column.placeholder" autocomplete="off" />
           </label>
           <button class="delete" @click="tableRows[table.key]?.splice(index, 1)">{{ t("plugin_table_delete") }}</button>
         </div>

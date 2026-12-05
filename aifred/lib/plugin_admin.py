@@ -253,17 +253,22 @@ class TableColumnView:
     label: str
     is_number: bool
     placeholder: str
+    is_password: bool
 
 
 @dataclass(frozen=True)
 class TableView:
-    """A plugin's table setting (``TableSetting``) as the form shows it: heading, visible explanation, columns, rows."""
+    """A plugin's table setting (``TableSetting``) as the form shows it: heading, visible explanation, columns, rows.
+    A password cell is always ``""`` in ``rows``; ``stored`` runs parallel to ``rows`` and names, per row, the password
+    columns that hold a password (the form's "stored" placeholder, like ``FormField.is_set``). A separate list, not a
+    flag inside the row: a row stays a plain ``column key -> cell`` dict, which is exactly what Save sends back."""
 
     key: str
     label: str
     hint: str
     columns: list[TableColumnView]
     rows: list[TableRow]
+    stored: list[list[str]]
 
 
 @dataclass(frozen=True)
@@ -321,17 +326,24 @@ def _table_settings(plugin: Any) -> list[TableSetting]:
     return list(getattr(plugin, "table_settings", None) or [])
 
 
+def _table_view(plugin: Any, table: TableSetting, lang: str) -> TableView:
+    """The table as the form shows it. A password never leaves here: each password cell is blanked, only the fact that
+    the row has one goes on."""
+    password_keys = [column.key for column in table.columns if column.is_password]
+    loaded = table.load()
+    stored = [[key for key in password_keys if row.get(key)] for row in loaded]
+    rows = [{key: "" if key in password_keys else cell for key, cell in row.items()} for row in loaded]
+    return TableView(
+        key=table.key, label=translated_key(table.label_key, plugin, lang) or table.label_key,
+        hint=translated_key(f"{table.label_key}_hint", plugin, lang) or "",
+        columns=[TableColumnView(column.key, translated_key(column.label_key, plugin, lang) or column.label_key,
+                                 column.is_number, column.placeholder, column.is_password) for column in table.columns],
+        rows=rows, stored=stored,
+    )
+
+
 def _table_views(plugin: Any, lang: str) -> list[TableView]:
-    return [
-        TableView(
-            key=table.key, label=translated_key(table.label_key, plugin, lang) or table.label_key,
-            hint=translated_key(f"{table.label_key}_hint", plugin, lang) or "",
-            columns=[TableColumnView(column.key, translated_key(column.label_key, plugin, lang) or column.label_key,
-                                     column.is_number, column.placeholder) for column in table.columns],
-            rows=table.load(),
-        )
-        for table in _table_settings(plugin)
-    ]
+    return [_table_view(plugin, table, lang) for table in _table_settings(plugin)]
 
 
 def status(name: str, lang: str) -> list[StatusView]:

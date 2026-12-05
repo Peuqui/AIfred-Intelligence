@@ -18,7 +18,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from aifred.lib import browser_push, config, plugin_admin, plugin_background, plugin_registry, settings, upload_files
-from aifred.lib.plugin_base import CredentialField, NumberRange, StatusColumn, StatusTable, TableColumn, TableSetting
+from aifred.lib.plugin_base import CredentialField, NumberRange, StatusColumn, StatusTable, TableColumn, TableRow, TableSetting
 from aifred.lib.security import TIER_COMMUNICATE
 from aifred.lib.user_error import Conflict, Invalid, Missing
 
@@ -59,6 +59,7 @@ class _Mail:
         self.folder = folder
         self.applied: dict[str, str] = {}
         self.rows: list[dict[str, str | int | float]] = [{"name": "a", "limit": 1}]
+        self.keys: list[dict[str, str | int | float]] = [{"name": "orc", "secret": "geheim-orc"}, {"name": "hermes", "secret": ""}]
         self.connections: list[dict[str, str | bool]] = [{"host": "10.0.0.5", "since": "2026-11-30T20:15:00+01:00", "busy": False}]
 
     @property
@@ -74,7 +75,18 @@ class _Mail:
         return [TableSetting(
             key="things", label_key="Dinge", columns=[TableColumn("name", "Name"), TableColumn("limit", "Grenze", is_number=True)],
             load=lambda: list(self.rows), save=self._save_rows,
+        ), TableSetting(
+            key="keys", label_key="Schlüssel", columns=[TableColumn("name", "Name"), TableColumn("secret", "Geheimnis", is_password=True, placeholder="Neu")],
+            load=lambda: [dict(row) for row in self.keys], save=self._save_keys,
         )]
+
+    def _save_keys(self, rows: list[dict[str, str | int | float]]) -> None:
+        """The plugin keeps the secrets; an empty cell keeps the one stored under the row's name."""
+        kept = {row["name"]: row["secret"] for row in self.keys}
+        merged = [{**row, "secret": row["secret"] or kept.get(row["name"], "")} for row in rows]
+        if any(not row["secret"] for row in merged):
+            raise Invalid("key_without_secret", catalog=self.folder)
+        self.keys = merged
 
     def _save_rows(self, rows: list[dict[str, str | int | float]]) -> None:
         if any(not row["name"] for row in rows):      # the plugin's own rule, worded in its own i18n.json (catalog)
@@ -112,7 +124,8 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
     monkeypatch.setattr(settings, "SETTINGS_FILE", settings_file)
     monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
     (tmp_path / ".env").write_text("")
-    (tmp_path / "i18n.json").write_text(json.dumps({"error_row_without_name": {"de": "Eine Zeile braucht einen Namen.", "en": "A row needs a name."}}))
+    (tmp_path / "i18n.json").write_text(json.dumps({"error_row_without_name": {"de": "Eine Zeile braucht einen Namen.", "en": "A row needs a name."},
+                                                "error_key_without_secret": {"de": "Ein Schlüssel braucht ein Geheimnis.", "en": "A key needs a secret."}}))
     hub = _Hub()
     channels = {"mail": _Mail(tmp_path), "chat": _Chat(tmp_path)}
     monkeypatch.setattr(plugin_background, "message_hub", hub)
@@ -256,7 +269,7 @@ def test_every_switch_tells_the_open_pages_the_plugins_changed(world: dict[str, 
 
 
 def test_the_form_shows_a_plugin_table_with_its_rows(world: dict[str, Any]) -> None:
-    (table,) = plugin_admin.form("mail", "de").tables
+    table = plugin_admin.form("mail", "de").tables[0]
     assert (table.key, table.label, [(c.key, c.label, c.is_number) for c in table.columns], table.rows) == (
         "things", "Dinge", [("name", "Name", False), ("limit", "Grenze", True)], [{"name": "a", "limit": 1}])
 
@@ -286,6 +299,42 @@ def test_the_page_saves_a_table_and_says_why_a_row_is_refused(world: dict[str, A
         assert client.get("/plugins/mail/form").json()["tables"][0]["rows"] == [{"name": "x", "limit": 3}]
         refused = client.put("/plugins/mail/form", json={"values": values, "tables": {"things": [{"name": "", "limit": 3}]}})
         assert refused.status_code == 422 and "Name" in refused.json()["detail"]
+
+
+def test_a_password_column_never_reaches_the_browser_and_the_view_says_which_rows_hold_one(world: dict[str, Any]) -> None:
+    table = plugin_admin.form("mail", "de").tables[1]
+    assert [(c.key, c.is_password) for c in table.columns] == [("name", False), ("secret", True)]
+    assert table.rows == [{"name": "orc", "secret": ""}, {"name": "hermes", "secret": ""}]
+    assert table.stored == [["secret"], []]
+    assert "geheim-orc" not in repr(plugin_admin.form("mail", "de"))
+    assert world["channels"]["mail"].keys[0]["secret"] == "geheim-orc"      # the plugin's own rows were not blanked
+
+
+def test_an_empty_password_cell_reaches_the_plugin_to_keep_the_stored_one(world: dict[str, Any]) -> None:
+    values = {"MAIL_USER": "aifred", "MAIL_PASSWORD": "geheim", "MAIL_MODE": "pop"}
+    new_rows: dict[str, list[TableRow]] = {"keys": [{"name": "orc", "secret": ""}, {"name": "hermes", "secret": "neu-hermes"}]}
+    asyncio.run(plugin_admin.save_form("mail", values, new_rows))
+    assert world["channels"]["mail"].keys == [{"name": "orc", "secret": "geheim-orc"}, {"name": "hermes", "secret": "neu-hermes"}]
+    with pytest.raises(Invalid) as refused:       # a new row without a password: the plugin refuses, the reason names no password
+        asyncio.run(plugin_admin.save_form("mail", values, {"keys": [{"name": "neu", "secret": ""}]}))
+    assert str(refused.value) == "A key needs a secret."
+    assert "geheim-orc" not in str(refused.value)
+
+
+def test_the_page_never_sends_a_password_of_a_table(world: dict[str, Any]) -> None:
+    from aifred.lib.api.app import api_app
+    from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
+
+    with TestClient(api_app) as client:
+        client.cookies.set(USERNAME_COOKIE_NAME, sign_username("ki"))
+        answer = client.get("/plugins/mail/form")
+        assert "geheim-orc" not in answer.text
+        keys = answer.json()["tables"][1]
+        assert keys["rows"] == [{"name": "orc", "secret": ""}, {"name": "hermes", "secret": ""}]
+        assert keys["stored"] == [["secret"], []] and keys["columns"][1]["is_password"] is True
+        values = {"MAIL_USER": "a", "MAIL_PASSWORD": "b", "MAIL_MODE": "imap"}
+        saved = client.put("/plugins/mail/form", json={"values": values, "tables": {"keys": [{"name": "orc", "secret": "tauschen"}]}})
+        assert saved.status_code == 200 and "tauschen" not in saved.text and saved.json()["tables"][1]["stored"] == [["secret"]]
 
 
 # ── A number field: refused with the reason, shown with its bounds ───────────────────────────────────────────────
