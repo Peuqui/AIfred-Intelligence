@@ -459,6 +459,16 @@ Voice-Channel für das FreeEcho.2-Gerät (siehe Sprachsteuerungs-Hinweis oben). 
 
 ---
 
+### Portal (Haustür)
+
+**Datei:** `plugins/channels/portal_channel/`
+
+Die Überwachungskamera an der Haustür als Kanal mit einem Raum, „Tür“: AIfred spricht über ihren Lautsprecher (ONVIF-Rückkanal des RTSP-Servers, G.711 µ-law). Ansage-Werkzeug, Horarium und Alarm-Regeln können die Tür als Ziel nennen. Zugehört wird noch nicht.
+
+> **Details:** [Portal Plugin](plugins/portal.md)
+
+---
+
 ## Plugin-Architektur
 
 ```
@@ -493,6 +503,7 @@ aifred/plugins/
     ├── discord_channel/    # Discord Bot
     ├── email_channel/      # E-Mail (IMAP/SMTP)
     ├── freeecho2_channel/  # FreeEcho.2 Sprach-Terminal
+    ├── portal_channel/     # Haustür-Kamera: Sprechen über ihren Lautsprecher
     └── telegram_channel/   # Telegram Bot
 ```
 

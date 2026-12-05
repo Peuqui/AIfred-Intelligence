@@ -1,0 +1,42 @@
+{
+  "plugin_display_name": {
+    "de": "Portal",
+    "en": "Portal"
+  },
+  "plugin_description": {
+    "de": "Die Überwachungskamera an der Haustür als Kanal: AIfred spricht über ihren Lautsprecher an der Tür (Raum „Tür“). Ansagen, Horarium und Alarm-Regeln können die Tür als Ziel nennen. Der Text wird mit der Stimme des Absenders erzeugt und über den Rückkanal des RTSP-Servers der Kamera (ONVIF) gesendet. Die Kamera muss einen Rückkanal anbieten; zugehört wird noch nicht. Nötig: Adresse der Kamera, Benutzer und Passwort.",
+    "en": "The surveillance camera at the front door as a channel: AIfred speaks through its speaker at the door (room \"Tür\"). Announcements, Horarium and alert rules can name the door as a target. The text is synthesised in the sender's voice and sent over the backchannel of the camera's RTSP server (ONVIF). The camera must offer a backchannel; nothing is listened to yet. Required: the camera's address, user and password."
+  },
+  "portal_cred_camera_host": {
+    "de": "Kamera (Adresse im Netz)",
+    "en": "Camera (network address)"
+  },
+  "portal_cred_camera_port": {
+    "de": "RTSP-Port",
+    "en": "RTSP port"
+  },
+  "portal_cred_speaker_stream": {
+    "de": "Strom des Lautsprechers (bietet den Rückkanal an)",
+    "en": "Stream of the speaker (offers the backchannel)"
+  },
+  "portal_cred_mic_stream": {
+    "de": "Strom des Mikrofons (Audiospur des Stroms)",
+    "en": "Stream of the microphone (the stream's audio track)"
+  },
+  "portal_cred_camera_user": {
+    "de": "Benutzer der Kamera",
+    "en": "Camera user"
+  },
+  "portal_cred_camera_password": {
+    "de": "Passwort der Kamera (leer = gespeichertes behalten)",
+    "en": "Camera password (empty = keep stored)"
+  },
+  "portal_cred_language": {
+    "de": "Sprache der Ansagen",
+    "en": "Language of the announcements"
+  },
+  "portal_cred_room": {
+    "de": "Name der Tür als Raum (Ziel von Ansagen und Aufträgen)",
+    "en": "Name of the door as a room (target of announcements and jobs)"
+  }
+}

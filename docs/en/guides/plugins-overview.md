@@ -481,6 +481,16 @@ only the literal "Off" does — fail-safe towards on.
 
 ---
 
+### Portal (front door)
+
+**File:** `plugins/channels/portal_channel/`
+
+The surveillance camera at the front door as a channel with one room, "Tür" (the door): AIfred speaks through its speaker (ONVIF backchannel of the RTSP server, G.711 µ-law). The announce tool, Horarium and alert rules can name the door as a target. Nothing is listened to yet.
+
+> **Details:** [Portal Plugin](plugins/portal.md)
+
+---
+
 ## Plugin Architecture
 
 ```
@@ -515,6 +525,7 @@ aifred/plugins/
     ├── discord_channel/    # Discord bot
     ├── email_channel/      # Email (IMAP/SMTP)
     ├── freeecho2_channel/  # FreeEcho.2 voice terminal
+    ├── portal_channel/     # Front-door camera: speaking through its speaker
     └── telegram_channel/   # Telegram bot
 ```
 

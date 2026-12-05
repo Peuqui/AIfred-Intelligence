@@ -70,7 +70,7 @@ AIfred-Intelligence/
 │   │   └── config.py              # Defaults und Stellschrauben
 │   ├── plugins/
 │   │   ├── tools/           # Tool-Plugins (audio_player, bible, calculator, epim, google_suite, judaica, mcp_client, narrator, nextcloud, part_check, printer, research, sandbox, subagent, system_monitor, translator, vigilantia)
-│   │   └── channels/        # Channel-Plugins (ai_connect_channel, discord_channel, email_channel, freeecho2_channel, telegram_channel)
+│   │   └── channels/        # Channel-Plugins (ai_connect_channel, discord_channel, email_channel, freeecho2_channel, portal_channel, telegram_channel)
 │   └── theme.py             # Farben (COLORS), Vue lädt sie als CSS-Variablen
 ├── assets/                  # Lokale JS-Bibliotheken (assets/vendor, unter /vendor ausgeliefert), KaTeX, Logo
 ├── frontend/                # Oberfläche: Vue 3, Vite, TypeScript (Build nach frontend/dist)

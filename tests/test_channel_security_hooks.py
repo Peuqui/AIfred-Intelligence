@@ -18,6 +18,7 @@ from aifred.plugins.channels.discord_channel import DiscordChannel
 from aifred.plugins.channels.email_channel import EmailChannel
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel
 from aifred.plugins.channels.freeecho2_channel._shared import AUTHENTICATED_DEVICE_KEY
+from aifred.plugins.channels.portal_channel import PortalChannel
 from aifred.plugins.channels.telegram_channel import TelegramChannel
 
 # What each channel reports: (class, default tier, default rate limit).
@@ -26,6 +27,7 @@ REPORTED = [
     (DiscordChannel, TIER_COMMUNICATE, 10),
     (EmailChannel, TIER_COMMUNICATE, 5),
     (FreeEchoChannel, TIER_COMMUNICATE, 0),
+    (PortalChannel, TIER_COMMUNICATE, 0),
     (TelegramChannel, TIER_COMMUNICATE, 10),
 ]
 

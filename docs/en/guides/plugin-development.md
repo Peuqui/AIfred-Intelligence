@@ -607,6 +607,7 @@ aifred/
     │   ├── discord_channel/   # Discord bot (+ discord_send)
     │   ├── email_channel/     # IMAP IDLE + SMTP (+ email tools; client.py, config.py, tools.py)
     │   ├── freeecho2_channel/ # FreeEcho.2 speakers via WebSocket (+ freeecho2_announce)
+    │   ├── portal_channel/    # Front-door camera: speaking over the backchannel of its RTSP server (backchannel.py)
     │   └── telegram_channel/  # Telegram bot (+ telegram_send)
     └── tools/                 # every tool: __init__.py, i18n.json, prompts/ (settings.json where needed)
         ├── audio_player/      # Local audio files and internet streams (sinks, index, positions, api.py, frontend/)

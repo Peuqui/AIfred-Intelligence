@@ -77,6 +77,8 @@ DECISIONS: list[tuple[str, str, dict[str, Any], int, str]] = [
     ("freeecho2", "wohnzimmer", {"room": "wohnzimmer"}, 1, "external"),
     ("freeecho2", "wohnzimmer", {DEVICE: 1}, 1, "external"),
     ("freeecho2", "wohnzimmer", {DEVICE: True, "max_tier": 4}, 2, "owner"),
+    ("portal", "Tür", {}, 1, "external"),
+    ("portal", "Tür", {DEVICE: True, "user_id": 111, "author_id": "111"}, 1, "external"),
 ]
 
 # The same messages with tiers the user set in the Plugin Manager: the owner still gets at least OWNER_TIER.
@@ -134,7 +136,7 @@ NO_OWNER_LISTED = [
 
 # Tool calls per window before the limit refuses one; 0 = never refused within the probe.
 LIMITS = {"browser": 0, "scheduler": 0, "cron": 20, "webhook": 3, "email": 5, "telegram": 10, "discord": 10,
-          "ai_connect": 10, "freeecho2": 0, "unknown_channel": 0}
+          "ai_connect": 10, "freeecho2": 0, "portal": 0, "unknown_channel": 0}
 # The same with SECURITY_RATE_LIMIT_<SOURCE>=2 for every source in .env when the service starts. The old code read it
 # for its table only (browser, cron, webhook, email, discord, telegram, ai_connect); a source outside stays unlimited.
 # Not here: freeecho2. The old table had no row for it, so the old code ignored SECURITY_RATE_LIMIT_FREEECHO2; now the
@@ -154,6 +156,7 @@ WITHOUT_MAPPING = {
     ("discord", ""): "900", ("discord", "raw-id"): "raw-id",
     ("ai_connect", ""): "", ("ai_connect", "raw-id"): "raw-id",
     ("freeecho2", ""): "", ("freeecho2", "raw-id"): "raw-id",
+    ("portal", ""): "", ("portal", "raw-id"): "raw-id",
 }
 WITH_MAPPING: dict[tuple[str, str], object] = {
     ("email", ""): "out@mail.de", ("email", "peuqui"): "out@mail.de", ("email", "GAST"): "gast@mail.de",
@@ -164,6 +167,8 @@ WITH_MAPPING: dict[tuple[str, str], object] = {
     ("ai_connect", "raw-id"): "raw-id",
     ("freeecho2", ""): "wohnzimmer", ("freeecho2", "peuqui"): "wohnzimmer", ("freeecho2", "GAST"): "GAST",
     ("freeecho2", "raw-id"): "raw-id",
+    # The door is a room, not a user: user_mapping.json has no address for it, a name stays as it is.
+    ("portal", ""): "", ("portal", "peuqui"): "peuqui", ("portal", "GAST"): "GAST", ("portal", "raw-id"): "raw-id",
 }
 # Mappings that hold no or several users for a channel (mapping, channel, recipient named → recipient).
 MAPPING_SHAPES: list[tuple[dict[str, Any], str, str, object]] = [
@@ -183,7 +188,7 @@ MAPPING_SHAPES: list[tuple[dict[str, Any], str, str, object]] = [
 LIST_HEAD = {"": "", "*": "", " * ": "*", " , 5": "", "7,8": "7"}
 LIST_KEYS = {"telegram": "TELEGRAM_ALLOWED_USERS", "email": "EMAIL_ALLOWED_SENDERS", "discord": "DISCORD_CHANNEL_IDS"}
 # The tier the Plugin Manager shows for each channel when the user set none, and with one set.
-SHOWN_TIERS = {"ai_connect": 0, "discord": 1, "email": 1, "freeecho2": 1, "telegram": 1}
+SHOWN_TIERS = {"ai_connect": 0, "discord": 1, "email": 1, "freeecho2": 1, "portal": 1, "telegram": 1}
 
 
 def _channel_names() -> set[str]:

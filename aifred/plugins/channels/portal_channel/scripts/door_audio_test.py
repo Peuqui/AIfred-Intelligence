@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Audio test of the camera at the door: does its speaker play what AIfred sends, how long does it take, and how loud
+does its own microphone hear it again (echo)?
+
+The camera offers its speaker as the ONVIF backchannel of its RTSP server (``backchannel.py``: a third track, G.711
+µ-law 8 kHz, ``sendonly``, only when DESCRIBE carries ``Require: www.onvif.org/ver20/backchannel``); its microphone is
+the AAC track of every stream (report ``data/research/reolink_zwei_wege_audio_2026-11-30.md``). The camera is the one of
+the Portal channel's settings (host, port, streams, user, password); ``--host``, ``--port``, ``--user``, ``--password``,
+``--speaker-path`` and ``--mic-path`` replace single values for this run (a password on the command line is visible in
+the process list of this machine).
+
+Modes::
+
+    # What the camera offers, nothing played, nothing recorded
+    AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test probe
+
+    # Only build what would be sent (beeps and the sentence) as sent.wav, nothing played
+    AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test prepare
+
+    # Only the microphone, N seconds
+    AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test listen --seconds 10
+
+    # Speaker test: three beeps and a spoken sentence while the microphone records, then the evaluation
+    AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test play
+
+``play`` sounds at the door and ``listen`` records it: both only with Peuqui there (his decision, 02.12.2026).
+The microphone's ffmpeg gets the camera's login in its URL (visible in the process list of this machine while it runs).
+What they record lies in ``.agent-orc/previews/door-test-<time>/`` (sent.wav, mic.wav, report.txt).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import math
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import wave
+from dataclasses import dataclass, field
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[5]  # aifred/plugins/channels/<plugin>/scripts/<script>.py
+sys.path.insert(0, str(REPO_ROOT))
+# A helper, not the app: without CLI mode the first log line of an imported aifred resets the service's live debug log.
+os.environ.setdefault("AIFRED_CLI_MODE", "1")
+
+from aifred.plugins.channels.portal_channel import PortalChannel_instance
+from aifred.plugins.channels.portal_channel.backchannel import (
+    SEND_RATE,
+    BackchannelError,
+    Camera,
+    RtspSession,
+    ffmpeg_samples,
+    silence,
+    speak,
+)
+from aifred.plugins.channels.portal_channel.config import (
+    SERVICE,
+    camera_from_settings,
+)
+
+MIC_RATE = 16000          # what ffmpeg delivers of the microphone
+MIC_CHUNK = 640           # bytes read at a time: 20 ms of 16-bit mono
+BEEP_HZ = 1000.0
+BEEP_SECONDS = 0.25
+BEEP_GAP_SECONDS = 0.75
+BEEP_COUNT = 3
+BEEP_LEVEL = 0.3          # of full scale, about -10 dBFS
+SENTENCE = "Hallo, hier spricht AIfred. Das ist ein Test der Türkamera."
+OUT_ROOT = REPO_ROOT / ".agent-orc" / "previews"
+
+
+# ---- audio ------------------------------------------------------------------------------------------------------
+
+
+def beep() -> list[int]:
+    samples = int(BEEP_SECONDS * SEND_RATE)
+    fade = int(0.005 * SEND_RATE)
+    out = []
+    for index in range(samples):
+        envelope = min(1.0, index / fade, (samples - index) / fade)
+        out.append(int(BEEP_LEVEL * 32767 * envelope * math.sin(2 * math.pi * BEEP_HZ * index / SEND_RATE)))
+    return out
+
+
+async def _spoken_segments(text: str) -> list[tuple[str, bytes]]:
+    """The sentence in AIfred's voice through the TTS service: media type and audio of each segment."""
+    from aifred.lib.speech_synthesis import open_reading
+
+    stream = await open_reading(text, language="de", agent="aifred", paragraph_pause_ms=0)
+    return [(segment.media_type, segment.audio) async for segment in stream if segment.audio]
+
+
+def spoken(text: str) -> list[int]:
+    """The sentence as 8 kHz samples."""
+    samples: list[int] = []
+    for media_type, audio in asyncio.run(_spoken_segments(text)):
+        suffix = "." + media_type.rsplit("/", 1)[-1].replace("mpeg", "mp3")
+        with tempfile.NamedTemporaryFile(suffix=suffix) as file:
+            file.write(audio)
+            file.flush()
+            samples += ffmpeg_samples(["-i", file.name])
+    return samples
+
+
+@dataclass
+class Programme:
+    """What goes to the speaker, and when each beep starts in it (seconds from the first sample)."""
+
+    samples: list[int] = field(default_factory=list)
+    beep_starts: list[float] = field(default_factory=list)
+
+    def add(self, samples: list[int], *, is_beep: bool = False) -> None:
+        if is_beep:
+            self.beep_starts.append(len(self.samples) / SEND_RATE)
+        self.samples += samples
+
+
+def programme(text: str) -> Programme:
+    show = Programme()
+    show.add(silence(0.5))
+    for number in range(BEEP_COUNT):
+        show.add(beep(), is_beep=True)
+        show.add(silence(BEEP_GAP_SECONDS))
+    show.add(silence(0.5))
+    if text:
+        show.add(spoken(text))
+    show.add(silence(0.5))
+    return show
+
+
+# ---- the microphone ---------------------------------------------------------------------------------------------
+
+
+class Microphone:
+    """The camera's microphone through ffmpeg as 16 kHz samples, each 20 ms piece with the time it arrived."""
+
+    def __init__(self, cam: Camera) -> None:
+        self.process = subprocess.Popen(
+            ["ffmpeg", "-loglevel", "error", "-rtsp_transport", "tcp", "-i", cam.url_with_login(cam.mic_path),
+             "-vn", "-ac", "1", "-ar", str(MIC_RATE), "-f", "s16le", "-"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        self.pieces: list[tuple[float, bytes]] = []
+        self._reader = threading.Thread(target=self._read, daemon=True)
+        self._reader.start()
+
+    def _read(self) -> None:
+        assert self.process.stdout is not None
+        while chunk := self.process.stdout.read(MIC_CHUNK):
+            self.pieces.append((time.monotonic(), chunk))
+
+    def wait_for_sound(self, seconds: float) -> None:
+        deadline = time.monotonic() + seconds
+        while not self.pieces:
+            if time.monotonic() > deadline or self.process.poll() is not None:
+                error = self.process.stderr.read().decode() if self.process.stderr else ""
+                raise SystemExit(f"The microphone delivers nothing: {error.strip()[:300]}")
+            time.sleep(0.05)
+
+    def stop(self) -> tuple[bytes, list[float]]:
+        """All samples and, per sample offset of each piece, when it arrived."""
+        self.process.terminate()
+        self.process.wait(timeout=5)
+        self._reader.join(timeout=5)
+        return b"".join(chunk for _, chunk in self.pieces), [arrived for arrived, _ in self.pieces]
+
+
+def tone_level(samples: list[int], start: int, length: int, rate: int) -> float:
+    """The level of BEEP_HZ in a window (Goertzel), as amplitude of full scale."""
+    coefficient = 2 * math.cos(2 * math.pi * BEEP_HZ / rate)
+    previous = before = 0.0
+    for sample in samples[start:start + length]:
+        previous, before = sample / 32768 + coefficient * previous - before, previous
+    power = previous * previous + before * before - coefficient * previous * before
+    return math.sqrt(max(power, 0.0)) * 2 / length
+
+
+def db(value: float) -> float:
+    return 20 * math.log10(max(value, 1e-9))
+
+
+@dataclass
+class Heard:
+    beep: int
+    delay_s: float | None
+    level_db: float
+
+
+def heard_beeps(mic: bytes, arrivals: list[float], beep_times: list[float]) -> tuple[list[Heard], float]:
+    """Per beep the delay until the microphone's stream carried it and its level; and the background level."""
+    samples = list(struct.unpack(f"<{len(mic) // 2}h", mic))
+    window = MIC_RATE // 100                       # 10 ms
+    per_piece = MIC_CHUNK // 2
+
+    def arrival(sample_index: int) -> float:
+        return arrivals[min(sample_index // per_piece, len(arrivals) - 1)]
+
+    def index_at(moment: float) -> int:
+        for number, arrived in enumerate(arrivals):
+            if arrived >= moment:
+                return number * per_piece
+        return len(samples)
+
+    first_send = index_at(beep_times[0])
+    background = [tone_level(samples, start, window, MIC_RATE) for start in range(0, max(first_send - window, 0), window)]
+    floor = sorted(background)[len(background) // 2] if background else 1e-6
+    heard = []
+    for number, sent_at in enumerate(beep_times, 1):
+        start, end = index_at(sent_at), index_at(sent_at + 3.0)
+        levels = [(tone_level(samples, at, window, MIC_RATE), at) for at in range(start, max(end - window, start), window)]
+        loudest = max(levels, default=(0.0, start))
+        onset = next((at for level, at in levels if db(level) > db(floor) + 12), None)
+        delay = arrival(onset) - sent_at if onset is not None else None
+        heard.append(Heard(number, delay, db(loudest[0])))
+    return heard, db(floor)
+
+
+def write_wav(path: Path, data: bytes, rate: int) -> None:
+    with wave.open(str(path), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(rate)
+        file.writeframes(data)
+
+
+# ---- the modes --------------------------------------------------------------------------------------------------
+
+
+def probe(cam: Camera) -> None:
+    session = RtspSession(cam)
+    try:
+        base, tracks = session.describe()
+    finally:
+        session.close()
+    print(f"{cam.host}, {cam.speaker_path}, base {base}")
+    for track in tracks:
+        print(f"  {track.media:6} {track.codec:24} {track.direction or '-':9} {track.control}")
+
+
+def out_folder() -> Path:
+    folder = OUT_ROOT / time.strftime("door-test-%Y-%m-%d-%H%M%S")
+    folder.mkdir(parents=True)
+    return folder
+
+
+def listen(cam: Camera, seconds: float) -> None:
+    mic = Microphone(cam)
+    mic.wait_for_sound(10)
+    time.sleep(seconds)
+    data, _ = mic.stop()
+    folder = out_folder()
+    write_wav(folder / "mic.wav", data, MIC_RATE)
+    samples = struct.unpack(f"<{len(data) // 2}h", data)
+    rms = math.sqrt(sum(sample * sample for sample in samples) / max(len(samples), 1)) / 32768
+    print(f"{len(samples) / MIC_RATE:.1f} s recorded, level {db(rms):.1f} dBFS -> {folder.relative_to(REPO_ROOT)}/mic.wav")
+
+
+def prepare(text: str) -> tuple[Programme, Path]:
+    """What goes to the speaker, written as sent.wav into a new folder."""
+    show = programme(text)
+    folder = out_folder()
+    write_wav(folder / "sent.wav", struct.pack(f"<{len(show.samples)}h", *show.samples), SEND_RATE)
+    return show, folder
+
+
+def play(cam: Camera, text: str) -> None:
+    show, folder = prepare(text)
+
+    mic = Microphone(cam)
+    mic.wait_for_sound(10)
+    time.sleep(2.0)                                # background before anything sounds
+    result = speak(cam, show.samples)
+    time.sleep(3.0)                              # what the stream still brings
+    data, arrivals = mic.stop()
+    write_wav(folder / "mic.wav", data, MIC_RATE)
+
+    heard, floor = heard_beeps(data, arrivals, [result.started + at for at in show.beep_starts])
+    lines = [
+        f"Camera {cam.host}, speaker {cam.speaker_path}, microphone {cam.mic_path}",
+        f"Backchannel opened in {result.open_s * 1000:.0f} ms (DESCRIBE, SETUP, PLAY)",
+        f"Sent {len(show.samples) / SEND_RATE:.1f} s: {BEEP_COUNT} beeps of {BEEP_HZ:.0f} Hz at {db(BEEP_LEVEL):.0f} dBFS, then the sentence",
+        f"Background at {BEEP_HZ:.0f} Hz in the microphone: {floor:.1f} dBFS",
+    ]
+    for item in heard:
+        delay = f"{item.delay_s * 1000:.0f} ms" if item.delay_s is not None else "not heard"
+        lines.append(f"Beep {item.beep}: back in the microphone after {delay}, loudest {item.level_db:.1f} dBFS")
+    lines.append("The delay is the whole loop: sending, speaker, microphone, the camera's stream to AIfred.")
+    report = "\n".join(lines)
+    (folder / "report.txt").write_text(report + "\n", encoding="utf-8")
+    print(report)
+    print(f"Files: {folder.relative_to(REPO_ROOT)}/ (sent.wav, mic.wav, report.txt)")
+
+
+# What the command line replaces of the Portal's settings for this run: option -> key of the setting.
+OVERRIDES = {
+    "host": "camera_host", "port": "camera_port", "user": "camera_user", "password": "camera_password",
+    "speaker_path": "speaker_stream", "mic_path": "mic_stream",
+}
+
+
+def camera_of(args: argparse.Namespace) -> Camera:
+    """The Portal's camera (its settings.json and .env), single values replaced by the command line."""
+    from aifred.lib.credential_broker import broker
+
+    PortalChannel_instance.load_settings_to_env()      # as the registry does when the server starts
+    for option, key in OVERRIDES.items():
+        if (value := getattr(args, option)) is not None:
+            broker.set_runtime(SERVICE, key, str(value))
+    return camera_from_settings()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument("mode", choices=["probe", "prepare", "listen", "play"])
+    parser.add_argument("--host", help="the camera's address (default: the Portal's settings)")
+    parser.add_argument("--port", type=int, help="the RTSP port")
+    parser.add_argument("--user", help="the camera's user")
+    parser.add_argument("--password", help="the camera's password")
+    parser.add_argument("--speaker-path", help="stream that offers the backchannel")
+    parser.add_argument("--mic-path", help="stream whose audio track is the microphone")
+    parser.add_argument("--seconds", type=float, default=10.0, help="listen: how long")
+    parser.add_argument("--text", default=SENTENCE, help="play: the sentence after the beeps ('' = only beeps)")
+    args = parser.parse_args(argv)
+    if args.mode == "prepare":
+        show, folder = prepare(args.text)
+        print(f"{len(show.samples) / SEND_RATE:.1f} s -> {folder.relative_to(REPO_ROOT)}/sent.wav")
+        return
+    try:
+        cam = camera_of(args)
+        if args.mode == "probe":
+            probe(cam)
+        elif args.mode == "listen":
+            listen(cam, args.seconds)
+        else:
+            play(cam, args.text)
+    except (BackchannelError, ValueError) as error:
+        raise SystemExit(str(error)) from error
+
+
+if __name__ == "__main__":
+    main()

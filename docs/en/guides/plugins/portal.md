@@ -1,0 +1,71 @@
+# Portal Channel Plugin
+
+> **Deutsche Version:** [portal.md](../../../de/guides/plugins/portal.md)
+
+**File:** `aifred/plugins/channels/portal_channel/`
+
+Channel plugin for the surveillance camera at the front door (tested with a Reolink TrackMix). The camera is a channel
+with exactly one room, **Tür** (the door): AIfred speaks through its speaker. Listening does not exist yet (the
+microphone comes later), so the channel has no input and no allowlist.
+
+## How it speaks
+
+The camera offers its speaker as the **ONVIF backchannel** of its RTSP server: a DESCRIBE on the stream with the header
+`Require: www.onvif.org/ver20/backchannel` returns a third track `PCMU/8000 sendonly`. Per announcement:
+
+1. The text goes through the TTS service (`lib/speech_synthesis`, in the sender's voice, language from the channel's
+   setting).
+2. ffmpeg turns the 48 kHz PCM into 8 kHz mono, which becomes G.711 µ-law.
+3. One **backchannel session per announcement**: DESCRIBE, SETUP (`RTP/AVP/TCP;interleaved=0-1`), PLAY, RTP packets of
+   20 ms in real time on the same connection, TEARDOWN, close the connection. Half a second of silence stands before
+   and after the text (the programme of the device test of 05.12.2026, where opening took 140 ms).
+
+The backchannel client lives in one place: `backchannel.py` (`RtspSession`, `tracks_of`, `mulaw`, `send`, `speak`).
+The channel and the test script both use this module. Sending blocks (socket, real time), so it runs in a thread
+(`asyncio.to_thread`), never on the event loop.
+
+An announcement takes the same path as with every channel that speaks in rooms: the announce tool, Horarium and the
+alert rules name the channel `portal` (target empty, `*` or the name of the door, default `Tür`); `announce_rooms` then returns that name. When an
+announcement fails (camera not reachable, login refused, no backchannel, TTS without audio) the channel reports the
+error with its reason and traceback in the log and the room counts as not reached. The log also carries the time to
+the first audio and to the whole text from the TTS service, the opening of the backchannel and the sending time.
+
+## Configuration
+
+Settings in the plugin's gear; its own environment variables, the credentials of other plugins are not read. Host,
+user and password are required (without them the channel cannot be switched on).
+
+| Key | Description |
+|-----|-------------|
+| `PORTAL_CAMERA_HOST` | The camera's address in the network. |
+| `PORTAL_CAMERA_PORT` | RTSP port (default 554). |
+| `PORTAL_SPEAKER_STREAM` | Stream whose DESCRIBE offers the backchannel (default `h264Preview_01_main`). |
+| `PORTAL_MIC_STREAM` | Stream whose audio track is the microphone (default `h264Preview_01_sub`); only the test script uses it for now. |
+| `PORTAL_CAMERA_USER` | The camera's user (the plugin's `settings.json`). |
+| `PORTAL_CAMERA_PASSWORD` | The camera's password (password field, kept in `.env`). |
+| `PORTAL_ROOM` | Name of the door as a room, the target of announcements and jobs (default `Tür`). |
+| `PORTAL_LANGUAGE` | Language of the announcements for the TTS service (`de` or `en`). |
+
+## Test script
+
+`scripts/door_audio_test.py` tests the camera by hand (camera values from the Portal's settings; `--host`, `--port`,
+`--user`, `--password`, `--speaker-path`, `--mic-path` replace single values for one run, a password on the command
+line is visible in the process list):
+
+```bash
+AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test probe
+```
+
+| Mode | Effect |
+|------|--------|
+| `probe` | Only asks what the camera offers (RTSP DESCRIBE): the tracks, among them `PCMU/8000 sendonly`. Plays nothing, records nothing. |
+| `prepare` | Only builds what would be sent (three beeps and a sentence) as `sent.wav`. Plays nothing. |
+| `listen --seconds N` | Records the camera's microphone for N seconds. |
+| `play` | Three beeps and a spoken sentence at the speaker while the microphone records along; then the evaluation (delay and level of the beeps in its own microphone). |
+
+**`play` and `listen` run only with the owner at the door:** `play` is heard at the door, `listen` records at the
+door. The recordings lie in `.agent-orc/previews/door-test-<time>/` (`sent.wav`, `mic.wav`, `report.txt`). `probe`
+and `prepare` are harmless at any time.
+
+Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP packets, sessions, ffmpeg, the microphone evaluation) and
+`tests/test_portal_channel.py` (room, settings, `send_reply` with the fake TTS service, without a camera).
