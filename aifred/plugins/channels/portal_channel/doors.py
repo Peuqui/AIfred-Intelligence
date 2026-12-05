@@ -1,0 +1,167 @@
+"""The doors of the Portal channel: a list, one camera each. The rows (name, address, port, streams, user) live in
+``doors.json`` beside this module (machine-local, not in settings.json), edited as a table in the plugin's form; the
+password of a door lives in the credential broker (AIfred's .env), never in the file.
+
+The name of a door is the room an announcement names, and the key of its password: ``PORTAL_DOOR_<hash of the name>_PASSWORD``.
+A hash, not the name itself: a name may hold spaces, umlauts and anything else a form takes, an environment variable may
+not, and two different names must never meet in one variable (a slug would join "Haus Tür" and "Haus-Tür"). The
+price: a password hangs on the exact name, so a renamed door needs its password entered again (the form refuses it
+otherwise) and a deleted door takes its password with it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from ....lib.atomic_write import write_text_atomic
+from ....lib.credential_broker import broker
+from ....lib.plugin_base import TableRow
+from ....lib.user_error import Invalid, Missing
+from .backchannel import Camera
+from .config import (
+    DEFAULT_MIC_STREAM,
+    DEFAULT_PORT,
+    DEFAULT_SPEAKER_STREAM,
+    PLUGIN_DIR,
+    SERVICE,
+)
+
+DOORS_FILE = Path(__file__).parent / "doors.json"   # read at the call, so tests can point it elsewhere
+PORT_RANGE = (1, 65535)
+PASSWORD_KEY = "password"
+
+
+def password_service(name: str) -> str:
+    """The credential broker's service of a door's password (see the module doc for why a hash)."""
+    return f"{SERVICE}_door_{hashlib.sha256(name.encode('utf-8')).hexdigest()[:16]}"
+
+
+def _port_of(value: object, door: str) -> int | None:
+    """The port a cell holds: ``None`` for an empty cell (the default), the number otherwise; ``Invalid`` outside the
+    range or for anything that is no whole number."""
+    if isinstance(value, str):
+        value = value.strip()
+        if value == "":
+            return None
+        try:
+            value = float(value)
+        except ValueError:
+            raise Invalid("door_port_range", catalog=PLUGIN_DIR, door=door, low=PORT_RANGE[0], high=PORT_RANGE[1]) from None
+    if isinstance(value, bool) or not isinstance(value, int | float) or not float(value).is_integer() \
+            or not PORT_RANGE[0] <= value <= PORT_RANGE[1]:
+        raise Invalid("door_port_range", catalog=PLUGIN_DIR, door=door, low=PORT_RANGE[0], high=PORT_RANGE[1])
+    return int(value)
+
+
+def _text(row: Mapping[str, object], key: str) -> str:
+    return str(row.get(key, "")).strip()
+
+
+def _checked_entry(row: Mapping[str, object]) -> dict[str, str | int]:
+    """What the file holds of a door, from a table row or a file entry: the one check for saving and for reading.
+    Empty optional cells are left out (the defaults apply when the camera is built). ``Invalid`` names the door and
+    what it lacks; the password is no part of the entry."""
+    name = _text(row, "name")
+    if not name:
+        raise Invalid("door_needs_name", catalog=PLUGIN_DIR)
+    entry: dict[str, str | int] = {"name": name}
+    for key, rule in (("host", "door_needs_host"), ("user", "door_needs_user")):
+        if not (value := _text(row, key)):
+            raise Invalid(rule, catalog=PLUGIN_DIR, door=name)
+        entry[key] = value
+    if (port := _port_of(row.get("port", ""), name)) is not None:
+        entry["port"] = port
+    for key in ("speaker_stream", "mic_stream"):
+        if value := _text(row, key):
+            entry[key] = value
+    return entry
+
+
+def _checked_entries(rows: list[Any]) -> list[dict[str, str | int]]:
+    """The checked entries of a list of rows, names unique (``Invalid`` for a name twice)."""
+    entries = [_checked_entry(row) for row in rows]
+    names = [str(entry["name"]) for entry in entries]
+    for name in names:
+        if names.count(name) > 1:
+            raise Invalid("door_name_duplicate", catalog=PLUGIN_DIR, door=name)
+    return entries
+
+
+def _read_entries() -> list[dict[str, str | int]]:
+    """The doors of the file, checked as saving checks them (a typo must not make a door vanish silently); no file is
+    no doors."""
+    if not DOORS_FILE.exists():
+        return []
+    return _checked_entries(json.loads(DOORS_FILE.read_text(encoding="utf-8")))
+
+
+def door_names() -> list[str]:
+    """The names of the doors, in the order of the table."""
+    return [str(entry["name"]) for entry in _read_entries()]
+
+
+def _camera(entry: Mapping[str, str | int]) -> Camera:
+    name = str(entry["name"])
+    password = broker.get(password_service(name), PASSWORD_KEY)
+    if not password:
+        raise Invalid("door_needs_password", catalog=PLUGIN_DIR, door=name)
+    return Camera(
+        str(entry["host"]), int(entry.get("port", DEFAULT_PORT)), str(entry["user"]), password,
+        str(entry.get("speaker_stream", DEFAULT_SPEAKER_STREAM)), str(entry.get("mic_stream", DEFAULT_MIC_STREAM)),
+    )
+
+
+def door(name: str) -> Camera:
+    """The camera of the door ``name``. ``Missing`` (a ``KeyError``) for a name that is no door, ``Invalid`` for a
+    door without a stored password."""
+    entry = next((entry for entry in _read_entries() if entry["name"] == name), None)
+    if entry is None:
+        raise Missing("no_door", catalog=PLUGIN_DIR, door=name)
+    return _camera(entry)
+
+
+def has_complete_door() -> bool:
+    """Whether at least one door has everything it needs (address and user are in every entry of the file; the password
+    is the one thing that can be missing, e.g. a .env restored from an older copy)."""
+    return any(broker.is_set(password_service(str(entry["name"])), PASSWORD_KEY) for entry in _read_entries())
+
+
+# ── The table of the form ──────────────────────────────────────────────────────────────────────────────────────────
+
+
+def door_rows() -> list[TableRow]:
+    """The doors as table rows; the password cell holds the stored password (the core blanks it before the browser)."""
+    return [
+        {
+            "name": entry["name"], "host": entry["host"], "port": entry.get("port", ""),
+            "speaker_stream": entry.get("speaker_stream", ""), "mic_stream": entry.get("mic_stream", ""),
+            "user": entry["user"], "password": broker.get(password_service(str(entry["name"])), PASSWORD_KEY),
+        }
+        for entry in _read_entries()
+    ]
+
+
+def save_door_rows(rows: list[TableRow]) -> None:
+    """Check the rows of the form and keep them: the entries in ``doors.json``, a new password in the broker. A row's
+    empty password cell keeps the password stored under its name; none stored is ``Invalid`` (naming the door, never a
+    password). A door that is gone takes its stored password with it. Everything is checked before anything is written."""
+    entries = _checked_entries(list(rows))
+    new_passwords = {}
+    for row in rows:
+        name = _text(row, "name")
+        if typed := str(row.get(PASSWORD_KEY) or ""):
+            new_passwords[name] = typed
+        elif not broker.is_set(password_service(name), PASSWORD_KEY):
+            raise Invalid("door_needs_password", catalog=PLUGIN_DIR, door=name)
+    previous = door_names()
+    for name, password in new_passwords.items():
+        broker.persist(password_service(name), PASSWORD_KEY, password)
+    write_text_atomic(DOORS_FILE, json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
+    kept = {str(entry["name"]) for entry in entries}
+    for name in previous:
+        if name not in kept:
+            broker.forget(password_service(name), PASSWORD_KEY)

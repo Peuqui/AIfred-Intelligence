@@ -485,7 +485,7 @@ only the literal "Off" does — fail-safe towards on.
 
 **File:** `plugins/channels/portal_channel/`
 
-The surveillance camera at the front door as a channel with one room, "Portal": AIfred speaks through its speaker (ONVIF backchannel of the RTSP server, G.711 µ-law). The announce tool, Horarium and alert rules can name the door as a target. Nothing is listened to yet.
+The surveillance cameras at the house doors as a channel: the doors are a table in the plugin's form (name = room, address, user, password), and AIfred speaks through the camera's speaker (ONVIF backchannel of the RTSP server, G.711 µ-law). The announce tool, Horarium and alert rules can name one door or all of them as a target. Nothing is listened to yet.
 
 > **Details:** [Portal Plugin](plugins/portal.md)
 

@@ -4,10 +4,11 @@ does its own microphone hear it again (echo)?
 
 The camera offers its speaker as the ONVIF backchannel of its RTSP server (``backchannel.py``: a third track, G.711
 µ-law 8 kHz, ``sendonly``, only when DESCRIBE carries ``Require: www.onvif.org/ver20/backchannel``); its microphone is
-the AAC track of every stream (report ``data/research/reolink_zwei_wege_audio_2026-11-30.md``). The camera is the one of
-the Portal channel's settings (host, port, streams, user, password); ``--host``, ``--port``, ``--user``, ``--password``,
-``--speaker-path`` and ``--mic-path`` replace single values for this run (a password on the command line is visible in
-the process list of this machine).
+the AAC track of every stream (report ``data/research/reolink_zwei_wege_audio_2026-11-30.md``). The camera is a door of
+the Portal channel's table (``--door NAME``; without it the only door, with several doors an error that lists their
+names); ``--host``, ``--port``, ``--user``, ``--password``, ``--speaker-path`` and ``--mic-path`` replace single values
+for this run (a password on the command line is visible in the process list of this machine). Without any door in the
+table the camera is the defaults plus these values.
 
 Modes::
 
@@ -41,7 +42,7 @@ import tempfile
 import threading
 import time
 import wave
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[5]  # aifred/plugins/channels/<plugin>/scripts/<script>.py
@@ -49,7 +50,6 @@ sys.path.insert(0, str(REPO_ROOT))
 # A helper, not the app: without CLI mode the first log line of an imported aifred resets the service's live debug log.
 os.environ.setdefault("AIFRED_CLI_MODE", "1")
 
-from aifred.plugins.channels.portal_channel import PortalChannel_instance
 from aifred.plugins.channels.portal_channel.backchannel import (
     SEND_RATE,
     BackchannelError,
@@ -60,9 +60,11 @@ from aifred.plugins.channels.portal_channel.backchannel import (
     speak,
 )
 from aifred.plugins.channels.portal_channel.config import (
-    SERVICE,
-    camera_from_settings,
+    DEFAULT_MIC_STREAM,
+    DEFAULT_PORT,
+    DEFAULT_SPEAKER_STREAM,
 )
+from aifred.plugins.channels.portal_channel.doors import door, door_names
 
 MIC_RATE = 16000          # what ffmpeg delivers of the microphone
 MIC_CHUNK = 640           # bytes read at a time: 20 ms of 16-bit mono
@@ -297,28 +299,36 @@ def play(cam: Camera, text: str) -> None:
     print(f"Files: {folder.relative_to(REPO_ROOT)}/ (sent.wav, mic.wav, report.txt)")
 
 
-# What the command line replaces of the Portal's settings for this run: option -> key of the setting.
-OVERRIDES = {
-    "host": "camera_host", "port": "camera_port", "user": "camera_user", "password": "camera_password",
-    "speaker_path": "speaker_stream", "mic_path": "mic_stream",
-}
+# What the command line replaces of the door's camera for this run: option -> field of ``Camera``.
+OVERRIDES = ("host", "port", "user", "password", "speaker_path", "mic_path")
+
+
+def base_camera(door_name: str | None) -> Camera:
+    """The camera the options start from: the named door, the only door, or (no door in the table) the defaults."""
+    names = door_names()
+    if door_name is None and len(names) > 1:
+        raise ValueError(f"Several doors, pick one with --door: {', '.join(names)}")
+    if door_name is not None or names:
+        return door(door_name if door_name is not None else names[0])
+    return Camera("", DEFAULT_PORT, "", "", DEFAULT_SPEAKER_STREAM, DEFAULT_MIC_STREAM)
 
 
 def camera_of(args: argparse.Namespace) -> Camera:
-    """The Portal's camera (its settings.json and .env), single values replaced by the command line."""
-    from aifred.lib.credential_broker import broker
+    """The door's camera (``doors.json`` and the .env), single values replaced by the command line."""
+    camera = replace(base_camera(args.door), **{
+        option: getattr(args, option) for option in OVERRIDES if getattr(args, option) is not None
+    })
+    missing = [name for name, value in (("host", camera.host), ("user", camera.user), ("password", camera.password)) if not value]
+    if missing:
+        raise ValueError(f"The camera's {', '.join(missing)} is not set: add a door in the Portal settings or give it on the command line")
+    return camera
 
-    PortalChannel_instance.load_settings_to_env()      # as the registry does when the server starts
-    for option, key in OVERRIDES.items():
-        if (value := getattr(args, option)) is not None:
-            broker.set_runtime(SERVICE, key, str(value))
-    return camera_from_settings()
 
-
-def main(argv: list[str] | None = None) -> None:
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("mode", choices=["probe", "prepare", "listen", "play"])
-    parser.add_argument("--host", help="the camera's address (default: the Portal's settings)")
+    parser.add_argument("--door", help="the door (name in the Portal's table); without it the only door")
+    parser.add_argument("--host", help="the camera's address (default: the door's)")
     parser.add_argument("--port", type=int, help="the RTSP port")
     parser.add_argument("--user", help="the camera's user")
     parser.add_argument("--password", help="the camera's password")
@@ -326,7 +336,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--mic-path", help="stream whose audio track is the microphone")
     parser.add_argument("--seconds", type=float, default=10.0, help="listen: how long")
     parser.add_argument("--text", default=SENTENCE, help="play: the sentence after the beeps ('' = only beeps)")
-    args = parser.parse_args(argv)
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
     if args.mode == "prepare":
         show, folder = prepare(args.text)
         print(f"{len(show.samples) / SEND_RATE:.1f} s -> {folder.relative_to(REPO_ROOT)}/sent.wav")
@@ -339,7 +353,7 @@ def main(argv: list[str] | None = None) -> None:
             listen(cam, args.seconds)
         else:
             play(cam, args.text)
-    except (BackchannelError, ValueError) as error:
+    except (BackchannelError, KeyError, ValueError) as error:
         raise SystemExit(str(error)) from error
 
 

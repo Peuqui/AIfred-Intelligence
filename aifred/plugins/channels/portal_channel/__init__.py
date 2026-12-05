@@ -1,11 +1,12 @@
-"""Portal Channel Plugin — the door: a camera at the house door whose speaker AIfred speaks through.
+"""Portal Channel Plugin — the doors: cameras at the house doors whose speakers AIfred speaks through.
 
-The camera (an RTSP camera with an ONVIF backchannel, e.g. a Reolink TrackMix) is one room, the door. An announcement
-to this channel (the announce tool, Horarium, alert rules) is spoken at the door: the text through the TTS service, as
-8 kHz G.711 µ-law over the backchannel of the camera's RTSP server (``backchannel.py``, one session per announcement).
-The channel hears nothing yet; the microphone is the next step.
+A door is an RTSP camera with an ONVIF backchannel (e.g. a Reolink TrackMix); the doors are a list, a table in the
+plugin's form (``doors.py``), and a door's name is a room. An announcement to this channel (the announce tool, Horarium,
+alert rules) is spoken at the door it names, or at all of them: the text through the TTS service, as 8 kHz G.711 µ-law
+over the backchannel of the camera's RTSP server (``backchannel.py``, one session per announcement). The channel hears
+nothing yet; the microphones are the next step.
 
-``scripts/door_audio_test.py`` tests the camera by hand (``play`` and ``listen`` sound at the door and record it:
+``scripts/door_audio_test.py`` tests a camera by hand (``play`` and ``listen`` sound at the door and record it:
 only with the owner there).
 """
 
@@ -14,25 +15,24 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
-from ....lib.security import TIER_COMMUNICATE
 from ....lib.plugin_base import (
-    PORT_NUMBER,
     BaseChannel,
     CredentialField,
+    TableColumn,
+    TableSetting,
 )
+from ....lib.security import TIER_COMMUNICATE
 from .backchannel import SEND_RATE, silence, speak
 from .config import (
     DEFAULT_LANGUAGE,
     DEFAULT_MIC_STREAM,
     DEFAULT_PORT,
-    DEFAULT_ROOM,
     DEFAULT_SPEAKER_STREAM,
     LEAD_SILENCE_S,
     SERVICE,
     TAIL_SILENCE_S,
-    camera_from_settings,
-    room,
 )
+from .doors import door, door_names, door_rows, has_complete_door, save_door_rows
 from .speech import spoken_samples
 
 if TYPE_CHECKING:
@@ -40,7 +40,14 @@ if TYPE_CHECKING:
 
 
 class PortalChannel(BaseChannel):
-    """The door camera's speaker as a channel that speaks in one room."""
+    """The speakers of the door cameras as a channel that speaks in several rooms, one per door."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        # One announcement at a time per door, different doors at the same time. Two backchannel sessions at one camera
+        # are untested (whether they disturb each other); the owner decided so on 05.12.2026. Held around the TTS and
+        # the sending, so the second announcement's speech is made when its turn comes, not before.
+        self._door_locks: dict[str, asyncio.Lock] = {}
 
     # ── Identity ──────────────────────────────────────────────
 
@@ -73,58 +80,19 @@ class PortalChannel(BaseChannel):
         return False    # nobody sends to this channel yet; it only speaks
 
     def announce_rooms(self, target: str) -> list[str]:
-        """The door, for an announcement to everything (empty or ``"*"``) or to the door by name; nothing else."""
-        name = room()
-        return [name] if (target or "").strip() in ("", "*", name) else []
+        """Every door for an announcement to everything (empty or ``"*"``), the door for its name; nothing else."""
+        names = door_names()
+        target = (target or "").strip()
+        if target in ("", "*"):
+            return names
+        return [target] if target in names else []
 
     # ── Credentials ───────────────────────────────────────────
 
     @property
     def credential_fields(self) -> list[CredentialField]:
+        # The doors are the table below; the form needs one field of its own, the language of the speech.
         return [
-            CredentialField(
-                env_key="PORTAL_CAMERA_HOST",
-                label_key="portal_cred_camera_host",
-                placeholder="192.168.0.x",
-                group="camera",
-                width_ratio=3,
-            ),
-            CredentialField(
-                env_key="PORTAL_CAMERA_PORT",
-                label_key="portal_cred_camera_port",
-                default=DEFAULT_PORT,
-                number=PORT_NUMBER,
-                group="camera",
-                width_ratio=1,
-            ),
-            CredentialField(
-                env_key="PORTAL_SPEAKER_STREAM",
-                label_key="portal_cred_speaker_stream",
-                default=DEFAULT_SPEAKER_STREAM,
-                group="streams",
-            ),
-            CredentialField(
-                env_key="PORTAL_MIC_STREAM",
-                label_key="portal_cred_mic_stream",
-                default=DEFAULT_MIC_STREAM,
-                group="streams",
-            ),
-            CredentialField(
-                env_key="PORTAL_CAMERA_USER",
-                label_key="portal_cred_camera_user",
-                group="login",
-            ),
-            CredentialField(
-                env_key="PORTAL_CAMERA_PASSWORD",
-                label_key="portal_cred_camera_password",
-                is_password=True,
-                group="login",
-            ),
-            CredentialField(
-                env_key="PORTAL_ROOM",
-                label_key="portal_cred_room",
-                default=DEFAULT_ROOM,
-            ),
             CredentialField(
                 env_key="PORTAL_LANGUAGE",
                 label_key="portal_cred_language",
@@ -133,10 +101,29 @@ class PortalChannel(BaseChannel):
             ),
         ]
 
-    def is_configured(self) -> bool:
-        from ....lib.credential_broker import broker
+    @property
+    def table_settings(self) -> list[TableSetting]:
+        # The doors live in a file of their own (machine-local), their passwords in the credential broker.
+        return [
+            TableSetting(
+                key="doors",
+                label_key="portal_doors",
+                columns=[
+                    TableColumn("name", "portal_door_name", placeholder="Portal"),
+                    TableColumn("host", "portal_door_host", placeholder="192.168.0.x"),
+                    TableColumn("port", "portal_door_port", is_number=True, placeholder=str(DEFAULT_PORT)),
+                    TableColumn("speaker_stream", "portal_door_speaker_stream", placeholder=DEFAULT_SPEAKER_STREAM),
+                    TableColumn("mic_stream", "portal_door_mic_stream", placeholder=DEFAULT_MIC_STREAM),
+                    TableColumn("user", "portal_door_user"),
+                    TableColumn("password", "portal_door_password", is_password=True),
+                ],
+                load=door_rows,
+                save=save_door_rows,
+            ),
+        ]
 
-        return all(broker.is_set(SERVICE, key) for key in ("camera_host", "camera_user", "camera_password"))
+    def is_configured(self) -> bool:
+        return has_complete_door()
 
     def apply_credentials(self, values: dict[str, str]) -> None:
         """Nothing to do: the form's values are already in the environment (``plugin_admin.save_form``), where the
@@ -151,15 +138,16 @@ class PortalChannel(BaseChannel):
     # ── Reply ─────────────────────────────────────────────────
 
     async def send_reply(self, outbound: OutboundMessage, original: InboundMessage) -> None:
-        """Say the text at the door. A text that cannot be said (no TTS audio, camera not reachable, no backchannel)
-        raises with its reason; the caller (``announce_to_channel``) logs it with the traceback and reports the room as
-        not reached."""
+        """Say the text at the door ``outbound.channel_id``. A text that cannot be said (unknown door, no TTS audio,
+        camera not reachable, no backchannel) raises with its reason; the caller (``announce_to_channel``) logs it with
+        the traceback and reports the room as not reached."""
         label = f"Portal {outbound.channel_id}"
-        camera = camera_from_settings()     # before the TTS: a camera that is not set up needs no speech
-        samples = await spoken_samples(outbound, label)
-        result = await asyncio.to_thread(
-            speak, camera, [*silence(LEAD_SILENCE_S), *samples, *silence(TAIL_SILENCE_S)],
-        )
+        camera = door(outbound.channel_id)      # before the TTS: a door that is not set up needs no speech
+        async with self._door_locks.setdefault(outbound.channel_id, asyncio.Lock()):
+            samples = await spoken_samples(outbound, label)
+            result = await asyncio.to_thread(
+                speak, camera, [*silence(LEAD_SILENCE_S), *samples, *silence(TAIL_SILENCE_S)],
+            )
         self.channel_log(
             f"[{label}] said at the door: backchannel opened in {result.open_s * 1000:.0f} ms, "
             f"sent {result.sent_s:.1f} s ({len(samples) / SEND_RATE:.1f} s of speech)",

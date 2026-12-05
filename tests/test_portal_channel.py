@@ -1,9 +1,11 @@
-"""Portal channel: its one room, the settings of the camera and ``send_reply`` (text -> TTS service -> 8 kHz samples ->
-one backchannel session per announcement) with the fake TTS service and without a camera."""
+"""Portal channel: its rooms (one per door), the lock per door and ``send_reply`` (text -> TTS service -> 8 kHz samples ->
+one backchannel session per announcement) with the fake TTS service and without a camera. The table of the doors and
+their passwords: ``test_portal_doors.py``."""
 
 import asyncio
 import math
 import struct
+import threading
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -19,14 +21,14 @@ from fake_tts_service import (
 )
 
 from aifred.lib import message_processor, plugin_registry, speech_synthesis
+from aifred.lib.credential_broker import broker
 from aifred.lib.envelope import InboundMessage, OutboundMessage, ReplyPart
 from aifred.lib.tts_voices import Sender
 from aifred.plugins.channels import portal_channel
-from aifred.plugins.channels.portal_channel import PortalChannel, backchannel, config
+from aifred.plugins.channels.portal_channel import PortalChannel, backchannel, config, doors
 
-SETTINGS = {
-    "PORTAL_CAMERA_HOST": "camera.test", "PORTAL_CAMERA_USER": "user", "PORTAL_CAMERA_PASSWORD": "secret",
-}
+FRONT_DOOR = {"name": "Portal", "host": "camera.test", "port": "", "speaker_stream": "", "mic_stream": "", "user": "user", "password": "secret"}
+GARDEN_DOOR = {**FRONT_DOOR, "name": "Garten", "host": "garden.test"}
 ONE_SECOND_OF_SPEECH = struct.pack("<48000h", *(int(8000 * math.sin(2 * math.pi * 440 * n / 48000)) for n in range(48000)))
 
 
@@ -55,12 +57,10 @@ class Door:
 
 
 @pytest.fixture
-def door(monkeypatch, tmp_path):
-    """The camera set up in the environment, the fake TTS service behind the channel, the camera's speaker as ``Door``."""
-    for key, value in SETTINGS.items():
-        monkeypatch.setenv(key, value)
-    for key in ("PORTAL_CAMERA_PORT", "PORTAL_SPEAKER_STREAM", "PORTAL_MIC_STREAM", "PORTAL_LANGUAGE", "PORTAL_ROOM"):
-        monkeypatch.delenv(key, raising=False)
+def door(monkeypatch, tmp_path, portal_doors):
+    """The door named Portal set up, the fake TTS service behind the channel, the camera's speaker as ``Door``."""
+    save_doors(FRONT_DOOR)
+    monkeypatch.delenv("PORTAL_LANGUAGE", raising=False)
     fake = FakeTTSService([catalog_row("xtts")])
     install_fake_service(monkeypatch, tmp_path, fake)
     monkeypatch.setattr(speech_synthesis, "convert_to_pcm", fake_convert)
@@ -70,82 +70,61 @@ def door(monkeypatch, tmp_path):
     return recorder
 
 
-def reply(text: str = "Hallo an der Tür.", agent: str = "aifred", **metadata) -> OutboundMessage:
+def save_doors(*rows: dict) -> None:
+    (table,) = PortalChannel().table_settings
+    table.save(list(rows))
+
+
+def reply(text: str = "Hallo an der Tür.", agent: str = "aifred", room: str = "Portal", **metadata) -> OutboundMessage:
     """What announce_to_channel hands the channel: the text and who says it."""
     return OutboundMessage(
-        channel="portal", channel_id=config.DEFAULT_ROOM, recipient=config.DEFAULT_ROOM, text=text, metadata=metadata,
+        channel="portal", channel_id=room, recipient=room, text=text, metadata=metadata,
         parts=[ReplyPart(agent, text)],
     )
 
 
 def system_turn() -> InboundMessage:
-    return InboundMessage(channel="portal", channel_id=config.DEFAULT_ROOM, sender="system", text="", timestamp=datetime.now())
+    return InboundMessage(channel="portal", channel_id="Portal", sender="system", text="", timestamp=datetime.now())
 
 
-# ---- the room ---------------------------------------------------------------------------------------------------
+# ---- the rooms --------------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("target", ["", "*", "Portal", " Portal "])
-def test_an_announcement_to_all_or_to_the_door_is_spoken_at_the_door(target):
+def test_an_announcement_to_all_or_to_the_door_is_spoken_at_the_door(door, target):
     assert PortalChannel().announce_rooms(target) == ["Portal"]
 
 
 @pytest.mark.parametrize("target", ["@haus", "Küche", "portal", "Tür"])
-def test_any_other_room_is_not_reached(target):
+def test_any_other_room_is_not_reached(door, target):
     assert PortalChannel().announce_rooms(target) == []
 
 
-def test_the_door_has_the_name_the_form_gives_it(monkeypatch):
-    monkeypatch.setenv("PORTAL_ROOM", "Haustür")
-    assert PortalChannel().announce_rooms("Haustür") == ["Haustür"]
-    assert PortalChannel().announce_rooms("*") == ["Haustür"]
-    assert PortalChannel().announce_rooms("Portal") == []
+def test_every_door_is_a_room_and_an_announcement_to_all_reaches_all_of_them(door):
+    save_doors(FRONT_DOOR, GARDEN_DOOR)
+    channel = PortalChannel()
+    assert channel.announce_rooms("") == ["Portal", "Garten"] and channel.announce_rooms("*") == ["Portal", "Garten"]
+    assert channel.announce_rooms("Garten") == ["Garten"] and channel.announce_rooms(" Portal ") == ["Portal"]
+    assert channel.announce_rooms("Keller") == [] and channel.announce_rooms("portal") == []
 
 
-def test_the_core_finds_the_door_as_the_room_of_the_channel():
+def test_without_doors_there_is_no_room(portal_doors):
+    assert PortalChannel().announce_rooms("*") == [] and PortalChannel().announce_rooms("Portal") == []
+
+
+def test_the_core_finds_the_doors_as_the_rooms_of_the_channel(door):
+    save_doors(FRONT_DOOR, GARDEN_DOOR)
     channel = plugin_registry.get_channel("portal")
     assert channel is not None and channel.speaks_in_rooms and not channel.markdown_output
     assert message_processor.announces_in_rooms("portal")
-    assert message_processor.resolve_announce_targets("portal", "*") == ["Portal"]
+    assert message_processor.resolve_announce_targets("portal", "*") == ["Portal", "Garten"]
+    assert message_processor.resolve_announce_targets("portal", "Garten") == ["Garten"]
     assert message_processor.resolve_announce_targets("portal", "Küche") == []
 
 
-# ---- the settings of the camera ---------------------------------------------------------------------------------
-
-
-def test_the_camera_of_the_settings_has_the_defaults_for_what_the_form_leaves_empty(door):
-    camera = config.camera_from_settings()
-    assert camera == backchannel.Camera("camera.test", 554, "user", "secret", "h264Preview_01_main", "h264Preview_01_sub")
-
-
-def test_the_camera_of_the_settings_takes_what_the_form_sets(door, monkeypatch):
-    monkeypatch.setenv("PORTAL_CAMERA_PORT", "8554")
-    monkeypatch.setenv("PORTAL_SPEAKER_STREAM", "speaker")
-    monkeypatch.setenv("PORTAL_MIC_STREAM", "mic")
-    assert config.camera_from_settings() == backchannel.Camera("camera.test", 8554, "user", "secret", "speaker", "mic")
-
-
-@pytest.mark.parametrize(("missing", "named"), [
-    ("PORTAL_CAMERA_HOST", "host"), ("PORTAL_CAMERA_USER", "user"), ("PORTAL_CAMERA_PASSWORD", "password"),
-])
-def test_a_camera_without_host_user_or_password_is_not_configured_and_says_which(door, monkeypatch, missing, named):
-    monkeypatch.delenv(missing)
-    assert not PortalChannel().is_configured()
-    with pytest.raises(ValueError, match=named):
-        config.camera_from_settings()
-
-
-def test_the_channel_is_configured_with_host_user_and_password(door):
-    assert PortalChannel().is_configured()
-
-
-def test_the_form_has_its_own_variables_and_keeps_the_password_secret():
+def test_the_form_has_the_language_as_its_one_field():
     fields = {field.env_key: field for field in PortalChannel().credential_fields}
-    assert set(fields) == {
-        "PORTAL_CAMERA_HOST", "PORTAL_CAMERA_PORT", "PORTAL_SPEAKER_STREAM", "PORTAL_MIC_STREAM", "PORTAL_CAMERA_USER",
-        "PORTAL_CAMERA_PASSWORD", "PORTAL_ROOM", "PORTAL_LANGUAGE",
-    }
-    assert fields["PORTAL_CAMERA_PASSWORD"].is_secret and not fields["PORTAL_CAMERA_USER"].is_secret
+    assert set(fields) == {"PORTAL_LANGUAGE"}
 
 
 # ---- send_reply -------------------------------------------------------------------------------------------------
@@ -155,7 +134,7 @@ def test_the_text_is_synthesised_and_said_at_the_door_as_8_khz_samples_with_sile
     run(PortalChannel().send_reply(reply(), system_turn()))
     assert len(door.said) == 1
     camera, samples = door.said[0]
-    assert camera.host == "camera.test"
+    assert camera.host == "camera.test" and camera.password == "secret"
     expected = (config.LEAD_SILENCE_S + 1.0 + config.TAIL_SILENCE_S) * backchannel.SEND_RATE
     assert abs(len(samples) - expected) <= 16                   # one second of speech at 48 kHz became 8 kHz
     lead = int(config.LEAD_SILENCE_S * backchannel.SEND_RATE)
@@ -195,11 +174,25 @@ def test_a_speech_that_breaks_off_is_not_said_half(door):
     assert door.said == []
 
 
-def test_a_camera_that_is_not_set_up_costs_no_speech(door, monkeypatch):
-    monkeypatch.delenv("PORTAL_CAMERA_HOST")
-    with pytest.raises(ValueError, match="host"):
+def test_a_door_that_is_not_set_up_costs_no_speech_and_the_error_names_it(door):
+    with pytest.raises(KeyError, match="Keller"):
+        run(PortalChannel().send_reply(reply(room="Keller"), system_turn()))
+    assert door.tts.speaks == [] and door.said == []
+
+
+def test_a_door_without_its_password_costs_no_speech(door):
+    broker.forget(doors.password_service("Portal"), "password")
+    with pytest.raises(ValueError, match="Portal"):
         run(PortalChannel().send_reply(reply(), system_turn()))
     assert door.tts.speaks == [] and door.said == []
+
+
+def test_the_text_is_said_at_the_door_the_message_names(door):
+    save_doors(FRONT_DOOR, GARDEN_DOOR)
+    channel = PortalChannel()
+    run(channel.send_reply(reply("Im Garten.", room="Garten"), system_turn()))
+    run(channel.send_reply(reply("Vorne."), system_turn()))
+    assert [camera.host for camera, _ in door.said] == ["garden.test", "camera.test"]
 
 
 def test_every_announcement_is_its_own_send(door):
@@ -223,3 +216,67 @@ def test_an_announcement_to_the_channel_reaches_the_door_and_reports_failure(doo
     assert run(announce()) is True and len(door.said) == 1
     door.error = ConnectionRefusedError("camera.test:554")
     assert run(announce()) is False
+    assert run(message_processor.announce_to_channel(
+        "portal", "Keller", "Es hat geklingelt.", session_id=None, sender=Sender("Horarium", "aifred"),
+    )) is False
+
+
+# ---- one announcement at a time per door ------------------------------------------------------------------------
+
+
+def gated_speak(door: Door, monkeypatch, doors_in_speak: threading.Barrier | None = None):
+    """The camera's speaker as a function that holds each announcement until ``gate`` opens (and, with ``doors_in_speak``,
+    until all the doors it waits for are inside at once). Returns the gate and the most announcements that were inside at
+    a time per host."""
+    gate = threading.Event()
+    inside: dict[str, int] = {}
+    peak: dict[str, int] = {}
+    guard = threading.Lock()
+
+    def speak(camera: backchannel.Camera, samples: Sequence[int]) -> backchannel.Spoken:
+        with guard:
+            inside[camera.host] = inside.get(camera.host, 0) + 1
+            peak[camera.host] = max(peak.get(camera.host, 0), inside[camera.host])
+        if doors_in_speak is not None:
+            doors_in_speak.wait(timeout=5)       # BrokenBarrierError when the other door is not in at the same time
+        gate.wait(timeout=5)
+        with guard:
+            inside[camera.host] -= 1
+        return door.speak(camera, samples)
+
+    monkeypatch.setattr(portal_channel, "speak", speak)
+    return gate, peak
+
+
+def test_two_announcements_at_one_door_run_one_after_the_other(door, monkeypatch):
+    gate, peak = gated_speak(door, monkeypatch)
+
+    async def scenario() -> None:
+        channel = PortalChannel()
+        first = asyncio.create_task(channel.send_reply(reply("Erste."), system_turn()))
+        second = asyncio.create_task(channel.send_reply(reply("Zweite."), system_turn()))
+        while not peak:                              # the first is at the camera, held by the gate
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.3)
+        assert len(door.tts.speaks) == 1 and not second.done()     # the second waits for its turn, even for its speech
+        gate.set()
+        await asyncio.gather(first, second)
+
+    run(asyncio.wait_for(scenario(), 20))
+    assert peak == {"camera.test": 1} and len(door.said) == 2 and len(door.tts.speaks) == 2
+
+
+def test_announcements_at_different_doors_run_at_the_same_time(door, monkeypatch):
+    save_doors(FRONT_DOOR, GARDEN_DOOR)
+    gate, _ = gated_speak(door, monkeypatch, threading.Barrier(2))
+    gate.set()
+
+    async def scenario() -> None:
+        channel = PortalChannel()
+        await asyncio.gather(
+            channel.send_reply(reply("Vorne."), system_turn()),
+            channel.send_reply(reply("Hinten.", room="Garten"), system_turn()),
+        )
+
+    run(asyncio.wait_for(scenario(), 20))       # a lock over all doors would break the barrier: one door waits in vain
+    assert sorted(camera.host for camera, _ in door.said) == ["camera.test", "garden.test"]

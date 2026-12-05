@@ -4,9 +4,9 @@
 
 **File:** `aifred/plugins/channels/portal_channel/`
 
-Channel plugin for the surveillance camera at the front door (tested with a Reolink TrackMix). The camera is a channel
-with exactly one room, **Portal** (the name is a setting): AIfred speaks through its speaker. Listening does not exist yet (the
-microphone comes later), so the channel has no input and no allowlist.
+Channel plugin for the surveillance cameras at the house doors (tested with a Reolink TrackMix). The doors are a
+**list**: each door is a camera and a room (the door's name), and AIfred speaks through its speaker. Listening does not
+exist yet (the microphones come later), so the channel has no input and no allowlist.
 
 ## How it speaks
 
@@ -25,32 +25,50 @@ The channel and the test script both use this module. Sending blocks (socket, re
 (`asyncio.to_thread`), never on the event loop.
 
 An announcement takes the same path as with every channel that speaks in rooms: the announce tool, Horarium and the
-alert rules name the channel `portal` (target empty, `*` or the name of the door, default `Portal`); `announce_rooms` then returns that name. When an
-announcement fails (camera not reachable, login refused, no backchannel, TTS without audio) the channel reports the
-error with its reason and traceback in the log and the room counts as not reached. The log also carries the time to
-the first audio and to the whole text from the TTS service, the opening of the backchannel and the sending time.
+alert rules name the channel `portal` (target empty or `*` = all doors, otherwise the name of a door); `announce_rooms`
+then returns the names of the doors meant (an unknown name: none). `send_reply` looks the door up by the room's name; a
+door that does not exist is an error naming it. When an announcement fails (camera not reachable, login refused, no
+backchannel, TTS without audio) the channel reports the error with its reason and traceback in the log and the room
+counts as not reached. The log also carries the time to the first audio and to the whole text from the TTS service, the
+opening of the backchannel and the sending time.
+
+**One announcement at a time per door, different doors at the same time:** the channel holds one `asyncio.Lock` per door
+around TTS and sending. Two backchannel sessions at one camera are untested (whether they disturb each other); the owner
+decided so (05.12.2026). There is no lock over all doors.
 
 ## Configuration
 
-Settings in the plugin's gear; its own environment variables, the credentials of other plugins are not read. Host,
-user and password are required (without them the channel cannot be switched on).
+Settings in the plugin's gear; its own environment variables, the credentials of other plugins are not read. The
+channel can be switched on as soon as at least one door is complete (name, address, user, password).
 
-| Key | Description |
-|-----|-------------|
-| `PORTAL_CAMERA_HOST` | The camera's address in the network. |
-| `PORTAL_CAMERA_PORT` | RTSP port (default 554). |
-| `PORTAL_SPEAKER_STREAM` | Stream whose DESCRIBE offers the backchannel (default `h264Preview_01_main`). |
-| `PORTAL_MIC_STREAM` | Stream whose audio track is the microphone (default `h264Preview_01_sub`); only the test script uses it for now. |
-| `PORTAL_CAMERA_USER` | The camera's user (the plugin's `settings.json`). |
-| `PORTAL_CAMERA_PASSWORD` | The camera's password (password field, kept in `.env`). |
-| `PORTAL_ROOM` | Name of the door as a room, the target of announcements and jobs (default `Portal`). |
-| `PORTAL_LANGUAGE` | Language of the announcements for the TTS service (`de` or `en`). |
+**The "Doors" table**, one row per door:
+
+| Column | Description |
+|--------|-------------|
+| Name (= room) | The door's name, also the room that announcements, jobs and alert rules name. Required, unique per door. |
+| Address | The camera's address in the network. Required. |
+| Port | RTSP port, 1 to 65535; empty = 554. |
+| Speaker stream | Stream whose DESCRIBE offers the backchannel; empty = `h264Preview_01_main`. |
+| Microphone stream | Stream whose audio track is the microphone; empty = `h264Preview_01_sub` (only the test script uses it for now). |
+| User | The camera's user. Required. |
+| Password | The camera's password (password field). Never shown: an empty field keeps the stored one, typing replaces it. |
+
+The rows (without the password) are stored in `aifred/plugins/channels/portal_channel/doors.json` (machine-local, kept
+out of Git), the passwords in the credential broker, that is in the `.env`, per door as `PORTAL_DOOR_<id>_PASSWORD`. The
+id is a hash of the name: a name may hold spaces and umlauts, an environment variable may not, and two different names
+must never end up in the same variable. The price: **the password hangs on the name.** Renaming a door means entering the
+password again (the form refuses it otherwise, naming the door), and a deleted or renamed door takes its old password
+out of the `.env`. Saving is all or nothing: one wrong row (name, address or user missing, name twice, port out of
+range, no password) refuses the whole table.
+
+The only other field is `PORTAL_LANGUAGE`, the language of the announcements for the TTS service (`de` or `en`).
 
 ## Test script
 
-`scripts/door_audio_test.py` tests the camera by hand (camera values from the Portal's settings; `--host`, `--port`,
-`--user`, `--password`, `--speaker-path`, `--mic-path` replace single values for one run, a password on the command
-line is visible in the process list):
+`scripts/door_audio_test.py` tests a camera by hand. `--door NAME` picks the door from the table; without it the only
+door is used, with several doors the script stops and lists their names. `--host`, `--port`, `--user`, `--password`,
+`--speaker-path`, `--mic-path` replace single values for one run (a password on the command line is visible in the
+process list); with no door in the table, address, user and password from the command line are enough:
 
 ```bash
 AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test probe
@@ -68,4 +86,5 @@ door. The recordings lie in `.agent-orc/previews/door-test-<time>/` (`sent.wav`,
 and `prepare` are harmless at any time.
 
 Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP packets, sessions, ffmpeg, the microphone evaluation) and
-`tests/test_portal_channel.py` (room, settings, `send_reply` with the fake TTS service, without a camera).
+`tests/test_portal_channel.py` (rooms, `send_reply`, the lock per door, with the fake TTS service, without a camera) and
+`tests/test_portal_doors.py` (the table of the doors: checks, passwords, form, test script).

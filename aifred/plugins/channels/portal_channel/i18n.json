@@ -4,39 +4,75 @@
     "en": "Portal"
   },
   "plugin_description": {
-    "de": "Die Überwachungskamera an der Haustür als Kanal: AIfred spricht über ihren Lautsprecher an der Tür (Raum „Portal“). Ansagen, Horarium und Alarm-Regeln können die Tür als Ziel nennen. Der Text wird mit der Stimme des Absenders erzeugt und über den Rückkanal des RTSP-Servers der Kamera (ONVIF) gesendet. Die Kamera muss einen Rückkanal anbieten; zugehört wird noch nicht. Nötig: Adresse der Kamera, Benutzer und Passwort.",
-    "en": "The surveillance camera at the front door as a channel: AIfred speaks through its speaker at the door (room \"Portal\"). Announcements, Horarium and alert rules can name the door as a target. The text is synthesised in the sender's voice and sent over the backchannel of the camera's RTSP server (ONVIF). The camera must offer a backchannel; nothing is listened to yet. Required: the camera's address, user and password."
-  },
-  "portal_cred_camera_host": {
-    "de": "Kamera (Adresse im Netz)",
-    "en": "Camera (network address)"
-  },
-  "portal_cred_camera_port": {
-    "de": "RTSP-Port",
-    "en": "RTSP port"
-  },
-  "portal_cred_speaker_stream": {
-    "de": "Strom des Lautsprechers (bietet den Rückkanal an)",
-    "en": "Stream of the speaker (offers the backchannel)"
-  },
-  "portal_cred_mic_stream": {
-    "de": "Strom des Mikrofons (Audiospur des Stroms)",
-    "en": "Stream of the microphone (the stream's audio track)"
-  },
-  "portal_cred_camera_user": {
-    "de": "Benutzer der Kamera",
-    "en": "Camera user"
-  },
-  "portal_cred_camera_password": {
-    "de": "Passwort der Kamera (leer = gespeichertes behalten)",
-    "en": "Camera password (empty = keep stored)"
+    "de": "Die Überwachungskameras an den Haustüren als Kanal: AIfred spricht über ihre Lautsprecher an der Tür. Jede Tür ist eine Zeile der Tabelle „Türen“ und ein Raum; Ansagen, Horarium und Alarm-Regeln können eine Tür oder alle als Ziel nennen. Der Text wird mit der Stimme des Absenders erzeugt und über den Rückkanal des RTSP-Servers der Kamera (ONVIF) gesendet. Die Kamera muss einen Rückkanal anbieten; zugehört wird noch nicht. Nötig: mindestens eine Tür mit Name, Adresse, Benutzer und Passwort.",
+    "en": "The surveillance cameras at the house doors as a channel: AIfred speaks through their speakers at the door. Each door is a row of the \"Doors\" table and a room; announcements, Horarium and alert rules can name one door or all of them as a target. The text is synthesised in the sender's voice and sent over the backchannel of the camera's RTSP server (ONVIF). The camera must offer a backchannel; nothing is listened to yet. Required: at least one door with name, address, user and password."
   },
   "portal_cred_language": {
     "de": "Sprache der Ansagen",
     "en": "Language of the announcements"
   },
-  "portal_cred_room": {
-    "de": "Name der Tür als Raum (Ziel von Ansagen und Aufträgen)",
-    "en": "Name of the door as a room (target of announcements and jobs)"
+  "portal_doors": {
+    "de": "Türen",
+    "en": "Doors"
+  },
+  "portal_doors_hint": {
+    "de": "Eine Zeile je Tür (Kamera). Der Name ist der Raum: Ansagen, Aufträge und Alarm-Regeln nennen die Tür mit diesem Namen, ein leeres Ziel oder * meint alle Türen. Adresse ist der Rechner der Kamera im Netz; Port, Strom des Lautsprechers (bietet den Rückkanal an) und Strom des Mikrofons (Audiospur des Stroms) dürfen leer bleiben, dann gelten 554, h264Preview_01_main und h264Preview_01_sub. Das Passwort wird nie angezeigt: Ein leeres Feld behält das gespeicherte, eine Eingabe ersetzt es. Wer eine Tür umbenennt, muss das Passwort neu eingeben (es hängt am Namen); eine gelöschte Tür nimmt ihr Passwort mit. Die Zeilen stehen in der Datei doors.json dieses Rechners, die Passwörter in der .env; die Änderung gilt ab der nächsten Ansage.",
+    "en": "One row per door (camera). The name is the room: announcements, jobs and alert rules name the door by it, an empty target or * means all doors. Address is the camera's host on the network; port, speaker stream (offers the backchannel) and microphone stream (the stream's audio track) may stay empty, then 554, h264Preview_01_main and h264Preview_01_sub apply. The password is never shown: an empty field keeps the stored one, typing replaces it. Renaming a door needs the password entered again (it hangs on the name); a deleted door takes its password with it. The rows are stored in this machine's doors.json file, the passwords in the .env; a change applies from the next announcement."
+  },
+  "portal_door_name": {
+    "de": "Name (= Raum)",
+    "en": "Name (= room)"
+  },
+  "portal_door_host": {
+    "de": "Adresse",
+    "en": "Address"
+  },
+  "portal_door_port": {
+    "de": "Port",
+    "en": "Port"
+  },
+  "portal_door_speaker_stream": {
+    "de": "Strom des Lautsprechers",
+    "en": "Speaker stream"
+  },
+  "portal_door_mic_stream": {
+    "de": "Strom des Mikrofons",
+    "en": "Microphone stream"
+  },
+  "portal_door_user": {
+    "de": "Benutzer",
+    "en": "User"
+  },
+  "portal_door_password": {
+    "de": "Passwort",
+    "en": "Password"
+  },
+  "error_door_needs_name": {
+    "de": "Eine Tür braucht einen Namen.",
+    "en": "A door needs a name."
+  },
+  "error_door_needs_host": {
+    "de": "Die Tür „{door}“ braucht eine Adresse.",
+    "en": "The door “{door}” needs an address."
+  },
+  "error_door_needs_user": {
+    "de": "Die Tür „{door}“ braucht einen Benutzer.",
+    "en": "The door “{door}” needs a user."
+  },
+  "error_door_name_duplicate": {
+    "de": "Der Name „{door}“ kommt bei den Türen mehrfach vor.",
+    "en": "The name “{door}” appears more than once among the doors."
+  },
+  "error_door_port_range": {
+    "de": "Die Tür „{door}“: Der Port muss eine ganze Zahl von {low} bis {high} sein.",
+    "en": "The door “{door}”: the port must be a whole number from {low} to {high}."
+  },
+  "error_door_needs_password": {
+    "de": "Die Tür „{door}“ hat kein gespeichertes Passwort: bitte eines eingeben (nach dem Umbenennen einer Tür ist das nötig).",
+    "en": "The door “{door}” has no stored password: please enter one (a renamed door needs it)."
+  },
+  "error_no_door": {
+    "de": "Eine Tür „{door}“ gibt es nicht.",
+    "en": "There is no door “{door}”."
   }
 }

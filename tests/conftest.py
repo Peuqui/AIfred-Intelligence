@@ -176,3 +176,24 @@ def channels_on(monkeypatch):
         monkeypatch.setattr(plugin_registry, "channel_switch", lambda name, switch: switch == "monitor" and name in names)
 
     return switch_on
+
+
+@pytest.fixture
+def portal_doors(monkeypatch, tmp_path):
+    """Die Türen des Portal-Kanals in einem eigenen Ort: ihre Datei im Temp-Ordner, die .env, in die der Credential-Broker
+    ein Passwort schreibt, ebenfalls (nie die des Checkouts), und was die Passwörter in die Umgebung des Prozesses legten,
+    räumt der Test am Ende wieder weg. Liefert die Datei der Türen."""
+    from aifred.lib import config
+    from aifred.plugins.channels.portal_channel import doors
+
+    def forget_passwords() -> None:
+        for key in [key for key in os.environ if key.startswith("PORTAL_DOOR_")]:
+            del os.environ[key]
+
+    forget_passwords()
+    path = tmp_path / "doors.json"
+    monkeypatch.setattr(doors, "DOORS_FILE", path)
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+    (tmp_path / ".env").write_text("")
+    yield path
+    forget_passwords()
