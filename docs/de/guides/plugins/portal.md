@@ -98,6 +98,28 @@ auch bei einem Fehler, auf das Sendeende plus Nachlauf. Das Hören liest sie je 
 (Ankunftszeit des Stücks), wird verworfen, und eine angefangene Äußerung wird vergessen (`UtteranceDetector.reset()`).
 Sprache und Aufnahmen vom Puck (`play_recording`) laufen beide durch `_say_at_door` und markieren also gleich.
 
+## Sicherheit an der Tür (Vorgabe für das Besuchergespräch)
+
+Die Tür ist der öffentlichste Zugang des Hauses. Für alles, was AIfred dort sagt, gilt: **An der Tür wird nichts
+preisgegeben** (Peuqui, 06.12.2026). Das Gespräch mit Besuchern ist noch nicht gebaut; diese Regeln sind seine Vorgabe.
+
+- **Ein erkanntes Gesicht ist Bequemlichkeit, kein Ausweis.** Ein Foto auf dem Handy oder schlechtes Licht täuschen die
+  Erkennung. Was AIfred nur wegen eines Gesichts sagt, muss auch dann harmlos sein, wenn ein Fremder davorsteht.
+- **Der Türdienst weiß nichts, was er verraten könnte.** Er bekommt keine Anwesenheit, kein Gedächtnis, keinen
+  Kalender und keine anderen Unterhaltungen. Was ein Besucher sagt, ist fremde Eingabe; ein Verbot im Prompt reicht
+  dagegen nicht, ein fehlendes Wissen schon.
+- **Die Antwort ist immer gleich,** ob jemand daheim ist oder nicht: Wortlaut, Ablauf und Zeitverhalten. Über die Tür
+  lässt sich nicht ausforschen, ob das Haus leer ist.
+- **Unbekannte** können eine Nachricht hinterlassen („Danke, ich richte es aus.“), nie „es ist niemand da“ oder „er
+  kommt gleich“. Die Nachricht geht nach innen (Puck oder ein Kanal nach außen), ohne dass der Besucher den Weg merkt.
+  Hinterlegte Anweisungen des Eigentümers („Pakete bitte vor die Garage“) gelten immer gleich.
+- **Bekannte Gäste** begrüßt AIfred nach ihrer Auswahl „An der Tür“ in Vigilantias Personen (mit Namen, nicht, wie
+  Unbekannte); hinterlegte Nachrichten je Person gibt der Eigentümer bewusst frei.
+- **Persönliches** (Morgenbriefing, Termine, Post) nur mit einem zweiten Merkmal neben dem Gesicht; welches, ist noch
+  offen.
+- **Über die Tür wird nie etwas geschaltet:** kein Türöffnen, keine Alarmanlage, keine Aufträge, keine Einkäufe.
+- Der Eigentümer kann jederzeit selbst übernehmen (Puck, Live-Bild); dann verrät er die Anwesenheit bewusst selbst.
+
 ## Konfiguration
 
 Einstellungen im Zahnrad des Plugins; eigene Umgebungsvariablen, die Zugangsdaten anderer Plugins werden nicht gelesen.

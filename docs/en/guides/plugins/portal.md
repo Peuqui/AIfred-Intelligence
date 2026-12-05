@@ -97,6 +97,28 @@ error, at the end of sending plus the tail. Listening reads it for each piece: w
 arrival time) is discarded, and an utterance in progress is forgotten (`UtteranceDetector.reset()`). Speech and recordings
 from the puck (`play_recording`) both go through `_say_at_door` and so mark alike.
 
+## Security at the door (the brief for the visitor conversation)
+
+The door is the most public way into the house. For everything AIfred says there: **nothing is given away at the
+door** (Peuqui, 06.12.2026). The conversation with visitors is not built yet; these rules are its brief.
+
+- **A recognised face is a convenience, not an identity card.** A photo on a phone or poor light fool the recognition.
+  What AIfred says only because of a face must be harmless even when a stranger stands there.
+- **The door service knows nothing it could give away.** It gets no presence, no memory, no calendar and no other
+  conversations. What a visitor says is foreign input; a ban in the prompt does not hold against it, missing knowledge
+  does.
+- **The answer is always the same,** whether anyone is home or not: wording, course and timing. The door cannot be used
+  to find out whether the house is empty.
+- **Strangers** can leave a message ("Thank you, I will pass it on."), never "nobody is home" or "he is coming". The
+  message goes inside (a puck or an outward channel) without the visitor noticing the way. Standing instructions of the
+  owner ("parcels in front of the garage, please") always apply the same.
+- **Known guests** are greeted by their choice "At the door" in Vigilantia's persons (by name, not, like strangers);
+  messages left for a person are released by the owner on purpose.
+- **Personal things** (morning briefing, appointments, mail) only with a second factor beside the face; which one is
+  still open.
+- **Nothing is ever switched through the door:** no opening the door, no alarm system, no jobs, no purchases.
+- The owner can take over at any time (puck, live view); then he gives the presence away himself, on purpose.
+
 ## Configuration
 
 Settings in the plugin's gear; its own environment variables, the credentials of other plugins are not read. The
