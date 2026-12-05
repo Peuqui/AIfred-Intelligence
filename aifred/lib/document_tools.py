@@ -332,7 +332,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
             return json.dumps({"error": f"Invalid path: {filename}"})
 
         # Any name: the content decides, not the suffix (Peuqui 04.12.2026; before only .txt/.md/.csv/.json/.xml/.html,
-        # and an agent rewrote a .py by a script in the sandbox instead). Text never replaces a file that is not text (a
+        # and an agent rewrote a .py by a script instead). Text never replaces a file that is not text (a
         # GLB, an Office file): it would be destroyed.
         if file_path.is_file() and not await asyncio.to_thread(_is_utf8_text, file_path):
             return json.dumps({"error": f"Cannot overwrite {filename}: it is not a text file"})
