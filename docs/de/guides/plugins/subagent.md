@@ -140,7 +140,7 @@ hat.
   `agent` gewählten Agenten, über dieselben Helfer wie ein normaler Turn.
 - **Werkzeugkasten**: der normale Kasten des Agenten über die Werkzeug-Fabrik,
   Memory aus, gefiltert auf die erlaubten Tiers, ohne `delegate_task` an der
-  letzten erlaubten Tiefe. Eigene Kettentiefe und eigener Schleifenbrecher, ein
+  letzten erlaubten Tiefe. Eigener Schleifenbrecher, ein
   eigenes Ausgabebudget für Werkzeug-Ergebnisse, der Kontext-Wächter des
   Backends wie bei jedem Turn.
 
@@ -192,7 +192,7 @@ die Arbeit unterschlägt.
 
 - Keine parallelen Sub-Agenten: Auf Single-User-Hardware bringt Parallelität
   nichts, die Tool-Schleife arbeitet nacheinander.
-- Keine Zeitgrenze nach der Wanduhr bei `delegate_task`: Kettentiefe und Kontextfenster begrenzen
+- Keine Zeitgrenze nach der Wanduhr bei `delegate_task`: Schleifenbrecher und Kontextfenster bremsen
   den Sub-Agenten, das Lebenszeichen der Tool-Schleife hält lange Delegationen
   am Leben. Die Teile eines Plans (`run_task_plan`, Horarium) haben dagegen ein Zeitlimit je Teil.
 - Kein Weg, das Transkript ans Hauptmodell zu geben.

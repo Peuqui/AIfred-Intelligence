@@ -49,9 +49,9 @@ nacheinander ab, nicht parallel. Für jeden Teil:
    Einträge bleiben, die weiteren Teile laufen. Das gilt für jeden Aufrufer, auch für `run_task_plan` im Chat. Der Bericht
    des Teils bleibt erhalten, auch wenn die Nachforderung scheitert (`outcome.report` wird nach dem Lauf und nach der
    Nachforderung gesetzt).
-6. Das Kettenlimit `SECURITY_MAX_TOOL_CHAIN_DEPTH` (Standard 100 Werkzeugaufrufe) zählt je Teil: Jeder Teil hat seinen
-   eigenen Werkzeugkasten und damit seinen eigenen Zähler; Lauf und Nachforderung desselben Teils teilen ihn, jeder
-   `plan_record` zählt mit.
+6. Eine feste Obergrenze für die Zahl der Werkzeugaufrufe je Teil gibt es nicht. Gebremst wird durch den Schleifenbrecher
+   `SECURITY_MAX_IDENTICAL_TOOL_CALLS` (gleicher Aufruf mit gleichen Argumenten, gezählt je Anfrage an das Modell), das
+   Kontextfenster und das Zeitlimit des Teils; jeder Teil hat seinen eigenen Werkzeugkasten.
 
 Die Ereignisse für den Aufrufer sind `progress` (zu Beginn jedes Teils „▶ Part i/n starts: Titel (N positions)“, danach mit dem Titel des Teils vorneweg), `work` und `artifacts` (die
 Transkripte der Sub-Agenten) wie bei jedem Werkzeug-Executor, nach jedem Teil `{"part_done": PartDone}` (Ergebnis des Teils,

@@ -301,7 +301,7 @@ Zusätzliche `.env`-Schlüssel, die der Code liest (nur Namen und Bedeutung):
 | `READ_FILE_CHUNK_THRESHOLD_KB` | Ab dieser Größe (30 KB) weist die Beschreibung von `read_file` das Modell an, in Zeilenbereichen zu lesen |
 | `SANDBOX_TIMEOUT_SECONDS` | Laufzeit eines Laufs der Code-Ausführung nach der Uhr (120 s; gelesen in `config.py` des Plugins sandbox) |
 | `SANDBOX_MAX_RAM_MB`, `SANDBOX_MAX_FILE_SIZE_MB`, `SANDBOX_MAX_PROCESSES` | Schutzgrenzen der Code-Ausführung (Plugin sandbox) |
-| `SECURITY_MAX_TOOL_CHAIN_DEPTH`, `SECURITY_MAX_IDENTICAL_TOOL_CALLS`, `SECURITY_RATE_LIMIT_WINDOW_SEC` | Schutz vor Werkzeug-Schleifen und Überflutung |
+| `SECURITY_MAX_IDENTICAL_TOOL_CALLS`, `SECURITY_RATE_LIMIT_WINDOW_SEC` | Schutz vor Werkzeug-Schleifen und Überflutung |
 | `AUDIO_UPLOAD_MAX_MB`, `HTML_PREVIEW_MAX_FILES`, `LOOKUP_CACHE_MAX_BYTES`, `VLLM_CALIBRATION_CACHE_MAX_GIB`, `VLLM_PRODUCTION_CACHE_MAX_GIB`, `VLLM_PRODUCTION_CACHE_MAX_AGE_DAYS` | Speicher und Platz |
 | `FREEECHO2_PAUSE_ACK_TIMEOUT_SEC` | Wie lange nach dem Anhalten eines laufenden Stroms vor einer Ansage auf die Bestätigung des Pucks gewartet wird; sonst wird die Ansage verworfen |
 | `TTS_CONTROL_API_TOKEN` | Bearer-Token der TTS-Start/Stopp-API für die Dienste-Steuerseite |
@@ -326,9 +326,6 @@ Wichtige Plugin-Einstellungen:
 ## Weitere Stellschrauben in `config.py`
 
 ```python
-# Security
-SECURITY_MAX_TOOL_CHAIN_DEPTH = 100  # tool calls per request
-
 # Default models per backend
 BACKEND_DEFAULT_MODELS = {...}       # Ollama: qwen3.5:4b für jeden Agenten und für Vision
 ```

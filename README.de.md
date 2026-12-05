@@ -71,7 +71,7 @@ Keine feste Grenze entscheidet, was AIfred sehen darf: Wie viel in einen Schritt
 
 ### 🧠 Autonomer Agent & Tools
 
-Das LLM entscheidet selbst, welche Tools es einsetzt — OpenAI-kompatibles Function Calling, bis zu 100 Tool-Calls pro Anfrage, die meisten Tools kommen aus einem Plugin (die Dateien des Dokumentenordners, das Beschreiben von Bildern und das Gedächtnis sind Kern, auch wenn alle Plugins aus sind):
+Das LLM entscheidet selbst, welche Tools es einsetzt — OpenAI-kompatibles Function Calling, ohne feste Obergrenze für Tool-Calls pro Anfrage (ein Schleifenbrecher stoppt wiederholte gleiche Aufrufe), die meisten Tools kommen aus einem Plugin (die Dateien des Dokumentenordners, das Beschreiben von Bildern und das Gedächtnis sind Kern, auch wenn alle Plugins aus sind):
 
 - **E-Mail** — lesen, senden und über alle Ordner suchen, auch Wortteile und in Anhängen (eigener lokaler Index), über IMAP/SMTP; Senden braucht eine ausdrückliche Bestätigung (Entwurf → Prüfung → Bestätigung). Ein zweites, privates Postfach lässt sich rein lesend anbinden: Mails bleiben ungelesen. AIfred listet ungelesene Mails, lässt seine eigenen weg, liest mehrere Mails in einem Aufruf und arbeitet Anhänge durch: PDF, Office, Text und Kalendereinladungen als Text, Scans und Bilder über das Bildmodell, auf Wunsch in den Dokumenten-Index. Siehe [E-Mail](docs/de/guides/plugins/email.md)
 - **Nextcloud** — Kalender, Aufgaben, Kontakte, Notizen und Dateien über CalDAV, CardDAV und WebDAV, je Modul aus, lesen oder schreiben; Freigaben deines Kontos findet er unter ihrem einfachen Namen. Suchen nennen die echte Gesamtzahl. Siehe [Nextcloud](docs/de/guides/plugins/nextcloud.md)
@@ -181,7 +181,7 @@ Vom Framework erzwungen, nicht den Plugins überlassen:
 - **Schutz gegen Prompt Injection** — Inbound-Sanitization (HTML-Strip, Entfernen von Zero-Width-Zeichen, NFC), `<external_message>`-Einzäunung mit Absender und Trust-Level, Security-Boundary-Prompt, Recherche-Ergebnisse als nicht vertrauenswürdige Daten eingezäunt
 - **Wer fragt, nicht welcher Kanal** — Agenten-Gedächtnis und der gemeinsame Dokumentenordner stehen dir offen, wo immer du geprüft bist: im Browser, mit deiner Telegram-Benutzer-ID, per E-Mail mit bestandenem SPF, DKIM und DMARC, in deinen eigenen geplanten Aufträgen. Ein gefälschter Absender bekommt nichts, und ein neuer Kanal folgt derselben Regel
 - **Rule of Two** — Tools der Schreib-Tiers sind für externe Kanäle gesperrt, sofern sie nicht im Plugin Manager hochgestuft werden
-- **Limits** — Rate Limiting pro Kanal, max. 100 Tool-Calls pro Anfrage
+- **Limits** — Rate Limiting pro Kanal, Schleifenbrecher gegen wiederholte gleiche Tool-Calls
 - **Secrets** — Plugins bekommen Zugangsdaten nur über den Credential Broker; Secret-Muster werden aus Tool-Ausgaben entfernt
 - **Audit-Log** — jeder Tool-Aufruf mit Zeit, Kanal, Tool, Tier und Ergebnis
 - **Überall Login** — Konten mit Whitelist, signierte Cookies auf jeder API-Route, Tokens für die Fernsteuerungs-Endpoints

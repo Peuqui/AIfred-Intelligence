@@ -18,7 +18,7 @@ import pytest
 # aifred.lib zuerst: aifred.backends allein laeuft in einen Zirkelimport
 from aifred.lib.function_calling import Tool
 from aifred.lib.perf_metrics import InferenceWork
-from aifred.backends import base, tool_loop
+from aifred.backends import base
 from aifred.backends.base import BackendError, BackendInferenceError, LLMBackend, LLMMessage, LLMOptions, MessageContent
 from aifred.backends.round_pieces import (
     RoundEnd,
@@ -281,20 +281,19 @@ def test_a_round_without_its_end_marker_is_an_error() -> None:
 # ---- Rounds, guard, final round ---------------------------------------------------------------
 
 
-def test_exhausted_tool_rounds_force_a_final_round_without_tools(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(tool_loop, "MAX_TOOL_ROUNDS", 2)
-    backend = FakeBackend([
-        [end([lookup_call(1)], finish="tool_calls")],
-        [end([lookup_call(2)], finish="tool_calls")],
-        [TextDelta("Zusammenfassung."), end()],
-    ])
+def test_the_loop_has_no_cap_on_its_rounds() -> None:
+    # Before 05.12.2026 the loop forced an answer without tools after 100 rounds (and the toolkit refused the
+    # 101st call): long honest turns ran into it, Codine built a CAD project in 97 rounds.
+    rounds = 150
+    tool_rounds: list[list[RoundPiece | Exception]] = [
+        [end([lookup_call(number)], finish="tool_calls")] for number in range(1, rounds + 1)
+    ]
+    backend = FakeBackend([*tool_rounds, [TextDelta("Fertig."), end()]])
     toolkit = FakeToolkit()
     items = play(backend, toolkit)
-    assert len(toolkit.calls) == 2
-    assert [request["tools"] is None for request in backend.requests] == [False, False, True]
-    assert text_of(items) == "Zusammenfassung."
-    # the results the model never saw are in the final request
-    assert [m["role"] for m in backend.requests[2]["messages"]] == ["user", "assistant", "tool", "assistant", "tool"]
+    assert len(toolkit.calls) == rounds
+    assert all(request["tools"] is not None for request in backend.requests)
+    assert text_of(items) == "Fertig."
 
 
 def test_the_context_guard_stops_the_tools_and_interjections_wait_for_it() -> None:

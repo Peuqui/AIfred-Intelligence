@@ -71,7 +71,7 @@ No fixed limit decides what AIfred may see: how much fits in one step follows th
 
 ### 🧠 Autonomous Agent & Tools
 
-The LLM decides on its own which tools to use — OpenAI-compatible function calling, up to 100 tool calls per request, most tools delivered by a plugin (the files of the documents folder, describing pictures and the memory are core, there with every plugin off):
+The LLM decides on its own which tools to use — OpenAI-compatible function calling, no fixed cap on tool calls per request (a loop breaker stops repeated identical calls), most tools delivered by a plugin (the files of the documents folder, describing pictures and the memory are core, there with every plugin off):
 
 - **E-mail** — read, send and search across all folders, parts of words and attachments included (own local index), via IMAP/SMTP; sending needs explicit confirmation (draft → review → confirm). A second private mailbox can be connected strictly read-only: mails stay unread. AIfred lists unread mail, leaves out its own, reads several mails in one call and works through attachments: PDF, Office, text and calendar invitations as text, scans and images through the vision model, into the document index on request. See [E-mail](docs/en/guides/plugins/email.md)
 - **Nextcloud** — calendar, tasks, contacts, notes and files over CalDAV, CardDAV and WebDAV, with off, read or write per module; shares from your account are found by their plain name. Searches report the real total. See [Nextcloud](docs/en/guides/plugins/nextcloud.md)
@@ -181,7 +181,7 @@ Enforced by the framework, not left to plugins:
 - **Prompt-injection defences** — inbound sanitisation (HTML strip, zero-width removal, NFC), `<external_message>` fencing with sender and trust level, security-boundary prompt, research results fenced as untrusted data
 - **Who asks, not which channel** — agent memory and the shared documents folder are open to you wherever you are verified: the browser, your Telegram user ID, e-mail with SPF, DKIM and DMARC passed, your own scheduled jobs. A forged sender gets nothing, and a new channel follows the same rule
 - **Rule of two** — write-tier tools are blocked for external channels unless raised in the Plugin Manager
-- **Limits** — rate limiting per channel, max 100 tool calls per request
+- **Limits** — rate limiting per channel, loop breaker for repeated identical tool calls
 - **Secrets** — plugins only get credentials via the credential broker; secret patterns are stripped from tool output
 - **Audit log** — every tool call with time, channel, tool, tier and result
 - **Login everywhere** — accounts with whitelist, signed cookies on every API route, tokens for the remote-control endpoints

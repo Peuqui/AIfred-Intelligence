@@ -135,7 +135,7 @@ memories would write down things nobody saw in the conversation.
   chosen via `agent`, through the same helpers as a normal turn.
 - **Toolkit**: the agent's normal kit from the toolkit factory, memory off,
   filtered to the allowed tiers, without `delegate_task` at the last allowed
-  depth. Its own chain depth and loop breaker, its own output budget for tool
+  depth. Its own loop breaker, its own output budget for tool
   results, the backend's context guard as in every turn.
 
 ## What the main agent gets
@@ -182,7 +182,7 @@ work out.
 
 - No parallel sub-agents: on single-user hardware parallelism gains nothing,
   the tool loop works sequentially.
-- No wall-clock time limit for `delegate_task`: chain depth and context window bound the
+- No wall-clock time limit for `delegate_task`: loop breaker and context window restrain the
   sub-agent, the tool loop's heartbeat keeps long delegations alive. The parts of a plan (`run_task_plan`, Horarium) do
   have a time limit per part.
 - No way to hand the transcript to the main model.

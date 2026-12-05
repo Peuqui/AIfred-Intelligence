@@ -27,7 +27,7 @@ memory through files in the documents folder.
 | Plugin protocol `ToolPlugin`, `PluginContext` | `aifred/lib/plugin_base.py` | The plugin is an ordinary tool plugin; the context supplies agent, language, session, state, `max_tier`, `source` |
 | Per-agent toolkit `prepare_agent_toolkit` | `aifred/lib/agent_memory.py` | Builds the sub-agent's toolkit, including tier filter and agent whitelist |
 | Event pipeline `run_llm_stream` | `aifred/lib/llm_pipeline.py` | Runs the sub-agent with its own toolkit; model, context and temperature come through the same helpers as the server's turn (`turn_service`, Vue chat and Message Hub) |
-| Tool loop with guards | `aifred/backends/tool_loop.py`, `aifred/lib/function_calling.py` | The sub-agent gets them for free: chain depth, loop breaker, context guard, forced final round |
+| Tool loop with guards | `aifred/backends/tool_loop.py`, `aifred/lib/function_calling.py` | The sub-agent gets them for free: loop breaker, context guard, forced final round |
 | Async-generator executor with `progress` events | `function_calling.py`, precedent `research` | The delegation tool streams progress into the status line without blocking the report |
 | Collapsible blocks | `aifred/lib/bubble.py`, `aifred/lib/formatting.py`, `llm_pipeline.PipelineResult` | The inner run is attached to the bubble as HTML next to the text, like the research sources |
 | Token estimate ignores `<details>` | `aifred/lib/context_manager.py` | The run block costs nothing in the history and never reaches the model |
@@ -132,7 +132,7 @@ today does not get them through a sub-agent either.
    radar; the price is size in the session file, not in the context.
 
 **Budget.** No new budgeting and no switch of its own for the cap. The
-sub-agent has its own `ToolKit` and with it its own chain depth and loop
+sub-agent has its own `ToolKit` and with it its own loop
 breaker. Its context window is the hard limit; its tool loop compresses with
 its own model when it reaches the trigger, and the backend's context guard
 applies as in every turn. At the caller, the report passes through the
@@ -203,8 +203,8 @@ The recursion bound holds for both tools together: from the configured depth on,
 `delegate_task` nor `run_task_plan`. The sub-agents of a plan can only delegate or plan further where the depth allows.
 
 Every part runs with its own time limit (`PLAN_PART_TIMEOUT_SECONDS`, default 30:00 min; a part that exceeds it fails
-with its reason, the others run on) and its own toolkit, so its own chain counter (`SECURITY_MAX_TOOL_CHAIN_DEPTH`,
-shared by the part's run and its reminder). Both hold for the chat call as for a Horarium run.
+with its reason, the others run on) and its own toolkit, so its own loop breaker
+(`SECURITY_MAX_IDENTICAL_TOOL_CALLS`). Both hold for the chat call as for a Horarium run.
 
 ## The collapsible block
 
@@ -262,7 +262,7 @@ pattern from the paper without Codine becoming a new agent type.
 - No parallel sub-agents. On single-user hardware, with one llama.cpp
   instance or tight KV memory under vLLM, parallelism gains nothing; the
   tool loop works sequentially anyway.
-- No wall-clock time limit for `delegate_task`. Chain depth and context window bound the
+- No wall-clock time limit for `delegate_task`. Loop breaker and context window restrain the
   sub-agent (the parts of a plan do have a time limit, see above). The tool loop's existing heartbeat, every twenty
   seconds during a silent tool call, covers long delegations too; nothing new needed.
 - No passing of conversation or memory. The caller puts what is needed into

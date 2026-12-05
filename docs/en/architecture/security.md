@@ -31,7 +31,7 @@ Tier Filter ─────────── Tools above max_tier are not loade
 Rate Limit Check ────── Max tool calls per time window per channel
     |
     v
-Chain Depth Check ───── Max 10 tool calls per request
+Loop Breaker ────────── Same tool call with the same arguments is refused after N repetitions
     |
     v
 Rule of Two ─────────── Write-tier tools from external channels need confirmation
@@ -285,12 +285,16 @@ cap trims by its `results` list; there the same notice
 
 ---
 
-## Rate Limiting & Chain Depth
+## Rate Limiting & Loop Breaker
 
-### Tool Chain Depth Limit
+### Loop Breaker
 
-Max 10 tool calls per single LLM request. Prevents endless tool loops.
-Configurable: `config.py: SECURITY_MAX_TOOL_CHAIN_DEPTH`.
+There is no fixed upper bound on the number of tool calls per request: long, honest working turns are meant to run.
+Endless loops are caught by the loop breaker: the same write call with the same arguments is refused after
+`config.py: SECURITY_MAX_IDENTICAL_TOOL_CALLS` repetitions, and so is a read that keeps returning the same result.
+It counts per request to the model (every request starts anew, every round of an agent in a debate too).
+Other brakes are the rate limits per source (below), the context guard (compression at 85 %; what still lies above
+then ends the tool phase) and, in the chat, the stop button.
 
 ### Rate Limiting per Channel
 
@@ -347,12 +351,12 @@ Query: `sqlite3 data/security/audit.db "SELECT * FROM tool_audit ORDER BY timest
 |------|---------|
 | `aifred/lib/security.py` | Tier constants, filter, sanitization, audit, rate limit |
 | `aifred/lib/credential_broker.py` | Centralized credential management |
-| `aifred/lib/function_calling.py` | Tool.tier, ToolKit with audit + chain limit |
+| `aifred/lib/function_calling.py` | Tool.tier, ToolKit with audit + loop breaker |
 | `aifred/lib/plugin_base.py` | PluginContext.max_tier/source |
 | `aifred/lib/agent_memory.py` | Tier filtering in prepare_agent_toolkit() |
 | `aifred/lib/message_processor.py` | Sanitization + tier pass-through |
 | `aifred/lib/prompt_loader.py` | Security boundary layer (layer 7) in the system prompt, only with `external=True` |
 | `aifred/lib/turn_service.py` | `external_sender()`: whether the turn gets the security boundary |
-| `aifred/lib/config.py` | SECURITY_AUDIT_DB, rate limits, chain depth |
+| `aifred/lib/config.py` | SECURITY_AUDIT_DB, rate limits, loop breaker |
 | `prompts/de/shared/security_boundary.txt` | LLM instruction for external messages (DE) |
 | `prompts/en/shared/security_boundary.txt` | LLM instruction for external messages (EN) |

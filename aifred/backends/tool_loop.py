@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING, Any
 from aifred.lib.config import (
     HISTORY_COMPRESSION_TARGET,
     HISTORY_COMPRESSION_TRIGGER,
-    MAX_TOOL_ROUNDS,
     STREAM_RETRY_DELAY_S,
     STREAM_RETRY_WINDOW_S,
 )
@@ -164,9 +163,9 @@ class _Turn:
         self.round_number = 0
 
     async def run(self) -> AsyncIterator[dict[str, Any]]:
-        last_round_had_tool_calls = False
-
-        for _tool_round in range(MAX_TOOL_ROUNDS):
+        # No cap on the rounds (05.12.2026): the loop ends when the model answers without a tool call, when the
+        # context guard takes the tools away, or when the turn is stopped.
+        while True:
             async for item in self._stream_round(self.tools):
                 yield item
             end = self._ended_round()
@@ -197,10 +196,8 @@ class _Turn:
                 yield {"type": "debug", "message": parser_msg}
 
             if not tool_calls or not self.toolkit:
-                last_round_had_tool_calls = False
                 break
 
-            last_round_had_tool_calls = True
             self._append_assistant_message(tool_calls)
             round_result_tokens = 0
             kept_calls: list[dict[str, str]] = []
@@ -234,18 +231,10 @@ class _Turn:
             async for item in self._guard_or_interject(round_result_tokens):
                 yield item
 
-        # If the for-loop ended with tool calls in the last round OR with no content at all, force one
-        # final round WITHOUT tools so the model has to verbalize an answer. Without this, two failure
-        # modes leak through: (1) round N had tool calls, the results were appended but the model never
-        # sees them; (2) round N had none but also no content (the model emitted only thinking).
-        content_so_far = self.round_text.content.strip()
-        if self.toolkit and (last_round_had_tool_calls or not content_so_far):
-            reason = (
-                "tool_calls in last round (results unprocessed)"
-                if last_round_had_tool_calls
-                else "no content produced"
-            )
-            _log(f"⚠️ Tool rounds exhausted, {reason} — forcing final response (no tools)")
+        # A last round without a tool call and without content (the model only thought): one more round WITHOUT
+        # tools, so the model has to put its answer into words.
+        if self.toolkit and not self.round_text.content.strip():
+            _log("⚠️ No content produced — forcing final response (no tools)")
             async for item in self._stream_round(None):
                 yield item
             self._ended_round()

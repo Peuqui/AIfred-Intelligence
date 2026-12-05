@@ -52,7 +52,7 @@ def history_arguments(arguments: str) -> str:
 def history_result_text(result: str, notes: Sequence[str]) -> str:
     """What a later turn sees of a call's result (the full result stays in the turn that made the call): the
     tool's own notes when it gave any, else the error of a failed call (an exception, an ``error`` field, a
-    refusal by the breaker, the rate limit or the chain depth), else that it ran."""
+    refusal by the breaker or the rate limit), else that it ran."""
     from .prompt_loader import load_prompt
 
     if notes:
@@ -142,7 +142,6 @@ class ToolKit:
     _agent_id: str = ""     # Audit context (which agent acted — 9+ configurable)
     _source: str = ""       # Audit context (browser, a channel's name, …)
     _max_tier: int = 4      # Resolved max tier for this context
-    _call_count: int = 0    # Chain depth counter of one request (begin_request); in a plan one per part (run and reminder share it)
     # Addresses the tools of this toolkit reported as read (``{"read": [...]}``), normalized (url_utils).
     read_urls: set[str] = field(default_factory=set)
 
@@ -163,10 +162,9 @@ class ToolKit:
         self._changed_documents: dict[str, str] = {}
 
     def begin_request(self) -> None:
-        """A new LLM request with this toolkit: chain budget and loop breakers start again; the changed documents
-        stay, they belong to the whole turn. A debate member keeps one toolkit for all its rounds (05.12.2026:
-        the recensio's second fix round started with the chain limit already used up)."""
-        self._call_count = 0
+        """A new LLM request with this toolkit: the loop breakers start again; the changed documents stay, they
+        belong to the whole turn. A debate member keeps one toolkit for all its rounds (05.12.2026: the recensio's
+        fix rounds counted on from the earlier ones)."""
         self._identical_calls.clear()
         self._unchanged_reads.clear()
 
@@ -281,11 +279,7 @@ class ToolKit:
         else:
             args = arguments
 
-        # Chain depth limit
-        from .config import (
-            SECURITY_MAX_IDENTICAL_TOOL_CALLS,
-            SECURITY_MAX_TOOL_CHAIN_DEPTH,
-        )
+        from .config import SECURITY_MAX_IDENTICAL_TOOL_CALLS
         from .security import (
             TIER_READONLY,
             CircuitBreakerTripped,
@@ -294,12 +288,6 @@ class ToolKit:
         )
 
         reads_only = tool.read_only or tool.tier == TIER_READONLY
-        self._call_count += 1
-        if SECURITY_MAX_TOOL_CHAIN_DEPTH > 0 and self._call_count > SECURITY_MAX_TOOL_CHAIN_DEPTH:
-            msg = f"Tool chain depth limit ({SECURITY_MAX_TOOL_CHAIN_DEPTH}) exceeded"
-            logger.warning(msg)
-            yield {"type": "tool_result", "result": json.dumps({"error": msg})}
-            return
 
         # Identical-call loop breaker for write tools: repeating a write is a
         # duplicate side effect whatever it returns (store_memory answers with a

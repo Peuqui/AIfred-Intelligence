@@ -48,8 +48,9 @@ after the other, not in parallel. For each part:
    it fails with the reason from `task_plan/part_timeout.txt` ("Time limit of … exceeded"), the entries already accepted
    stay, and the further parts run. This holds for every caller, `run_task_plan` in the chat too. The part's report is
    kept even when the reminder fails (`outcome.report` is set after the run and after the reminder).
-6. The chain limit `SECURITY_MAX_TOOL_CHAIN_DEPTH` (default 100 tool calls) counts per part: every part has its own toolkit
-   and so its own counter; the run and the reminder of the same part share it, and every `plan_record` counts.
+6. There is no fixed upper bound on the number of tool calls per part. What brakes a part is the loop breaker
+   `SECURITY_MAX_IDENTICAL_TOOL_CALLS` (same call with the same arguments, counted per request to the model), the context
+   window and the part's time limit; every part has its own toolkit.
 
 The events for the caller are `progress` (at the start of each part "▶ Part i/n starts: title (N positions)", then prefixed with the part's title), `work` and `artifacts` (the sub-agents'
 transcripts) as with any tool executor, after every part `{"part_done": PartDone}` (the part's outcome, its transcripts as

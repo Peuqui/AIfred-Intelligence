@@ -30,7 +30,7 @@ gemeinsames Gedächtnis über Dateien im Dokumentenordner.
 | Plugin-Protokoll `ToolPlugin`, `PluginContext` | `aifred/lib/plugin_base.py` | Das Plugin ist ein gewöhnliches Tool-Plugin, Kontext liefert Agent, Sprache, Session, State, `max_tier`, `source` |
 | Werkzeugkasten pro Agent `prepare_agent_toolkit` | `aifred/lib/agent_memory.py` | Baut den Werkzeugkasten des Sub-Agenten, inklusive Tier-Filter und Agent-Whitelist |
 | Ereignis-Pipeline `run_llm_stream` | `aifred/lib/llm_pipeline.py` | Führt den Sub-Agenten aus, mit eigenem Werkzeugkasten; Modell, Kontext und Temperatur kommen über dieselben Helfer wie im Zug des Servers (`turn_service`, Vue-Chat und Message Hub) |
-| Tool-Schleife mit Guards | `aifred/backends/tool_loop.py`, `aifred/lib/function_calling.py` | Der Sub-Agent bekommt sie geschenkt: Kettentiefe, Schleifenbrecher, Kontext-Wächter, erzwungene Schlussrunde |
+| Tool-Schleife mit Guards | `aifred/backends/tool_loop.py`, `aifred/lib/function_calling.py` | Der Sub-Agent bekommt sie geschenkt: Schleifenbrecher, Kontext-Wächter, erzwungene Schlussrunde |
 | Async-Generator-Executor mit `progress`-Ereignissen | `function_calling.py`, Präzedenz `research` | Das Delegations-Werkzeug streamt Fortschritt in die Statuszeile, ohne den Bericht zu blockieren |
 | Aufklappbare Blöcke | `aifred/lib/bubble.py`, `aifred/lib/formatting.py`, `llm_pipeline.PipelineResult` | Der innere Ablauf wird wie die Recherche-Quellen als HTML neben dem Text in die Bubble gehängt |
 | Token-Schätzung ignoriert `<details>` | `aifred/lib/context_manager.py` | Der Ablauf-Block kostet in der History nichts und geht nie ans Modell |
@@ -147,7 +147,7 @@ bekommt sie auch über einen Sub-Agenten nicht.
 
 **Budget.** Keine neue Budgetierung und kein eigener Schalter für die
 Kappung. Der Sub-Agent hat seinen eigenen `ToolKit` und damit automatisch
-eigene Kettentiefe und eigenen Schleifenbrecher. Sein Kontextfenster ist die
+eigenen Schleifenbrecher. Sein Kontextfenster ist die
 harte Grenze; seine Tool-Schleife komprimiert mit dem eigenen Modell, wenn sie den Trigger erreicht,
 und der Kontext-Wächter des Backends greift wie bei jedem Turn.
 Der Bericht läuft beim Aufrufer durch die bestehende Kappung, die nur
@@ -222,8 +222,8 @@ Die Rekursionsgrenze gilt für beide Werkzeuge gemeinsam: `get_tools` liefert ab
 Tiefe es erlaubt.
 
 Jeder Teil läuft mit eigenem Zeitlimit (`PLAN_PART_TIMEOUT_SECONDS`, Standard 30:00 min; ein Teil, der es überschreitet,
-scheitert mit Grund, die anderen laufen weiter) und eigenem Werkzeugkasten, also eigenem Kettenzähler
-(`SECURITY_MAX_TOOL_CHAIN_DEPTH`, geteilt von Lauf und Nachforderung des Teils). Beides gilt für den Chat-Aufruf
+scheitert mit Grund, die anderen laufen weiter) und eigenem Werkzeugkasten, also eigenem Schleifenbrecher
+(`SECURITY_MAX_IDENTICAL_TOOL_CALLS`). Beides gilt für den Chat-Aufruf
 ebenso wie für einen Horarium-Lauf.
 
 ## Der aufklappbare Block
@@ -284,8 +284,8 @@ ohne dass Codine ein neuer Agententyp wird.
 - Keine parallelen Sub-Agenten. Auf Single-User-Hardware, mit einer
   llama.cpp-Instanz oder knappem KV-Speicher unter vLLM, bringt Parallelität
   nichts; die Tool-Schleife arbeitet ohnehin nacheinander.
-- Keine Zeitgrenze nach der Wanduhr für `delegate_task`. Kettentiefe und Kontextfenster
-  begrenzen den Sub-Agenten (die Teile eines Plans haben dagegen ein Zeitlimit, siehe oben). Das vorhandene Lebenszeichen der Tool-Schleife,
+- Keine Zeitgrenze nach der Wanduhr für `delegate_task`. Schleifenbrecher und Kontextfenster
+  bremsen den Sub-Agenten (die Teile eines Plans haben dagegen ein Zeitlimit, siehe oben). Das vorhandene Lebenszeichen der Tool-Schleife,
   alle zwanzig Sekunden während eines stillen Werkzeugaufrufs, deckt auch
   lange Delegationen ab; nichts Neues nötig.
 - Keine Weitergabe von Konversation oder Gedächtnis. Der Aufrufer packt,

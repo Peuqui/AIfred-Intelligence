@@ -105,8 +105,8 @@ unverändert als Job. Mit festem Text (`fixed_text`) lassen sich Teile nicht kom
 - Fehlt nach einem Teil noch eine Position, wird der Teil genau einmal nachgefragt; danach gilt sie als „nicht geprüft“.
 - Scheitert ein Teil, läuft der Rest trotzdem. In der Nachricht steht, welcher Teil gescheitert ist und warum. Ein Teil hat
   ein Zeitlimit von 30:00 min (`PLAN_PART_TIMEOUT_SECONDS`, per Umgebung änderbar); überschreitet er es, scheitert er mit
-  dem Grund „Zeitlimit … überschritten“, die Einträge bis dahin bleiben. Die Zahl der Werkzeugaufrufe ist je Teil
-  begrenzt (`SECURITY_MAX_TOOL_CHAIN_DEPTH`, Standard 100, geteilt von Lauf und Nachforderung des Teils).
+  dem Grund „Zeitlimit … überschritten“, die Einträge bis dahin bleiben. Eine feste Obergrenze für die Zahl der
+  Werkzeugaufrufe je Teil gibt es nicht; gegen Schleifen schützt der Schleifenbrecher (`SECURITY_MAX_IDENTICAL_TOOL_CALLS`).
 - Neue Quellen, die ein Teil meldet (`neue_quellen`), nimmt das Horarium nur als einzeilige http(s)-Adressen an und trägt
   nur die in die Notizen ein, die dort noch nicht stehen, und nur in schon bestehende Notizen.
 - Zum Schluss schreibt AIfred die Nachricht aus allen Ergebnissen. Darunter hängt das Horarium selbst eine Zeile wie

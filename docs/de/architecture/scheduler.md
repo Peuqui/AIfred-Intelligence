@@ -311,9 +311,9 @@ zuerst `_run_plan_parts`, dann den Abschluss.
    Umgebungsvariable änderbar) deckt Lauf und Nachforderung des Teils zusammen ab: Danach bricht die Engine den Teil ab,
    er scheitert mit dem Grund „Zeitlimit von … überschritten“ (`task_plan/part_timeout.txt`), die Einträge bis dahin
    bleiben gültig, die nächsten Teile laufen weiter; ein hängender Teil blockiert so nicht mehr die serielle Schleife.
-   Das Kettenlimit `SECURITY_MAX_TOOL_CHAIN_DEPTH` (Standard 100 Werkzeugaufrufe) zählt je Teil: Jeder Teil hat sein
-   eigenes Werkzeug-Set, Lauf und Nachforderung desselben Teils teilen den Zähler, jeder `plan_record` zählt mit. Beides
-   gilt auch für `run_task_plan` im Chat.
+   Jeder Teil hat sein eigenes Werkzeug-Set und damit seinen eigenen Schleifenbrecher
+   (`SECURITY_MAX_IDENTICAL_TOOL_CALLS`, gezählt je Anfrage an das Modell); eine feste Obergrenze für die Zahl der
+   Werkzeugaufrufe gibt es nicht. Beides gilt auch für `run_task_plan` im Chat.
 3. **Eintragen und Abrufprüfung.** Der Teil meldet seine Ergebnisse über das Werkzeug `plan_record`. Ein Eintrag mit
    Status `gefunden` wird nur angenommen, wenn die Quelle in diesem Lauf wirklich abgerufen wurde.
 4. **Genau eine Nachforderung.** Bleiben Positionen ohne Eintrag, bekommt derselbe Sub-Agent einmal die Liste der noch

@@ -306,10 +306,9 @@ silently otherwise. The plan only runs when `parts` is not empty.
    Two limits apply per part. The time limit `PLAN_PART_TIMEOUT_SECONDS` (`config.py`, default 1800 s = 30:00 min,
    changeable through the environment) covers the part's run and its reminder together: after it the engine cancels the
    part, which fails with the reason "Time limit of … exceeded" (`task_plan/part_timeout.txt`), the entries made until
-   then stay valid, and the next parts run on; a hanging part no longer blocks the serial loop. The chain limit
-   `SECURITY_MAX_TOOL_CHAIN_DEPTH` (default 100 tool calls) counts per part: every part has its own toolkit, the run and
-   the reminder of the same part share the counter, and every `plan_record` counts. Both also hold for `run_task_plan` in
-   the chat.
+   then stay valid, and the next parts run on; a hanging part no longer blocks the serial loop. Every part
+   has its own toolkit and so its own loop breaker (`SECURITY_MAX_IDENTICAL_TOOL_CALLS`, counted per request to the
+   model); there is no fixed upper bound on the number of tool calls. Both also hold for `run_task_plan` in the chat.
 3. **Entries and read check.** The part reports its results through the tool `plan_record`. An entry with status
    `gefunden` is accepted only if its source was really retrieved in this run.
 4. **Exactly one reminder.** If positions remain without an entry, the same sub-agent gets the list of those still open

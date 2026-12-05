@@ -863,10 +863,6 @@ LLAMACPP_HEADROOM_MIB = 1536 if _is_wddm else 192
 LLAMACPP_DRAFT_HEADROOM_EXTRA_MIB = 64
 LLAMACPP_CALIBRATION_PRECISION = 256  # Token step size for context binary search
 
-# MAX_TOOL_ROUNDS ist als SSOT vom Call-Budget abgeleitet und lebt
-# direkt bei seiner Quelle SECURITY_MAX_TOOL_CHAIN_DEPTH im
-# SECURITY-CONFIGURATION-Block weiter unten.
-
 # Referenz-Auflösung für die Vision-Probe der Kalibrierung (Breite, Höhe).
 # Vision-Modelle (--mmproj) allozieren ihren CLIP-Compute-Buffer erst bei
 # der ersten Bildanalyse, skalierend mit der Bild-Token-Anzahl. Statt
@@ -1343,29 +1339,9 @@ SECURITY_AUDIT_DB = DATA_DIR / "security" / "audit.db"
 # endgültig entfernt; vorher lässt er sich zurückholen oder von Hand leeren.
 SESSION_TRASH_RETENTION_DAYS = 7
 SECURITY_AUDIT_RETENTION_DAYS = 7       # tool_audit-Zeilen aelter als N Tage taeglich pruegen (sonst append-only unbegrenzt)
-# Max tool calls per single LLM request (counter lives on the per-request
-# ToolKit — every new user request starts at 0 again). Havarie-Deckel, kein
-# Arbeits-Budget: ehrliche Selbsttest-Zyklen (Codine: schreiben → rendern →
-# Screenshot → nachbessern) erreichten die alten 10 in Minuten und wurden
-# beim finalen Verifikations-Render geblockt (2026-08-04). Echte Schleifen
-# fängt SECURITY_MAX_IDENTICAL_TOOL_CALLS; dieser Deckel stoppt nur noch
-# degenerierte Varianten-Ketten kleiner Modelle. 0 = deaktiviert.
-# 2026-08-13: 50 → 100 — eine legitime Datei-Pipeline (Transkript in
-# ~40 Chunks übersetzen + Datei-Ops) lief bei 50 gegen den Deckel.
-SECURITY_MAX_TOOL_CHAIN_DEPTH = env_int("SECURITY_MAX_TOOL_CHAIN_DEPTH", 100)
-
-# Maximum tool call rounds per LLM response — der harte Not-Aus der
-# Loop-SCHLEIFE (nach Limit: Finalantwort ohne Tools erzwungen), während
-# SECURITY_MAX_TOOL_CHAIN_DEPTH einzelne CALLS budgetiert (Modell bekommt
-# Fehler-Results und kann reagieren). Beide teilen denselben Geist, daher
-# SSOT: Rounds wird vom Call-Budget ABGELEITET statt separat gepflegt —
-# zwei getrennte Zehner erzeugten 2026-08-04 den Bug, dass das Runden-
-# Finale tools-lose Aufrufe erzwang, in denen DeepSeek seine Calls als
-# rohen DSML-Text in die Bubble schrieb. Invariante Rounds >= Calls ist
-# damit strukturell gesichert (eine Runde kann mehrere Calls enthalten,
-# d.h. das Call-Budget erschöpft nie NACH den Runden). Fallback 100:
-# Call-Budget 0 = "deaktiviert" darf den Not-Aus nicht mitdeaktivieren.
-MAX_TOOL_ROUNDS = SECURITY_MAX_TOOL_CHAIN_DEPTH or 100
+# Kein Deckel für die Zahl der Werkzeugaufrufe oder -runden einer Anfrage (Peuqui 05.12.2026): Lange, ehrliche
+# Arbeitszüge liefen gegen die 100 (Codine, CAD-Projekt in 97 Runden). Schleifen fangen der Schleifenbrecher unten,
+# die Raten je Kanal, der Kontext-Wächter der Werkzeugschleife und im Chat der Stopp-Knopf.
 
 # Loop breaker für identische Tool-Calls (0 = aus). Schreib-Tools: derselbe Call
 # mit denselben Argumenten wird nach so vielen Wiederholungen vor der Ausführung

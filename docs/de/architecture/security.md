@@ -31,7 +31,7 @@ Tier Filter ─────────── Tools über max_tier werden gar ni
 Rate Limit Check ────── Max Tool-Calls pro Zeitfenster pro Channel
     │
     ▼
-Chain Depth Check ───── Max 10 Tool-Calls pro Request
+Schleifenbrecher ────── Derselbe Tool-Call mit denselben Argumenten wird nach N Wiederholungen verweigert
     │
     ▼
 Rule of Two ─────────── Write-Tier Tools von externen Channels erfordern Bestätigung
@@ -288,12 +288,16 @@ Output-Cap an der `results`-Liste kürzt; dort steht derselbe Hinweis
 
 ---
 
-## Rate Limiting & Chain Depth
+## Rate Limiting & Schleifenbrecher
 
-### Tool-Chain-Depth-Limit
+### Schleifenbrecher
 
-Max 10 Tool-Calls pro einzelnem LLM-Request. Verhindert endlose Tool-Schleifen.
-Konfigurierbar: `config.py: SECURITY_MAX_TOOL_CHAIN_DEPTH`.
+Eine feste Obergrenze für die Zahl der Tool-Calls je Anfrage gibt es nicht: Lange, ehrliche Arbeitszüge sollen laufen.
+Endlose Schleifen fängt der Schleifenbrecher: Derselbe Schreibaufruf mit denselben Argumenten wird nach
+`config.py: SECURITY_MAX_IDENTICAL_TOOL_CALLS` Wiederholungen verweigert, ein Lesen, das unverändert dasselbe liefert,
+ebenso. Er zählt je Anfrage an das Modell (jede Anfrage beginnt neu, auch jede Runde eines Agenten in einer Debatte).
+Weitere Bremsen sind die Rate Limits je Quelle (unten), der Kontext-Wächter (bei 85 % wird komprimiert, was danach noch
+darüber liegt, beendet die Werkzeugphase) und im Chat der Stopp-Knopf.
 
 ### Rate Limiting pro Channel
 
@@ -350,12 +354,12 @@ Abfrage: `sqlite3 data/security/audit.db "SELECT * FROM tool_audit ORDER BY time
 |-------|----------|
 | `aifred/lib/security.py` | Tier-Konstanten, Filter, Sanitization, Audit, Rate Limit |
 | `aifred/lib/credential_broker.py` | Zentrales Credential-Management |
-| `aifred/lib/function_calling.py` | Tool.tier, ToolKit mit Audit + Chain Limit |
+| `aifred/lib/function_calling.py` | Tool.tier, ToolKit mit Audit + Schleifenbrecher |
 | `aifred/lib/plugin_base.py` | PluginContext.max_tier/source |
 | `aifred/lib/agent_memory.py` | Tier-Filterung in prepare_agent_toolkit() |
 | `aifred/lib/message_processor.py` | Sanitization + Tier-Durchreichung |
 | `aifred/lib/prompt_loader.py` | Security-Boundary Layer (Schicht 7) im System-Prompt, nur mit `external=True` |
 | `aifred/lib/turn_service.py` | `external_sender()`: ob der Zug die Sicherheitsgrenze bekommt |
-| `aifred/lib/config.py` | SECURITY_AUDIT_DB, Rate Limits, Chain Depth |
+| `aifred/lib/config.py` | SECURITY_AUDIT_DB, Rate Limits, Schleifenbrecher |
 | `prompts/de/shared/security_boundary.txt` | LLM-Instruktion für externe Nachrichten |
 | `prompts/en/shared/security_boundary.txt` | Englische Version |

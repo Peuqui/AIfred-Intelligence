@@ -104,8 +104,8 @@ with fixed text (`fixed_text`).
 - If a position is still missing after a part, the part is asked exactly once more; after that it counts as "not checked".
 - If a part fails, the rest runs anyway. The message says which part failed and why. A part has a time limit of 30:00 min
   (`PLAN_PART_TIMEOUT_SECONDS`, changeable through the environment); if it exceeds it, it fails with the reason "Time
-  limit … exceeded", the entries made until then stay. The number of tool calls is limited per part
-  (`SECURITY_MAX_TOOL_CHAIN_DEPTH`, default 100, shared by the part's run and its reminder).
+  limit … exceeded", the entries made until then stay. There is no fixed upper bound on the number of
+  tool calls per part; the loop breaker (`SECURITY_MAX_IDENTICAL_TOOL_CALLS`) guards against loops.
 - New sources a part reports (`neue_quellen`) are accepted only as single-line http(s) addresses; the Horarium enters only
   those the notes do not name yet, and only into notes that already exist.
 - At the end AIfred writes the message from all results. Below it the Horarium itself appends a line such as "11 of 12
