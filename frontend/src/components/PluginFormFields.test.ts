@@ -145,7 +145,8 @@ const explained = () => {
   described.fields[2] = field("INTERCOM_NAME", { hint: "Wie das Haus heißt." });
   return described;
 };
-const bulb = (wrapper: Awaited<ReturnType<typeof opened>>) => wrapper.find("button.explain");
+// The help bulb every explanation in AIfred has (button.icon.help in controls.css: amber, no box), not a look of its own.
+const bulb = (wrapper: Awaited<ReturnType<typeof opened>>) => wrapper.find("header button.icon.help");
 const hintsOfFields = (wrapper: Awaited<ReturnType<typeof opened>>) => wrapper.findAll("label.field .hint").map((hint) => hint.text());
 
 // A leftover "tooltip" in the data (the server does not send one any more) is not read: no title, no small light bulb.
@@ -170,7 +171,8 @@ test("a field has no tooltip any more: its label carries no title attribute and 
 test("with explanations the light bulb is there, off at first: the explanations are not shown", async () => {
   const wrapper = await opened(explained());
   expect(bulb(wrapper).exists()).toBe(true);
-  expect(bulb(wrapper).text()).toContain("plugin_form_explanations");
+  expect(bulb(wrapper).attributes("aria-label")).toBe("plugin_form_explanations");
+  expect(bulb(wrapper).find("svg.lucide-lightbulb").exists()).toBe(true);
   expect(bulb(wrapper).attributes("aria-pressed")).toBe("false");
   expect(bulb(wrapper).classes()).not.toContain("on");
   expect(hintsOfFields(wrapper)).toEqual([]);

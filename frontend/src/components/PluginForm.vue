@@ -141,9 +141,15 @@ async function disconnect(): Promise<void> {
   <ModalDialog size="wide" @close="emit('close')">
     <header class="head">
       <strong>{{ form?.title ?? plugin }}</strong>
-      <button v-if="hasExplanations" class="explain" :class="{ on: explained }" :aria-pressed="explained" @click="explained = !explained">
-        <Lightbulb :size="16" /> {{ t("plugin_form_explanations") }}
-      </button>
+      <button
+        v-if="hasExplanations"
+        class="icon help"
+        :class="{ on: explained }"
+        :title="t('plugin_form_explanations')"
+        :aria-label="t('plugin_form_explanations')"
+        :aria-pressed="explained"
+        @click="explained = !explained"
+      ><Lightbulb :size="16" /></button>
       <button class="icon" :title="t('dialog_close')" @click="emit('close')">×</button>
     </header>
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
@@ -245,8 +251,6 @@ async function disconnect(): Promise<void> {
 <style scoped>
 .head { display: flex; align-items: center; gap: 10px; }
 .head strong { flex: 1; color: var(--aifred-primary); }
-.explain { display: flex; align-items: center; gap: 4px; --icon-own: currentColor; }
-.explain.on { border-color: var(--aifred-primary); color: var(--aifred-primary); background: var(--aifred-primary-bg); }
 .icon { background: none; border: none; color: inherit; font-size: 1.3rem; cursor: pointer; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .field { display: flex; flex-direction: column; gap: 3px; min-width: 160px; font-size: 0.85rem; }
