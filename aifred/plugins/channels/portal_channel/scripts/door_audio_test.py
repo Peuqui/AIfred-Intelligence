@@ -15,13 +15,14 @@ Modes::
     # What the camera offers, nothing played, nothing recorded
     AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test probe
 
-    # Only build what would be sent (beeps and the sentence) as sent.wav, nothing played
+    # Only build what would be sent (the sounds and the sentence) as sent.wav, nothing played
     AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test prepare
 
     # Only the microphone, N seconds
     AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test listen --seconds 10
 
-    # Speaker test: three beeps and a spoken sentence while the microphone records, then the evaluation
+    # Speaker test: the sounds (ping, pong, Ding-Dong, Dong-Ding) and a spoken sentence while the microphone records, then
+    # the evaluation
     AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scripts.door_audio_test play
 
     # Listening as the channel does it: every utterance at the door as text, with the times (end of the speech
@@ -33,6 +34,10 @@ Peuqui there (his decision, 02.12.2026). ``hear`` works through the door of the 
 ``--host`` and the like). The microphone's ffmpeg gets the camera's login in its URL (visible in the process list of this
 machine while it runs). What ``play`` and ``listen`` record lies in ``.agent-orc/previews/door-test-<time>/`` (sent.wav,
 mic.wav, report.txt).
+
+The sounds are the ones of the pucks (``sounds/`` of the plugin, copied from FreeEchoDot2 ``audio_samples/``, Peuqui
+06.12.2026: they sound good, a synthetic beep does not). Each one is found in the microphone at its own strongest
+frequency, read from the file (ping 1000 Hz, pong 600 Hz).
 """
 
 from __future__ import annotations
@@ -50,6 +55,8 @@ import wave
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
+
+import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[5]  # aifred/plugins/channels/<plugin>/scripts/<script>.py
 sys.path.insert(0, str(REPO_ROOT))
@@ -83,11 +90,9 @@ from aifred.plugins.channels.portal_channel.config import (
 from aifred.plugins.channels.portal_channel.doors import door, door_names
 from aifred.plugins.channels.portal_channel.microphone import Microphone, Piece
 
-BEEP_HZ = 1000.0
-BEEP_SECONDS = 0.25
-BEEP_GAP_SECONDS = 0.75
-BEEP_COUNT = 3
-BEEP_LEVEL = 0.3          # of full scale, about -10 dBFS
+SOUND_FOLDER = Path(__file__).resolve().parents[1] / "sounds"
+SOUNDS = ("ping.wav", "pong.wav", "Ding-Dong.wav", "Dong-Ding.wav")
+SOUND_GAP_SECONDS = 0.75   # silence after each sound, so that its echo is over before the next one starts
 SENTENCE = "Hallo, hier spricht AIfred. Das ist ein Test der Türkamera."
 OUT_ROOT = REPO_ROOT / ".agent-orc" / "previews"
 
@@ -95,14 +100,23 @@ OUT_ROOT = REPO_ROOT / ".agent-orc" / "previews"
 # ---- audio ------------------------------------------------------------------------------------------------------
 
 
-def beep() -> list[int]:
-    samples = int(BEEP_SECONDS * SEND_RATE)
-    fade = int(0.005 * SEND_RATE)
-    out = []
-    for index in range(samples):
-        envelope = min(1.0, index / fade, (samples - index) / fade)
-        out.append(int(BEEP_LEVEL * 32767 * envelope * math.sin(2 * math.pi * BEEP_HZ * index / SEND_RATE)))
-    return out
+@dataclass(frozen=True)
+class Sound:
+    """A sound of ``SOUND_FOLDER`` as the speaker gets it, and the frequency it is found at in the microphone."""
+
+    name: str
+    samples: list[int]
+    hz: float
+
+
+def strongest_hz(samples: list[int], rate: int) -> float:
+    spectrum = np.abs(np.fft.rfft(np.asarray(samples, dtype=np.float64)))
+    return float(np.fft.rfftfreq(len(samples), 1 / rate)[int(np.argmax(spectrum))])
+
+
+def sound(name: str) -> Sound:
+    samples = ffmpeg_samples(["-i", str(SOUND_FOLDER / name)])
+    return Sound(name.removesuffix(".wav"), samples, strongest_hz(samples, SEND_RATE))
 
 
 async def _spoken_segments(text: str) -> list[tuple[str, bytes]]:
@@ -125,25 +139,36 @@ def spoken(text: str) -> list[int]:
     return samples
 
 
+@dataclass(frozen=True)
+class Mark:
+    """Where a sound starts in what is sent (seconds from the first sample), or in the time of this machine."""
+
+    name: str
+    hz: float
+    at: float
+
+
 @dataclass
 class Programme:
-    """What goes to the speaker, and when each beep starts in it (seconds from the first sample)."""
+    """What goes to the speaker, and where each sound starts in it."""
 
     samples: list[int] = field(default_factory=list)
-    beep_starts: list[float] = field(default_factory=list)
+    marks: list[Mark] = field(default_factory=list)
 
-    def add(self, samples: list[int], *, is_beep: bool = False) -> None:
-        if is_beep:
-            self.beep_starts.append(len(self.samples) / SEND_RATE)
+    def add(self, samples: list[int]) -> None:
         self.samples += samples
+
+    def add_sound(self, played: Sound) -> None:
+        self.marks.append(Mark(played.name, played.hz, len(self.samples) / SEND_RATE))
+        self.samples += played.samples
 
 
 def programme(text: str) -> Programme:
     show = Programme()
     show.add(silence(setting_seconds(LEAD_SILENCE_MS)))
-    for number in range(BEEP_COUNT):
-        show.add(beep(), is_beep=True)
-        show.add(silence(BEEP_GAP_SECONDS))
+    for name in SOUNDS:
+        show.add_sound(sound(name))
+        show.add(silence(SOUND_GAP_SECONDS))
     show.add(silence(0.5))
     if text:
         show.add(spoken(text))
@@ -174,9 +199,9 @@ class Recorder:
         return b"".join(piece.pcm for piece in self.pieces), [piece.arrived for piece in self.pieces]
 
 
-def tone_level(samples: list[int], start: int, length: int, rate: int) -> float:
-    """The level of BEEP_HZ in a window (Goertzel), as amplitude of full scale."""
-    coefficient = 2 * math.cos(2 * math.pi * BEEP_HZ / rate)
+def tone_level(samples: list[int], start: int, length: int, rate: int, hz: float) -> float:
+    """The level of ``hz`` in a window (Goertzel), as amplitude of full scale."""
+    coefficient = 2 * math.cos(2 * math.pi * hz / rate)
     previous = before = 0.0
     for sample in samples[start:start + length]:
         previous, before = sample / 32768 + coefficient * previous - before, previous
@@ -190,13 +215,15 @@ def db(value: float) -> float:
 
 @dataclass
 class Heard:
-    beep: int
+    mark: Mark
     delay_s: float | None
     level_db: float
+    floor_db: float
 
 
-def heard_beeps(mic: bytes, arrivals: list[float], beep_times: list[float]) -> tuple[list[Heard], float]:
-    """Per beep the delay until the microphone's stream carried it and its level; and the background level."""
+def heard_sounds(mic: bytes, arrivals: list[float], marks: list[Mark]) -> list[Heard]:
+    """Per sound (``marks`` in the time of this machine) the delay until the microphone's stream carried it, its level,
+    and the background at its frequency before the first sound."""
     samples = list(struct.unpack(f"<{len(mic) // 2}h", mic))
     window = MIC_RATE // 100                       # 10 ms
     per_piece = MIC_CHUNK_BYTES // 2
@@ -210,18 +237,18 @@ def heard_beeps(mic: bytes, arrivals: list[float], beep_times: list[float]) -> t
                 return number * per_piece
         return len(samples)
 
-    first_send = index_at(beep_times[0])
-    background = [tone_level(samples, start, window, MIC_RATE) for start in range(0, max(first_send - window, 0), window)]
-    floor = sorted(background)[len(background) // 2] if background else 1e-6
+    first_send = index_at(marks[0].at)
     heard = []
-    for number, sent_at in enumerate(beep_times, 1):
-        start, end = index_at(sent_at), index_at(sent_at + 3.0)
-        levels = [(tone_level(samples, at, window, MIC_RATE), at) for at in range(start, max(end - window, start), window)]
+    for mark in marks:
+        background = [tone_level(samples, start, window, MIC_RATE, mark.hz) for start in range(0, max(first_send - window, 0), window)]
+        floor = sorted(background)[len(background) // 2] if background else 1e-6
+        start, end = index_at(mark.at), index_at(mark.at + 3.0)
+        levels = [(tone_level(samples, at, window, MIC_RATE, mark.hz), at) for at in range(start, max(end - window, start), window)]
         loudest = max(levels, default=(0.0, start))
         onset = next((at for level, at in levels if db(level) > db(floor) + 12), None)
-        delay = arrival(onset) - sent_at if onset is not None else None
-        heard.append(Heard(number, delay, db(loudest[0])))
-    return heard, db(floor)
+        delay = arrival(onset) - mark.at if onset is not None else None
+        heard.append(Heard(mark, delay, db(loudest[0]), db(floor)))
+    return heard
 
 
 def write_wav(path: Path, data: bytes, rate: int) -> None:
@@ -322,16 +349,18 @@ def play(cam: Camera, text: str) -> None:
     data, arrivals = mic.stop()
     write_wav(folder / "mic.wav", data, MIC_RATE)
 
-    heard, floor = heard_beeps(data, arrivals, [result.sent.started + at for at in show.beep_starts])
+    heard = heard_sounds(data, arrivals, [replace(mark, at=result.sent.started + mark.at) for mark in show.marks])
     lines = [
         f"Camera {cam.host}, speaker {cam.speaker_path}, microphone {cam.mic_path}",
         f"Backchannel opened in {result.open_s * 1000:.0f} ms (DESCRIBE, SETUP, PLAY)",
-        f"Sent {len(show.samples) / SEND_RATE:.1f} s: {BEEP_COUNT} beeps of {BEEP_HZ:.0f} Hz at {db(BEEP_LEVEL):.0f} dBFS, then the sentence",
-        f"Background at {BEEP_HZ:.0f} Hz in the microphone: {floor:.1f} dBFS",
+        f"Sent {len(show.samples) / SEND_RATE:.1f} s: {', '.join(mark.name for mark in show.marks)}, then the sentence",
     ]
     for item in heard:
         delay = f"{item.delay_s * 1000:.0f} ms" if item.delay_s is not None else "not heard"
-        lines.append(f"Beep {item.beep}: back in the microphone after {delay}, loudest {item.level_db:.1f} dBFS")
+        lines.append(
+            f"{item.mark.name} ({item.mark.hz:.0f} Hz): back in the microphone after {delay}, loudest {item.level_db:.1f} dBFS "
+            f"over a background of {item.floor_db:.1f} dBFS",
+        )
     lines.append("The delay is the whole loop: sending, speaker, microphone, the camera's stream to AIfred.")
     report = "\n".join(lines)
     (folder / "report.txt").write_text(report + "\n", encoding="utf-8")
@@ -380,7 +409,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--speaker-path", help="stream that offers the backchannel")
     parser.add_argument("--mic-path", help="stream whose audio track is the microphone")
     parser.add_argument("--seconds", type=float, default=10.0, help="listen, hear: how long")
-    parser.add_argument("--text", default=SENTENCE, help="play: the sentence after the beeps ('' = only beeps)")
+    parser.add_argument("--text", default=SENTENCE, help="play: the sentence after the sounds ('' = only the sounds)")
     parser.add_argument("--say", default="", help="hear: a sentence the door speaks first (the echo must not become an utterance)")
     return parser.parse_args(argv)
 

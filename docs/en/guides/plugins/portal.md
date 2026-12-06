@@ -199,10 +199,10 @@ AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scri
 | Mode | Effect |
 |------|--------|
 | `probe` | Only asks what the camera offers (RTSP DESCRIBE): the tracks, among them `PCMU/8000 sendonly`. Plays nothing, records nothing. |
-| `prepare` | Only builds what would be sent (three beeps and a sentence) as `sent.wav`. Plays nothing. |
+| `prepare` | Only builds what would be sent (the sounds of the pucks: ping, pong, Ding-Dong, Dong-Ding, and a sentence) as `sent.wav`. Plays nothing. |
 | `listen --seconds N` | Records the camera's microphone for N seconds. |
 | `hear --seconds N [--say TEXT]` | Opens the door's microphone as the channel does (`listen`) and prints every recognised utterance with its times: end of the speech recognised → text in ms, duration of the recognition, device, text. With `--say` the door first speaks the text through the same path as the channel (`send_reply`): this tests half duplex, the echo must not produce an utterance. Works through the door of the table, without `--host` and the like. |
-| `play` | Three beeps and a spoken sentence at the speaker while the microphone records along; then the evaluation (delay and level of the beeps in its own microphone). |
+| `play` | The sounds and a spoken sentence at the speaker while the microphone records along; then the evaluation (delay and level of each sound in its own microphone, looked for at its strongest frequency: ping 1000 Hz, pong 600 Hz). The sounds lie in the plugin's `sounds/`, copied from FreeEchoDot2. |
 
 **`play`, `listen` and `hear` run only with the owner at the door:** `play` and `hear --say` are heard at the door, `listen`
 and `hear` record at the door. The recordings lie in `.agent-orc/previews/door-test-<time>/` (`sent.wav`, `mic.wav`, `report.txt`). `probe`

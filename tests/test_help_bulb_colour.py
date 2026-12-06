@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = (ROOT / "frontend" / "src", ROOT / "aifred" / "plugins")
 BULB = re.compile(r"""class="[^"]*\bicon help\b""")
-STYLE = re.compile(r"<style[^>]*>(.*?)</style>", re.S)
+STYLE = re.compile(r"<style[^>]*>(.*?)</style>", re.DOTALL)
 RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 # A selector that matches every help bulb of the component (no class or state that tells the bulb apart).
 TAKES_THE_BULB = re.compile(r"^(button)?(\.icon|\.help|\.icon\.help|\.help\.icon)?$")

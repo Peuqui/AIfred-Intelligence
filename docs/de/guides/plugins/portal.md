@@ -201,10 +201,10 @@ AIFRED_CLI_MODE=1 venv/bin/python -m aifred.plugins.channels.portal_channel.scri
 | Modus | Wirkung |
 |-------|---------|
 | `probe` | Fragt nur, was die Kamera anbietet (RTSP DESCRIBE): die Spuren, darunter `PCMU/8000 sendonly`. Spielt nichts, nimmt nichts auf. |
-| `prepare` | Baut nur, was gesendet würde (drei Pieptöne und ein Satz), als `sent.wav`. Spielt nichts. |
+| `prepare` | Baut nur, was gesendet würde (die Töne der Pucks: Ping, Pong, Ding-Dong, Dong-Ding, und ein Satz), als `sent.wav`. Spielt nichts. |
 | `listen --seconds N` | Nimmt N Sekunden das Mikrofon der Kamera auf. |
 | `hear --seconds N [--say TEXT]` | Öffnet das Mikrofon der Tür so, wie der Kanal es tut (`listen`), und druckt jede erkannte Äußerung mit ihren Zeiten: Ende der Rede erkannt → Text in ms, Dauer der Erkennung, Gerät, Text. Mit `--say` spricht die Tür zuerst den Text über denselben Weg wie der Kanal (`send_reply`): damit prüft man das Halbduplex, das Echo darf keine Äußerung erzeugen. Arbeitet über die Tür der Tabelle, ohne `--host` & Co. |
-| `play` | Drei Pieptöne und ein gesprochener Satz am Lautsprecher, während das Mikrofon mitschneidet; danach die Auswertung (Verzögerung und Pegel der Pieptöne im eigenen Mikrofon). |
+| `play` | Die Töne und ein gesprochener Satz am Lautsprecher, während das Mikrofon mitschneidet; danach die Auswertung (Verzögerung und Pegel jedes Tons im eigenen Mikrofon, gesucht bei seiner stärksten Frequenz: Ping 1000 Hz, Pong 600 Hz). Die Töne liegen in `sounds/` des Plugins, kopiert aus FreeEchoDot2. |
 
 **`play`, `listen` und `hear` laufen nur, wenn der Eigentümer an der Tür steht:** `play` und `hear --say` sind an der Tür zu
 hören, `listen` und `hear` zeichnen an der Tür auf. Die Aufnahmen liegen in `.agent-orc/previews/door-test-<Zeit>/` (`sent.wav`, `mic.wav`,

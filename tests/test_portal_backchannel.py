@@ -1,6 +1,6 @@
 """The Portal channel's backchannel (backchannel.py) and the door audio test (scripts/door_audio_test.py) without a
 camera: the G.711 encoding, the tracks of the camera's SDP, the RTP packets and the sessions of an announcement, and the
-measurement of the delay until the microphone hears a beep."""
+measurement of the delay until the microphone hears a sound."""
 
 import math
 import socket
@@ -54,28 +54,53 @@ def test_the_backchannel_is_the_sendonly_audio_track() -> None:
     assert tracks[2].codec == "PCMU/8000"
 
 
-def test_a_beep_in_the_microphone_gives_the_delay_of_the_loop() -> None:
+def test_a_sound_in_the_microphone_gives_the_delay_of_the_loop() -> None:
     rate, piece = config.MIC_RATE, config.MIC_CHUNK_BYTES // 2
-    sent_at, sound_at, stream_lag = 2.0, 2.4, 0.3      # beep sent at 2.0 s, in the samples at 2.4 s, stream 0.3 s late
+    sent_at, sound_at, stream_lag = 2.0, 2.4, 0.3      # sound sent at 2.0 s, in the samples at 2.4 s, stream 0.3 s late
     samples = [int(30 * math.sin(index * 0.37)) for index in range(4 * rate)]           # a quiet background
     start = int(sound_at * rate)
-    for index in range(int(door.BEEP_SECONDS * rate)):
-        samples[start + index] += int(8000 * math.sin(2 * math.pi * door.BEEP_HZ * index / rate))
+    for index in range(int(0.25 * rate)):
+        samples[start + index] += int(8000 * math.sin(2 * math.pi * 600.0 * index / rate))
     mic = struct.pack(f"<{len(samples)}h", *samples)
     arrivals = [(number + 1) * piece / rate + stream_lag for number in range(len(samples) // piece)]
 
-    heard, floor = door.heard_beeps(mic, arrivals, [sent_at])
+    heard = door.heard_sounds(mic, arrivals, [door.Mark("pong", 600.0, sent_at)])
     assert heard[0].delay_s is not None and abs(heard[0].delay_s - (sound_at + stream_lag - sent_at)) < 0.03
-    assert heard[0].level_db > floor + 40
+    assert heard[0].level_db > heard[0].floor_db + 40
 
 
-def test_a_beep_the_microphone_never_hears_is_reported_as_such() -> None:
+def test_a_sound_is_looked_for_at_its_own_frequency_only() -> None:
+    """A 600 Hz tone in the microphone is the pong, not the ping (1000 Hz)."""
+    rate, piece = config.MIC_RATE, config.MIC_CHUNK_BYTES // 2
+    samples = [int(30 * math.sin(index * 0.37)) for index in range(4 * rate)]
+    for index in range(int(0.25 * rate)):
+        samples[int(2.0 * rate) + index] += int(8000 * math.sin(2 * math.pi * 600.0 * index / rate))
+    mic = struct.pack(f"<{len(samples)}h", *samples)
+    arrivals = [(number + 1) * piece / rate for number in range(len(samples) // piece)]
+    heard = door.heard_sounds(mic, arrivals, [door.Mark("ping", 1000.0, 1.5), door.Mark("pong", 600.0, 1.5)])
+    assert heard[0].delay_s is None
+    assert heard[1].delay_s is not None
+
+
+def test_a_sound_the_microphone_never_hears_is_reported_as_such() -> None:
     rate, piece = config.MIC_RATE, config.MIC_CHUNK_BYTES // 2
     samples = [int(30 * math.sin(index * 0.37)) for index in range(4 * rate)]
     mic = struct.pack(f"<{len(samples)}h", *samples)
     arrivals = [(number + 1) * piece / rate for number in range(len(samples) // piece)]
-    heard, _ = door.heard_beeps(mic, arrivals, [1.5])
+    heard = door.heard_sounds(mic, arrivals, [door.Mark("ping", 1000.0, 1.5)])
     assert heard[0].delay_s is None
+
+
+def test_the_test_plays_the_sounds_of_the_pucks_each_found_at_its_strongest_frequency() -> None:
+    show = door.programme("")
+    assert [mark.name for mark in show.marks] == ["ping", "pong", "Ding-Dong", "Dong-Ding"]
+    hz = {mark.name: mark.hz for mark in show.marks}
+    assert abs(hz["ping"] - 1000) < 5 and abs(hz["pong"] - 600) < 5
+    assert all(0 < value < backchannel.SEND_RATE / 2 for value in hz.values())
+    starts = [round(mark.at * backchannel.SEND_RATE) for mark in show.marks]
+    assert starts == sorted(starts) and starts[0] == len(backchannel.silence(config.setting_seconds(config.LEAD_SILENCE_MS)))
+    ping = door.sound("ping.wav").samples
+    assert show.samples[starts[0]:starts[0] + len(ping)] == ping
 
 
 # ---- sending ----------------------------------------------------------------------------------------------------
