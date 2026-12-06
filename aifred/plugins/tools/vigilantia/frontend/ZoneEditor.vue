@@ -232,7 +232,7 @@ function switchMask(event: Event): void {
       <strong><MapIcon :size="16" /> {{ t("vigilantia.zone_editor_title") }}</strong>
       <span class="camera">{{ camera.label }}</span>
       <button class="icon help" :title="t('vigilantia.zone_editor_help_title')" :class="{ on: help }" @click="help = !help"><Lightbulb :size="14" /></button>
-      <button class="icon" :title="t('dialog_close')" @click="requestClose">×</button>
+      <button class="close" :title="t('dialog_close')" @click="requestClose">×</button>
     </header>
 
     <section v-if="help" class="help">
@@ -299,7 +299,7 @@ function switchMask(event: Event): void {
 .head { display: flex; align-items: center; gap: 10px; }
 .head strong { color: var(--aifred-primary); --icon-own: currentColor; }
 .camera { flex: 1; font-size: 0.85rem; color: var(--aifred-text-secondary); }
-.icon { background: none; border: none; color: inherit; font-size: 1.2rem; cursor: pointer; padding: 0 4px; }
+.close { background: none; border: none; color: inherit; font-size: 1.2rem; cursor: pointer; padding: 0 4px; }
 .icon.on { filter: drop-shadow(0 0 4px var(--aifred-accent-gold)); }
 /* The help bulb looks like HelpButton's. */
 .help { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; padding: 10px 12px; background: var(--aifred-input-bg); border-radius: 8px; max-width: 760px; }

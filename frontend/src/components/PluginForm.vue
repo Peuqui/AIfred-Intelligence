@@ -150,7 +150,7 @@ async function disconnect(): Promise<void> {
         :aria-pressed="explained"
         @click="explained = !explained"
       ><Lightbulb :size="16" /></button>
-      <button class="icon" :title="t('dialog_close')" @click="emit('close')">×</button>
+      <button class="close" :title="t('dialog_close')" @click="emit('close')">×</button>
     </header>
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
     <template v-if="form">
@@ -251,7 +251,7 @@ async function disconnect(): Promise<void> {
 <style scoped>
 .head { display: flex; align-items: center; gap: 10px; }
 .head strong { flex: 1; color: var(--aifred-primary); }
-.icon { background: none; border: none; color: inherit; font-size: 1.3rem; cursor: pointer; }
+.close { background: none; border: none; color: inherit; font-size: 1.3rem; cursor: pointer; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .field { display: flex; flex-direction: column; gap: 3px; min-width: 160px; font-size: 0.85rem; }
 .label { color: var(--aifred-text-secondary); }
