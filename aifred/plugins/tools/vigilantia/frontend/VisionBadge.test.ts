@@ -71,3 +71,13 @@ test("switched off live: the stream closes and the badge goes; on again: a new s
   expect(opened[1]?.closed).toBe(false);
   expect(wrapper.find(".vigilantia").exists()).toBe(true);
 });
+
+test("what the count counts is text in the opened list, not a tooltip on the card", async () => {
+  usePlugins().overview = overview(true);
+  const wrapper = mount(PluginSlot, { props: { name: "chat-toolbar" }, global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } } });
+  await flushPromises();
+  expect(wrapper.find(".card").attributes("title")).toBeUndefined();
+  expect(wrapper.find(".popover").exists()).toBe(false);
+  await wrapper.find(".card").trigger("click");
+  expect(wrapper.find(".popover .hint").text()).toBe("vigilantia.vision_badge_title");
+});

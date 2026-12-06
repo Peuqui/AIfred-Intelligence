@@ -26,6 +26,10 @@ let stream: EventSource | null = null;
 let refreshing: number | null = null;
 let gone = false;
 
+// What the card's count counts: the events inside the window.
+const windowText = computed(() =>
+  state.value ? tCount("vigilantia.vision_badge_title", state.value.recent, { minutes: formatNumber(state.value.window_minutes) }) : "",
+);
 const latest = computed(() => state.value?.events[0] ?? null);
 // What the card says while no event is in the window: off, armed without a watched camera, or quiet.
 const idle = computed(() =>
@@ -69,7 +73,7 @@ onBeforeUnmount(() => {
     <button
       class="card"
       :class="{ fresh: state.recent > 0, off: !state.armed }"
-      :title="tCount('vigilantia.vision_badge_title', state.recent, { minutes: formatNumber(state.window_minutes) })"
+      :aria-label="windowText"
       @click="open = !open"
     >
       <template v-if="latest">
@@ -86,11 +90,13 @@ onBeforeUnmount(() => {
     <VigilantiaEye
       :armed="state.armed"
       :disabled="arming"
-      :title="t(state.armed ? 'vigilantia.vigilantia_disarm_tooltip' : 'vigilantia.vigilantia_arm_tooltip')"
+      :label="t(state.armed ? 'vigilantia.vigilantia_disarm_hint' : 'vigilantia.vigilantia_arm_hint')"
       @toggle="arm"
     />
     <HelpButton :topic="VIGILANTIA_HELP" />
     <div v-if="open" class="popover">
+      <!-- What the count on the card counts, above the events: on a phone no tooltip shows (Peuqui 20.11.2026). -->
+      <p class="hint">{{ windowText }}</p>
       <p v-if="!state.events.length" class="hint">{{ t("vigilantia.vision_badge_empty") }}</p>
       <RouterLink
         v-for="event in state.events"

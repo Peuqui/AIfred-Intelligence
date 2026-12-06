@@ -105,7 +105,11 @@ const canSave = computed(() => Boolean(session.value?.captures.length) && (props
       <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
       <div v-if="session?.captures.length" class="captures">
         <span class="hint">{{ t("vigilantia.multipose_captures_label") }}</span>
-        <img v-for="taken in session.captures" :key="taken.url" :src="apiUrl(taken.url)" :title="`${taken.pose} · ${formatNumber(taken.score, 2)}`" alt="" />
+        <!-- Which pose and how good, under each picture: on a phone no tooltip shows (Peuqui 20.11.2026). -->
+        <figure v-for="taken in session.captures" :key="taken.url">
+          <img :src="apiUrl(taken.url)" alt="" />
+          <figcaption>{{ taken.pose }} · {{ formatNumber(taken.score, 2) }}</figcaption>
+        </figure>
       </div>
       <div class="actions">
         <button :disabled="busy || !source || !session" @click="capture"><Hourglass v-if="busy" :size="16" /><Camera v-else :size="16" /> {{ t("vigilantia.multipose_capture") }}</button>
@@ -128,7 +132,9 @@ header { display: flex; align-items: baseline; gap: 10px; }
 .pose { margin: 0; font-size: 1rem; }
 .step { font-size: 0.8rem; color: var(--aifred-text-muted); margin-right: 6px; }
 .captures { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.captures figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 84px; }
 .captures img { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; border: 1px solid var(--aifred-border); }
+.captures figcaption { font-size: 0.7rem; color: var(--aifred-text-muted); text-align: center; overflow-wrap: anywhere; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .grow { flex: 1; }
 select, input { background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 0.88rem; }

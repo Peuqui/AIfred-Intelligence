@@ -595,6 +595,10 @@
     "de": "Bildmodell jetzt laden (belegt eine Grafikkarte)",
     "en": "Load the image model now (takes a graphics card)"
   },
+  "vision_model_none": {
+    "de": "Kein Bildmodell gewählt: der Knopf bleibt gesperrt, bis auf der Hauptseite eines gewählt ist.",
+    "en": "No image model chosen: the button stays locked until one is chosen on the main page."
+  },
   "vision_model_unload": {
     "de": "Bildmodell entladen",
     "en": "Unload the image model"
@@ -656,12 +660,12 @@
     "en": "Open photo in full size"
   },
   "vision_preview_focus_enlarge": {
-    "de": "Vergrößern (Klick)",
-    "en": "Enlarge (click)"
+    "de": "Vergrößern",
+    "en": "Enlarge"
   },
   "vision_preview_focus_shrink": {
-    "de": "Verkleinern (Klick)",
-    "en": "Shrink (click)"
+    "de": "Verkleinern",
+    "en": "Shrink"
   },
   "vision_preview_briefing_label": {
     "de": "VLM-Briefing",
@@ -691,11 +695,11 @@
     "de": "Vision-Takt",
     "en": "Vision tick"
   },
-  "vision_preview_refresh_tooltip": {
+  "vision_preview_refresh_label": {
     "de": "Neues Bild holen",
     "en": "Get a fresh snapshot"
   },
-  "vision_preview_rescan_tooltip": {
+  "vision_preview_rescan_label": {
     "de": "Kameras neu suchen",
     "en": "Re-scan for cameras"
   },
@@ -883,9 +887,13 @@
     "de": "Alle analysieren",
     "en": "Analyze all"
   },
-  "casus_bulk_start_tooltip": {
+  "casus_bulk_start_hint": {
     "de": "VLM-Analyse für alle Events ohne Beschreibung (mit pHash-Dedup gruppiert)",
     "en": "Run VLM analysis on all events without description (grouped via pHash dedup)"
+  },
+  "casus_analysis_running": {
+    "de": "Eine Analyse läuft (Sanduhr); die übrigen Analyse-Knöpfe sind gesperrt, bis sie fertig ist.",
+    "en": "An analysis is running (hourglass); the other analysis buttons stay locked until it is done."
   },
   "casus_bulk_cancel": {
     "de": "Abbrechen",
@@ -911,6 +919,14 @@
     "de": "Beschreibt genau dieses Ereignis: Zoom und Weitwinkel gehen an den ersten Bildbeschreiber der Beschreiber-Liste, der gerade kann, mit dem erkannten Namen als Hinweis. Die Beschreibung steht als zweite Zeile unter der Person. Lila = schon beschrieben; erneut klicken überschreibt. Es läuft immer nur eine Analyse. Ereignisse eines Bursts haben kein Einzelbild mehr (ihr Bild lebt im Film), ihre Beschreibung entsteht am Burst-Ende: dort fehlt der Knopf.",
     "en": "Describes exactly this event: zoom and wide angle go to the first image describer of the describer list that can right now, with the recognised name as a hint. The description stands as a second line under the person. Purple = already described; clicking again overwrites. Only one analysis runs at a time. Events of a burst have no single picture any more (it lives in the film) and get their description at the burst's end: the button is missing there."
   },
+  "casus_help_film_label": {
+    "de": "Film-Button pro Zeile",
+    "en": "Film button per row"
+  },
+  "casus_help_film_body": {
+    "de": "Die Burst-Filme dieses Vorkommnisses, je Linse einer; ohne Burst blätterst du seine Bilder als Serie durch.",
+    "en": "The burst films of this occurrence, one per lens; without a burst you browse its frames as a series."
+  },
   "casus_help_bulk_label": {
     "de": "„Alle analysieren“ (unter dem Filter)",
     "en": "\"Analyse all\" (below the filter)"
@@ -931,9 +947,9 @@
     "de": "Ereignis löschen",
     "en": "Delete event"
   },
-  "casus_film_tooltip": {
-    "de": "Film anschauen — die Burst-Filme dieses Vorkommnisses (je Linse einer), ohne Burst seine Bilder als Serie durchblättern",
-    "en": "Watch the film — the burst films of this happening (one per lens); without a burst, browse its frames as a series"
+  "casus_film_button": {
+    "de": "Film anschauen",
+    "en": "Watch the film"
   },
   "casus_tag_button": {
     "de": "+ taggen",
@@ -1111,11 +1127,11 @@
     "de": "Vigilantia · Keine Cams scharfgeschaltet",
     "en": "Vigilantia · No cams armed"
   },
-  "vigilantia_arm_tooltip": {
+  "vigilantia_arm_hint": {
     "de": "Vigilantia scharf schalten (startet alle Hintergrund-Cams)",
     "en": "Arm Vigilantia (start all background cams)"
   },
-  "vigilantia_disarm_tooltip": {
+  "vigilantia_disarm_hint": {
     "de": "Vigilantia deaktivieren (stoppt alle Hintergrund-Cams)",
     "en": "Disarm Vigilantia (stop all background cams)"
   },

@@ -174,11 +174,12 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
         <span class="meta">{{ formatNumber(person.embedding_count) }} {{ t("vigilantia.personarium_embeddings_suffix") }}</span>
         <span v-if="person.last_seen_display" class="meta">{{ t("vigilantia.personarium_seen_last", { when: person.last_seen_display }) }}</span>
         <span class="grow"></span>
-        <RouterLink class="button" :to="{ path: '/vigilantia/events', query: { face: String(person.id) } }" :title="t('vigilantia.personarium_events_link')"><ListVideo :size="16" /></RouterLink>
-        <button :class="{ on: shown === person.id }" :title="t('vigilantia.personarium_manage_embeddings')" @click="toggleEmbeddings(person)"><Dna :size="16" /></button>
-        <button :title="t('vigilantia.personarium_multipose_add')" @click="enrolling = { faceId: person.id, name: person.name }"><Camera :size="16" /></button>
-        <button :title="t('vigilantia.personarium_rename')" @click="Object.assign(renaming, { id: person.id, name: person.name })"><Pencil :size="16" /></button>
-        <button v-if="deleting !== person.id" class="danger" :title="t('vigilantia.personarium_delete')" @click="deleting = person.id"><Trash2 :size="16" /></button>
+        <!-- Named on the buttons whose icon does not say it; no tooltip, on a phone none shows (Peuqui 20.11.2026). -->
+        <RouterLink class="button" :to="{ path: '/vigilantia/events', query: { face: String(person.id) } }"><ListVideo :size="16" /> {{ t("vigilantia.personarium_events_link") }}</RouterLink>
+        <button :class="{ on: shown === person.id }" @click="toggleEmbeddings(person)"><Dna :size="16" /> {{ t("vigilantia.personarium_manage_embeddings") }}</button>
+        <button @click="enrolling = { faceId: person.id, name: person.name }"><Camera :size="16" /> {{ t("vigilantia.personarium_multipose_add") }}</button>
+        <button :title="t('vigilantia.personarium_rename')" :aria-label="t('vigilantia.personarium_rename')" @click="Object.assign(renaming, { id: person.id, name: person.name })"><Pencil :size="16" /></button>
+        <button v-if="deleting !== person.id" class="danger" :title="t('vigilantia.personarium_delete')" :aria-label="t('vigilantia.personarium_delete')" @click="deleting = person.id"><Trash2 :size="16" /></button>
         <template v-else>
           <span class="confirm">{{ t("vigilantia.personarium_delete_confirm", { name: person.name }) }}</span>
           <button class="danger" @click="remove(person)">{{ t("vigilantia.personarium_delete") }}</button>
@@ -202,7 +203,7 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
           <img v-if="embedding.crop_url" :src="embedding.crop_url" alt="" loading="lazy" />
           <span v-else class="none">∅</span>
           <figcaption>{{ formatNumber(embedding.quality, 2) }} · {{ embedding.created_at }}</figcaption>
-          <button class="danger" :title="t('vigilantia.personarium_delete_embedding')" @click="removeEmbedding(embedding)"><Trash2 :size="16" /></button>
+          <button class="danger" :title="t('vigilantia.personarium_delete_embedding')" :aria-label="t('vigilantia.personarium_delete_embedding')" @click="removeEmbedding(embedding)"><Trash2 :size="16" /></button>
         </figure>
       </div>
     </article>
@@ -224,6 +225,7 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
     </div>
     <!-- What assigning does and what the button finds, below them: on a phone no tooltip shows (Peuqui 20.11.2026). -->
     <p class="hint">{{ t("vigilantia.personarium_untagged_help") }}</p>
+    <p class="hint dismiss"><X :size="12" /> {{ t("vigilantia.personarium_untagged_dismiss") }}</p>
     <p class="hint">{{ t("vigilantia.personarium_rematch_hint") }}</p>
     <p v-if="!open.length" class="hint">{{ t("vigilantia.personarium_untagged_empty") }}</p>
     <template v-for="block in [{ cards: unsure, title: 'vigilantia.personarium_untagged_unsure_title', help: 'vigilantia.personarium_untagged_unsure_help' }, { cards: unknown, title: 'vigilantia.personarium_untagged_unknown_title', help: 'vigilantia.personarium_untagged_unknown_help' }]" :key="block.title">
@@ -250,8 +252,8 @@ const value = (event: Event): string => (event.target as HTMLInputElement | HTML
               </span>
             </template>
             <span v-else class="actions">
-              <button :disabled="busy !== 0" :title="t('vigilantia.personarium_tag_button')" @click="startAssign(card)"><UserPlus :size="16" /></button>
-              <button class="danger" :title="t('vigilantia.personarium_untagged_dismiss')" @click="dismiss([card.id])"><X :size="16" /></button>
+              <button :disabled="busy !== 0" :title="t('vigilantia.personarium_tag_button')" :aria-label="t('vigilantia.personarium_tag_button')" @click="startAssign(card)"><UserPlus :size="16" /></button>
+              <button class="danger" :aria-label="t('vigilantia.personarium_untagged_dismiss')" @click="dismiss([card.id])"><X :size="16" /></button>
             </span>
           </article>
         </div>
@@ -291,5 +293,6 @@ h4 { margin: 4px 0 0; font-size: 0.9rem; color: var(--aifred-text-secondary); }
 .guess { font-size: 0.8rem; color: var(--aifred-accent-warning); }
 .card .actions { display: flex; gap: 4px; flex-wrap: wrap; }
 .hint { margin: 0; font-size: 0.8rem; color: var(--aifred-text-muted); }
+.hint.dismiss { display: flex; align-items: center; gap: 4px; }
 .notice { margin: 0; color: var(--aifred-accent-amber); }
 </style>

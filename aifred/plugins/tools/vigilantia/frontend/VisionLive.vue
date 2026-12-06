@@ -4,8 +4,8 @@
 // in full resolution and its live analysis (the image model describing, faces recognised; the plugin's vision_live_analysis.py),
 // which lasts while a page follows it. What is shown and how often is kept by the server (data/vigilantia/preview.json).
 import {
-  BrushCleaning, Camera, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, RefreshCw, ScanSearch, Sparkles, TriangleAlert, User, X, ZoomIn,
-  ZoomOut,
+  BrushCleaning, Camera, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Maximize2, Minimize2, RefreshCw, ScanSearch, Sparkles, TriangleAlert,
+  User, X, ZoomIn, ZoomOut,
 } from "lucide-vue-next";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from "vue";
 import { ApiError, api, apiUrl } from "@core/api/client";
@@ -205,8 +205,8 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
         </label>
       </template>
       <!-- Named on the button, not only in a tooltip: on a phone none shows (Peuqui 20.11.2026). -->
-      <button v-if="live.settings.fps === 0" @click="renewed++"><RefreshCw :size="16" /> {{ t("vigilantia.vision_preview_refresh_tooltip") }}</button>
-      <button @click="call(() => send<LiveView>('vigilantia/cameras/rescan', 'POST')).then(show)"><ScanSearch :size="16" /> {{ t("vigilantia.vision_preview_rescan_tooltip") }}</button>
+      <button v-if="live.settings.fps === 0" @click="renewed++"><RefreshCw :size="16" /> {{ t("vigilantia.vision_preview_refresh_label") }}</button>
+      <button @click="call(() => send<LiveView>('vigilantia/cameras/rescan', 'POST')).then(show)"><ScanSearch :size="16" /> {{ t("vigilantia.vision_preview_rescan_label") }}</button>
     </div>
     </Teleport>
     <p v-if="notice" class="notice"><TriangleAlert :size="16" /> {{ notice }}</p>
@@ -217,13 +217,16 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
         <header>
           <strong>{{ camera.label }}</strong>
           <span v-if="camera.alias" class="hardware">{{ camera.hardware_name }}</span>
+          <!-- Named on the button; a click on the picture does the same: on a phone no tooltip shows (Peuqui 20.11.2026). -->
+          <button class="focus" @click="focus = focus ? '' : camera.id">
+            <Minimize2 v-if="focus" :size="16" /><Maximize2 v-else :size="16" /> {{ t(focus ? "vigilantia.vision_preview_focus_shrink" : "vigilantia.vision_preview_focus_enlarge") }}
+          </button>
         </header>
         <div class="picture">
           <img
             v-if="onScreen"
             :src="picture(camera)"
             :alt="camera.label"
-            :title="t(focus ? 'vigilantia.vision_preview_focus_shrink' : 'vigilantia.vision_preview_focus_enlarge')"
             @click="focus = focus ? '' : camera.id"
           />
           <ol v-if="live.settings.teleprompter_mode === 'overlay' && feedOf(camera).descriptions.length" class="prompter over">
@@ -236,20 +239,22 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
               v-for="key in pad"
               :key="key.direction"
               :title="t(key.tip)"
+              :aria-label="t(key.tip)"
               @pointerdown.prevent="press(camera, key.direction)"
               @pointerup="release"
               @pointerleave="release"
               @pointercancel="release"
             ><component :is="key.icon" :size="16" /></button>
-            <button :title="t('vigilantia.vision_preview_ptz_home')" @click="home(camera)"><House :size="16" /></button>
+            <button :title="t('vigilantia.vision_preview_ptz_home')" :aria-label="t('vigilantia.vision_preview_ptz_home')" @click="home(camera)"><House :size="16" /></button>
             <select v-model="speed">
               <option v-for="choice in live.ptz_speeds" :key="choice.id" :value="choice.id">{{ choice.label }}</option>
             </select>
           </span>
-          <button :title="t('vigilantia.vision_preview_photo')" :disabled="busy === camera.id" @click="photo(camera)"><Camera :size="16" /></button>
-          <button :class="{ on: analysisOf(camera).vlm }" :title="t('vigilantia.vision_preview_watch_start')" :disabled="busy === camera.id" @click="analyse(camera, { vlm: !analysisOf(camera).vlm })"><Sparkles :size="16" /></button>
-          <button :class="{ on: analysisOf(camera).faces }" :title="t('vigilantia.vision_preview_face_button')" :disabled="busy === camera.id" @click="analyse(camera, { faces: !analysisOf(camera).faces })"><User :size="16" /></button>
-          <button v-if="feedOf(camera).descriptions.length || feedOf(camera).faces.length" :title="t('vigilantia.vision_preview_teleprompter_clear')" @click="feeds[camera.id] = emptyFeed()"><BrushCleaning :size="16" /></button>
+          <!-- What these four do stands on them: the icons alone do not say it, and on a phone no tooltip shows (Peuqui 20.11.2026). -->
+          <button :disabled="busy === camera.id" @click="photo(camera)"><Camera :size="16" /> {{ t("vigilantia.vision_preview_photo") }}</button>
+          <button :class="{ on: analysisOf(camera).vlm }" :disabled="busy === camera.id" @click="analyse(camera, { vlm: !analysisOf(camera).vlm })"><Sparkles :size="16" /> {{ t("vigilantia.vision_preview_watch_start") }}</button>
+          <button :class="{ on: analysisOf(camera).faces }" :disabled="busy === camera.id" @click="analyse(camera, { faces: !analysisOf(camera).faces })"><User :size="16" /> {{ t("vigilantia.vision_preview_face_button") }}</button>
+          <button v-if="feedOf(camera).descriptions.length || feedOf(camera).faces.length" @click="feeds[camera.id] = emptyFeed()"><BrushCleaning :size="16" /> {{ t("vigilantia.vision_preview_teleprompter_clear") }}</button>
           <select v-if="(resolutions[camera.id] ?? []).length > 1" :value="camera.resolution" @change="keep(camera, { resolution: picked($event) })">
             <option v-for="choice in resolutions[camera.id]" :key="choice.id" :value="choice.id">{{ choice.label }}</option>
           </select>
@@ -288,8 +293,7 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
             v-for="(url, index) in photos[camera.id]"
             :key="url"
             :src="url"
-            alt=""
-            :title="t('vigilantia.vision_preview_photo_open')"
+            :alt="t('vigilantia.vision_preview_photo_open')"
             @click="opened = { images: photos[camera.id] ?? [], start: index }"
           />
         </div>
@@ -311,7 +315,8 @@ button { padding: 3px 8px; font-size: 0.85rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 12px; }
 .grid.single { grid-template-columns: 1fr; }
 .camera { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--aifred-card-bg); border: 1px solid var(--aifred-border); border-radius: 10px; }
-.camera header { display: flex; align-items: baseline; gap: 8px; }
+.camera header { display: flex; align-items: center; gap: 8px; }
+.camera header .focus { margin-left: auto; }
 .hardware { font-size: 0.75rem; color: var(--aifred-text-muted); }
 .picture { position: relative; }
 .picture > img { display: block; width: 100%; border-radius: 6px; background: var(--aifred-media-bg); cursor: zoom-in; min-height: 120px; }

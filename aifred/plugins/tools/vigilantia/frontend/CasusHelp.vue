@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// The actions of the events tab: describe one event, describe all per occurrence, show them grouped.
-import { Sparkles } from "lucide-vue-next";
+// The actions of the events tab: describe one event, watch an occurrence's film, describe all per occurrence, show them grouped.
+import { Film, Sparkles } from "lucide-vue-next";
 import { t } from "@core/i18n";
 
 // The icon is the one on the button the row explains; the grouping is a plain checkbox, without one.
 const ROWS = [
   { icon: Sparkles, label: t("vigilantia.casus_help_sparkles_label"), body: t("vigilantia.casus_help_sparkles_body") },
+  { icon: Film, label: t("vigilantia.casus_help_film_label"), body: t("vigilantia.casus_help_film_body") },
   { icon: Sparkles, label: t("vigilantia.casus_help_bulk_label"), body: t("vigilantia.casus_help_bulk_body") },
   { icon: null, label: t("vigilantia.casus_help_grouped_label"), body: t("vigilantia.casus_help_grouped_body") },
 ];

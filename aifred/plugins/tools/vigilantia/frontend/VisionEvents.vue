@@ -241,8 +241,8 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
         <option value="unknown">{{ t("vigilantia.casus_face_unconfirmed") }}</option>
         <option v-for="face in choices.faces" :key="face.id" :value="face.id">{{ face.label }}</option>
       </select>
-      <label class="switch" :title="t('vigilantia.casus_help_grouped_body')"><input v-model="grouped" type="checkbox" /> {{ t("vigilantia.casus_cluster_mode_label") }}</label>
-      <button :title="t('vigilantia.casus_refresh')" @click="load"><RefreshCw :size="16" /></button>
+      <label class="switch"><input v-model="grouped" type="checkbox" /> {{ t("vigilantia.casus_cluster_mode_label") }}</label>
+      <button :title="t('vigilantia.casus_refresh')" :aria-label="t('vigilantia.casus_refresh')" @click="load"><RefreshCw :size="16" /></button>
       <button @click="clearFilters">{{ t("vigilantia.casus_filter_clear") }}</button>
       <HelpButton :topic="CASUS_HELP" />
       <span class="grow"></span>
@@ -256,15 +256,17 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
     </div>
     <div v-if="runs" class="bulk">
       <template v-if="!runs.describe_all.running">
-        <button :title="t('vigilantia.casus_help_bulk_body')" @click="startRun('vigilantia/casus/describe-all')"><Sparkles :size="16" /> {{ t("vigilantia.casus_bulk_start") }}</button>
+        <button @click="startRun('vigilantia/casus/describe-all')"><Sparkles :size="16" /> {{ t("vigilantia.casus_bulk_start") }}</button>
         <!-- What it does, beside it (the whole of it in the help, 💡): on a phone no tooltip shows (Peuqui 20.11.2026). -->
-        <span class="hint">{{ t("vigilantia.casus_bulk_start_tooltip") }}</span>
+        <span class="hint">{{ t("vigilantia.casus_bulk_start_hint") }}</span>
       </template>
       <template v-else>
         <progress :max="runs.describe_all.clusters || 1" :value="runs.describe_all.processed"></progress>
         <button :disabled="runs.describe_all.cancelling" @click="startRun('vigilantia/casus/describe-all', 'DELETE')">{{ t("vigilantia.casus_bulk_cancel") }}</button>
       </template>
       <span class="hint">{{ runs.describe_all.message }}</span>
+      <!-- Why the analysis buttons of the rows are locked, as text: on a phone no tooltip shows (Peuqui 20.11.2026). -->
+      <span v-if="runs.analysis.running" class="hint">{{ t("vigilantia.casus_analysis_running") }}</span>
     </div>
     <p v-if="notice" class="notice">{{ notice }}</p>
 
@@ -290,7 +292,7 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
       </span>
       <span class="badge" :class="event.event_type">{{ t(`vigilantia.casus_badge_${event.event_type}`) }}</span>
       <span v-if="grouped && event.cluster_member_count > 1" class="members">+{{ formatNumber(event.cluster_member_count - 1) }}</span>
-      <span class="source" :title="event.source_id">{{ event.source_name }}</span>
+      <span class="source">{{ event.source_name }}</span>
       <span class="who">
         <span v-if="event.face_name">{{ event.face_name }}</span>
         <span v-else-if="event.matched_name" class="guess">{{ event.matched_name }}</span>
@@ -298,9 +300,8 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
           v-if="event.description"
           class="description"
           :class="{ open: expanded === event.id }"
-          :title="t('vigilantia.casus_expand_hint')"
           @click="expanded = expanded === event.id ? 0 : event.id"
-        ><!-- The chevron says it unfolds: on a phone the tooltip does not show (Peuqui 20.11.2026). --><ChevronUp
+        ><!-- The chevron says it unfolds; no tooltip, on a phone none shows (Peuqui 20.11.2026). --><ChevronUp
           v-if="expanded === event.id" :size="12" /><ChevronDown v-else :size="12" /> {{ event.description }}</span>
       </span>
       <span class="actions">
@@ -309,11 +310,11 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
             <option value="">{{ t("vigilantia.casus_tag_clear") }}</option>
             <option v-for="face in choices?.faces ?? []" :key="face.id" :value="face.id">{{ face.label }}</option>
           </select>
-          <button :title="t('vigilantia.casus_tag_save')" @click="saveTag"><Check :size="16" /></button>
-          <button :title="t('vigilantia.casus_tag_cancel')" @click="cancelTag"><X :size="16" /></button>
+          <button :title="t('vigilantia.casus_tag_save')" :aria-label="t('vigilantia.casus_tag_save')" @click="saveTag"><Check :size="16" /></button>
+          <button :title="t('vigilantia.casus_tag_cancel')" :aria-label="t('vigilantia.casus_tag_cancel')" @click="cancelTag"><X :size="16" /></button>
         </template>
-        <button v-else-if="taggable(event)" :title="t('vigilantia.casus_tag_button')" @click="startTag(event)"><User :size="16" /></button>
-        <button v-if="event.has_film" :title="t('vigilantia.casus_film_tooltip')" @click="openFilm(event)"><Film :size="16" /></button>
+        <button v-else-if="taggable(event)" @click="startTag(event)"><User :size="16" /> {{ t("vigilantia.casus_tag_button") }}</button>
+        <button v-if="event.has_film" :title="t('vigilantia.casus_film_button')" :aria-label="t('vigilantia.casus_film_button')" @click="openFilm(event)"><Film :size="16" /></button>
         <template v-if="clips?.event === event.id">
           <button v-for="clip in clips.clips" :key="clip.url" @click="playClip(clip)">{{ clip.label }}</button>
         </template>
@@ -321,10 +322,11 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
           v-if="event.has_frame && runs"
           :class="{ done: event.description }"
           :disabled="runs.analysis.running !== 0"
-          :title="`${t(event.description ? 'vigilantia.casus_analyze_again' : 'vigilantia.casus_analyze')} — ${t('vigilantia.casus_help_sparkles_body')}`"
+          :title="t(event.description ? 'vigilantia.casus_analyze_again' : 'vigilantia.casus_analyze')"
+          :aria-label="t(event.description ? 'vigilantia.casus_analyze_again' : 'vigilantia.casus_analyze')"
           @click="startRun(`vigilantia/casus/events/${event.id}/analyze`)"
         ><Hourglass v-if="runs.analysis.running === event.id" :size="16" /><Sparkles v-else :size="16" /></button>
-        <button class="danger" :title="t('vigilantia.casus_delete')" @click="remove(event)"><Trash2 :size="16" /></button>
+        <button class="danger" :title="t('vigilantia.casus_delete')" :aria-label="t('vigilantia.casus_delete')" @click="remove(event)"><Trash2 :size="16" /></button>
       </span>
     </div>
 
@@ -354,7 +356,7 @@ input[type="checkbox"] { accent-color: var(--aifred-primary); }
 .badge.face_known { color: var(--aifred-accent-success); border-color: var(--aifred-accent-success); }
 .badge.face_unsure { color: var(--aifred-accent-warning); border-color: var(--aifred-accent-warning); }
 .members { font-size: 0.72rem; color: var(--aifred-accent-purple); }
-.source { font-size: 0.8rem; color: var(--aifred-text-muted); min-width: 6em; max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.source { font-size: 0.8rem; color: var(--aifred-text-muted); min-width: 6em; max-width: 10em; overflow-wrap: anywhere; }
 .who { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; font-size: 0.88rem; }
 .guess { font-style: italic; color: var(--aifred-text-muted); }
 .description { font-size: 0.8rem; font-style: italic; color: var(--aifred-text-muted); cursor: pointer; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

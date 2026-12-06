@@ -4,12 +4,14 @@
 // (assets/controls.css, Peuqui 14.11.2026: not grey). One for the chat's card and the Vigilantia settings' mode line.
 import { Eye, EyeOff } from "lucide-vue-next";
 
-defineProps<{ armed: boolean; disabled?: boolean; title: string }>();
+// The name is the button's accessible name only: a tooltip does not exist on a phone, what the eye does stands
+// as text beside it (settings) or in the help beside it (chat's toolbar).
+defineProps<{ armed: boolean; disabled?: boolean; label: string }>();
 defineEmits<{ toggle: [] }>();
 </script>
 
 <template>
-  <button class="eye" :class="{ armed }" :disabled="disabled" :aria-pressed="armed" :title="title" @click="$emit('toggle')">
+  <button class="eye" :class="{ armed }" :disabled="disabled" :aria-pressed="armed" :aria-label="label" @click="$emit('toggle')">
     <Eye v-if="armed" :size="14" /><EyeOff v-else :size="14" />
   </button>
 </template>

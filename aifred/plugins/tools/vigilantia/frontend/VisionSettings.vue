@@ -104,16 +104,18 @@ const checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
         <VigilantiaEye
           :armed="settings.armed"
           :disabled="busy"
-          :title="t(settings.armed ? 'vigilantia.vigilantia_disarm_tooltip' : 'vigilantia.vigilantia_arm_tooltip')"
+          :label="t(settings.armed ? 'vigilantia.vigilantia_disarm_hint' : 'vigilantia.vigilantia_arm_hint')"
           @toggle="arm(!settings.armed)"
         />
         <!-- What the eye does, beside it: on a phone no tooltip shows (Peuqui 20.11.2026). -->
-        <span class="hint">{{ t(settings.armed ? "vigilantia.vigilantia_disarm_tooltip" : "vigilantia.vigilantia_arm_tooltip") }}</span>
+        <span class="hint">{{ t(settings.armed ? "vigilantia.vigilantia_disarm_hint" : "vigilantia.vigilantia_arm_hint") }}</span>
       </div>
       <div class="line">
         <span class="name">{{ t("vigilantia.vision_settings_model_label") }}</span>
         <span class="model">{{ settings.model || "–" }}</span>
-        <button v-if="loaded !== null" :disabled="busy || !settings.model" :class="{ on: loaded }" :title="t(loaded ? 'vigilantia.vision_model_unload' : 'vigilantia.vision_model_load')" @click="power"><Power :size="14" /></button>
+        <!-- Named on the button, its reason beside it while it is locked: on a phone no tooltip shows (Peuqui 20.11.2026). -->
+        <button v-if="loaded !== null" :disabled="busy || !settings.model" :class="{ on: loaded }" @click="power"><Power :size="14" /> {{ t(loaded ? 'vigilantia.vision_model_unload' : 'vigilantia.vision_model_load') }}</button>
+        <span v-if="loaded !== null && !settings.model" class="hint">{{ t("vigilantia.vision_model_none") }}</span>
       </div>
       <p class="hint">{{ t("vigilantia.vision_settings_model_help") }} <RouterLink to="/">{{ t("vigilantia.vision_settings_model_link") }}</RouterLink></p>
     </article>
@@ -176,8 +178,8 @@ const checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
       <header>
         <input class="alias" :value="camera.alias" :placeholder="camera.hardware_name" @change="keep(camera, { alias: value($event) })" />
         <span class="hardware">{{ camera.hardware_name }} · {{ camera.id }}</span>
-        <button v-if="rtspOf(camera)" :title="t('vigilantia.vision_rtsp_edit_connection')" @click="connecting = connecting === camera.id ? '' : camera.id"><Plug :size="16" /></button>
-        <button :title="t('vigilantia.vision_settings_zone_mask_button')" @click="zoning = camera"><MapIcon :size="16" /></button>
+        <button v-if="rtspOf(camera)" @click="connecting = connecting === camera.id ? '' : camera.id"><Plug :size="16" /> {{ t("vigilantia.vision_rtsp_edit_connection") }}</button>
+        <button @click="zoning = camera"><MapIcon :size="16" /> {{ t("vigilantia.vision_settings_zone_mask_button") }}</button>
       </header>
       <RtspForm v-if="rtsp && connecting === camera.id" :camera="rtspOf(camera)" :profiles="rtsp.profiles" @saved="connected" @cancel="connecting = ''" />
       <label class="line">

@@ -58,7 +58,7 @@ onMounted(load);
     </div>
     <div v-for="person in stored.persons" :key="person.id" class="line">
       <span class="what">{{ person.label }}</span>
-      <button v-if="confirming !== Number(person.id)" class="danger" :title="t('vigilantia.personarium_delete')" @click="confirming = Number(person.id)"><Trash2 :size="16" /></button>
+      <button v-if="confirming !== Number(person.id)" class="danger" :title="t('vigilantia.personarium_delete')" :aria-label="t('vigilantia.personarium_delete')" @click="confirming = Number(person.id)"><Trash2 :size="16" /></button>
       <template v-else>
         <span class="confirm">{{ t("vigilantia.personarium_delete_confirm", { name: person.label }) }}</span>
         <button class="danger" @click="removePerson(person.id)">{{ t("vigilantia.personarium_delete") }}</button>

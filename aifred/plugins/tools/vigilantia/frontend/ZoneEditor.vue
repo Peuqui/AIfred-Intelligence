@@ -231,8 +231,15 @@ function switchMask(event: Event): void {
     <header class="head">
       <strong><MapIcon :size="16" /> {{ t("vigilantia.zone_editor_title") }}</strong>
       <span class="camera">{{ camera.label }}</span>
-      <button class="icon help" :title="t('vigilantia.zone_editor_help_title')" :class="{ on: help }" @click="help = !help"><Lightbulb :size="14" /></button>
-      <button class="close" :title="t('dialog_close')" @click="requestClose">×</button>
+      <button
+        class="icon help"
+        :class="{ on: help }"
+        :title="t('vigilantia.zone_editor_help_title')"
+        :aria-label="t('vigilantia.zone_editor_help_title')"
+        :aria-pressed="help"
+        @click="help = !help"
+      ><Lightbulb :size="14" /></button>
+      <button class="close" :title="t('dialog_close')" :aria-label="t('dialog_close')" @click="requestClose">×</button>
     </header>
 
     <section v-if="help" class="help">

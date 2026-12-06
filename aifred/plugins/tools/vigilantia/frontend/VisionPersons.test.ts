@@ -73,3 +73,39 @@ test("a person that is stored with another choice shows it", async () => {
   expect((wrapper.find(".door select").element as HTMLSelectElement).value).toBe("not");
   expect((wrapper.find(".door input").element as HTMLInputElement).value).toBe("Hallo Anna!");
 });
+
+// What a button does stands on it or beside it as text: on a phone no tooltip shows (Peuqui 20.11.2026, 06.12.2026).
+const linkWithText = { template: "<a><slot /></a>" };
+
+async function shownWithOpenFace() {
+  api.mockImplementation(async (path: string) => {
+    if (path === "vigilantia/face/list") return { faces: [anna] };
+    if (path === "vigilantia/face/open") {
+      return [{ id: 3, event_type: "face_unknown", crop_url: "/c.jpg", matched_name: "", date_display: "", time_display: "", source_name: "Tür", member_ids: [3] }];
+    }
+    return path === "vigilantia/face/rematch" ? { running: false, message: "" } : { success: true, message: "" };
+  });
+  const wrapper = mount(VisionPersons, { global: { stubs: { RouterLink: linkWithText, EnrollPoses: true } } });
+  await flushPromises();
+  return wrapper;
+}
+
+test("the three buttons of a person whose icon does not say it carry their name as text", async () => {
+  const person = (await shownWithOpenFace()).find("article.person .line").text();
+  for (const key of ["personarium_events_link", "personarium_manage_embeddings", "personarium_multipose_add"]) {
+    expect(person).toContain(`vigilantia.${key}`);
+  }
+});
+
+test("dismissing an open face is explained by a line of text with its cross, the button has no tooltip", async () => {
+  const wrapper = await shownWithOpenFace();
+  expect(wrapper.find("p.hint.dismiss").text()).toContain("vigilantia.personarium_untagged_dismiss");
+  const dismiss = wrapper.find(".card button.danger");
+  expect(dismiss.attributes("title")).toBeUndefined();
+  expect(dismiss.attributes("aria-label")).toBe("vigilantia.personarium_untagged_dismiss");
+});
+
+test("no element of the page carries a sentence as a tooltip", async () => {
+  const wrapper = await shownWithOpenFace();
+  for (const element of wrapper.findAll("[title]")) expect(element.attributes("title")?.length).toBeLessThan(40);
+});
