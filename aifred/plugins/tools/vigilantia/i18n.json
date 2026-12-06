@@ -947,6 +947,10 @@
     "de": "Ereignis löschen",
     "en": "Delete event"
   },
+  "casus_delete_confirm": {
+    "de": "Dieses Ereignis mit seinen Bildern löschen?",
+    "en": "Delete this event with its pictures?"
+  },
   "casus_film_button": {
     "de": "Film anschauen",
     "en": "Watch the film"

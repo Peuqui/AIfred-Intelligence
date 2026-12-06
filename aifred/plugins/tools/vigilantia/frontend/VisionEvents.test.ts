@@ -174,3 +174,26 @@ test("the film button's explanation is a row of the page's help, its button carr
   const film = wrapper.find("button[title='vigilantia.casus_film_button']");
   expect(film.attributes("aria-label")).toBe("vigilantia.casus_film_button");
 });
+
+test("the delete button of a row asks first; only the confirmation deletes, cancel keeps the event", async () => {
+  serve({ clips: [], pictures: [] });
+  const wrapper = mount(VisionEvents, { global: { stubs: { teleport: true } } });
+  await flushPromises();
+  const row = () => wrapper.findAll(".event")[1]!;
+  const deletes = () => api.mock.calls.filter(([path]) => path === "vigilantia/casus/events/8");
+
+  await row().find("button[title='vigilantia.casus_delete']").trigger("click");
+  expect(deletes()).toHaveLength(0);
+  expect(row().find(".confirm").text()).toBe("vigilantia.casus_delete_confirm");
+  expect(wrapper.findAll(".event")[0]!.find(".confirm").exists()).toBe(false);
+
+  await row().findAll("button").find((button) => button.text() === "vigilantia.delete_all_cancel")!.trigger("click");
+  expect(row().find(".confirm").exists()).toBe(false);
+  expect(deletes()).toHaveLength(0);
+
+  await row().find("button[title='vigilantia.casus_delete']").trigger("click");
+  await row().findAll("button").find((button) => button.text() === "vigilantia.casus_delete")!.trigger("click");
+  await flushPromises();
+  expect(deletes()).toHaveLength(1);
+  expect(row().find(".confirm").exists()).toBe(false);
+});

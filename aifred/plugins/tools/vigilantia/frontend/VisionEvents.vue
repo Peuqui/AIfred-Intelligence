@@ -3,7 +3,7 @@
 // occurrence (grouped), page by page. Per row the pictures (face crop or wide picture, the tele picture beside it),
 // the type, the source, the person assigned or guessed, what the image model said; a person assigned or taken
 // back, the occurrence's film (its burst films in the viewer, one per lens; an occurrence without a burst: its pictures
-// as a flip-book), the event analysed by the image model, the event deleted. Every event the filter
+// as a flip-book), the event analysed by the image model, the event deleted (asked first). Every event the filter
 // lists can be deleted at once (asked first); every event without a description can be described (by occurrence,
 // with progress, cancelled at will). Both analyses are runs of the server, one at a time; this page follows them. A click on a picture opens the slideshow over every page (grouped: the occurrence's film). New events
 // arrive over a stream; the list loads again then, unless a picture or an assignment is open (it waits for that).
@@ -29,6 +29,7 @@ const notice = ref("");
 const expanded = ref(0);
 const tagging = reactive({ event: 0, face: "" });
 const confirming = ref(false);
+const deleting = ref(0);          // the event whose deletion is asked
 const slideshow = ref<{ count: number; start: number; pictures: (position: number) => Promise<string[]> | string[] } | null>(null);
 const runs = ref<CasusRuns | null>(null);
 const clips = ref<{ event: number; clips: FilmClipInfo[] } | null>(null);   // the burst films to choose from, under their row
@@ -146,6 +147,7 @@ function cancelTag(): void {
 }
 
 async function remove(event: CasusEvent): Promise<void> {
+  deleting.value = 0;
   await call(() => api(`vigilantia/casus/events/${event.id}`, { method: "DELETE" }));
   await load();
 }
@@ -326,7 +328,12 @@ const value = (event: Event): string => (event.target as HTMLSelectElement).valu
           :aria-label="t(event.description ? 'vigilantia.casus_analyze_again' : 'vigilantia.casus_analyze')"
           @click="startRun(`vigilantia/casus/events/${event.id}/analyze`)"
         ><Hourglass v-if="runs.analysis.running === event.id" :size="16" /><Sparkles v-else :size="16" /></button>
-        <button class="danger" :title="t('vigilantia.casus_delete')" :aria-label="t('vigilantia.casus_delete')" @click="remove(event)"><Trash2 :size="16" /></button>
+        <button v-if="deleting !== event.id" class="danger" :title="t('vigilantia.casus_delete')" :aria-label="t('vigilantia.casus_delete')" @click="deleting = event.id"><Trash2 :size="16" /></button>
+        <template v-else>
+          <span class="confirm">{{ t("vigilantia.casus_delete_confirm") }}</span>
+          <button class="danger" @click="remove(event)">{{ t("vigilantia.casus_delete") }}</button>
+          <button @click="deleting = 0">{{ t("vigilantia.delete_all_cancel") }}</button>
+        </template>
       </span>
     </div>
 
@@ -367,4 +374,5 @@ input[type="checkbox"] { accent-color: var(--aifred-primary); }
 .bulk progress { width: 220px; accent-color: var(--aifred-primary); --icon-own: currentColor; }
 .hint { margin: 0; font-size: 0.85rem; color: var(--aifred-text-muted); }
 .notice { margin: 0; color: var(--aifred-accent-amber); }
+.confirm { font-size: 0.85rem; color: var(--aifred-danger); }
 </style>
