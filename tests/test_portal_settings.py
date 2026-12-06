@@ -36,16 +36,21 @@ FIELDS = [
 ]
 
 
+# Before the numbers the form has the language and the two tones (choices, no numbers).
+CHOICES = ["PORTAL_LANGUAGE", "PORTAL_START_TONE", "PORTAL_END_TONE"]
+
+
 def test_the_form_has_the_language_and_then_exactly_these_settings_in_this_order() -> None:
     fields = PortalChannel().credential_fields
-    assert fields[0].env_key == "PORTAL_LANGUAGE" and fields[0].number is None
-    assert [(field.env_key, field.default, field.number, field.group) for field in fields[1:]] == FIELDS
+    assert [field.env_key for field in fields[:len(CHOICES)]] == CHOICES
+    assert all(field.number is None and field.options for field in fields[:len(CHOICES)])
+    assert [(field.env_key, field.default, field.number, field.group) for field in fields[len(CHOICES):]] == FIELDS
     assert not any(field.is_secret or field.is_password for field in fields)       # settings.json, not the .env
 
 
 def test_the_settings_of_the_list_are_the_fields_of_the_form_and_their_keys_are_the_environment_keys() -> None:
     assert [(definition.env_key, definition.default_text) for definition in config.SETTINGS] == [(key, default) for key, default, _, _ in FIELDS]
-    assert [definition.env_key for definition in config.SETTINGS] == [field.env_key for field in PortalChannel().credential_fields[1:]]
+    assert [definition.env_key for definition in config.SETTINGS] == [field.env_key for field in PortalChannel().credential_fields[len(CHOICES):]]
 
 
 def test_a_group_stands_in_one_row_so_its_fields_are_neighbours() -> None:
@@ -57,8 +62,8 @@ def test_a_group_stands_in_one_row_so_its_fields_are_neighbours() -> None:
 def test_every_field_has_its_text_with_the_unit_and_an_explanation_in_both_languages(lang: str) -> None:
     shown = plugin_admin.form("portal", lang).fields
     units = {definition.env_key: definition.unit for definition in config.SETTINGS}
-    assert len(shown) == len(FIELDS) + 1
-    for field in shown[1:]:
+    assert len(shown) == len(FIELDS) + len(CHOICES)
+    for field in shown[len(CHOICES):]:
         assert field.label != field.key and field.label.endswith(f"({units[field.key]})"), (lang, field.label)
         # the explanation is text (the form's light bulb shows it under the field), not a tooltip (on a phone there is no mouse-over)
         assert len(field.hint) > 40 and "portal_cred" not in field.hint, (lang, field.key)
