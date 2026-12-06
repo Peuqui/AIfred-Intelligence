@@ -511,7 +511,9 @@ Three paths trigger the same run:
    retention", both on by default, read with the plugin off too): describing
    belongs to the plugin (only with Vigilantia on and the switch on); pruning past
    `retention_days` runs with Vigilantia off as well, so camera pictures
-   never stay past their time: the plugin reports the run as a privacy part (`background_parts()` → `vigilantia_gc`,
+   never stay past their time. Past the retention it deletes the day folders of the pictures, face crops and films
+   and every event, whatever its type (until 06.12.2026 person events stayed without their pictures but with their
+   description): the plugin reports the run as a privacy part (`background_parts()` → `vigilantia_gc`,
    `BackgroundPart(…, privacy=True)`). Code: `vision_gc_task` / `run_vision_gc` in
    `aifred/plugins/tools/vigilantia/vision_cleanup.py`.
 3. **On-demand** — `vigilantia_query_events` with `describe=true` backfills missing
@@ -570,9 +572,8 @@ restarting. Key groups:
   `motion_history_frames`, `motion_var_threshold`, `motion_warmup_frames`),
   `min_event_interval_sec`, `save_event_frames`, `run_face_detect_on_motion`,
   `burst_interval_sec`, `burst_linger_sec`, `preroll_sec`.
-- **`snapshot`** — `jpeg_quality`, `save_to_disk`, `retention_days`.
-- **`events`** — per-type retention (`retention_days_motion` / `_face` / `_vlm`)
-  and `default_query_limit`.
+- **`events`** — `default_query_limit` (the default `limit` of `vigilantia_query_events`). There is no retention
+  per event type: the one retention `face_recognition.retention_days` applies.
 - **`rtsp_cameras`** — list of RTSP/IP cameras (`name`, `host`, `port`, `path`,
   `cred`, optional `ptz` / `onvif_port`). Credentials **not** here, but via the
   CredentialBroker (`.env`).

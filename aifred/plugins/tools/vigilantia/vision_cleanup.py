@@ -23,7 +23,8 @@ Was wird aufgeräumt:
   **aufgenommene Filme** (``vigilantia_capture`` mit Dauer) unter ``…/recordings/<source>/<datum>/`` —
   selbes Schema, gleiches TTL.
 * **Vision-DB-Events** in ``vision_store.events`` mit ``timestamp``
-  vor dem TTL-Cutoff (motion + face_known/unsure/unknown).
+  vor dem TTL-Cutoff, jeder Typ: Ihre Bilder gehen mit den Tagesordnern, ein Ereignis ohne Bilder ist sinnlos und
+  hielte seine Beschreibung über die Frist (bis 06.12.2026 blieben Personen-Ereignisse stehen).
 
 Idempotent: löscht nur leere/abgelaufene Verzeichnisse, lässt
 aktuelle in Ruhe. Pattern entspricht ``cleanup_expired_cache_task``.
@@ -104,8 +105,8 @@ def _cleanup_dated_subdirs(base: Path, cutoff_date: datetime) -> int:
 
 
 def _cleanup_vision_db_events(cutoff: datetime) -> int:
-    """Löscht face-/motion-Events aus dem vision_store, die vor dem
-    Cutoff-Zeitpunkt liegen. Gibt Anzahl gelöschter Rows zurück."""
+    """Löscht jedes Event aus dem vision_store, das vor dem Cutoff-Zeitpunkt liegt, gleich welchen Typs (seine
+    Bilder löscht der Lauf mit den Tagesordnern). Gibt Anzahl gelöschter Rows zurück."""
     try:
         from .vision_store import VisionStore
     except ImportError:
@@ -118,11 +119,7 @@ def _cleanup_vision_db_events(cutoff: datetime) -> int:
     cutoff_iso = cutoff.isoformat(timespec="seconds")
     try:
         with store._conn() as conn:
-            cur = conn.execute(
-                "DELETE FROM events WHERE timestamp < ? AND "
-                "event_type IN ('motion', 'face_known', 'face_unsure', 'face_unknown')",
-                (cutoff_iso,),
-            )
+            cur = conn.execute("DELETE FROM events WHERE timestamp < ?", (cutoff_iso,))
             return int(cur.rowcount or 0)
     except sqlite3.Error as e:  # busy database: the next night retries
         logger.warning("vision_store event cleanup failed: %s", e)

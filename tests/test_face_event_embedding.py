@@ -120,3 +120,13 @@ def test_every_way_to_delete_an_event_takes_its_embedding_along(store: VisionSto
     assert store.get_event_embedding(kept) is not None
     with store._conn() as conn:
         assert conn.execute("SELECT COUNT(*) FROM event_embeddings").fetchone()[0] == 1
+
+
+def test_the_retention_deletes_every_type_of_event_past_it(store: VisionStore) -> None:
+    """Its pictures went with the day folders; a person event stayed with its description (06.12.2026)."""
+    old = START - timedelta(days=100)
+    expired = [store.add_event(SOURCE, kind, timestamp=old) for kind in ("person", "vehicle", "animal", "vlm_analysis", "motion", "face_known")]
+    kept = store.add_event(SOURCE, "person", timestamp=START)
+    assert vision_cleanup._cleanup_vision_db_events(START - timedelta(days=30)) == len(expired)
+    assert all(store.get_event(event) is None for event in expired)
+    assert store.get_event(kept) is not None

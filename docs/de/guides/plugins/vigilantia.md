@@ -531,7 +531,9 @@ Drei Wege lösen denselben Lauf aus:
    „Alte Ereignisse nach Frist löschen“, beide Standard an, auch bei abgeschaltetem
    Plugin gelesen): das Nachbeschreiben gehört dem Plugin (läuft nur bei Vigilantia an
    und Schalter an), das Löschen nach `retention_days` läuft auch bei
-   Vigilantia aus, damit Kamerabilder nicht über die Frist liegen bleiben: Das Plugin meldet den Lauf als
+   Vigilantia aus, damit Kamerabilder nicht über die Frist liegen bleiben. Es löscht nach der Frist die Tagesordner
+   der Bilder, Gesichtsausschnitte und Filme und jedes Ereignis, gleich welchen Typs (bis 06.12.2026 blieben
+   Personen-Ereignisse ohne ihre Bilder, aber mit ihrer Beschreibung stehen): Das Plugin meldet den Lauf als
    Datenschutz-Teil (`background_parts()` → `vigilantia_gc`, `BackgroundPart(…, privacy=True)`). Code:
    `vision_gc_task` / `run_vision_gc` in `aifred/plugins/tools/vigilantia/vision_cleanup.py`.
 3. **On-demand** — `vigilantia_query_events` mit `describe=true` zieht fehlende
@@ -594,9 +596,8 @@ Neustart anpassen kann. Wichtige Gruppen:
   `motion_history_frames`, `motion_var_threshold`, `motion_warmup_frames`),
   `min_event_interval_sec`, `save_event_frames`, `run_face_detect_on_motion`,
   `burst_interval_sec`, `burst_linger_sec`, `preroll_sec`.
-- **`snapshot`** — `jpeg_quality`, `save_to_disk`, `retention_days`.
-- **`events`** — Retention pro Typ (`retention_days_motion` / `_face` / `_vlm`)
-  und `default_query_limit`.
+- **`events`** — `default_query_limit` (Vorgabe für `limit` von `vigilantia_query_events`). Eine Frist je
+  Ereignistyp gibt es nicht: Es gilt die eine Frist `face_recognition.retention_days`.
 - **`rtsp_cameras`** — Liste der RTSP-/IP-Kameras (`name`, `host`, `port`,
   `path`, `cred`, optional `ptz` / `onvif_port`). Zugangsdaten **nicht** hier,
   sondern via CredentialBroker (`.env`).
