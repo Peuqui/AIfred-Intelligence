@@ -84,13 +84,13 @@ from aifred.plugins.channels.portal_channel.config import (
     MIC_CHUNK_BYTES,
     MIC_RATE,
     MIC_TIMEOUT_S,
+    SOUND_FOLDER,
     TAIL_SILENCE_MS,
     setting_seconds,
 )
 from aifred.plugins.channels.portal_channel.doors import door, door_names
 from aifred.plugins.channels.portal_channel.microphone import Microphone, Piece
 
-SOUND_FOLDER = Path(__file__).resolve().parents[1] / "sounds"
 SOUNDS = ("ping.wav", "pong.wav", "Ding-Dong.wav", "Dong-Ding.wav")
 SOUND_GAP_SECONDS = 0.75   # silence after each sound, so that its echo is over before the next one starts
 SENTENCE = "Hallo, hier spricht AIfred. Das ist ein Test der Türkamera."

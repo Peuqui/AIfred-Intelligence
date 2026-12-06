@@ -12,7 +12,7 @@ from ....lib.logging_utils import log_message
 from ....lib.pcm_buffer import TTSBuffer
 from ....lib.speech_synthesis import PCM_SAMPLE_RATE, start_speech_stream
 from .backchannel import SEND_RATE, ffmpeg_command, ffmpeg_samples, unpacked
-from .config import language
+from .config import Tone, language, tone_file
 
 if TYPE_CHECKING:
     from ....lib.envelope import OutboundMessage
@@ -98,6 +98,32 @@ async def spoken_samples(outbound: OutboundMessage, label: str) -> AsyncGenerato
             if process.returncode is None:
                 process.kill()
             await process.wait()
+
+
+def tone_samples(tone: Tone) -> list[int]:
+    """The tone as 8 kHz mono samples, empty when it is switched off. Blocking (ffmpeg): a caller on an event loop runs it
+    in a thread. A file that is gone is an error (``RuntimeError`` with ffmpeg's message), not silence."""
+    path = tone_file(tone)
+    return [] if path is None else ffmpeg_samples(["-i", str(path)])
+
+
+async def with_tones(pieces: AsyncGenerator[list[int]], start: list[int], end: list[int]) -> AsyncGenerator[list[int]]:
+    """``start``, the pieces, ``end``: the start tone is there at once (the door sounds while the speech is still being
+    made), the end tone only after what was said in full; a failing speech raises without it. ``RuntimeError`` when the
+    pieces bring nothing (a tone alone is no announcement). Closing this generator closes ``pieces``."""
+    try:
+        if start:
+            yield start
+        said = False
+        async for piece in pieces:
+            said = True
+            yield piece
+        if not said:
+            raise RuntimeError("nothing spoken: there is no audio to say")
+        if end:
+            yield end
+    finally:
+        await pieces.aclose()
 
 
 async def recorded_samples(wav_path: str) -> AsyncGenerator[list[int]]:

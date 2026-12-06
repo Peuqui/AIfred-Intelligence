@@ -28,6 +28,16 @@ Header `Require: www.onvif.org/ver20/backchannel` liefert eine dritte Spur `PCMU
    **Kommt das nächste Stück nicht rechtzeitig, sendet der Kanal Stille im Takt** (die Pakete laufen weiter, keine Lücke im
    RTP-Strom; die Sprache geht danach genau dort weiter, wo sie war). Wie lange insgesamt so überbrückt wurde, steht im Log.
 
+**Töne vor und nach jeder Ansage** (wie am Puck, Peuqui 06.12.2026): Vor allem, was die Tür sagt (Ansage, Antwort,
+Aufnahme vom Puck), klingt der Ton des Feldes „Ton vor jeder Ansage“, danach der des Feldes „Ton nach jeder Ansage“. Vorgaben
+sind die des Pucks: Dong-Ding vor, Ding-Dong nach (`notification_wav` und `notification_end_wav` in `freeecho2.conf`). Zur
+Wahl stehen „Aus“ und jede Datei im Ordner `sounds/` des Plugins (kopiert aus FreeEchoDot2 `audio_samples/`: Ding, Dong,
+Ding-Dong, Dong-Ding, Ping, Pong). Der Ton davor ist sofort da: Der Rückkanal öffnet mit ihm, er klingt, während der
+TTS-Dienst die Sprache noch erzeugt. Der Ton danach kommt nur nach dem vollständig Gesagten, nicht nach einer abgebrochenen
+oder gescheiterten Ansage. Beide gehen durch denselben Strom wie die Sprache (Lautstärke der Tür, Halbduplex: die Tür ist
+auch während der Töne taub). Die eine Stelle ist `speech.with_tones`, eingesetzt in `_say_at_door`; eine Datei, die es nicht
+mehr gibt, ist ein Fehler der Ansage, keine Stille.
+
 Der Rückkanal-Client liegt an einer Stelle: `backchannel.py` (`RtspSession`, `tracks_of`, `mulaw`, `SampleStream`, `send`,
 `speak`). Kanal und Testskript benutzen beide dieses Modul. Die Samples laufen über einen `SampleStream` vom Erzeuger (dem
 Kanal auf der Event-Loop, der den TTS-Strom einspeist) zum Sender: Der Sender-Thread (`asyncio.to_thread`, nie auf der
@@ -41,7 +51,7 @@ Namen des Raums; eine Tür, die es nicht gibt, ist ein Fehler mit ihrem Namen. S
 erreichbar, Anmeldung abgelehnt, kein Rückkanal, TTS ohne Audio), meldet der Kanal den Fehler mit Grund und Traceback im
 Log und der Raum gilt als nicht erreicht. Bricht der TTS-Strom mitten in der Ansage ab, endet die Ansage nach dem schon
 Gesagten (laut im Log), und der Aufrufer bekommt den Fehler „the speech stream broke off“; liefert der Dienst gar nichts, wird der
-Rückkanal nie geöffnet. Je Ansage steht im Log: die Zeit bis zum ersten Audio und bis zur ganzen Sprache des TTS-Dienstes
+Rückkanal nie geöffnet (mit einem Ton davor klingt nur dieser, ohne den Ton danach). Je Ansage steht im Log: die Zeit bis zum ersten Audio und bis zur ganzen Sprache des TTS-Dienstes
 (`speech.py`), und in der Zeile des Kanals die Zeit bis zum ersten fertigen Stück, das Öffnen des Rückkanals, **der erste Ton an
 der Tür ab der Anfrage** (nach dem Lock der Tür; die Vorstille „Stille vor der Ansage“ zählt mit), die Sendedauer und die mit Stille
 überbrückte Zeit.
@@ -183,7 +193,8 @@ umbenennt, muss das Passwort neu eingeben (die Oberfläche lehnt es sonst mit de
 oder umbenannte Tür nimmt ihr altes Passwort aus der `.env` mit. Gespeichert wird alles oder nichts: eine falsche Zeile
 (Name oder Adresse oder Benutzer fehlt, Name doppelt, Port außerhalb, kein Passwort) lehnt die ganze Tabelle ab.
 
-Die weiteren Felder sind `PORTAL_LANGUAGE` (die Sprache der Ansagen für den TTS-Dienst, `de` oder `en`) und die Zahlen der Ansage, des
+Die weiteren Felder sind `PORTAL_LANGUAGE` (die Sprache der Ansagen für den TTS-Dienst, `de` oder `en`), `PORTAL_START_TONE` und
+`PORTAL_END_TONE` (die Töne vor und nach jeder Ansage, siehe „Wie gesprochen wird“) und die Zahlen der Ansage, des
 Zuhörens und der Zeitgrenzen: Namen, Vorgaben, Grenzen und Herkunft stehen in der Tabelle im Abschnitt „Zuhören“; sie sind Felder
 des Formulars, nicht mehr Konstanten im Code. Ein Wert außerhalb seiner Grenzen wird beim Speichern abgelehnt.
 

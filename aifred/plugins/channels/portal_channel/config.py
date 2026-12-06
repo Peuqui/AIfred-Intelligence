@@ -22,6 +22,42 @@ DEFAULT_SPEAKER_STREAM = "h264Preview_01_main"   # the stream whose DESCRIBE off
 DEFAULT_MIC_STREAM = "h264Preview_01_sub"        # the stream whose audio track is the microphone
 DEFAULT_LANGUAGE = "de"
 
+# The sounds of the plugin (copied from FreeEchoDot2 ``audio_samples/``, the ones of the pucks): the tones before and after
+# whatever the door says, and the sounds of the audio test.
+SOUND_FOLDER = PLUGIN_DIR / "sounds"
+TONE_OFF = "off"
+
+
+@dataclass(frozen=True)
+class Tone:
+    """A tone around everything the door says: a file of ``SOUND_FOLDER`` or ``TONE_OFF``, chosen in the form."""
+
+    key: str             # in the credential broker
+    label_key: str       # the field's text in i18n.json (``<label_key>_hint``: its explanation)
+    default: str
+
+    @property
+    def env_key(self) -> str:
+        return broker.get_env_key(SERVICE, self.key)
+
+
+# Before the door speaks, its attention tone, and after it, the tone that says it is over: the defaults are the puck's
+# (``notification_wav`` and ``notification_end_wav`` of FreeEchoDot2, Peuqui 06.12.2026: "genauso wie bei FreeEcho").
+START_TONE = Tone("start_tone", "portal_cred_start_tone", "Dong-Ding.wav")
+END_TONE = Tone("end_tone", "portal_cred_end_tone", "Ding-Dong.wav")
+TONES = (START_TONE, END_TONE)
+
+
+def sound_names() -> list[str]:
+    """The files the form offers for a tone (whatever lies in ``SOUND_FOLDER``)."""
+    return sorted(path.name for path in SOUND_FOLDER.glob("*.wav"))
+
+
+def tone_file(tone: Tone) -> Path | None:
+    """The file of the tone as the form sets it (an empty field is the default), ``None`` when it is switched off."""
+    name = broker.get(SERVICE, tone.key) or tone.default
+    return None if name == TONE_OFF else SOUND_FOLDER / name
+
 
 # ── The settings of the form ───────────────────────────────────────────────────────────────────────────────────────
 # Every number the user can change is ONE entry of ``SETTINGS``: key in the credential broker (``PORTAL_<KEY>`` in the

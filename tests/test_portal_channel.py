@@ -97,6 +97,8 @@ def door(monkeypatch, tmp_path, portal_doors):
     use_setting(monkeypatch, config.LEAD_SILENCE_MS, LEAD_SILENCE_S * 1000)
     use_setting(monkeypatch, config.TAIL_SILENCE_MS, TAIL_SILENCE_S * 1000)
     use_setting(monkeypatch, config.ECHO_TAIL_MS, ECHO_TAIL_S * 1000)
+    for tone in config.TONES:          # the speech alone; the tones around it: the tests of the tones switch them on
+        monkeypatch.setenv(tone.env_key, config.TONE_OFF)
     fake = FakeTTSService([catalog_row("xtts")])
     install_fake_service(monkeypatch, tmp_path, fake)
     monkeypatch.setattr(speech_synthesis, "convert_to_pcm", fake_convert)
@@ -260,6 +262,142 @@ def test_a_speech_that_breaks_off_is_said_as_far_as_it_came_and_the_caller_gets_
     (_, samples), = door.said                                   # the second that was made went out, the rest is not made up
     assert abs(len(samples) - (LEAD_SILENCE_S + 1.0 + TAIL_SILENCE_S) * backchannel.SEND_RATE) <= PADDING
     assert channel._speaking["Portal"].until != math.inf         # and the door is not deaf for ever
+
+
+# ---- the tones before and after (as the puck's notification_wav and notification_end_wav) ------------------------------
+
+
+def with_the_tones_of_the_puck(monkeypatch) -> tuple[list[int], list[int]]:
+    """The tones as an empty form gives them (the defaults: Dong-Ding before, Ding-Dong after), as the door gets them."""
+    for tone in config.TONES:
+        monkeypatch.delenv(tone.env_key, raising=False)
+    return speech.tone_samples(config.START_TONE), speech.tone_samples(config.END_TONE)
+
+
+def test_the_tones_are_the_pucks_by_default_and_every_file_of_the_sounds_or_off_in_the_form(monkeypatch):
+    for tone in config.TONES:
+        monkeypatch.delenv(tone.env_key, raising=False)
+    assert config.tone_file(config.START_TONE) == config.SOUND_FOLDER / "Dong-Ding.wav"
+    assert config.tone_file(config.END_TONE) == config.SOUND_FOLDER / "Ding-Dong.wav"
+    fields = {field.env_key: field for field in PortalChannel().credential_fields}
+    for tone in config.TONES:
+        field = fields[tone.env_key]
+        assert field.default == tone.default and field.group == "tones"
+        assert [value for value, _ in field.options or []] == [
+            config.TONE_OFF, "Ding-Dong.wav", "Ding.wav", "Dong-Ding.wav", "Dong.wav", "ping.wav", "pong.wav",
+        ]
+    monkeypatch.setenv(config.END_TONE.env_key, config.TONE_OFF)
+    assert config.tone_file(config.END_TONE) is None and speech.tone_samples(config.END_TONE) == []
+    monkeypatch.setenv(config.START_TONE.env_key, "ping.wav")
+    assert config.tone_file(config.START_TONE) == config.SOUND_FOLDER / "ping.wav"
+
+
+def test_the_door_says_the_start_tone_then_the_speech_then_the_end_tone(door, monkeypatch):
+    start, end = with_the_tones_of_the_puck(monkeypatch)
+    assert len(start) > 0.5 * backchannel.SEND_RATE and len(end) > 0.5 * backchannel.SEND_RATE
+    run(PortalChannel().send_reply(reply(), system_turn()))
+    (_, samples), = door.said
+    lead, tail = int(LEAD_SILENCE_S * backchannel.SEND_RATE), int(TAIL_SILENCE_S * backchannel.SEND_RATE)
+    assert abs(len(samples) - (lead + len(start) + backchannel.SEND_RATE + len(end) + tail)) <= PADDING
+    assert samples[lead:lead + len(start)] == start                      # the door's volume is 100 %: as the file is
+    speech_end = lead + len(start) + backchannel.SEND_RATE
+    assert max(samples[lead + len(start):speech_end - PADDING]) > 6000
+    ending = samples[speech_end - PADDING:]
+    at = next(index for index in range(len(ending)) if ending[index:index + len(end)] == end)   # the end tone, whole
+    assert ending[at + len(end):at + len(end) + tail] == [0] * tail
+
+
+def test_the_start_tone_goes_out_before_the_speech_is_made(door, monkeypatch):
+    start, _ = with_the_tones_of_the_puck(monkeypatch)
+    channel, released = PortalChannel(), asyncio.Event()
+
+    async def slow_speech():
+        await released.wait()
+        yield [5000] * 800
+
+    async def scenario():
+        task = asyncio.create_task(channel._say_at_door("Portal", "test", slow_speech()))
+        await until(lambda: door.calls == 1)          # the backchannel is open while the speech is not there yet
+        released.set()
+        await task
+
+    run(scenario())
+    (_, samples), = door.said
+    lead = int(LEAD_SILENCE_S * backchannel.SEND_RATE)
+    assert samples[lead:lead + len(start)] == start
+
+
+def test_a_speech_that_breaks_off_gets_no_end_tone(door, monkeypatch):
+    start, _ = with_the_tones_of_the_puck(monkeypatch)
+    door.tts.script = [audio_frame(ONE_SECOND_OF_SPEECH) + error_frame("boom", "the engine fell over")]
+    with pytest.raises(RuntimeError, match="broke off"):
+        run(PortalChannel().send_reply(reply(), system_turn()))
+    (_, samples), = door.said
+    lead, tail = int(LEAD_SILENCE_S * backchannel.SEND_RATE), int(TAIL_SILENCE_S * backchannel.SEND_RATE)
+    assert abs(len(samples) - (lead + len(start) + backchannel.SEND_RATE + tail)) <= PADDING
+
+
+def test_with_the_start_tone_a_tts_service_that_cannot_speak_is_the_tone_alone_and_an_error(door, monkeypatch):
+    """The tone is out before the speech is asked for: what cannot be said ends after it, without the end tone."""
+    start, _ = with_the_tones_of_the_puck(monkeypatch)
+    door.tts.script = [503]
+    channel = PortalChannel()
+    with pytest.raises(RuntimeError, match="nothing spoken"):
+        run(channel.send_reply(reply(), system_turn()))
+    (_, samples), = door.said
+    lead, tail = int(LEAD_SILENCE_S * backchannel.SEND_RATE), int(TAIL_SILENCE_S * backchannel.SEND_RATE)
+    assert abs(len(samples) - (lead + len(start) + tail)) <= PADDING
+    assert channel._speaking["Portal"].until != math.inf
+
+
+def test_a_recording_gets_the_tones_too(door, monkeypatch, tmp_path):
+    start, end = with_the_tones_of_the_puck(monkeypatch)
+    run(PortalChannel().play_recording("Portal", recording(tmp_path / "message.wav"), "intercom"))
+    (_, samples), = door.said
+    lead, tail = int(LEAD_SILENCE_S * backchannel.SEND_RATE), int(TAIL_SILENCE_S * backchannel.SEND_RATE)
+    assert samples[lead:lead + len(start)] == start
+    assert abs(len(samples) - (lead + len(start) + backchannel.SEND_RATE + len(end) + tail)) <= PADDING
+
+
+def test_a_tone_whose_file_is_gone_is_an_error_not_silence(door, monkeypatch):
+    monkeypatch.setenv(config.START_TONE.env_key, "gibt-es-nicht.wav")
+    with pytest.raises(RuntimeError, match="ffmpeg failed"):
+        run(PortalChannel().send_reply(reply(), system_turn()))
+    assert door.calls == 0
+
+
+def test_the_tones_alone_are_no_announcement(monkeypatch):
+    async def nothing():
+        return
+        yield []
+
+    async def scenario():
+        pieces = speech.with_tones(nothing(), [1] * 10, [2] * 10)
+        assert await anext(pieces) == [1] * 10
+        with pytest.raises(RuntimeError, match="nothing spoken"):
+            await anext(pieces)
+
+    run(scenario())
+
+
+def test_closing_the_tones_closes_the_speech_inside():
+    closed = []
+
+    async def endless():
+        try:
+            while True:
+                yield [0]
+        finally:
+            closed.append(True)
+
+    async def scenario():
+        pieces = speech.with_tones(endless(), [1], [2])
+        await anext(pieces)
+        await anext(pieces)
+        await pieces.aclose()
+
+    run(scenario())
+    assert closed == [True]
 
 
 def test_a_door_that_is_not_set_up_costs_no_speech_and_the_error_names_it(door):

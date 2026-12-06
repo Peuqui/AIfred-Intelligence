@@ -41,15 +41,20 @@ from .config import (
     DEFAULT_PORT,
     DEFAULT_SPEAKER_STREAM,
     ECHO_TAIL_MS,
+    END_TONE,
     LEAD_SILENCE_MS,
     SERVICE,
     SETTINGS,
+    START_TONE,
     TAIL_SILENCE_MS,
+    TONE_OFF,
+    TONES,
     setting_seconds,
+    sound_names,
 )
 from .doors import door, door_names, door_rows, door_volume, has_complete_door, save_door_rows
 from .listening import Listening, Speaking
-from .speech import recorded_samples, spoken_samples
+from .speech import recorded_samples, spoken_samples, tone_samples, with_tones
 
 if TYPE_CHECKING:
     from ....lib.envelope import InboundMessage, OutboundMessage
@@ -122,6 +127,13 @@ class PortalChannel(BaseChannel):
             ),
             *(
                 CredentialField(
+                    env_key=tone.env_key, label_key=tone.label_key, default=tone.default, group="tones",
+                    options=[(TONE_OFF, "portal_tone_off"), *((name, name.removesuffix(".wav")) for name in sound_names())],
+                )
+                for tone in TONES
+            ),
+            *(
+                CredentialField(
                     env_key=definition.env_key, label_key=definition.label_key, default=definition.default_text,
                     number=definition.number, group=definition.group,
                 )
@@ -187,8 +199,9 @@ class PortalChannel(BaseChannel):
         await self._say_at_door(room, f"{label} → Portal {room}", recorded_samples(wav_path))
 
     async def _say_at_door(self, room: str, label: str, pieces: AsyncGenerator[list[int]]) -> None:
-        """The one way to the camera's speaker: the pieces of samples, at the door's volume, said at the door ``room`` with
-        silence before and after, under the lock of the door. The backchannel is opened when the first piece is there (not
+        """The one way to the camera's speaker: the pieces of samples, between the start and the end tone of the form, at
+        the door's volume, said at the door ``room`` with silence before and after, under the lock of the door. The
+        backchannel is opened when the first piece is there (the start tone at once; without one the first speech, not
         before: the visitor would hear silence while the speech is made) and sends in real time what comes; a piece that
         is late is bridged with silence. A cancellation stops the sending (the thread ends after the packet it is
         sending, the session with TEARDOWN) and the production of the speech."""
@@ -196,10 +209,11 @@ class PortalChannel(BaseChannel):
         # The settings of the form, read for each announcement: a change applies from the next one.
         lead_s, tail_s = setting_seconds(LEAD_SILENCE_MS), setting_seconds(TAIL_SILENCE_MS)
         echo_tail_s, connect_timeout_s = setting_seconds(ECHO_TAIL_MS), setting_seconds(CONNECT_TIMEOUT_S)
+        start, end = await asyncio.gather(asyncio.to_thread(tone_samples, START_TONE), asyncio.to_thread(tone_samples, END_TONE))
+        pieces = with_tones(pieces, start, end)
         async with self._door_locks.setdefault(room, asyncio.Lock()):
             asked = time.monotonic()
-            if (first := await anext(pieces, None)) is None:
-                raise RuntimeError("nothing spoken: there is no audio to say")
+            first = await anext(pieces)     # with_tones raises when there is nothing to say
             first_s = time.monotonic() - asked
             stream = SampleStream(lead_s, volume)
             stream.put(first)
@@ -242,7 +256,7 @@ class PortalChannel(BaseChannel):
         sent = spoken.sent
         at_door = f"{sent.first_speech - asked:.2f} s" if sent.first_speech is not None else "never"
         self.channel_log(
-            f"[{label}] {'stopped' if sent.stopped else 'said'} at the door: first speech made after {first_s:.2f} s, "
+            f"[{label}] {'stopped' if sent.stopped else 'said'} at the door: first sound ready after {first_s:.2f} s, "
             f"backchannel opened in {spoken.open_s * 1000:.0f} ms, first sound at the door {at_door} after the request, "
             f"sent {sent.sent_s:.1f} s, bridged with silence {sent.bridged_s:.2f} s",
         )

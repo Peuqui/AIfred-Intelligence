@@ -220,7 +220,7 @@ def test_the_form_has_the_doors_as_a_table_and_the_language_and_the_settings_as_
         ("name", False, False), ("host", False, False), ("port", True, False), ("speaker_stream", False, False),
         ("mic_stream", False, False), ("volume", True, False), ("user", False, False), ("password", False, True),
     ]
-    assert [field.env_key for field in PortalChannel_instance.credential_fields][:3] == ["PORTAL_LANGUAGE", "PORTAL_LEAD_SILENCE_MS", "PORTAL_TAIL_SILENCE_MS"]
+    assert [field.env_key for field in PortalChannel_instance.credential_fields][:3] == ["PORTAL_LANGUAGE", "PORTAL_START_TONE", "PORTAL_END_TONE"]
 
 
 def test_the_form_never_shows_a_password_and_says_which_doors_hold_one(portal_doors: Path) -> None:

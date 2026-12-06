@@ -26,6 +26,16 @@ The camera offers its speaker as the **ONVIF backchannel** of its RTSP server: a
    where opening took 140 ms); both are read with every announcement. **If the next piece is not there in time, the channel sends silence in the beat** (the packets go on, no gap in
    the RTP stream; the speech then continues exactly where it was). How long that bridging lasted in total is in the log.
 
+**Tones before and after every announcement** (as on the puck, Peuqui 06.12.2026): before anything the door says
+(announcement, answer, a recording from the puck) the tone of the field "Tone before every announcement" sounds, after it the
+one of "Tone after every announcement". The defaults are the puck's: Dong-Ding before, Ding-Dong after (`notification_wav` and
+`notification_end_wav` in `freeecho2.conf`). The choice is "Off" and every file in the plugin's `sounds/` folder (copied
+from FreeEchoDot2 `audio_samples/`: Ding, Dong, Ding-Dong, Dong-Ding, ping, pong). The tone before is there at once: the
+backchannel opens with it, it sounds while the TTS service is still making the speech. The tone after comes only after what
+was said in full, not after an announcement that was stopped or failed. Both go through the same stream as the speech (the
+door's volume, half duplex: the door is deaf during the tones too). The one place is `speech.with_tones`, used in
+`_say_at_door`; a file that is gone is an error of the announcement, not silence.
+
 The backchannel client lives in one place: `backchannel.py` (`RtspSession`, `tracks_of`, `mulaw`, `SampleStream`, `send`,
 `speak`). The channel and the test script both use this module. The samples travel through a `SampleStream` from the producer
 (the channel on the event loop, feeding the TTS stream) to the sender: the sender thread (`asyncio.to_thread`, never on the
@@ -39,7 +49,7 @@ door that does not exist is an error naming it. When an announcement fails (came
 backchannel, TTS without audio) the channel reports the error with its reason and traceback in the log and the room
 counts as not reached. If the TTS stream breaks off in the middle of an announcement, the announcement ends after what has
 been said (loudly in the log) and the caller gets the error "the speech stream broke off"; if the service delivers nothing at
-all, the backchannel is never opened. Per announcement the log carries: the time to the first audio and to the whole speech from
+all, the backchannel is never opened (with a tone before, only that sounds, without the tone after). Per announcement the log carries: the time to the first audio and to the whole speech from
 the TTS service (`speech.py`), and in the channel's line the time to the first finished piece, the opening of the backchannel,
 **the first sound at the door counted from the request** (after the door's lock; the lead silence "Silence before the announcement" is included),
 the sending time and the time bridged with silence.
@@ -181,7 +191,8 @@ password again (the form refuses it otherwise, naming the door), and a deleted o
 out of the `.env`. Saving is all or nothing: one wrong row (name, address or user missing, name twice, port out of
 range, no password) refuses the whole table.
 
-The other fields are `PORTAL_LANGUAGE` (the language of the announcements for the TTS service, `de` or `en`) and the numbers of the
+The other fields are `PORTAL_LANGUAGE` (the language of the announcements for the TTS service, `de` or `en`), `PORTAL_START_TONE` and
+`PORTAL_END_TONE` (the tones before and after every announcement, see "How it speaks") and the numbers of the
 announcement, the listening and the time limits: names, defaults, bounds and origin are in the table in the section "Listening";
 they are fields of the form, no longer constants in the code. A value outside its bounds is refused when saving.
 

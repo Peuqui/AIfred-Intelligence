@@ -11,6 +11,26 @@
     "de": "Sprache der Ansagen",
     "en": "Language of the announcements"
   },
+  "portal_cred_start_tone": {
+    "de": "Ton vor jeder Ansage",
+    "en": "Tone before every announcement"
+  },
+  "portal_cred_start_tone_hint": {
+    "de": "Der Aufmerksamkeitston, bevor die Tür etwas sagt (Ansage, Antwort, Aufnahme), wie am Puck. Er klingt sofort, während AIfred die Sprache noch erzeugt. Die Töne liegen im Ordner sounds des Plugins.",
+    "en": "The attention tone before the door says anything (announcement, answer, recording), as on the puck. It sounds at once, while AIfred is still making the speech. The tones lie in the plugin's sounds folder."
+  },
+  "portal_cred_end_tone": {
+    "de": "Ton nach jeder Ansage",
+    "en": "Tone after every announcement"
+  },
+  "portal_cred_end_tone_hint": {
+    "de": "Der Ton, wenn die Tür fertig gesprochen hat, wie am Puck. Nach einer abgebrochenen oder gescheiterten Ansage kommt er nicht.",
+    "en": "The tone when the door has finished speaking, as on the puck. It does not come after an announcement that was stopped or failed."
+  },
+  "portal_tone_off": {
+    "de": "Aus",
+    "en": "Off"
+  },
   "portal_cred_lead_silence": {
     "de": "Stille vor der Ansage (ms)",
     "en": "Silence before the announcement (ms)"
