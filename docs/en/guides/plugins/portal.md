@@ -150,8 +150,8 @@ door** (Peuqui, 06.12.2026). The conversation with visitors is not built yet; th
   owner ("parcels in front of the garage, please") always apply the same.
 - **Known guests** are greeted by their choice "At the door" in Vigilantia's persons (by name, not, like strangers);
   messages left for a person are released by the owner on purpose.
-- **Personal things** (morning briefing, appointments, mail) only with a second factor beside the face; which one is
-  still open.
+- **There is nothing personal at the door,** not for the owner either (morning briefing, appointments, mail): the door
+  stays public, there is no second factor for it (Peuqui, 06.12.2026).
 - **Nothing is ever switched through the door:** no opening the door, no alarm system, no jobs, no purchases.
 - The owner can take over at any time (puck, live view); then he gives the presence away himself, on purpose.
 

@@ -152,8 +152,8 @@ preisgegeben** (Peuqui, 06.12.2026). Das Gespräch mit Besuchern ist noch nicht 
   Hinterlegte Anweisungen des Eigentümers („Pakete bitte vor die Garage“) gelten immer gleich.
 - **Bekannte Gäste** begrüßt AIfred nach ihrer Auswahl „An der Tür“ in Vigilantias Personen (mit Namen, nicht, wie
   Unbekannte); hinterlegte Nachrichten je Person gibt der Eigentümer bewusst frei.
-- **Persönliches** (Morgenbriefing, Termine, Post) nur mit einem zweiten Merkmal neben dem Gesicht; welches, ist noch
-  offen.
+- **Persönliches gibt es an der Tür nicht,** auch nicht für den Eigentümer (Morgenbriefing, Termine, Post): Die Tür bleibt
+  öffentlich, ein zweites Merkmal dafür gibt es nicht (Peuqui, 06.12.2026).
 - **Über die Tür wird nie etwas geschaltet:** kein Türöffnen, keine Alarmanlage, keine Aufträge, keine Einkäufe.
 - Der Eigentümer kann jederzeit selbst übernehmen (Puck, Live-Bild); dann verrät er die Anwesenheit bewusst selbst.
 
