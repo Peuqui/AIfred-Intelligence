@@ -22,7 +22,6 @@ For multiple allowed users: comma-separated IDs.
 In `.env` (or via the Settings UI):
 
 ```env
-TELEGRAM_ENABLED=true
 TELEGRAM_BOT_TOKEN=123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11
 TELEGRAM_ALLOWED_USERS=123456789
 ```

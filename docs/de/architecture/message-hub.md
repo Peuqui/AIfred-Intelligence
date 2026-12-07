@@ -369,13 +369,11 @@ Wake-Wort und Wiedergabe über die Alarm-Queue).
 
 1. **E-Mail Credentials** werden aus Umgebungsvariablen gelesen. Normalerweise
    trägst du sie auf der Zugangsdaten-Seite ein (Zahnrad in der E-Mail-Zeile,
-   siehe [Aktivierung](#aktivierung)): Speichern schreibt das Passwort und
-   `EMAIL_ENABLED=true` in `.env`, die übrigen Felder in
+   siehe [Aktivierung](#aktivierung)): Speichern schreibt das Passwort in `.env`, die übrigen Felder in
    `aifred/plugins/channels/email_channel/settings.json` (wird beim Start in die
    Umgebung geladen und hat Vorrang vor `.env`). Direkt in `.env` setzen
    funktioniert ebenfalls:
    ```
-   EMAIL_ENABLED=true
    EMAIL_IMAP_HOST=imap.example.com
    EMAIL_IMAP_PORT=993
    EMAIL_SMTP_HOST=smtp.example.com

@@ -185,7 +185,6 @@ class MyChannel(BaseChannel):
         return broker.is_set("my_channel", "token")
 
     def apply_credentials(self, values: dict[str, str]) -> None:
-        broker.set_runtime("my_channel", "enabled", "true")
         broker.set_runtime("my_channel", "token", values.get("MY_TOKEN", ""))
 
     # ── Listener (Pflicht) ──────────────────────────

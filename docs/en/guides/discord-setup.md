@@ -25,7 +25,6 @@ In the web UI: **Plugin Manager → Discord → gear icon** — enter bot token,
 channel ID(s) and allowed user IDs → *Save & Activate*. Or in `.env`:
 
 ```env
-DISCORD_ENABLED=true
 DISCORD_BOT_TOKEN=<bot token>
 DISCORD_CHANNEL_IDS=<channel id>          # comma-separated; empty = all channels
 DISCORD_ALLOWED_USERS=<your user id>      # mandatory, comma-separated

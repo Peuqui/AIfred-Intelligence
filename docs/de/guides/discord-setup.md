@@ -25,7 +25,6 @@ In der Web-UI: **Plugin Manager → Discord → Zahnrad-Symbol** — Bot-Token,
 Kanal-ID(s) und erlaubte User-IDs eintragen → *Save & Activate*. Oder in `.env`:
 
 ```env
-DISCORD_ENABLED=true
 DISCORD_BOT_TOKEN=<bot token>
 DISCORD_CHANNEL_IDS=<channel id>          # comma-separated; empty = all channels
 DISCORD_ALLOWED_USERS=<your user id>      # mandatory, comma-separated

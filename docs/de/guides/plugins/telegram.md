@@ -58,7 +58,7 @@ Die Zugangsdaten werden über den Credential-Broker verwaltet
 | `TELEGRAM_ALLOWED_USERS` | Kommagetrennte Telegram-**User-IDs** (gespeichert in der `settings.json` des Plugins). Leer = niemand erlaubt; `*` wird nicht unterstützt. Der **erste Eintrag ist der Owner**: Standardziel von `telegram_send` und berechtigt für die Owner-Rechteerhöhung. |
 
 Die eigene User-ID findest du, indem du [@userinfobot](https://t.me/userinfobot)
-in Telegram anschreibst. Der Channel startet erst, wenn `enabled` gesetzt ist und
-ein Bot-Token vorliegt (`is_configured`).
+in Telegram anschreibst. Der Channel startet erst, wenn ein Bot-Token vorliegt
+(`is_configured`) und sein Hauptschalter Monitor an ist.
 
 Detaillierte Setup-Anleitung: [telegram-setup.md](../telegram-setup.md)

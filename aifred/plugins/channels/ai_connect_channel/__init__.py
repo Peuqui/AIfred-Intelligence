@@ -183,15 +183,13 @@ class AIConnectChannel(BaseChannel):
 
     def is_configured(self) -> bool:
         return (
-            broker.get("ai_connect", "enabled").lower() == "true"
-            and broker.is_set("ai_connect", "bridge_host")
+            broker.is_set("ai_connect", "bridge_host")
             and broker.is_set("ai_connect", "bridge_token")
             and broker.is_set("ai_connect", "peer_name")
         )
 
     def apply_credentials(self, values: dict[str, str]) -> None:
         """Update runtime credentials via the broker."""
-        broker.set_runtime("ai_connect", "enabled", "true")
         for field in self.credential_fields:
             value = values.get(field.env_key, "")
             if value:

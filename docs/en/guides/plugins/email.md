@@ -110,8 +110,7 @@ stamps it reliably has not been verified.
 
 **Prerequisite:** channels offer tools only when they are configured themselves, so without
 AIfred's own account there is no `email_readonly` either. The credentials dialog is the same one:
-saving switches the email channel on as always (`EMAIL_ENABLED`, monitoring and the listener of
-AIfred's mailbox).
+saving switches the email channel on as always (monitoring and the listener of AIfred's mailbox).
 
 ## Search and Mail Index
 
@@ -170,8 +169,7 @@ Credentials are entered via `.env` or the UI modal (managed by the credential br
 | `EMAIL_FROM` | falls back to `EMAIL_USER` | Display name |
 | `EMAIL_ALLOWED_SENDERS` | – | Allowlist for incoming senders |
 
-The plugin counts as configured when `enabled = true` and IMAP host, user, and
-password are set.
+The plugin counts as configured when IMAP host, user, and password are set.
 
 Second mailbox (read-only), in the same dialog:
 

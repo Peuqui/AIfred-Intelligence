@@ -256,8 +256,7 @@ class EmailChannel(BaseChannel):
     def is_configured(self) -> bool:
         from ....lib.credential_broker import broker
         return (
-            broker.get("email", "enabled").lower() == "true"
-            and broker.is_set("email", "imap_host")
+            broker.is_set("email", "imap_host")
             and broker.is_set("email", "user")
             and broker.is_set("email", "password")
         )
@@ -265,8 +264,6 @@ class EmailChannel(BaseChannel):
     def apply_credentials(self, values: dict[str, str]) -> None:
         """Update runtime credentials via the broker."""
         from ....lib.credential_broker import broker
-
-        broker.set_runtime("email", "enabled", "true")
 
         # Map UI field env_keys to broker (service, key) pairs
         _field_to_broker = {

@@ -64,7 +64,6 @@ READONLY_PASSWORD = "private-secret"
 OWNER_ADDRESS = "owner@private.test"
 
 OWN_ACCOUNT = {
-    "EMAIL_ENABLED": "true",
     "EMAIL_IMAP_HOST": OWN_HOST,
     "EMAIL_USER": OWN_USER,
     "EMAIL_PASSWORD": OWN_PASSWORD,
@@ -472,7 +471,6 @@ class TestNeverTheOwnMailbox:
     def test_credentials_alone_start_no_listener(self, server: FakeServer, monkeypatch: pytest.MonkeyPatch) -> None:
         """is_configured gates the listener, and only AIfred's own account counts."""
         _configure(monkeypatch, READONLY_ACCOUNT)
-        monkeypatch.setenv("EMAIL_ENABLED", "true")
         assert not EmailChannel().is_configured()
 
     def test_password_stays_out_of_repr(self, server: FakeServer, monkeypatch: pytest.MonkeyPatch) -> None:

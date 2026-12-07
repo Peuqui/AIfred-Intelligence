@@ -479,9 +479,6 @@ async def save_form(name: str, values: dict[str, str], tables: dict[str, list[Ta
                 saver(stored)
     if is_channel:
         plugin.apply_credentials(applied)
-        enabled_key = f"{name.upper()}_ENABLED"
-        set_key(env_path, enabled_key, "true")
-        os.environ[enabled_key] = "true"
         await set_channel(name, monitor=True, listener=True)
 
 

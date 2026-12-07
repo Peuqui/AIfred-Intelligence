@@ -132,16 +132,11 @@ class DiscordChannel(BaseChannel):
 
     def is_configured(self) -> bool:
         from ....lib.credential_broker import broker
-        return (
-            broker.get("discord", "enabled").lower() == "true"
-            and broker.is_set("discord", "bot_token")
-        )
+        return broker.is_set("discord", "bot_token")
 
     def apply_credentials(self, values: dict[str, str]) -> None:
         """Update runtime credentials via the broker."""
         from ....lib.credential_broker import broker
-
-        broker.set_runtime("discord", "enabled", "true")
 
         token = values.get("DISCORD_BOT_TOKEN", "")
         if token:

@@ -125,23 +125,21 @@ class TestTelegramChannel:
 
     def test_is_configured_false_by_default(self):
         with patch.dict(os.environ, {}, clear=True):
-            os.environ.pop("TELEGRAM_ENABLED", None)
             os.environ.pop("TELEGRAM_BOT_TOKEN", None)
             assert self.channel.is_configured() is False
 
     def test_is_configured_true(self):
-        with patch.dict(os.environ, {"TELEGRAM_ENABLED": "true", "TELEGRAM_BOT_TOKEN": "123:ABC"}):
+        with patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "123:ABC"}):
             assert self.channel.is_configured() is True
 
-    def test_apply_credentials(self):
+    def test_apply_credentials(self, monkeypatch):
+        # Unset first: the developer's .env may still carry a leftover TELEGRAM_ENABLED (loaded at import).
+        for key in ("TELEGRAM_ENABLED", "TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USERS"):
+            monkeypatch.delenv(key, raising=False)
         self.channel.apply_credentials({
             "TELEGRAM_BOT_TOKEN": "123:ABC",
             "TELEGRAM_ALLOWED_USERS": "111,222",
         })
-        assert os.environ.get("TELEGRAM_ENABLED") == "true"
+        assert "TELEGRAM_ENABLED" not in os.environ
         assert os.environ.get("TELEGRAM_BOT_TOKEN") == "123:ABC"
         assert os.environ.get("TELEGRAM_ALLOWED_USERS") == "111,222"
-        # Cleanup
-        os.environ.pop("TELEGRAM_ENABLED", None)
-        os.environ.pop("TELEGRAM_BOT_TOKEN", None)
-        os.environ.pop("TELEGRAM_ALLOWED_USERS", None)

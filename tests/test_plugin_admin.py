@@ -165,7 +165,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str,
 
     monkeypatch.setattr(plugin_registry, "enable_plugin", enable)
     monkeypatch.setattr(plugin_registry, "disable_plugin", disable)
-    for key in ("MAIL_USER", "MAIL_PASSWORD", "MAIL_MODE", "MAIL_PORT", "MAIL_SIMILARITY", "MAIL_MINUTES", "MAIL_ENABLED", "CHAT_ENABLED"):
+    for key in ("MAIL_USER", "MAIL_PASSWORD", "MAIL_MODE", "MAIL_PORT", "MAIL_SIMILARITY", "MAIL_MINUTES"):
         monkeypatch.setenv(key, "")      # recorded: whatever the code sets goes again after the test
         monkeypatch.delenv(key)
     yield {"hub": hub, "channels": channels, "off": switched_off, "env": tmp_path / ".env", "settings": settings_file}
@@ -256,13 +256,22 @@ def test_the_form_never_sends_a_password_and_an_empty_one_keeps_it(world: dict[s
     assert "MAIL_PASSWORD=" in world["env"].read_text() and json.loads((world["env"].parent / "mail.json").read_text()) == {"MAIL_MODE": "pop", "MAIL_PORT": "", "MAIL_SIMILARITY": "", "MAIL_MINUTES": ""}
     asyncio.run(plugin_admin.save_form("mail", {"MAIL_USER": "aifred", "MAIL_PASSWORD": "", "MAIL_MODE": "imap"}))
     assert os.environ["MAIL_PASSWORD"] == "geheim" and world["channels"]["mail"].applied["MAIL_PASSWORD"] == "geheim"
-    assert world["hub"].running == {"mail"} and os.environ["MAIL_ENABLED"] == "true"      # a saved channel is on
+    assert world["hub"].running == {"mail"}                # a saved channel is on: by its main switch, no marker
     with pytest.raises(Invalid):
         asyncio.run(plugin_admin.save_form("mail", {"MAIL_MODE": "smtp"}))
     with pytest.raises(Invalid):
         asyncio.run(plugin_admin.save_form("mail", {"FREMD": "x"}))
     with pytest.raises(Missing):
         plugin_admin.form("wetter", "de")
+
+
+def test_saving_the_form_switches_the_channel_on_without_a_marker(world: dict[str, Any]) -> None:
+    """Only the main switch (``monitor``) switches a channel on: the form writes its credentials and no ``*_ENABLED``."""
+    asyncio.run(plugin_admin.save_form("mail", {"MAIL_PASSWORD": "geheim"}))
+    assert "MAIL_ENABLED" not in os.environ
+    assert "MAIL_ENABLED" not in world["env"].read_text()
+    rows = {row.name: row for row in plugin_admin.channels("de")}
+    assert rows["mail"].monitor is True
 
 
 def test_the_page_lists_switches_and_fills_the_form(world: dict[str, Any]) -> None:

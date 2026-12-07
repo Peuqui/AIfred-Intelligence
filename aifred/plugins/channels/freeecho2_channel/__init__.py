@@ -290,7 +290,6 @@ class FreeEchoChannel(ConnectionMixin):
     def apply_credentials(self, values: dict[str, str]) -> None:
         from ....lib.credential_broker import broker
 
-        broker.set_runtime("freeecho2", "enabled", "true")
         port = values.get("FREEECHO2_PORT", str(_DEFAULT_PORT))
         broker.set_runtime("freeecho2", "port", port)
 

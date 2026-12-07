@@ -372,13 +372,11 @@ after the wake word and playback through the alert queue).
 
 1. **E-mail credentials** are read from environment variables. Usually
    you enter them on the credentials page (gear icon in the e-mail row, see
-   [Activation](#activation)): saving writes the password and
-   `EMAIL_ENABLED=true` to `.env`, the other fields to
+   [Activation](#activation)): saving writes the password to `.env`, the other fields to
    `aifred/plugins/channels/email_channel/settings.json` (loaded into the
    environment at boot, takes priority over `.env`). Setting them directly in
    `.env` works as well:
    ```
-   EMAIL_ENABLED=true
    EMAIL_IMAP_HOST=imap.example.com
    EMAIL_IMAP_PORT=993
    EMAIL_SMTP_HOST=smtp.example.com

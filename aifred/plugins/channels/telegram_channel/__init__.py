@@ -212,14 +212,10 @@ class TelegramChannel(BaseChannel):
         ]
 
     def is_configured(self) -> bool:
-        return (
-            broker.get("telegram", "enabled").lower() == "true"
-            and broker.is_set("telegram", "bot_token")
-        )
+        return broker.is_set("telegram", "bot_token")
 
     def apply_credentials(self, values: dict[str, str]) -> None:
         """Update runtime credentials via the broker."""
-        broker.set_runtime("telegram", "enabled", "true")
         token = values.get("TELEGRAM_BOT_TOKEN", "")
         if token:
             broker.set_runtime("telegram", "bot_token", token)

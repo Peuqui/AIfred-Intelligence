@@ -109,8 +109,7 @@ Provider ihn zuverlässig stempelt, ist nicht geprüft.
 
 **Voraussetzung:** Kanäle bieten nur Werkzeuge an, wenn sie selbst konfiguriert sind. Ohne
 AIfreds eigenes Konto gibt es also auch `email_readonly` nicht. Der Zugangsdialog ist derselbe:
-Speichern schaltet wie immer den E-Mail-Kanal ein (`EMAIL_ENABLED`, Überwachung und Listener von
-AIfreds Postfach).
+Speichern schaltet wie immer den E-Mail-Kanal ein (Überwachung und Listener von AIfreds Postfach).
 
 ## Suche und Mail-Index
 
@@ -170,8 +169,7 @@ Credentials werden über `.env` oder das UI-Modal eingegeben (verwaltet vom Cred
 | `EMAIL_FROM` | fällt auf `EMAIL_USER` zurück | Anzeigename |
 | `EMAIL_ALLOWED_SENDERS` | – | Allowlist für eingehende Absender |
 
-Das Plugin gilt als konfiguriert, wenn `enabled = true` ist und IMAP-Host, User
-und Passwort gesetzt sind.
+Das Plugin gilt als konfiguriert, wenn IMAP-Host, User und Passwort gesetzt sind.
 
 Zweites Postfach (nur lesend), im selben Dialog:
 

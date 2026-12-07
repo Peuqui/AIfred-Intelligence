@@ -58,7 +58,7 @@ gear icon in the Plugins tab):
 | `TELEGRAM_ALLOWED_USERS` | Comma-separated Telegram **user IDs** (stored in the plugin's `settings.json`). Empty = allow none; `*` is not supported. The **first entry is the owner**: default target of `telegram_send` and eligible for owner elevation. |
 
 Find your user ID by messaging [@userinfobot](https://t.me/userinfobot) on
-Telegram. The channel only starts once `enabled` is set and a bot token is
-present (`is_configured`).
+Telegram. The channel only starts once a bot token is present
+(`is_configured`) and its main switch, Monitor, is on.
 
 Detailed setup guide: [telegram-setup.md](../telegram-setup.md)
