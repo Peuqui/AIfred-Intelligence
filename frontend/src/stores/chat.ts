@@ -56,6 +56,9 @@ export const useChat = defineStore("chat", () => {
   // Every file of the session in the documents, by path (the bar of results above the input field): from the opened
   // session, then the files of each turn_files and each saved bubble; a deleted one leaves.
   const sessionFiles = ref<Map<string, ResultFile>>(new Map());
+  // The entry of the session (set_entry_file, a path in the documents): the file the bar opens first; null: none. Its
+  // file is in sessionFiles as long as it is there (session_entry brings it along).
+  const sessionEntry = ref<string | null>(null);
   // What the turn does while it has no text (turn_phase); null: no phase reported.
   const phase = ref<TurnPhase | null>(null);
   const notice = ref("");
@@ -110,6 +113,7 @@ export const useChat = defineStore("chat", () => {
     title.value = detail.title ?? null;
     history.value = detail.chat_history;
     sessionFiles.value = new Map(detail.files.map((file) => [file.path, file]));
+    sessionEntry.value = detail.entry;
     readUntil.value = detail.read_until;
     const lastSpoken = [...detail.chat_history].reverse().find((entry) => entry.metadata?.audio_urls?.length || entry.metadata?.browser_speech?.length);
     speech.keep(lastSpoken?.metadata?.audio_urls ?? [], lastSpoken?.metadata?.browser_speech ?? []);
@@ -200,6 +204,10 @@ export const useChat = defineStore("chat", () => {
       case "turn_files":
         changeSessionFiles(data.files as ResultFile[], data.deleted as string[]);
         break;
+      case "session_entry":
+        sessionEntry.value = data.entry as string | null;
+        if (data.file) changeSessionFiles([data.file as ResultFile], []);
+        break;
       case "turn_phase":
         phase.value = data.phase ? (data as unknown as TurnPhase) : null;
         break;
@@ -238,7 +246,8 @@ export const useChat = defineStore("chat", () => {
         break;
       case "chat_cleared":
         history.value = [];
-        sessionFiles.value = new Map();
+        // The entry stays with the session (clear_chat keeps it): its file stays in the bar.
+        sessionFiles.value = new Map([...sessionFiles.value].filter(([path]) => path === sessionEntry.value));
         readUntil.value = "";
         debugLines.value = [];
         queued.value = [];
@@ -560,7 +569,8 @@ export const useChat = defineStore("chat", () => {
   }
 
   return {
-    sessionId, title, history, debugLines, config, running, streaming, toolStatus, sessionFiles, phase, notice, info, queued,
+    sessionId, title, history, debugLines, config, running, streaming, toolStatus, sessionFiles, sessionEntry, phase, notice, info,
+    queued,
     pendingImages, uploading, draft, dictations, dictationsLanded, open, openLatest, resync, close, send, stop, configure,
     uploadImages, removeImage, dictate, dictated,
     readAgain, readingRequested, regenerating, regenerateAll, rotateImage, cropImage, exportChat, clearChat,

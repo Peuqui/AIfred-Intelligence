@@ -25,6 +25,7 @@ The document tools give the LLM direct file access to the documents directory (`
 | `search_in_file` | Find the lines with a literal text in a file (with line numbers for `read_file`) | READONLY |
 | `create_folder` | Create a subfolder | WRITE_DATA |
 | `rename` | Rename a file or folder (keeps the ChromaDB index in sync) | WRITE_DATA |
+| `set_entry_file` | Set the entry of the chat: the file that leads to where the work goes (one per chat) | WRITE_DATA |
 | `copy_file` | Copy a file (server-side, binary-safe — MP3/PDF too) | WRITE_DATA |
 | `move_file` | Move a file or folder (index follows moved files) | WRITE_DATA |
 | `delete_file` | Delete a file (also removes it from the index) | WRITE_DATA |
@@ -46,6 +47,7 @@ The document tools give the LLM direct file access to the documents directory (`
 ### File Access
 - **Page-by-page PDF reading:** `read_file(filename="report.pdf", pages="1-5")` or `pages="3,7,10-12"`
 - **Line-range reading for large files:** `read_file(filename="log.txt", line_start=100, line_end=200)`; from `READ_FILE_CHUNK_THRESHOLD_KB` (30 KB) the description tells the model to read in line ranges
+- **Entry of the chat:** `set_entry_file(path="project/viewer.html")` names the file through which the chat gets to where the work leads (HTML viewer, main script that builds everything). The entry is a field of the chat (`entry`), not a mark on the files: the result bar above the input field shows it first, with the word "Entry". Opening the chat delivers it; a change goes to the open tabs as the event `session_entry` (path and file with their current state). One per chat: a new entry replaces the old one. The file must lie in the documents folder, otherwise the tool answers "File not found"; it need not have been written in the same turn. If the file vanishes, the chat has no entry any more. `move_file` and `rename` carry the entry along (also inside a moved folder); renaming on the documents page does not carry it along yet
 - **Paths are relative to the documents folder:** every tool refuses a path starting with `documents/` (it would land in `documents/documents/`) instead of silently trimming it
 - **Path traversal protection:** All paths validated against `data/documents/` — no escape possible
 - **Answer on writing:** `write_file` and `patch_file` report characters and size (`chars` or `old_chars`/`new_chars`, `size_kb`); the file is not read back. An HTML file shows up embedded in the chat

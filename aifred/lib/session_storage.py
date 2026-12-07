@@ -896,6 +896,32 @@ def get_session_title(session_id: str) -> str | None:
     return title
 
 
+def update_session_entry(session_id: str, entry: str | None) -> bool:
+    """Set the entry file of a session (a path relative to the documents, None: no entry), the file the result bar
+    opens first. One per session: a new one replaces the old.
+
+    Returns:
+        True on success, False if the session does not exist
+    """
+    with session_rmw_lock:
+        session = load_session(session_id)
+        if session is None:
+            return False
+
+        session.setdefault("data", {})["entry"] = entry
+        return save_session(session_id, session)
+
+
+def get_session_entry(session_id: str) -> str | None:
+    """The entry file of a session (a path relative to the documents), None if it has none."""
+    session = load_session(session_id)
+    if session is None:
+        return None
+
+    entry: str | None = session.get("data", {}).get("entry")
+    return entry
+
+
 # ============================================================
 # Pending Messages (wait behind the running turn)
 # ============================================================

@@ -15,10 +15,11 @@ and where it is read: ``core_tool_groups.DOCUMENTS``.
 import asyncio
 import json
 from collections.abc import AsyncGenerator
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import file_manager as fm
+from . import turn_files
 from .bubble import KIND_DOCUMENT_PAGES, BubbleArtifact
 from .chat_output import OUTPUT_HTML_URL_MARKER
 from .config import (
@@ -43,6 +44,7 @@ from .security import (
     in_owner_context,
     retrieved_data_notice,
 )
+from .session_storage import get_session_entry, update_session_entry
 from .upload_files import DOCUMENTS_URL
 from .vision_utils import is_image_file
 
@@ -51,6 +53,17 @@ HTML_EMBEDDED_NOTE = "write_file_html_embedded"
 # Where search_documents' description and its folder parameter say which folders a search without a folder leaves out.
 SEPARATE_CORPORA_KEY = "SEPARATE_CORPORA"
 SEPARATE_CORPORA_PLACEHOLDER = "{" + SEPARATE_CORPORA_KEY + "}"
+
+
+def _follow_entry(session_id: str, old_rel: str, new_rel: str) -> None:
+    """A file or folder moved: the session's entry goes along when it is that file or lies in that folder, as the index
+    does (under the old path it would name a file nothing shows any more)."""
+    entry = get_session_entry(session_id)
+    if entry is None or (entry != old_rel and not entry.startswith(f"{old_rel}/")):
+        return
+    moved = new_rel + entry.removeprefix(old_rel)
+    update_session_entry(session_id, moved)
+    turn_files.announce_entry(session_id, moved)
 
 
 def _split_parent_leaf(rel_path: str) -> tuple[str, str]:
@@ -592,6 +605,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
         result = await asyncio.to_thread(fm.move_file, path, target_path, overwrite=overwrite)
         if not result.success:
             return json.dumps({"error": result.detail})
+        _follow_entry(ctx.session_id, str(PurePosixPath(path)), result.metadata["path"])
         return json.dumps({
             "moved": path,
             "to": result.metadata.get("path", target_path),
@@ -614,6 +628,7 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
         result = await asyncio.to_thread(fm.rename, parent_rel, leaf, new_name, sync_index=True)
         if not result.success:
             return json.dumps({"error": result.detail})
+        _follow_entry(ctx.session_id, str(PurePosixPath(parent_rel, leaf)), str(PurePosixPath(parent_rel, new_name)))
         return json.dumps({
             "renamed": path,
             "to": new_name,
@@ -628,6 +643,28 @@ def document_tools(ctx: PluginContext) -> list[Tool]:
         ),
         parameters=load_tool_parameters(PROJECT_ROOT, "rename"),
         executor=_rename,
+    ))
+
+    async def _set_entry_file(path: str) -> str:
+        """Name the session's entry: the file the result bar opens first."""
+        file_path, error = fm.safe_resolve(path)
+        if error:
+            return json.dumps({"error": str(error)})
+        if not file_path or not file_path.is_file():
+            return json.dumps({"error": f"File not found: {path}"})
+        entry = file_path.relative_to(DOCUMENTS_DIR.resolve()).as_posix()
+        if not update_session_entry(ctx.session_id, entry):
+            return json.dumps({"error": f"Session not found: {ctx.session_id}"})
+        turn_files.announce_entry(ctx.session_id, entry)
+        log_message(f"🧭 set_entry_file: {entry}")
+        return json.dumps({"entry": entry})
+
+    tools.append(Tool(
+        name="set_entry_file",
+        tier=TIER_WRITE_DATA,
+        description=load_tool_description(PROJECT_ROOT, "set_entry_file"),
+        parameters=load_tool_parameters(PROJECT_ROOT, "set_entry_file"),
+        executor=_set_entry_file,
     ))
 
     # ============================================================
@@ -981,6 +1018,8 @@ def document_tool_status(tool_name: str, tool_args: dict[str, Any], lang: str) -
         return f"📦 {tool_args.get('path', '')} → {tool_args.get('target_path', '')}"
     elif tool_name == "rename":
         return f"✏️ {tool_args.get('path', '')} → {tool_args.get('new_name', '')}"
+    elif tool_name == "set_entry_file":
+        return f"🧭 {tool_args.get('path', '')}"
     elif tool_name == "list_orphaned":
         return t("tool_doc_list", lang=lang)
     elif tool_name == "index_document":

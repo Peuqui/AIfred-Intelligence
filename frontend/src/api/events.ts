@@ -10,7 +10,7 @@ export const RESOURCES = ["jobs", "sessions", "agents", "memory", "plugins"] as 
 export type Resource = (typeof RESOURCES)[number];
 export const changedKind = (resource: Resource): string => `${resource}_changed`;
 
-// Every kind the server sends (lib/turn_service.py, lib/reply_speech.py, lib/dictation.py,
+// Every kind the server sends (lib/turn_service.py, lib/turn_files.py (turn_files, session_entry), lib/reply_speech.py, lib/dictation.py,
 // lib/api/sessions.py, lib/debug_bus.py (debug, turn_phase), lib/api/service_status.py, lib/gpu_hold.py (local_hold), lib/message_processor.py). The browser only hears the kinds listed here.
 export const SESSION_EVENT_KINDS = [
   "turn_started",
@@ -22,6 +22,7 @@ export const SESSION_EVENT_KINDS = [
   "token",
   "tool_status",
   "turn_files",
+  "session_entry",
   "turn_phase",
   "message_added",
   "message_updated",

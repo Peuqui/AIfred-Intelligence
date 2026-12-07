@@ -15,6 +15,7 @@ const detail = {
   last_event_id: 7,
   read_until: "",
   files: [] as unknown[],
+  entry: null as string | null,
 };
 const followed: { afterId: number; handle: (kind: string, data: Record<string, unknown>) => void }[] = [];
 
@@ -189,4 +190,28 @@ test("another session replaces the files", async () => {
   Object.assign(detail, { files: [sessionFile("b.html")] });
   await chat.open("s2");
   expect([...chat.sessionFiles.keys()]).toEqual(["b.html"]);
+});
+
+// The entry of the session (set_entry_file): it comes with the session and moves with session_entry, which brings its file.
+test("the session's entry comes with the session and session_entry moves it, bringing its file along", async () => {
+  Object.assign(detail, { files: [sessionFile("viewer.html", 1), sessionFile("alt.html", 2)], entry: "viewer.html", live_events: [] });
+  const chat = useChat();
+  await chat.open("s1");
+  expect(chat.sessionEntry).toBe("viewer.html");
+  followed[0]?.handle("session_entry", { entry: "neu.html", file: sessionFile("neu.html", 7) });
+  expect(chat.sessionEntry).toBe("neu.html");
+  expect([...chat.sessionFiles.keys()]).toEqual(["viewer.html", "alt.html", "neu.html"]);
+  followed[0]?.handle("session_entry", { entry: null, file: null });
+  expect(chat.sessionEntry).toBeNull();
+  Object.assign(detail, { entry: null });
+});
+
+test("clearing the chat keeps the entry's file, the other files leave", async () => {
+  Object.assign(detail, { files: [sessionFile("viewer.html", 1), sessionFile("alt.html", 2)], entry: "viewer.html", live_events: [] });
+  const chat = useChat();
+  await chat.open("s1");
+  vi.spyOn(useSessions(), "refresh").mockResolvedValue();
+  followed[0]?.handle("chat_cleared", {});
+  expect([...chat.sessionFiles.keys()]).toEqual(["viewer.html"]);
+  Object.assign(detail, { entry: null });
 });

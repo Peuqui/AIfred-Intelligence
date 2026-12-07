@@ -11,7 +11,7 @@ from aifred.lib.prompt_loader import PROMPTS_DIR
 
 READ_ONLY = {"list_files", "read_file", "search_in_file", "search_documents", "list_indexed", "list_orphaned", "chromadb_stats"}
 WRITING = ("write_file", "patch_file", "create_folder", "copy_file", "move_file", "rename", "delete_file",
-           "delete_folder", "index_document", "chromadb_clear")
+           "delete_folder", "index_document", "chromadb_clear", "set_entry_file")
 EVERY_TOOL = READ_ONLY | set(WRITING)
 
 

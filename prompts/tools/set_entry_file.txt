@@ -1,0 +1,1 @@
+Name the entry of this chat: the file the user should open to get where the work leads, such as the HTML viewer of a project or the main script that builds everything. The result bar shows it first. It may be a file you did not write in this turn. One entry per chat: a new one replaces the old.

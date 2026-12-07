@@ -388,6 +388,7 @@
   "screenshots_gallery_title": "Screenshots",
   "results_files": "{count} file",
   "results_files_plural": "{count} files",
+  "results_entry": "Entry",
   "results_ago_now": "just now",
   "results_ago_minutes": "{count} min ago",
   "results_ago_hours": "{count} h ago",

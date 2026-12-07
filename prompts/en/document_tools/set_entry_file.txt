@@ -1,0 +1,2 @@
+- set_entry_file → Set the entry of the chat: the file that leads to where the work goes (a project's HTML viewer, the main script that builds everything)
+Set it as soon as a project has an entry, even if you did not write that file in this turn, and set it again when the entry changes.

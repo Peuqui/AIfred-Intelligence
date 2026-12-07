@@ -25,6 +25,7 @@ Die Dateiwerkzeuge geben dem LLM direkten Dateizugriff auf das Dokumenten-Verzei
 | `search_in_file` | Zeilen mit einem wörtlichen Text in einer Datei finden (mit Zeilennummern für `read_file`) | READONLY |
 | `create_folder` | Unterordner anlegen | WRITE_DATA |
 | `rename` | Datei oder Ordner umbenennen (hält den ChromaDB-Index synchron) | WRITE_DATA |
+| `set_entry_file` | Einstieg der Sitzung setzen: die Datei, mit der man dorthin kommt, wo die Arbeit hinführt (eine je Sitzung) | WRITE_DATA |
 | `copy_file` | Datei kopieren (serverseitig, binärsicher — auch MP3/PDF) | WRITE_DATA |
 | `move_file` | Datei oder Ordner verschieben (Index folgt verschobenen Dateien) | WRITE_DATA |
 | `delete_file` | Datei löschen (entfernt sie auch aus dem Index) | WRITE_DATA |
@@ -46,6 +47,7 @@ Die Dateiwerkzeuge geben dem LLM direkten Dateizugriff auf das Dokumenten-Verzei
 ### Dateizugriff
 - **PDF seitenweise lesen:** `read_file(filename="report.pdf", pages="1-5")` oder `pages="3,7,10-12"`
 - **Große Textdateien abschnittweise:** `read_file(filename="log.txt", line_start=100, line_end=200)`; ab `READ_FILE_CHUNK_THRESHOLD_KB` (30 KB) sagt die Beschreibung dem Modell, in Zeilenbereichen zu lesen
+- **Einstieg der Sitzung:** `set_entry_file(path="projekt/viewer.html")` nennt die Datei, mit der man in der Sitzung dorthin kommt, wo die Arbeit hinführt (HTML-Viewer, Hauptskript, das alles baut). Der Einstieg ist ein Feld der Sitzung (`entry`), keine Markierung an den Dateien: die Ergebnisleiste über dem Eingabefeld zeigt ihn zuerst, mit dem Wort „Einstieg“. Beim Öffnen liefert die Sitzung ihn mit; eine Änderung geht an die offenen Tabs als Ereignis `session_entry` (Pfad und Datei mit ihrem Stand). Eine je Sitzung: ein neuer Einstieg ersetzt den alten. Die Datei muss im Dokumentenordner liegen, sonst meldet das Werkzeug „File not found“; sie muss nicht im selben Zug geschrieben worden sein. Verschwindet die Datei, gibt es keinen Einstieg mehr. Verschieben und Umbenennen durch `move_file` und `rename` ziehen den Einstieg mit (auch innerhalb eines verschobenen Ordners); das Umbenennen auf der Dokumentenseite zieht ihn bisher nicht mit
 - **Pfade gelten ab dem Dokumentenordner:** ein Pfad, der mit `documents/` beginnt, wird von jedem Werkzeug abgelehnt (er landete sonst in `documents/documents/`), nicht stillschweigend gekürzt
 - **Path-Traversal-Schutz:** Alle Pfade werden gegen `data/documents/` validiert — kein Ausbruch möglich
 - **Antwort beim Schreiben:** `write_file` und `patch_file` melden Zeichenzahl und Größe (`chars` bzw. `old_chars`/`new_chars`, `size_kb`); zurückgelesen wird die Datei nicht. Eine HTML-Datei erscheint eingebettet im Chat

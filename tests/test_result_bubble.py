@@ -410,7 +410,7 @@ def test_the_files_of_a_session_are_the_bubbles_and_the_running_ones_each_once_a
     session = "session-files"
     turn_files.publish(session, [turn_files.turn_file("laufend.html", 9.0)], [])
     try:
-        found = {f.path: f for f in turn_files.session_files(history, session)}
+        found = {f.path: f for f in turn_files.session_files(history, session, None)}
     finally:
         turn_files.forget(session)
     assert sorted(found) == ["a.html", "b.css", "laufend.html"]          # weg.html is gone from the disk

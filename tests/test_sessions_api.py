@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from aifred.lib import session_events, session_storage, session_trash, turn_service
+from aifred.lib import document_changes, session_events, session_storage, session_trash, turn_service
 from aifred.lib.api.app import api_app
 from aifred.lib.auth import sign_username
 from aifred.lib.auth import USERNAME_COOKIE_NAME
@@ -53,6 +53,25 @@ def test_opening_a_session_gives_history_config_and_the_event_position(client: T
     body = client.get(f"/sessions/{MINE}").json()
     assert (body["chat_history"], body["running"], body["config"]["active_agent"]) == ([], False, "aifred")
     assert body["last_event_id"] == session_events.last_event_id(MINE) > 0
+
+
+def test_opening_a_session_names_its_entry_while_the_file_is_there(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = tmp_path / "documents"
+    documents.mkdir()
+    (documents / "viewer.html").write_text("x")
+    monkeypatch.setattr(document_changes, "DOCUMENTS_DIR", documents)
+    session_storage.update_session_entry(MINE, "viewer.html")
+    body = client.get(f"/sessions/{MINE}").json()
+    assert body["entry"] == "viewer.html"
+    assert [file["path"] for file in body["files"]] == ["viewer.html"]
+
+
+def test_opening_a_session_whose_entry_file_is_gone_has_no_entry(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(document_changes, "DOCUMENTS_DIR", tmp_path / "documents")
+    session_storage.update_session_entry(MINE, "weg.html")
+    body = client.get(f"/sessions/{MINE}").json()
+    assert body["entry"] is None
+    assert body["files"] == []
 
 
 def test_a_session_with_a_turn_that_runs_gives_the_answer_so_far(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

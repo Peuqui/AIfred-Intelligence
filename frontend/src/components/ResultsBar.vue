@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // The files of the whole session, in a bar of its own above the input field: while a long turn builds a page one opens the
-// half-finished result from here, without looking for it in the chat. Folded it shows the number of files and the page
-// changed last as a link; unfolded the pages (newest first), a thin line, the other files. Shown only when the session has files.
+// half-finished result from here, without looking for it in the chat. Folded it shows the number of files and the entry of
+// the session (marked with its word), else the page changed last, as a link; unfolded the entry first, then the pages (newest
+// first), a thin line, the other files. Shown only when the session has files.
 // A file a tab cannot show (STEP, GLB, a script) is saved (Download icon) instead of opening a tab that only downloads it.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { tCount } from "../i18n";
+import { t, tCount } from "../i18n";
 import { resultsOpen } from "../lib/devicePrefs";
 import { Download, ExternalLink } from "lucide-vue-next";
 import { agoText, latestResult, linkAttributes, sortResults } from "../lib/resultFiles";
 import { useChat } from "../stores/chat";
 
 const chat = useChat();
-const sorted = computed(() => sortResults(chat.sessionFiles.values()));
+const sorted = computed(() => sortResults(chat.sessionFiles.values(), chat.sessionEntry));
 const latest = computed(() => latestResult(sorted.value));
 const count = computed(() => chat.sessionFiles.size);
 
@@ -28,10 +29,14 @@ onBeforeUnmount(() => window.clearInterval(clock));
       <button type="button" class="toggle" :aria-expanded="resultsOpen" @click="resultsOpen = !resultsOpen">
         <span class="fold-chevron" :class="{ open: resultsOpen }" aria-hidden="true" />{{ tCount("results_files", count) }}
       </button>
-      <a class="link latest" v-bind="linkAttributes(latest)"><span class="name">{{ latest.path }}</span><span class="mark" aria-hidden="true"><component :is="latest.opens ? ExternalLink : Download" :size="15" :stroke-width="2.25" /></span></a>
+      <a class="link latest" v-bind="linkAttributes(latest)"><span v-if="latest === sorted.entry" class="entry-word">{{ t("results_entry") }}</span><span class="name">{{ latest.path }}</span><span class="mark" aria-hidden="true"><component :is="latest.opens ? ExternalLink : Download" :size="15" :stroke-width="2.25" /></span></a>
       <span class="age">{{ agoText(latest.changed_at, now) }}</span>
     </div>
     <ul v-if="resultsOpen" class="list">
+      <li v-if="sorted.entry" class="entry">
+        <a class="link" v-bind="linkAttributes(sorted.entry)"><span class="entry-word">{{ t("results_entry") }}</span><span class="name">{{ sorted.entry.path }}</span><span class="mark" aria-hidden="true"><component :is="sorted.entry.opens ? ExternalLink : Download" :size="15" :stroke-width="2.25" /></span></a>
+        <span class="age">{{ agoText(sorted.entry.changed_at, now) }}</span>
+      </li>
       <li v-for="file in sorted.pages" :key="file.path">
         <a class="link" v-bind="linkAttributes(file)"><span class="name">{{ file.path }}</span><span class="mark" aria-hidden="true"><component :is="file.opens ? ExternalLink : Download" :size="15" :stroke-width="2.25" /></span></a>
         <span class="age">{{ agoText(file.changed_at, now) }}</span>
@@ -66,6 +71,8 @@ onBeforeUnmount(() => window.clearInterval(clock));
 /* AIfred's orange, as everything to press (Peuqui 04.12.2026), the icon too (--icon-own, controls.css); on hover filled. */
 .link:hover .mark { background: var(--aifred-primary); color: var(--aifred-text-on-accent); }
 .latest { min-height: 2.75em; max-width: 55%; }
+/* The word of the entry stands before its name (visible text, no tooltip: a touch screen has no hover). */
+.entry-word { flex: none; margin-right: 0.5em; padding: 0 0.4em; border-radius: 4px; background: var(--aifred-primary-bg); color: var(--aifred-primary); }
 .age { color: var(--aifred-text-muted); white-space: nowrap; }
 .list { list-style: none; margin: 0; padding: 0.2em 0.8em 0.4em; max-height: 9em; overflow-y: auto; border-top: 1px solid var(--aifred-border); }
 .list li { display: flex; justify-content: space-between; align-items: center; gap: 0.8em; min-height: 2em; }

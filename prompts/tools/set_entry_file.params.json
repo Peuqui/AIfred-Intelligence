@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Path of the file relative to documents/ (e.g. 'projekt/viewer.html')"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}

@@ -61,7 +61,7 @@ def test_the_cores_document_tools_are_on_offer_with_every_plugin_off(plugins: li
         "chromadb_stats": TIER_READONLY, "write_file": TIER_WRITE_DATA, "patch_file": TIER_WRITE_DATA,
         "create_folder": TIER_WRITE_DATA, "delete_file": TIER_WRITE_DATA, "delete_folder": TIER_WRITE_DATA,
         "copy_file": TIER_WRITE_DATA, "move_file": TIER_WRITE_DATA, "rename": TIER_WRITE_DATA,
-        "index_document": TIER_WRITE_DATA, "chromadb_clear": TIER_WRITE_SYSTEM,
+        "index_document": TIER_WRITE_DATA, "chromadb_clear": TIER_WRITE_SYSTEM, "set_entry_file": TIER_WRITE_DATA,
     }
 
 

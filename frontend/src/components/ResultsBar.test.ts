@@ -21,10 +21,11 @@ beforeEach(() => {
 
 const file = (path: string, changed_at: number, page = false, opens = true) => ({ path, url: `/u/${path}`, changed_at, page, opens });
 
-async function mountBar(files: ReturnType<typeof file>[]) {
+async function mountBar(files: ReturnType<typeof file>[], entry: string | null = null) {
   const { useChat } = await import("../stores/chat");
   const { default: ResultsBar } = await import("./ResultsBar.vue");
   useChat().sessionFiles = new Map(files.map((f) => [f.path, f]));
+  useChat().sessionEntry = entry;
   return mount(ResultsBar);
 }
 
@@ -78,4 +79,27 @@ test("a file a tab cannot show is saved (download icon), one it shows opens in a
   expect(step?.find("svg").classes()).toContain("lucide-download");
   expect(step?.attributes("download")).toBe("");
   expect(step?.attributes("target")).toBeUndefined();
+});
+
+test("the entry of the session is the head, with its word before the name, before the newest page", async () => {
+  const bar = await mountBar([file("neu.html", 9, true), file("viewer.html", 1)], "viewer.html");
+  expect(bar.find(".latest").text()).toContain("results_entry");
+  expect(bar.find(".latest").text()).toContain("viewer.html");
+  expect(bar.find(".latest").text()).not.toContain("neu.html");
+  expect(bar.find(".latest").attributes("href")).toBe("/u/viewer.html");
+});
+
+test("unfolded the entry is the first row with its word, and it is not repeated in the groups", async () => {
+  const bar = await mountBar([file("neu.html", 9, true), file("viewer.html", 1), file("a.css", 5)], "viewer.html");
+  await bar.find(".toggle").trigger("click");
+  expect(bar.findAll(".list .name").map((name) => name.text())).toEqual(["viewer.html", "neu.html", "a.css"]);
+  const [entryRow] = bar.findAll(".list li:not(.rule)");
+  expect(entryRow?.classes()).toContain("entry");
+  expect(entryRow?.find(".entry-word").text()).toBe("results_entry");
+});
+
+test("a session whose entry is not among its files shows no word", async () => {
+  const bar = await mountBar([file("neu.html", 9, true)], "weg.html");
+  expect(bar.find(".entry-word").exists()).toBe(false);
+  expect(bar.find(".latest").text()).toContain("neu.html");
 });

@@ -6,7 +6,9 @@
 (``bubble.KIND_RESULT_FILES``); while the bubble is written the turn service publishes it as the session event
 ``turn_files`` (``publish``), and ``files_of`` answers what the running bubble of a session has so far.
 The saved bubble keeps its list as the field ``files`` of its entry (``artifact_files``); ``session_files`` joins them
-all to the files of the whole session (what is still there), for the bar of results above the input field.
+all to the files of the whole session (what is still there), for the bar of results above the input field. The
+session's entry (``set_entry_file``, the field ``entry`` of the session) is no list of its own: ``session_files`` takes
+its file in, ``announce_entry`` tells the clients its new state as the event ``session_entry``.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from .page_files import PAGE_SUFFIXES
 from .upload_files import DOCUMENTS_URL
 
 EVENT_KIND = "turn_files"
+ENTRY_EVENT_KIND = "session_entry"
 
 
 @dataclass(frozen=True)
@@ -53,6 +56,12 @@ def file_url(path: str) -> str:
 
 def turn_file(path: str, changed_at: float) -> TurnFile:
     return TurnFile(path, file_url(path), changed_at, path.lower().endswith(PAGE_SUFFIXES), opens_in_browser(path))
+
+
+def _on_disk(path: str) -> TurnFile | None:
+    """The file as it is now in the documents; None when it is gone."""
+    on_disk = document_changes.DOCUMENTS_DIR / path
+    return turn_file(path, on_disk.stat().st_mtime) if on_disk.is_file() else None
 
 
 class TurnFiles:
@@ -117,16 +126,31 @@ def artifact_files(artifacts: Iterable[Any]) -> list[dict[str, Any]]:
     return [file for artifact in artifacts if artifact.kind == KIND_RESULT_FILES for file in artifact.data["files"]]
 
 
-def session_files(chat_history: Iterable[Mapping[str, Any]], session_id: str) -> list[TurnFile]:
-    """Every file of the session still in the documents: the ``files`` of all its bubbles and the running bubble's,
-    each path once, with the modification time it has now (a file written again since is newer than the bubble says)."""
+def live_entry(entry: str | None) -> str | None:
+    """The session's entry as the clients may show it: None when it has none or its file is gone."""
+    return entry if entry and (document_changes.DOCUMENTS_DIR / entry).is_file() else None
+
+
+def session_files(chat_history: Iterable[Mapping[str, Any]], session_id: str, entry: str | None) -> list[TurnFile]:
+    """Every file of the session still in the documents: the ``files`` of all its bubbles, the running bubble's and the
+    entry (which no turn may have written), each path once, with the modification time it has now (a file written again
+    since is newer than the bubble says)."""
     paths = dict.fromkeys(
-        [file["path"] for entry in chat_history for file in entry.get("files", [])]
-        + [file.path for file in files_of(session_id)],
+        [file["path"] for bubble in chat_history for file in bubble.get("files", [])]
+        + [file.path for file in files_of(session_id)]
+        + ([entry] if entry else []),
     )
-    found = []
-    for path in paths:
-        on_disk = document_changes.DOCUMENTS_DIR / path
-        if on_disk.is_file():
-            found.append(turn_file(path, on_disk.stat().st_mtime))
-    return found
+    found = (_on_disk(path) for path in paths)
+    return [file for file in found if file is not None]
+
+
+def announce_entry(session_id: str, entry: str | None) -> None:
+    """The session's entry is ``entry`` now (None: none). The clients get it as it is on disk and its file (None once it
+    is gone): the file joins their list, the bar opens the entry first. Replaces the earlier announcement; the running
+    bubble's list is not touched."""
+    shown = live_entry(entry)
+    file = _on_disk(shown) if shown else None
+    session_events.publish(
+        session_id, ENTRY_EVENT_KIND, {"entry": shown, "file": file.to_dict() if file else None},
+        replaces=frozenset({ENTRY_EVENT_KIND}),
+    )

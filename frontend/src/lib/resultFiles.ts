@@ -1,21 +1,25 @@
-// The files of the session for the bar of results above the input field: the order it shows them in (pages first,
-// each group newest first) and how old a change is. One place for both, the bar only draws.
+// The files of the session for the bar of results above the input field: the order it shows them in (the entry of the
+// session first, then pages, each group newest first) and how old a change is. One place for both, the bar only draws.
 import type { ResultFile } from "../api/types";
 import { t } from "../i18n";
 
 export interface SortedResults {
+  entry: ResultFile | undefined;   // the session's entry (its own row, in neither group); undefined when it is not in the list
   pages: ResultFile[];
   others: ResultFile[];
 }
 
-export function sortResults(files: Iterable<ResultFile>): SortedResults {
+export function sortResults(files: Iterable<ResultFile>, entryPath: string | null): SortedResults {
   const newestFirst = [...files].sort((a, b) => b.changed_at - a.changed_at);
-  return { pages: newestFirst.filter((file) => file.page), others: newestFirst.filter((file) => !file.page) };
+  const entry = newestFirst.find((file) => file.path === entryPath);
+  const rest = newestFirst.filter((file) => file !== entry);
+  return { entry, pages: rest.filter((file) => file.page), others: rest.filter((file) => !file.page) };
 }
 
-// What the head of the bar offers: the page changed last, and without any page the file changed last.
+// What the head of the bar offers: the entry of the session if it is in the list, else the page changed last, and
+// without any page the file changed last.
 export function latestResult(sorted: SortedResults): ResultFile | undefined {
-  return sorted.pages[0] ?? sorted.others[0];
+  return sorted.entry ?? sorted.pages[0] ?? sorted.others[0];
 }
 
 // How a link opens its file: what a tab shows (``opens``, turn_files.opens_in_browser) in a new tab, anything else is

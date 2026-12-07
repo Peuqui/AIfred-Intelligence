@@ -160,8 +160,9 @@ class SessionDetail(BaseModel):
     config: SessionConfig
     chat_history: list[ChatEntry]
     files: list[TurnFile] = Field(
-        description="Every file of the session that is still in the documents (the bubbles' files and the running bubble's), newest state on disk",
+        description="Every file of the session that is still in the documents (the bubbles' files, the running bubble's and the entry), newest state on disk",
     )
+    entry: str | None = Field(description="The entry of the session (set_entry_file, relative to the documents); None when it has none or its file is gone")
     read_until: str = Field(description="Timestamp of the last bubble the user has read ('' = none)")
     debug_messages: list[str]
     running: bool
@@ -212,13 +213,14 @@ async def sessions_open(session_id: str, request: Request) -> Response:
     from .. import reply_speech
     from ..pipeline_registry import is_pipeline_running
     from ..session_storage import touch_session
-    from ..turn_files import session_files
+    from ..turn_files import live_entry, session_files
     from ..turn_service import running_turn_events
 
     session = await asyncio.to_thread(owned_session, request, session_id)
     await asyncio.to_thread(touch_session, session_id)
     data = session.get("data", {})
     chat_history = data.get("chat_history", [])
+    entry = data.get("entry")
     running = is_pipeline_running(session_id)
     debug_messages = [*data.get("debug_messages", []), *debug_bus.pending_lines(session_id)]
     live_events = [LiveEvent(kind=event.kind, data=event.data) for event in running_turn_events(session_id)] if running else []
@@ -231,7 +233,8 @@ async def sessions_open(session_id: str, request: Request) -> Response:
             title=data.get("title"),
             config=_config_of(session_id),
             chat_history=chat_history,
-            files=session_files(chat_history, session_id),
+            files=session_files(chat_history, session_id, entry),
+            entry=live_entry(entry),
             read_until=session["read_until"],
             debug_messages=debug_messages,
             running=running,
