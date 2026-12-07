@@ -577,6 +577,12 @@ def test_the_core_offers_the_doors_as_rooms_for_recordings_and_plays_there(door,
     assert [camera.host for camera, _ in door.said] == ["garden.test"]
 
 
+def test_the_portal_reads_no_intent_from_the_words_at_the_door():
+    """A visitor's words are never read for a mode switch or an addressee (turn_service skips the intent); the
+    visit names its agent itself (metadata["wake_agent"])."""
+    assert PortalChannel.reads_intent is False
+
+
 # ---- half duplex: the door is deaf while it speaks, and listening at the door -----------------------------------
 
 

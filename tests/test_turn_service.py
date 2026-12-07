@@ -31,6 +31,7 @@ from aifred.backends.base import LLMMessage
 from aifred.backends.round_pieces import TextDelta, ToolCall
 from aifred.lib.function_calling import Tool, ToolKit
 from aifred.lib.model_gate import model_gate
+from aifred.lib.plugin_base import BaseChannel
 from aifred.lib.runtime_settings import RuntimeSettings
 
 SESSION = "d" * 32
@@ -474,6 +475,7 @@ class _Channel:
     speaker_is_user = True
     always_reply = True
     markdown_output = True
+    reads_intent = True
     emoji = "✈️"
 
     def __init__(self) -> None:
@@ -594,6 +596,32 @@ def test_a_task_of_the_system_goes_to_its_agent_without_the_intent_detection(
     outbound = _process(_inbound("[Geplanter Job: Gebet]\n\nWechsle nichts, sprich ein Gebet.", task=True, wake_agent="sokrates"))
     assert outbound.text == "— Sokrates —\n\nHallo Peuqui."
     assert any("Intent skipped (a task of the system)" in line for line in _data()["debug_messages"])
+
+
+def test_a_channel_that_reads_no_intent_skips_the_detection(
+    world: dict[str, Any], channel: _Channel, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A channel with foreign speakers (a visitor at the door) reads no intent: the Automatik call never runs and
+    # a switch word in the text changes no mode; the channel names the agent itself (metadata["wake_agent"]).
+    channel.reads_intent = False
+
+    async def detection(*_args: Any) -> turn_service._Intent:
+        raise AssertionError("the channel's words are never read for an intent")
+
+    monkeypatch.setattr(turn_service, "_detect_intent", detection)
+    outbound = _process(_inbound("Wechsle in den Teufelsanwalt-Modus"))
+    assert outbound is not None and outbound.text == "Hallo Peuqui."
+    assert session_storage.get_session_config(SESSION)["multi_agent_mode"] == "standard"
+    assert any("Intent skipped (the channel reads no intent)" in line for line in _data()["debug_messages"])
+
+
+def test_a_channel_that_reads_intent_keeps_the_detection(world: dict[str, Any], channel: _Channel) -> None:
+    # The default from the base class: a channel's words are read, so the text addresses an agent.
+    assert BaseChannel.reads_intent is True
+    world["intent"] = turn_service._Intent("sokrates", "de", {}, False, 0.0)
+    outbound = _process(_inbound("Sokrates, was meinst du?"))
+    assert _data()["llm_history"][1]["content"].startswith("[SOKRATES]: ")
+    assert outbound is not None and outbound.text == "— Sokrates —\n\nHallo Peuqui."
 
 
 def test_a_reply_without_text_is_no_reply_and_nothing_goes_out(world: dict[str, Any], channel: _Channel) -> None:

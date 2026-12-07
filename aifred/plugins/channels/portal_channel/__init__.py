@@ -90,6 +90,8 @@ class PortalChannel(BaseChannel):
     markdown_output = False   # the answer is spoken: no formatting rules in the prompt
     speaks_in_rooms = True    # an announcement is spoken at the door
     plays_recordings = True   # so is a finished recording (an intercom message another channel took)
+    reads_intent = False      # a visitor's words are never read for a mode switch or an addressee; the visit
+                              # names its agent itself (metadata["wake_agent"])
 
     # ── Security ──────────────────────────────────────────────
 

@@ -93,6 +93,9 @@ class TurnOrigin:
     metadata: dict[str, Any]         # the channel's extras the tools read (delivery channel of a job, …)
     pinned_agent: str | None = None  # a wake word or a job names who answers, whoever the text addresses
     task: bool = False               # AIfred wrote the text as a task (job, alert): no intent detection
+    reads_intent: bool = True        # False: the channel's words are never read for a mode switch or an addressee
+                                     # (foreign speakers, e.g. a visitor at the door); the channel picks the agent
+                                     # itself via metadata["wake_agent"]
 
 
 @dataclass(frozen=True)
@@ -342,10 +345,15 @@ async def _run(request: TurnRequest, turn_id: str, routing: _Routing) -> None:
     llm_client = LLMClient(backend_type=view.backend_type, base_url=view.backend_url)
     language_token = turn_language.set(None)   # set to the turn's language once the intent is known
     try:
+        # The intent detection reads a person's words: a task's text is AIfred's own template, and a channel that
+        # reads no intent has foreign speakers with a pinned agent — neither switches a mode nor names an addressee.
+        skip_reason: str | None = None
         if origin is not None and origin.task:
-            # The intent detection reads a person's words; a task's text is AIfred's own template, its
-            # agent is pinned and it speaks the interface's language.
-            debug(f"🎯 Intent skipped (a task of the system), Lang: {view.ui_language.upper()} (UI)")
+            skip_reason = "a task of the system"
+        elif origin is not None and not origin.reads_intent:
+            skip_reason = "the channel reads no intent"
+        if skip_reason is not None:
+            debug(f"🎯 Intent skipped ({skip_reason}), Lang: {view.ui_language.upper()} (UI)")
             intent = _Intent(None, view.ui_language, {}, False, 0.0)
         else:
             intent = await _detect_intent(session_id, view, llm_client, user_text)

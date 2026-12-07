@@ -380,6 +380,7 @@ def _turn_origin(
         metadata=dict(message.metadata or {}),
         pinned_agent=pinned,
         task=message.task,
+        reads_intent=plugin.reads_intent if plugin else True,
     )
 
 

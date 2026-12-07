@@ -603,6 +603,11 @@ class BaseChannel(ABC):
     # Kanäle voneinander wissen (``message_processor.recording_rooms_of_other_channels``). Setzt ``speaks_in_rooms`` voraus.
     plays_recordings: bool = False
 
+    # True: the words that come in over this channel are read for a mode switch and an addressee (the intent
+    # detection, turn_service). False: they never are — the speakers are not the owner (a visitor at the door);
+    # the channel picks the agent itself via metadata["wake_agent"].
+    reads_intent: bool = True
+
     # ── Security (security.py asks; the channel alone knows its senders) ────
 
     # The highest tool tier a message on this channel may reach unless the user sets one in the Plugin Manager
