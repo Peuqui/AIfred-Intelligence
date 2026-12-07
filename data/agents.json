@@ -556,8 +556,8 @@
         "reasoning": false,
         "thinking": false
       },
-      "cloud_provider": "qwen",
-      "model": "",
+      "cloud_provider": null,
+      "model": null,
       "aliases": [],
       "enabled": true
     }
