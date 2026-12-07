@@ -42,6 +42,7 @@ from .config import (
     DEFAULT_SPEAKER_STREAM,
     ECHO_TAIL_MS,
     END_TONE,
+    language,
     LEAD_SILENCE_MS,
     SERVICE,
     SETTINGS,
@@ -92,6 +93,11 @@ class PortalChannel(BaseChannel):
     plays_recordings = True   # so is a finished recording (an intercom message another channel took)
     reads_intent = False      # a visitor's words are never read for a mode switch or an addressee; the visit
                               # names its agent itself (metadata["wake_agent"])
+
+    def turn_language(self) -> str | None:
+        """The language the channel's turns speak without intent detection: the form's (``config.language``), the
+        language the speech is synthesised in."""
+        return language()
 
     # ── Security ──────────────────────────────────────────────
 

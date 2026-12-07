@@ -484,6 +484,9 @@ class _Channel:
     def build_context(self, message: Any) -> str:
         return f"[Telegram from {message.sender}]\n\n{message.text}"
 
+    def turn_language(self) -> str | None:
+        return None       # the interface's (BaseChannel's default)
+
     def situation(self, _lang: str) -> str | None:
         return None   # the user's conversation (BaseChannel's default)
 
@@ -612,7 +615,26 @@ def test_a_channel_that_reads_no_intent_skips_the_detection(
     outbound = _process(_inbound("Wechsle in den Teufelsanwalt-Modus"))
     assert outbound is not None and outbound.text == "Hallo Peuqui."
     assert session_storage.get_session_config(SESSION)["multi_agent_mode"] == "standard"
-    assert any("Intent skipped (the channel reads no intent)" in line for line in _data()["debug_messages"])
+    assert any("Intent skipped (the channel reads no intent), Lang: DE (UI)" in line
+               for line in _data()["debug_messages"])
+
+
+def test_a_channel_that_reads_no_intent_speaks_its_own_language(
+    world: dict[str, Any], channel: _Channel, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The channel's language beats the interface's when its words are never read (a visitor at the door): the turn
+    # runs in the channel's language, the debug line names it as the source.
+    channel.reads_intent = False
+    monkeypatch.setattr(channel, "turn_language", lambda: "en")
+
+    async def detection(*_args: Any) -> turn_service._Intent:
+        raise AssertionError("the channel's words are never read for an intent")
+
+    monkeypatch.setattr(turn_service, "_detect_intent", detection)
+    outbound = _process(_inbound("Hello, who is there?"))
+    assert outbound is not None and outbound.text == "Hallo Peuqui."
+    assert any("Intent skipped (the channel reads no intent), Lang: EN (channel)" in line
+               for line in _data()["debug_messages"])
 
 
 def test_a_channel_that_reads_intent_keeps_the_detection(world: dict[str, Any], channel: _Channel) -> None:

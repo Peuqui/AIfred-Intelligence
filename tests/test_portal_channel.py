@@ -583,6 +583,14 @@ def test_the_portal_reads_no_intent_from_the_words_at_the_door():
     assert PortalChannel.reads_intent is False
 
 
+def test_the_language_of_the_turns_at_the_door_is_the_form_language(monkeypatch):
+    """A visitor's answer speaks the form's language (config.language), not the interface's."""
+    monkeypatch.setenv("PORTAL_LANGUAGE", "en")
+    assert PortalChannel().turn_language() == "en"
+    monkeypatch.delenv("PORTAL_LANGUAGE", raising=False)
+    assert PortalChannel().turn_language() == config.DEFAULT_LANGUAGE
+
+
 # ---- half duplex: the door is deaf while it speaks, and listening at the door -----------------------------------
 
 

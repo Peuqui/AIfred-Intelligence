@@ -11,6 +11,8 @@ from starlette.testclient import TestClient
 from aifred.lib import session_events, session_storage, session_trash
 from aifred.lib.api.app import api_app
 from aifred.lib.auth import USERNAME_COOKIE_NAME, sign_username
+from aifred.lib.routing_table import routing_table
+from aifred.lib.user_error import Missing
 
 MINE = "a" * 32
 OLD = "c" * 32
@@ -110,3 +112,20 @@ def test_the_cleanup_removes_only_what_lay_there_longer_than_the_retention(clien
     assert session_trash.purge_expired(now) == 1
     assert ids(client, "/session-trash") == [MINE]
     assert removed_files == [OLD]
+
+
+def test_a_live_session_is_deleted_for_good_with_its_files_and_routes(client, removed_files):
+    """A caller of the core that knows a session must be gone deletes it at once: its file, the files of the chat and
+    its channel routes — nothing goes to the trash."""
+    routing_table.set_route("portal", "door#1f2a3b", MINE)
+    session_trash.delete_for_good(MINE)
+    assert session_storage.load_session(MINE) is None
+    assert removed_files == [MINE]
+    assert routing_table.get_route("portal", "door#1f2a3b") is None
+    assert not session_trash.TRASH_DIR.joinpath(f"{MINE}.json").exists()
+
+
+def test_a_live_session_that_is_not_there_is_not_deleted_for_good(client, removed_files):
+    with pytest.raises(Missing):
+        session_trash.delete_for_good("e" * 32)
+    assert removed_files == []

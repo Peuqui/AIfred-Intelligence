@@ -112,6 +112,20 @@ def purge(session_id: str, owner: str) -> None:
     _purge(path, session)
 
 
+def delete_for_good(session_id: str) -> None:
+    """Delete a live session for good: its file, the files of its chat and its channel routes. :class:`Missing` when
+    it is not there. For a caller of the core that knows a session must be gone (deleting stored data past its
+    retention): unlike :func:`trash` nothing goes to the trash, and unlike :func:`purge` the session was still live."""
+    source = get_session_path(session_id)
+    if not source.exists():
+        raise Missing("no_session")
+    _purge(source, _read(source))
+    from .routing_table import routing_table
+
+    routing_table.delete_routes_for_session(session_id)
+    notify_changed("sessions")
+
+
 def _deleted_at(session: dict[str, Any]) -> datetime:
     return datetime.fromisoformat(session[DELETED_AT])
 

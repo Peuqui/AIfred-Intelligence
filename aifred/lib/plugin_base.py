@@ -608,6 +608,19 @@ class BaseChannel(ABC):
     # the channel picks the agent itself via metadata["wake_agent"].
     reads_intent: bool = True
 
+    def turn_language(self) -> str | None:
+        """The language the channel's turns speak when it reads no intent; None = the interface's. Read only for a
+        channel whose words are never read for an intent (``reads_intent`` False): its turns then run in this language,
+        not the interface's."""
+        return None
+
+    def background_parts(self) -> dict[str, BackgroundPart]:
+        """What this channel keeps running besides its listener, named like a tool plugin names its parts
+        (``<name>_<zweck>``). A ``privacy`` part (deleting stored data past its retention) runs while the channel is off
+        too, the others only while the channel's main switch is on (``plugin_background.wanted_parts``). A part must not
+        take the channel's own name: that key is its listener's."""
+        return {}
+
     # ── Security (security.py asks; the channel alone knows its senders) ────
 
     # The highest tool tier a message on this channel may reach unless the user sets one in the Plugin Manager

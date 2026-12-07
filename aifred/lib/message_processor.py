@@ -381,6 +381,7 @@ def _turn_origin(
         pinned_agent=pinned,
         task=message.task,
         reads_intent=plugin.reads_intent if plugin else True,
+        language=plugin.turn_language() if plugin else None,
     )
 
 

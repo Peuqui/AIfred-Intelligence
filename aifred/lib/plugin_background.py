@@ -3,7 +3,8 @@
 The core's own part is the Horarium's loop (``scheduler.scheduler_loop``): it runs whatever plugin is on or off and,
 while the Horarium pauses (the jobs page), starts no job. Every tool plugin names its background work itself
 (``ToolPlugin.background_parts``); a channel's is its listener, which runs while the channel is configured, its main
-switch (``monitor``) is on and, for a channel that does not always answer, its listener switch too.
+switch (``monitor``) is on and, for a channel that does not always answer, its listener switch too, and what the channel
+reports itself (``BaseChannel.background_parts``, a ``privacy`` part while the channel is off too).
 ``sync_background_parts`` compares that with what runs and starts or stops the difference. It is called once at the
 server's start and after every switch (``plugin_admin``), so a switch takes effect at once and the start after a
 restart sees the same state: one place, no registrations scattered over the start-up.
@@ -24,6 +25,7 @@ from .message_hub import message_hub
 from .plugin_base import BackgroundPart
 from .plugin_registry import (
     all_channels,
+    channel_is_on,
     channel_switch,
     discover_tools,
     tool_plugins_on_or_off,
@@ -41,7 +43,9 @@ def _core_parts() -> dict[str, BackgroundPart]:
 
 def wanted_parts() -> dict[str, BackgroundPart]:
     """Every part that should run now: the core's own, those of the tool plugins that are on, the ``privacy`` parts
-    (deleting stored data past its retention) of those that are off too, the listeners of the channels that are on."""
+    (deleting stored data past its retention) of those that are off too, what the channels report (a ``privacy`` part
+    while the channel is off too, the others only while the channel's main switch is on) and the listeners of the
+    channels that are on. A channel's own name stays its listener's key: the listener is set last."""
     from .logging_utils import log_exception
 
     parts = _core_parts()
@@ -57,6 +61,13 @@ def wanted_parts() -> dict[str, BackgroundPart]:
             continue
         parts.update({name: part for name, part in reported.items() if plugin.name in on or part.privacy})
     for name, channel in all_channels().items():
+        on_channel = channel_is_on(name)
+        try:
+            reported = channel.background_parts()
+        except Exception as exc:  # noqa: BLE001 — one channel's broken report must not stop its listener or the start (plugin atomicity)
+            log_exception(f"Background: the parts of channel '{name}' are left out", exc)
+        else:
+            parts.update({key: part for key, part in reported.items() if (on_channel or part.privacy) and key != name})
         listens = channel_switch(name, "monitor") and (channel.always_reply or channel_switch(name, "listener"))
         if channel.is_configured() and listens:
             parts[name] = BackgroundPart(channel.listener_loop, in_hub=True)

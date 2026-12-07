@@ -62,6 +62,9 @@ class _Channel:
     def is_configured(self) -> bool:
         return True
 
+    def background_parts(self) -> dict[str, BackgroundPart]:
+        return {}                                   # nothing besides the listener (BaseChannel's default)
+
     async def listener_loop(self) -> None:
         await _forever()
 
@@ -215,6 +218,49 @@ def test_a_channel_with_the_listener_off_does_not_listen(world: dict[str, Any]) 
     _toggles(mail={"monitor": True, "listener": False})
     asyncio.run(plugin_background.sync_background_parts())
     assert "mail" not in world["hub"].workers
+
+
+class _ChannelWithParts(_Channel):
+    """A channel that reports its own parts (2b): a privacy part on or off, an ordinary one only while on."""
+
+    def background_parts(self) -> dict[str, BackgroundPart]:
+        return {f"{self.name}_prune": BackgroundPart(_forever, privacy=True),
+                f"{self.name}_watch": BackgroundPart(_forever)}
+
+
+def test_a_channel_reports_its_parts_like_a_tool_plugin(world: dict[str, Any]) -> None:
+    """2b: a channel's privacy part runs while the channel is off too, the others only while its main switch is on."""
+    world["channels"]["door"] = _ChannelWithParts("door")
+    world["on"].clear()                    # the tool plugin alpha stays off: only the channel's parts are wanted
+
+    async def scenario() -> None:
+        _toggles(door={"monitor": False})
+        await plugin_background.sync_background_parts()
+        assert set(plugin_background._server_tasks) == {"door_prune"}
+        _toggles(door={"monitor": True, "listener": True})
+        await plugin_background.sync_background_parts()
+        assert set(plugin_background._server_tasks) == {"door_watch", "door_prune"}
+        assert world["hub"].workers == {"door"}
+
+    asyncio.run(scenario())
+
+
+class _Collider(_Channel):
+    """A channel whose report takes its listener's key: that part is never wanted."""
+
+    def background_parts(self) -> dict[str, BackgroundPart]:
+        return {self.name: BackgroundPart(_forever, privacy=True)}
+
+
+def test_a_channel_part_that_takes_the_listeners_key_is_never_wanted(world: dict[str, Any]) -> None:
+    world["channels"]["door"] = _Collider("door")
+    world["on"].clear()
+    _toggles(door={"monitor": False})
+    asyncio.run(plugin_background.sync_background_parts())
+    assert world["hub"].workers == set() and plugin_background._server_tasks == {}
+    _toggles(door={"monitor": True, "listener": True})
+    asyncio.run(plugin_background.sync_background_parts())
+    assert world["hub"].workers == {"door"} and plugin_background._server_tasks == {}   # the listener, not the report
 
 
 class _ClosingPlugin:

@@ -96,6 +96,8 @@ class TurnOrigin:
     reads_intent: bool = True        # False: the channel's words are never read for a mode switch or an addressee
                                      # (foreign speakers, e.g. a visitor at the door); the channel picks the agent
                                      # itself via metadata["wake_agent"]
+    language: str | None = None      # the language of a turn whose intent is skipped for the channel
+                                     # (BaseChannel.turn_language); None = the interface's
 
 
 @dataclass(frozen=True)
@@ -353,8 +355,12 @@ async def _run(request: TurnRequest, turn_id: str, routing: _Routing) -> None:
         elif origin is not None and not origin.reads_intent:
             skip_reason = "the channel reads no intent"
         if skip_reason is not None:
-            debug(f"🎯 Intent skipped ({skip_reason}), Lang: {view.ui_language.upper()} (UI)")
-            intent = _Intent(None, view.ui_language, {}, False, 0.0)
+            # A task's language stays the interface's; a channel that reads no intent speaks its own (its turn_language).
+            language, source = view.ui_language, "(UI)"
+            if origin is not None and not origin.task and not origin.reads_intent and origin.language:
+                language, source = origin.language, "(channel)"
+            debug(f"🎯 Intent skipped ({skip_reason}), Lang: {language.upper()} {source}")
+            intent = _Intent(None, language, {}, False, 0.0)
         else:
             intent = await _detect_intent(session_id, view, llm_client, user_text)
         turn_language.set(intent.language)
