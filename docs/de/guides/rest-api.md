@@ -146,6 +146,18 @@ AIfred ins Internet stellst (siehe [Einrichtungsanleitung → Auf die Web-UI zug
 Die Ansage steht in der Sitzung des Raums (mit `route`: in der Sitzung der Weiche in diesem Raum) als `🎤 FreeEcho.2 · <speaker>`; das Modell sieht sie als
 „Nachricht von <speaker>“.
 
+### Sprechen in ein Gerät (ohne LLM)
+
+Der Kern nimmt eine Aufnahme aus dem Browser entgegen und lässt sie in dem Raum des Kanals spielen, der das Gerät
+bedient (etwa die Tür des Portals aus seiner Türtabelle): Ein Kanal meldet, an welcher Adresse er sprechen kann
+(`BaseChannel.speaker_room_for`), der Kern fragt die eingeschalteten Kanäle (`camera_speakers.speaker_at`). Es gilt
+der Login-Cookie; der Name des Angemeldeten ist die Beschriftung der Ansage.
+
+| Endpoint | Methode | Beschreibung |
+|---|---|---|
+| `/api/camera-speaker` | GET | `?address=` — ob an dem Gerät jemand sprechen kann und wer (`{available, label}`; der Anzeigename des Kanals, `available: false` mit leerem `label`, wenn keiner kann) |
+| `/api/camera-speaker` | POST | Die Aufnahme als multipart `file` mit `?address=` sprechen lassen: der Kanal spielt sie in seinem Raum ab → 204. Unbekannte Adresse 404, gescheitertes Abspielen 503; die Datei ist danach in beiden Fällen weg |
+
 ### Von AIfred ausgehende Aufrufe
 
 Außer den Antworten auf die Endpoints oben ruft AIfred von sich aus nur eine Adresse auf: das

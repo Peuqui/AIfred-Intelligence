@@ -426,6 +426,13 @@ Plugin) zeigt beides. Ändern: `POST /api/vigilantia/face/{id}/address` mit `{"a
 Auswahl und Begrüßung; ein erkanntes, aber unbekanntes Gesicht (auch jedes unsichere, dessen vermuteter Name nie als
 Name gilt) ohne Namen und mit „wie Unbekannte behandeln“. Eine Personen-Meldung ohne Gesicht nennt niemanden.
 
+Was ein Kanal, der Besucher anspricht, also bekommt, ist die Gesichts-Meldung mit den Personen und ihrer Anrede —
+eine Personen-Meldung ohne erkanntes Gesicht trägt keine. Damit sie ihn erreicht, muss die Kamera ihre Meldungen an
+diesen Kanal schicken: die **Benachrichtigungs-Regeln** der Seite Vigilantia nennen ihn als Senke (je Kategorie ein
+Schalter je Kanal, siehe [Alert-Pipeline](../../architecture/proactive-alerts.md)). Ob die Meldung bei ihm eine
+Reaktion beginnt, entscheidet der Empfänger — beim Portal die Quelle der Tür und der Schalter „Besucher
+ansprechen“ (siehe [Portal](portal.md), „Voraussetzungen / Zusammenspiel“).
+
 `vigilantia_enroll_face` ist der LLM-zugewandte Single-Shot-Pfad. Erneuter Aufruf mit
 bestehendem Namen hängt ein weiteres Embedding an dieselbe Person an —
 iteratives Enrollment ist der vorgesehene Workflow.
@@ -446,7 +453,7 @@ Pose-Label wird nicht in der DB gespeichert.
 **Casus** ist das Ereignis-Verwaltungs-UI-Modal: eine chronologische Liste aller
 Ereignisse von Vigilantia (`motion` / `face_known` / `face_unsure` / `face_unknown` /
 `vlm_analysis`) mit Filtern (Quelle, Typ, Identität) und Aktionen pro Zeile —
-Event löschen oder ein unbekanntes Gesicht nachträglich einer Person zuordnen.
+Event löschen (fragt erst nach) oder ein unbekanntes Gesicht nachträglich einer Person zuordnen.
 Es liest und schreibt direkt im `VisionStore`. Dieselben Daten werden dem LLM
 über `vigilantia_query_events` zugänglich gemacht, sodass der Assistent Fragen wie
 „Was war heute an der Tür?" oder „Wer war zuletzt da?" beantworten kann. Ein

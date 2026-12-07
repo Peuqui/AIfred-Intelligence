@@ -453,6 +453,7 @@ Voice-Channel für das FreeEcho.2-Gerät (siehe Sprachsteuerungs-Hinweis oben). 
 **Features:**
 - Eigene TTS-Engine, pro Plugin konfiguriert (unabhängig vom Browser)
 - Always-Reply-Channel (Sprach-Terminal)
+- Durchsagen zwischen den Pucks („Hallo Durchsage, …“): als Aufnahme oder gesprochen, auch in Räume anderer Kanäle, die Aufnahmen abspielen können (etwa die Türen des Portals), mit Antwortfenster für „Antwort“ — Details: [Message Hub](../architecture/message-hub.md), Abschnitt Durchsagen
 - i18n + agentenspezifische Prompts
 
 **Auth-Token (empfohlen):** Das Plugin betreibt einen WebSocket-Server, mit dem sich das Gerät verbindet. Setze ein Shared Secret in den Channel-Settings (Zahnrad → *Auth token*) **und** denselben Wert in der Web-UI des Pucks (Server → *Auth token*): Registrierungen ohne passendes Token werden abgelehnt, bevor sie einen Device-Slot belegen oder die STT→LLM→TTS-Pipeline steuern können. Ohne Token akzeptiert der Server jeden Host, der den Port erreicht (beim Start wird eine Warnung geloggt). Der explizite *Authentication*-Schalter neben dem Token-Feld kann die Prüfung deaktivieren; nur das wörtliche „Off“ tut das — fail-safe Richtung an.
@@ -463,7 +464,7 @@ Voice-Channel für das FreeEcho.2-Gerät (siehe Sprachsteuerungs-Hinweis oben). 
 
 **Datei:** `plugins/channels/portal_channel/`
 
-Die Überwachungskameras an den Haustüren als Kanal: Die Türen sind eine Tabelle im Formular des Plugins (Name = Raum, Adresse, Benutzer, Passwort), AIfred spricht über den Lautsprecher der Kamera (ONVIF-Rückkanal des RTSP-Servers, G.711 µ-law). Ansage-Werkzeug, Horarium und Alarm-Regeln können eine Tür oder alle als Ziel nennen. Zugehört wird noch nicht.
+Die Überwachungskameras an den Haustüren als Kanal: Die Türen sind eine Tabelle im Formular des Plugins (Name = Raum, Adresse, Zugangsdaten, Quelle der Meldungen, …), AIfred spricht über den Lautsprecher der Kamera (ONVIF-Rückkanal des RTSP-Servers, G.711 µ-law). Ansage-Werkzeug, Horarium und Alarm-Regeln können eine Tür oder alle als Ziel nennen. Der Kanal hört auf Anforderung: nach einer Durchsage vom Puck (Gegensprechen wie ein Funkgerät), im Besuchsgespräch (die Tür begrüßt erkannte Personen aus Vigilantias Gesichtserkennung und antwortet) und für die Frage, die der Nutzer seinem Agenten mitgibt (`portal_ask_at_door`). Im Live-Bild von Vigilantia spricht der angemeldete Nutzer per Halten und Sprechen in die Tür.
 
 > **Details:** [Portal Plugin](plugins/portal.md)
 

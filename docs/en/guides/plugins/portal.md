@@ -7,7 +7,37 @@
 Channel plugin for the surveillance cameras at the house doors (tested with a Reolink TrackMix). The doors are a
 **list**: each door is a camera and a room (the door's name), and AIfred speaks through its speaker. The channel
 can listen on request (section "Listening"); on its own it only reacts to an alert that says who is at the door —
-the visitor conversation (section "Visitor conversation"). It has no allowlist.
+the visitor conversation (section "Visitor conversation"). It has no allowlist. Which function needs what
+(Vigilantia, FreeEcho.2, the doors table) stands in the section "Requirements / how it fits together".
+
+## Requirements / how it fits together
+
+The channel speaks and listens at the door; it does not recognise who stands there. What it does and when depends on
+who sends it a message and what else is on:
+
+| Function | Needs Vigilantia? | Needs otherwise |
+|---|---|---|
+| Announcements at the door (the announce tool, Horarium, alert rules, recordings from the pucks, the tool's question) | no | the doors table complete (name, address, user, password), the channel on |
+| Intercom puck ↔ door (the answer after an announcement) | no | FreeEcho.2 on; the switch "Listen for an answer after an announcement" (on), the door free, no calibration |
+| Talk button in the live view (speaking from the browser into the door) | **yes** — the button stands in Vigilantia's live view | the portal on; who speaks is the signed-in user |
+| Visitor conversation (the door greets and talks itself) | **yes** — only Vigilantia makes messages with people | see below |
+
+**How the door knows who stands there:** the only producer of a message with people is Vigilantia — a **face alert**
+of the watcher (face recognition, `face_known` / `face_unsure` / `face_unknown`) that carries the recognised people
+with their way of being addressed. A person alert without a recognised face (YOLO) carries no people and stays an
+announcement at the door. For the message to start a visit:
+
+- Vigilantia is on, the eye armed, and the camera's watch runs with face recognition; the camera sends its alerts to
+  the portal channel (Vigilantia's notification rules, the sink `portal`; the
+  [alert pipeline](../../architecture/proactive-alerts.md) describes the way).
+- The door takes the message only from its source: its "Source of the alerts" column names the camera's source, as
+  Vigilantia grants it (`cam/rtsp_<name>`).
+- The switch "Talk to visitors" is on (off by default), and the agent at the door exists, is on and has no tools.
+- Known visitors are greeted by name when they stand in Vigilantia's persons (the choice "At the door" — face data,
+  then). Without face data everyone is a stranger and is greeted only within the hours for strangers.
+
+With Vigilantia off no message with people arrives — there are no visits; everything else in the table keeps
+running. The sections below explain the functions in detail and do not repeat this.
 
 ## How it speaks
 
@@ -240,8 +270,8 @@ In the cameras' live view a talk button stands at a camera when a door hangs at 
 user holds the button down and speaks, and on release the recording goes over the core to the door and is played
 there — the same way as an announcement (tones, silence before and after, half duplex, one thing per door). The
 core answers the question "can somebody speak at this camera?" from the door table (the "address" column counts,
-compared without a scheme and a port, case ignored); who speaks there is the signed-in user, without a name
-"Browser" — both stand in the service's log. The live view's interface is independent of this and names no channel.
+compared without a scheme and a port, case ignored); who speaks there is the signed-in user — their name stands in
+the service's log as the door line's label. The live view's interface is independent of this and names no channel.
 While it sends, the button is greyed out ("Sending …"); whatever goes wrong (channel off, camera unreachable)
 stands as text beside the button.
 

@@ -161,6 +161,8 @@ Setup: [Telegram](docs/en/guides/telegram-setup.md) · [Discord](docs/en/guides/
 
 Details: [Vigilantia plugin](docs/en/guides/plugins/vigilantia.md).
 
+**The house door (Portal).** A camera at the front door is also a channel: AIfred speaks through its speaker (announce tool, Horarium, alert rules), plays a puck's recording there and listens once for the answer (walkie-talkie intercom); a recognised face starts the visitor conversation — the door greets the person by name and answers. Speaking into the camera from the browser's live view goes through the core (`/api/camera-speaker`). Details: [Portal plugin](docs/en/guides/plugins/portal.md).
+
 ### ⚙️ Local LLM Infrastructure
 
 - **Backends** — **llama.cpp** via llama-swap (GGUF) and **vLLM** (as entries in the same llama-swap catalog), **Ollama**, **cloud APIs** (Claude, Qwen, DeepSeek, Kimi); switchable in the UI

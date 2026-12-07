@@ -7,7 +7,39 @@
 Channel-Plugin für die Überwachungskameras an den Haustüren (getestet mit einer Reolink TrackMix). Die Türen sind eine
 **Liste**: jede Tür ist eine Kamera und ein Raum (der Name der Tür), AIfred spricht über ihren Lautsprecher. Zuhören
 kann der Kanal auf Anforderung (Abschnitt „Zuhören“); von selbst reagiert er nur auf eine Meldung, die sagt, wer an
-der Tür ist — das Besuchergespräch (Abschnitt „Besuchergespräch“). Eine Allowlist hat er nicht.
+der Tür ist — das Besuchergespräch (Abschnitt „Besuchergespräch“). Eine Allowlist hat er nicht. Welche Funktion
+was braucht (Vigilantia, FreeEcho.2, die Türtabelle), steht im Abschnitt „Voraussetzungen / Zusammenspiel“.
+
+## Voraussetzungen / Zusammenspiel
+
+Der Kanal spricht und hört an der Tür; wer dort steht, erkennt er selbst nicht. Was er wann tut, hängt daran, wer ihm
+eine Meldung schickt und was sonst an ist:
+
+| Funktion | Braucht Vigilantia? | Braucht sonst |
+|---|---|---|
+| Ansagen an der Tür (Ansage-Werkzeug, Horarium, Alarm-Regeln, Aufnahmen von den Pucks, die Frage des Werkzeugs) | nein | Türtabelle vollständig (Name, Adresse, Benutzer, Passwort), Kanal an |
+| Gegensprechen Puck ↔ Tür (Antwort nach einer Durchsage) | nein | FreeEcho.2 an; Schalter „Antwort nach Durchsage hören“ (an), Tür frei, keine Kalibrierung |
+| Sprechknopf im Live-Bild (aus dem Browser in die Tür sprechen) | **ja** — der Knopf steht im Live-Bild von Vigilantia | Portal an; wer spricht, ist der angemeldete Nutzer |
+| Besuchsgespräch (die Tür begrüßt und redet selbst) | **ja** — nur Vigilantia erzeugt Meldungen mit Personen | siehe unten |
+
+**Woher die Tür weiß, wer da steht:** Der einzige Erzeuger einer Meldung mit Personen ist Vigilantia — eine
+**Gesichts-Meldung** des Watchers (Gesichtserkennung, `face_known` / `face_unsure` / `face_unknown`), die die
+erkannten Personen mit ihrer Anrede trägt. Eine Personen-Meldung ohne erkanntes Gesicht (YOLO) trägt keine
+Personen und bleibt an der Tür eine Durchsage. Damit die Meldung einen Besuch beginnt:
+
+- Vigilantia ist an, das Auge scharf, und der Watch der Kamera läuft mit Gesichtserkennung; die Kamera schickt ihre
+  Meldungen an den Portal-Kanal (Benachrichtigungs-Regeln von Vigilantia, Senke `portal`; den Weg beschreibt die
+  [Alert-Pipeline](../../architecture/proactive-alerts.md)).
+- Die Tür nimmt die Meldung nur von ihrer Quelle: ihre Spalte „Quelle der Meldungen“ nennt die Quelle der Kamera, so
+  wie Vigilantia sie vergibt (`cam/rtsp_<Name>`).
+- Der Schalter „Besucher ansprechen“ ist an (ab Werk aus), und der Agent an der Tür existiert, ist an und hat keine
+  Werkzeuge.
+- Bekannte begrüßt die Tür mit Namen, wenn sie in Vigilantias Personen stehen (Auswahl „An der Tür“ — Gesichtsdaten
+  also vorhanden). Ohne Gesichtsdaten ist jeder ein Fremder und wird nur innerhalb der Uhrzeiten „Fremde ansprechen“
+  begrüßt.
+
+Ist Vigilantia aus, kommt keine Meldung mit Personen — es gibt keine Besuche; alles andere in der Tabelle läuft
+weiter. Die Abschnitte unten erklären die Funktionen im Einzelnen und wiederholen das hier nicht.
 
 ## Wie gesprochen wird
 
@@ -245,7 +277,7 @@ Kamera: Der Nutzer hält den Knopf gedrückt und spricht, beim Loslassen geht di
 und wird dort vorgespielt — derselbe Weg wie eine Durchsage (Töne, Stille davor und danach, Halbduplex, eine Sache
 je Tür). Der Kern beantwortet die Frage „Kann an dieser Kamera jemand sprechen?" aus der Türtabelle (die Spalte
 „Adresse" zählt, verglichen ohne Schema und Port, Groß- und Kleinschreibung unbeachtet); wer dort spricht, ist der
-angemeldete Nutzer, ohne Namen „Browser" — beides steht im Log des Dienstes. Die Oberfläche des Live-Bilds ist
+angemeldete Nutzer — sein Name steht als Beschriftung der Zeile der Tür im Log des Dienstes. Die Oberfläche des Live-Bilds ist
 davon unabhängig und nennt den Kanal nicht. Beim Senden ist der Knopf ausgegraut („Sendet …"); was schiefgeht
 (Kanal aus, Kamera nicht erreichbar), steht als Text neben dem Knopf.
 

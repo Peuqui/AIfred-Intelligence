@@ -146,6 +146,18 @@ expose AIfred to the internet (see [Deployment → Access the web UI](deployment
 The announcement appears in the room's session (with `route`: in the route's session of that room) as `🎤 FreeEcho.2 · <speaker>`; the model sees it as
 "message from <speaker>".
 
+### Speaking into a device (no LLM)
+
+The core takes a recording from the browser and has it played in the room of the channel that serves the device (say
+the portal's door from its doors table): a channel reports at which address it can speak
+(`BaseChannel.speaker_room_for`), the core asks the enabled channels (`camera_speakers.speaker_at`). The login cookie
+applies; the signed-in user's name is the announcement's label.
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/camera-speaker` | GET | `?address=` — whether somebody can speak at the device, and who (`{available, label}`; the channel's display name, `available: false` with an empty `label` when none can) |
+| `/api/camera-speaker` | POST | Have the recording spoken, as multipart `file` with `?address=`: the channel plays it in its room → 204. Unknown address 404, playing failed 503; the file is gone either way |
+
 ### Calls made by AIfred
 
 Besides answering the endpoints above, AIfred itself calls one kind of address only: the result of a

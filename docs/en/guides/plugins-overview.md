@@ -467,6 +467,7 @@ Voice channel for the FreeEcho.2 device (see the voice-control note above). Inco
 **Features:**
 - Own TTS engine, configured per plugin (independent of the browser)
 - Always-reply channel (voice terminal)
+- Intercom between the pucks ("Hallo Durchsage, …"): as a recording or spoken, also into rooms of other channels that can play recordings (say the portal's doors), with a reply window for "reply" — details: [Message Hub](../architecture/message-hub.md), section Intercom
 - i18n + agent-specific prompts
 
 **Auth token (recommended):** The plugin runs a WebSocket server the
@@ -485,7 +486,7 @@ only the literal "Off" does — fail-safe towards on.
 
 **File:** `plugins/channels/portal_channel/`
 
-The surveillance cameras at the house doors as a channel: the doors are a table in the plugin's form (name = room, address, user, password), and AIfred speaks through the camera's speaker (ONVIF backchannel of the RTSP server, G.711 µ-law). The announce tool, Horarium and alert rules can name one door or all of them as a target. Nothing is listened to yet.
+The surveillance cameras at the house doors as a channel: the doors are a table in the plugin's form (name = room, address, credentials, source of the alerts, …), and AIfred speaks through the camera's speaker (ONVIF backchannel of the RTSP server, G.711 µ-law). The announce tool, Horarium and alert rules can name one door or all of them as a target. The channel listens on request: after an announcement from a puck (intercom like a walkie-talkie), in the visitor conversation (the door greets people recognised by Vigilantia's face recognition and answers) and for the question the user sends their agent with (`portal_ask_at_door`). In Vigilantia's live view the signed-in user speaks into the door by holding and talking.
 
 > **Details:** [Portal Plugin](plugins/portal.md)
 

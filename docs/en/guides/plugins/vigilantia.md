@@ -411,6 +411,13 @@ other value: 422). Vigilantia puts the choice into every face alert (`AlertEvent
 was seen but not recognised (every unsure one too, whose guessed name never counts as a name) without a name and as
 "treat like strangers". A person alert without a face names nobody.
 
+What a channel that speaks to visitors receives, then, is the face alert with the people and their way of being
+addressed — a person alert without a recognised face carries none. For it to reach that channel, the camera must
+send its alerts to it: the **notification rules** of the Vigilantia page name it as a sink (a switch per channel per
+category, see the [alert pipeline](../../architecture/proactive-alerts.md)). Whether the message starts a reaction
+there is the receiver's call — at the portal, the door's source and the "Talk to visitors" switch (see
+[Portal](portal.md), "Requirements / how it fits together").
+
 `vigilantia_enroll_face` is the LLM-facing single-shot path. Calling it again with an
 existing name appends another embedding to the same person — iterative
 enrollment is the intended workflow.
@@ -429,7 +436,7 @@ themselves are pose-agnostic and the pose label is not stored in the database.
 
 **Casus** is the event-management UI modal: a chronological list of all of Vigilantia's
 events (`motion` / `face_known` / `face_unsure` / `face_unknown` / `vlm_analysis`)
-with filters (source, type, identity) and per-row actions — delete an event, or
+with filters (source, type, identity) and per-row actions — delete an event (it asks first), or
 assign an unknown face to a person after the fact. It reads and writes the
 `VisionStore` directly. The same data is exposed to the LLM through
 `vigilantia_query_events`, so the assistant can answer questions like "what happened
