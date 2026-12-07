@@ -180,8 +180,8 @@
     "en": "Talk to strangers from (hour of day)"
   },
   "portal_cred_stranger_from_hint": {
-    "de": "Fremde (kein erkannter Name) werden nur innerhalb dieser Uhrzeiten angesprochen; ein Bekannter wird jederzeit begrüßt. Volle Stunde von 0 bis 23. Gilt ab dem nächsten Besuch.",
-    "en": "Strangers (no recognised name) are talked to only within these hours of the day; a known name is greeted at any time. Whole hour from 0 to 23. Applies from the next visit."
+    "de": "Fremde (kein erkannter Name) werden nur innerhalb dieser Uhrzeiten angesprochen; ein Bekannter wird jederzeit begrüßt. Volle Stunde von 0 bis 23; „ab“ gleich „bis“ meint den ganzen Tag. Gilt ab dem nächsten Besuch.",
+    "en": "Strangers (no recognised name) are talked to only within these hours of the day; a known name is greeted at any time. Whole hour from 0 to 23; “from” equal to “until” means all day. Applies from the next visit."
   },
   "portal_cred_stranger_to": {
     "de": "Fremde ansprechen bis (Uhr)",
@@ -260,8 +260,8 @@
     "en": "Message inward from (hour of day)"
   },
   "portal_cred_inward_from_hint": {
-    "de": "Innerhalb dieser Uhrzeiten wird die Zusammenfassung eines Besuchs an die Zeilen der Tabelle „Nachricht nach innen“ zugestellt; außerhalb bleibt sie in der Sitzung des Besuchs. Volle Stunde von 0 bis 23. Gilt ab der nächsten Zustellung.",
-    "en": "Within these hours of the day the summary of a visit is delivered to the rows of the “message inward” table; outside them the visit's session keeps it. Whole hour from 0 to 23. Applies from the next delivery."
+    "de": "Innerhalb dieser Uhrzeiten wird die Zusammenfassung eines Besuchs an die Zeilen der Tabelle „Nachricht nach innen“ zugestellt; außerhalb bleibt sie in der Sitzung des Besuchs. Volle Stunde von 0 bis 23; „ab“ gleich „bis“ meint den ganzen Tag. Gilt ab der nächsten Zustellung.",
+    "en": "Within these hours of the day the summary of a visit is delivered to the rows of the “message inward” table; outside them the visit's session keeps it. Whole hour from 0 to 23; “from” equal to “until” means all day. Applies from the next delivery."
   },
   "portal_cred_inward_to": {
     "de": "Nachricht nach innen bis (Uhr)",
@@ -290,6 +290,18 @@
   "portal_visit_farewell": {
     "de": "Vielen Dank, ich richte es aus. Auf Wiedersehen!",
     "en": "Thank you, I will see to it. Goodbye!"
+  },
+  "portal_visit_title": {
+    "de": "Besuch an {door}, {when}",
+    "en": "Visit at {door}, {when}"
+  },
+  "portal_visit_and": {
+    "de": "und",
+    "en": "and"
+  },
+  "portal_visit_visitor": {
+    "de": "Besucher",
+    "en": "Visitor"
   },
   "portal_doors": {
     "de": "Türen",

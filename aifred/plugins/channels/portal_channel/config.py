@@ -219,6 +219,17 @@ def setting_seconds(key: str) -> float:
     return setting(key) / 1000 if unit == "ms" else setting(key)
 
 
+def in_hours(hour: int, from_hour: float, to_hour: float) -> bool:
+    """Whether the hour of the day lies in the window ``from_hour``..``to_hour``: ``from`` inclusive, ``to``
+    exclusive; a window whose ``from`` is the greater one runs over midnight (22..6); ``from == to`` means all day.
+    The one check of the form's hour fields."""
+    if from_hour == to_hour:
+        return True
+    if from_hour < to_hour:
+        return from_hour <= hour < to_hour
+    return hour >= from_hour or hour < to_hour
+
+
 # ── What is fixed: the formats and protocols, no setting ───────────────────────────────────────────────────────────
 
 MIC_RATE = 16000                 # what ffmpeg delivers of the microphone (the stream's own rate: nothing is resampled up)

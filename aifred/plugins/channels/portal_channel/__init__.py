@@ -10,8 +10,11 @@ The channel can listen at a door: ``listen`` opens the door's microphone (``micr
 it (``utterances.py``) and returns what a visitor says as text (``listening.py``). The microphone is open only on request and
 only inside the ``async with`` of that call (closed at its end, by an error and by a cancellation); the channel never opens it
 by itself. While the door speaks its microphone
-is discarded (half duplex, the marker per door is set in ``_say_at_door``). Nobody is called with the text yet: no
-conversation, no trigger.
+is discarded (half duplex, the marker per door is set in ``_say_at_door``).
+
+A message with people (an alert that says who is there) is never spoken: it starts a visit (``visits.py``) — the door
+greets, listens and answers, one visit at a time per door, its session its own. A message without people stays an
+announcement.
 
 ``scripts/door_audio_test.py`` tests a camera by hand (``play``, ``listen`` and ``hear`` sound at the door or record it:
 only with the owner there).
@@ -28,6 +31,7 @@ from typing import TYPE_CHECKING
 
 from ....lib import agent_config
 from ....lib.credential_broker import broker
+from ....lib.envelope import PEOPLE_METADATA_KEY
 from ....lib.plugin_base import (
     BaseChannel,
     CredentialField,
@@ -35,6 +39,7 @@ from ....lib.plugin_base import (
     TableSetting,
 )
 from ....lib.security import TIER_COMMUNICATE
+from . import visits
 from .backchannel import SampleStream, Spoken, speak
 from .config import (
     CONNECT_TIMEOUT_S,
@@ -72,6 +77,7 @@ from .doors import door, door_names, door_rows, door_volume, has_complete_door, 
 from .inward import channel_options, inward_rows, save_rows as save_inward_rows
 from .listening import Listening, Speaking
 from .speech import recorded_samples, spoken_samples, tone_samples, with_tones
+from .visits import VISIT_DOOR_KEY, VisitResult
 
 if TYPE_CHECKING:
     from ....lib.envelope import InboundMessage, OutboundMessage
@@ -89,6 +95,11 @@ class PortalChannel(BaseChannel):
         # When each door speaks, the one marker of half duplex: set before the sending, ended when it is over plus the
         # tail of the echo (``_say_at_door``), read by the listening of that door.
         self._speaking: dict[str, Speaking] = {}
+        # The visit at each door as its own task (``visits.start``): the dict is also the check that no second visit
+        # starts at a door one is running at. When each door may take the next visit again — the pause of the form
+        # after a visit — it holds the monotonic time of.
+        self._visits: dict[str, asyncio.Task[VisitResult | None]] = {}
+        self._paused_until: dict[str, float] = {}
 
     # ── Identity ──────────────────────────────────────────────
 
@@ -233,9 +244,18 @@ class PortalChannel(BaseChannel):
     async def send_reply(self, outbound: OutboundMessage, original: InboundMessage) -> None:
         """Say the text at the door ``outbound.channel_id``. A text that cannot be said (unknown door, no TTS audio,
         camera not reachable, no backchannel, speech that breaks off) raises with its reason; the caller
-        (``announce_to_channel``) logs it with the traceback and reports the room as not reached."""
-        label = f"Portal {outbound.channel_id}"
-        await self._say_at_door(outbound.channel_id, label, spoken_samples(outbound, label))
+        (``announce_to_channel``) logs it with the traceback and reports the room as not reached.
+
+        A message with people (an alert that says who is there) is never spoken — who the door greets is not for
+        everyone standing there to hear. It starts a visit (``visits.start``), or it is dropped there with its
+        reason. The reply of a visit is spoken at the door the visit's messages name (``VISIT_DOOR_KEY``), not at
+        their ``channel_id`` (the visit, not a room)."""
+        if PEOPLE_METADATA_KEY in outbound.metadata:
+            visits.start(self, outbound)
+            return
+        room = str(original.metadata.get(VISIT_DOOR_KEY) or outbound.channel_id)
+        label = f"Portal {room}"
+        await self._say_at_door(room, label, spoken_samples(outbound, label))
 
     async def play_recording(self, room: str, wav_path: str, label: str) -> None:
         """Play the WAV file at the door ``room``, in the same way as a spoken text: converted to 8 kHz mono, with silence
@@ -243,8 +263,9 @@ class PortalChannel(BaseChannel):
         camera not reachable, no backchannel) raises with its reason."""
         await self._say_at_door(room, f"{label} → Portal {room}", recorded_samples(wav_path))
 
-    async def _say_at_door(self, room: str, label: str, pieces: AsyncGenerator[list[int]]) -> None:
-        """The one way to the camera's speaker: the pieces of samples, between the start and the end tone of the form, at
+    async def _say_at_door(self, room: str, label: str, pieces: AsyncGenerator[list[int]], tones: bool = True) -> None:
+        """The one way to the camera's speaker: the pieces of samples, between the start and the end tone of the form
+        (``tones`` False: without them — a tone of its own, like the pong, is no announcement and gets none), at
         the door's volume, said at the door ``room`` with silence before and after, under the lock of the door. The
         backchannel is opened when the first piece is there (the start tone at once; without one the first speech, not
         before: the visitor would hear silence while the speech is made) and sends in real time what comes; a piece that
@@ -254,8 +275,9 @@ class PortalChannel(BaseChannel):
         # The settings of the form, read for each announcement: a change applies from the next one.
         lead_s, tail_s = setting_seconds(LEAD_SILENCE_MS), setting_seconds(TAIL_SILENCE_MS)
         echo_tail_s, connect_timeout_s = setting_seconds(ECHO_TAIL_MS), setting_seconds(CONNECT_TIMEOUT_S)
-        start, end = await asyncio.gather(asyncio.to_thread(tone_samples, START_TONE), asyncio.to_thread(tone_samples, END_TONE))
-        pieces = with_tones(pieces, start, end)
+        if tones:
+            start, end = await asyncio.gather(asyncio.to_thread(tone_samples, START_TONE), asyncio.to_thread(tone_samples, END_TONE))
+            pieces = with_tones(pieces, start, end)
         async with self._door_locks.setdefault(room, asyncio.Lock()):
             asked = time.monotonic()
             first = await anext(pieces)     # with_tones raises when there is nothing to say
@@ -305,6 +327,13 @@ class PortalChannel(BaseChannel):
             f"backchannel opened in {spoken.open_s * 1000:.0f} ms, first sound at the door {at_door} after the request, "
             f"sent {sent.sent_s:.1f} s, bridged with silence {sent.bridged_s:.2f} s",
         )
+
+    # ── Visits ────────────────────────────────────────────────
+
+    def on_visit_ended(self, result: VisitResult) -> None:
+        """A visit is over; the result says whether the visitor said anything and where the visit's session is.
+        P3: summary — the summary of the visit is made in its session and handed inward here."""
+        self.channel_log(f"[Portal {result.visit_id}] visit ended: {result.sentences} sentence(s) from the visitor")
 
     # ── Context ───────────────────────────────────────────────
 
