@@ -66,6 +66,7 @@ class Camera:
     schedule_start: str
     schedule_end: str
     min_event_interval_sec: float
+    address: str = ""       # the host the camera is reached at (rtsp_cameras), empty for a local device
 
 
 def cameras() -> list[Camera]:
@@ -88,6 +89,7 @@ def cameras() -> list[Camera]:
         hardware = str(info.display_name or info.source_id)
         record = stored.get(info.source_id) or {"source_id": info.source_id, "display_name": hardware, "settings": {}}
         settings = record.get("settings") or {}
+        rtsp_entry = find_camera_config(info.source_id)
         found.append(Camera(
             id=info.source_id,
             label=VisionStore.source_label({**record, "display_name": record.get("display_name") or hardware}),
@@ -100,7 +102,8 @@ def cameras() -> list[Camera]:
             resolution=str(settings.get("resolution") or DEFAULT_RESOLUTION),
             prompt_context=str(record.get("prompt_context") or "").strip(),
             motion_min_area_ratio=float(settings.get("motion_min_area_ratio", VISION_MOTION_MIN_AREA_RATIO)),
-            detects_itself=not camera_profile(find_camera_config(info.source_id), settings).allow_local_detection,
+            detects_itself=not camera_profile(rtsp_entry, settings).allow_local_detection,
+            address=str((rtsp_entry or {}).get("host") or "").strip(),
             alerts_enabled=bool(settings.get("alerts_enabled", True)),
             alert_types=[str(kind) for kind in settings.get("alert_types", VISION_ALERT_TYPES)],
             quiet_enabled=bool(settings.get("quiet_enabled", False)),

@@ -9,11 +9,12 @@ import {
 } from "lucide-vue-next";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from "vue";
 import { ApiError, api, apiUrl } from "@core/api/client";
-import type { CameraRow, LiveAnalysisRow, LiveView } from "./types";
+import type { CameraRow, LiveAnalysisRow, LiveView, SpeakerInfo } from "./types";
 import type { ChoiceOption } from "@core/api/types";
 import { formatNumber, t } from "@core/i18n";
 import { type Feed, emptyFeed, received } from "./liveFeed";
 import ImageLightbox from "@core/components/ImageLightbox.vue";
+import TalkButton from "@core/components/TalkButton.vue";
 
 const live = ref<LiveView | null>(null);
 const notice = ref("");
@@ -21,6 +22,9 @@ const focus = ref("");                                    // the camera shown la
 const renewed = ref(0);                                   // the still images' counter
 const resolutions = reactive<Record<string, ChoiceOption[]>>({});
 const photos = reactive<Record<string, string[]>>({});    // taken in this view
+// Whether somebody can speak into a camera (a channel serves its speaker, the core answers for the address);
+// asked once per camera, like the resolutions.
+const speakers = reactive<Record<string, boolean>>({});
 const speed = ref("");
 const opened = ref<{ images: string[]; start: number } | null>(null);
 const busy = ref("");
@@ -43,6 +47,12 @@ async function show(view: LiveView | null): Promise<void> {
   speed.value ||= view.ptz_default_speed;
   for (const id of view.visible) {
     if (!(id in resolutions)) resolutions[id] = (await call(() => api<ChoiceOption[]>(`vigilantia/cameras/${id}/resolutions`))) ?? [];
+  }
+  for (const camera of view.cameras) {
+    // A camera without an address (a local device) has no speaker to ask for.
+    if (camera.address && !(camera.id in speakers)) {
+      speakers[camera.id] = (await call(() => api<SpeakerInfo>(`camera-speaker?address=${encodeURIComponent(camera.address)}`)))?.available === true;
+    }
   }
 }
 onMounted(async () => show(await call(() => api<LiveView>("vigilantia/live"))));
@@ -254,6 +264,9 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
           <button :disabled="busy === camera.id" @click="photo(camera)"><Camera :size="16" /> {{ t("vigilantia.vision_preview_photo") }}</button>
           <button :class="{ on: analysisOf(camera).vlm }" :disabled="busy === camera.id" @click="analyse(camera, { vlm: !analysisOf(camera).vlm })"><Sparkles :size="16" /> {{ t("vigilantia.vision_preview_watch_start") }}</button>
           <button :class="{ on: analysisOf(camera).faces }" :disabled="busy === camera.id" @click="analyse(camera, { faces: !analysisOf(camera).faces })"><User :size="16" /> {{ t("vigilantia.vision_preview_face_button") }}</button>
+          <!-- Speak into this camera, hold to talk; the state stands beside the button, a tooltip does not exist on a
+               phone (Peuqui 20.11.2026). -->
+          <TalkButton v-if="speakers[camera.id]" :address="camera.address" />
           <button v-if="feedOf(camera).descriptions.length || feedOf(camera).faces.length" @click="feeds[camera.id] = emptyFeed()"><BrushCleaning :size="16" /> {{ t("vigilantia.vision_preview_teleprompter_clear") }}</button>
           <select v-if="(resolutions[camera.id] ?? []).length > 1" :value="camera.resolution" @change="keep(camera, { resolution: picked($event) })">
             <option v-for="choice in resolutions[camera.id]" :key="choice.id" :value="choice.id">{{ choice.label }}</option>

@@ -24,3 +24,4 @@ export type EnrollSession = Schemas["EnrollSession"];
 export type CasusRecent = Schemas["CasusRecent"];
 export type LiveView = Schemas["LiveView"];
 export type LiveAnalysisRow = Schemas["LiveAnalysisRow"];
+export type SpeakerInfo = Schemas["SpeakerInfo"];

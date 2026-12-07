@@ -249,6 +249,14 @@ Loslassen den Server nie erreicht. Die Steuerung läuft über den `PtzDriver`
 (`ptz_driver`) in `ptz_control.py`; `nudge` und `aim_at_offset` sind für eine
 spätere „folge der Bounding-Box"-Logik vorbereitet.
 
+## Sprechen in eine Kamera
+
+Kann an der Adresse einer Kamera (ihrem Host, wie ihn seine Tabelle in den Einstellungen führt) ein Kanal sprechen,
+steht im Live-Bild neben den Werkzeugen ein Sprechknopf: Halten zum Sprechen, beim Loslassen geht die Aufnahme über
+den Kern an den Kanal und wird am Gerät vorgespielt; der Stand (Sprechen, Senden, gesendet, Fehler) steht als Text
+neben dem Knopf. Der Kern beantwortet die Frage „Kann an dieser Kamera jemand sprechen?" für den Host der Kamera;
+was dort spricht, ist Sache des Kanals — das Live-Bild nennt keinen.
+
 ## Watch-Modus (Vigilantia scharf)
 
 `vigilantia_start_watch` startet eine Hintergrundaufgabe, die Frames mit den

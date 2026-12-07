@@ -26,6 +26,8 @@ Endpoints (all prefixed with /api):
 - POST /system/restart-backend  - Restart the backend's service (Ollama or llama-swap)
 - POST /system/restart-aifred   - Restart AIfred service
 - POST /system/reset-defaults   - Reset to default settings
+- GET  /camera-speaker          - Whether somebody can speak at a device an address names (login cookie)
+- POST /camera-speaker          - Speak into it, audio from the logged-in user's browser (login cookie)
 
 Package layout: app.py holds the FastAPI app + middleware; the router
 modules below register their endpoints on import (same registration
@@ -61,6 +63,7 @@ from . import housekeeping
 from . import backend
 from . import files
 from . import gpu
+from . import camera_speaker
 
 from . import app_shell  # its /app mount follows every route, in build_api
 

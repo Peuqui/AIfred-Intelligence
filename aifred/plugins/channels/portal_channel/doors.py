@@ -195,3 +195,34 @@ def save_door_rows(rows: list[TableRow]) -> None:
     for name in previous:
         if name not in kept:
             broker.forget(password_service(name), PASSWORD_KEY)
+
+
+# ── Speaking at a camera ────────────────────────────────────────────────────────────────────────────────────────────
+
+
+def door_host_of(address: str) -> str:
+    """The host an address names, so a page's address and the table's host can meet: whitespace and case gone, a
+    scheme cut (everything before ``"://"``, with it), a path cut (everything from the first ``"/"``), credentials
+    cut (everything up to the last ``"@"``), a port cut — after the last ``":"`` of a ``[v6]:port`` (inside the
+    brackets) or of an address with exactly one ``":"``; a bare IPv6 (several ``":"``, no brackets) has no port
+    written in it and stays as it is. The table's ``host`` cell is already a bare host, but it is cut the same way,
+    so an entry typed with a port or a scheme still matches."""
+    host = address.strip().lower()
+    if "://" in host:
+        host = host.split("://", 1)[1]
+    host = host.split("/", 1)[0]
+    if "@" in host:
+        host = host.rsplit("@", 1)[1]
+    if host.startswith("["):
+        host = host[1:].split("]", 1)[0]
+    elif host.count(":") == 1:
+        host = host.rsplit(":", 1)[0]
+    return host
+
+
+def speaker_room_for_address(address: str) -> str | None:
+    """The door whose camera is reached at ``address`` (``door_host_of`` on both sides), None when none is: the
+    door's name is the room an announcement is spoken in. What a page showing a camera asks as its address is
+    answered from the door table here — the one place that knows the doors."""
+    host = door_host_of(address)
+    return next((str(entry["name"]) for entry in _read_entries() if door_host_of(str(entry["host"])) == host), None)

@@ -210,6 +210,17 @@ card the measurement holds). After the question the door does **not** rest — t
 the channel is on. If the channel is switched off while a question runs, the question ends (the microphone closes)
 and the tool call gets the error.
 
+## Speaking from the browser
+
+In the cameras' live view a talk button stands at a camera when a door hangs at the same address as the camera: the
+user holds the button down and speaks, and on release the recording goes over the core to the door and is played
+there — the same way as an announcement (tones, silence before and after, half duplex, one thing per door). The
+core answers the question "can somebody speak at this camera?" from the door table (the "address" column counts,
+compared without a scheme and a port, case ignored); who speaks there is the signed-in user, without a name
+"Browser" — both stand in the service's log. The live view's interface is independent of this and names no channel.
+While it sends, the button is greyed out ("Sending …"); whatever goes wrong (channel off, camera unreachable)
+stands as text beside the button.
+
 ## Security at the door
 
 The door is the most public way into the house. For everything AIfred says there: **nothing is given away at the

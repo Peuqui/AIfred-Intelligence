@@ -79,7 +79,7 @@ from .config import (
     sound_names,
     text_field,
 )
-from .doors import door, door_names, door_rows, door_volume, has_complete_door, save_door_rows
+from .doors import door, door_names, door_rows, door_volume, has_complete_door, save_door_rows, speaker_room_for_address
 from .inward import channel_options, inward_rows, save_rows as save_inward_rows
 from .listening import Listening, Speaking
 from .speech import recorded_samples, spoken_samples, tone_samples, with_tones
@@ -312,6 +312,12 @@ class PortalChannel(BaseChannel):
         around it, one announcement at a time per door. A recording that cannot be played (unknown door, ffmpeg fails,
         camera not reachable, no backchannel) raises with its reason."""
         await self._say_at_door(room, f"{label} → Portal {room}", recorded_samples(wav_path))
+
+    def speaker_room_for(self, address: str) -> str | None:
+        """The door whose camera ``address`` names (its host, compared without a port or a scheme), or None — the
+        door's name is the room an announcement is spoken in. A page showing a camera asks the core for the address
+        its camera is reached at; the door is answered from the door table here, the one place that knows the doors."""
+        return speaker_room_for_address(address)
 
     async def _say_at_door(self, room: str, label: str, pieces: AsyncGenerator[list[int]], tones: bool = True) -> None:
         """The one way to the camera's speaker: the pieces of samples, between the start and the end tone of the form

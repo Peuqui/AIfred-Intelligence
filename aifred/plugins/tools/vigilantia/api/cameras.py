@@ -40,6 +40,8 @@ class CameraRow(BaseModel):
     schedule_start: str = Field(description="HH:MM")
     schedule_end: str
     min_event_interval_sec: float
+    address: str = Field(description="The host the camera is reached at (an RTSP camera's host); a local device "
+                                    "(e.g. a webcam) has none")
 
 
 class PreviewSettingsRow(BaseModel):

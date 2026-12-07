@@ -78,3 +78,20 @@ test("a taken photo's thumbnail says what it opens in its alt text, not in a too
   expect(thumbnail.attributes("alt")).toBe("vigilantia.vision_preview_photo_open");
   expect(thumbnail.attributes("title")).toBeUndefined();
 });
+
+test("the talk button stands only where somebody can speak", async () => {
+  const atDoor = { ...camera, address: "192.168.1.50" };
+  const silent = { ...camera, id: "cam2", address: "192.168.1.51" };
+  const local = { ...camera, id: "cam3", address: "" };        // a local device: nobody to ask
+  api.mockImplementation(async (path: string) => {
+    if (path === "vigilantia/live") return { ...view, cameras: [atDoor, silent, local], visible: ["cam", "cam2", "cam3"] };
+    if (path.startsWith("camera-speaker?address=192.168.1.50")) return { available: true, label: "Someone" };
+    if (path.startsWith("camera-speaker?address=192.168.1.51")) return { available: false, label: "" };
+    return [];
+  });
+  const wrapper = mount(VisionLive, { global: { stubs: { teleport: true } } });
+  await flushPromises();
+  expect(wrapper.findAll(".talk").length).toBe(1);
+  const asked = api.mock.calls.map(([path]) => String(path)).filter((path) => path.startsWith("camera-speaker?address="));
+  expect(asked).toEqual(["camera-speaker?address=192.168.1.50", "camera-speaker?address=192.168.1.51"]);
+});

@@ -803,6 +803,13 @@ class BaseChannel(ABC):
         ``label`` is the caller's log prefix. A channel that does not play recordings is never asked."""
         raise NotImplementedError(f"channel {self.name} plays no recordings")
 
+    def speaker_room_for(self, address: str) -> str | None:
+        """The room where this channel can speak at the device ``address`` names (the address a page showing that
+        device knows it by), None when it cannot. The channel alone knows its devices; the core asks every enabled
+        channel (``camera_speakers.speaker_at``) and the one that answers is the one that speaks — no channel knows
+        another."""
+        return None
+
     @property
     def side_channels(self) -> list[SideChannel]:
         """The chats this plugin keeps under channel names of their own (``SideChannel``). Default: none."""

@@ -214,6 +214,17 @@ Schalter „Besucher ansprechen“ gilt hier nicht: Er schaltet nur das selbstt�
 solange der Kanal an ist. Wird der Kanal ausgeschaltet, während eine Frage läuft, endet sie (das Mikrofon schließt
 sich) und der Werkzeugaufruf bekommt den Fehler.
 
+## Sprechen aus dem Browser
+
+Im Live-Bild der Kameras steht an einer Kamera ein Sprechknopf, wenn eine Tür an derselben Adresse hängt wie die
+Kamera: Der Nutzer hält den Knopf gedrückt und spricht, beim Loslassen geht die Aufnahme über den Kern an die Tür
+und wird dort vorgespielt — derselbe Weg wie eine Durchsage (Töne, Stille davor und danach, Halbduplex, eine Sache
+je Tür). Der Kern beantwortet die Frage „Kann an dieser Kamera jemand sprechen?" aus der Türtabelle (die Spalte
+„Adresse" zählt, verglichen ohne Schema und Port, Groß- und Kleinschreibung unbeachtet); wer dort spricht, ist der
+angemeldete Nutzer, ohne Namen „Browser" — beides steht im Log des Dienstes. Die Oberfläche des Live-Bilds ist
+davon unabhängig und nennt den Kanal nicht. Beim Senden ist der Knopf ausgegraut („Sendet …"); was schiefgeht
+(Kanal aus, Kamera nicht erreichbar), steht als Text neben dem Knopf.
+
 ## Sicherheit an der Tür
 
 Die Tür ist der öffentlichste Zugang des Hauses. Für alles, was AIfred dort sagt, gilt: **An der Tür wird nichts

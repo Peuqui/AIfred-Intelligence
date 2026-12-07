@@ -240,6 +240,14 @@ life, even if the release never reaches the server. The control goes through the
 `PtzDriver` (`ptz_driver`) in `ptz_control.py`; `nudge` and `aim_at_offset` are
 prepared for a later "follow the bounding box" logic.
 
+## Speaking into a camera
+
+When a channel can speak at a camera's address (its host, as its table in the settings keeps it), a talk button
+stands in the live view beside the tools: hold to speak, and on release the recording goes over the core to that
+channel and is played at the device; the state (speaking, sending, sent, error) stands as text beside the button.
+The core answers the question "can somebody speak at this camera?" for the camera's host; what speaks there is the
+channel's business — the live view names none.
+
 ## Watch mode (Vigilantia armed)
 
 `vigilantia_start_watch` launches a background task that captures frames at the
