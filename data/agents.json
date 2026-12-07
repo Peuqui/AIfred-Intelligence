@@ -111,7 +111,8 @@
         "vigilantia_stop_watch",
         "web_fetch",
         "web_search",
-        "write_file"
+        "write_file",
+        "set_entry_file"
       ],
       "color": "#e67700"
     },
@@ -371,6 +372,7 @@
         "read_file",
         "read_memory",
         "rename",
+        "set_entry_file",
         "render_html",
         "search_documents",
         "search_in_file",
@@ -535,6 +537,29 @@
       "tools": [],
       "cloud_provider": "qwen",
       "color": "#7d8590"
+    },
+    "tuerdienst": {
+      "display_name": "Türdienst",
+      "emoji": "🚪",
+      "description": "Spricht an der Haustür mit Besuchern; ohne Werkzeuge, gibt nichts preis.",
+      "role": "agent",
+      "color": "#8b6f47",
+      "tools": [],
+      "prompts": {
+        "identity": "tuerdienst/identity.txt",
+        "personality": "tuerdienst/personality.txt",
+        "reminder": "tuerdienst/reminder.txt",
+        "memory_context": "tuerdienst/memory_context.txt"
+      },
+      "toggles": {
+        "personality": true,
+        "reasoning": false,
+        "thinking": false
+      },
+      "cloud_provider": "qwen",
+      "model": "",
+      "aliases": [],
+      "enabled": true
     }
   }
 }
