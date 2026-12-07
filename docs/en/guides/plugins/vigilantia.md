@@ -88,8 +88,8 @@ the assistant does not see it at all.
   optional.
 
 Per-camera resolution and a static "briefing" (prompt context) are read from
-`vision_store` for each call, set via the live-preview popup in the UI. The
-briefing is prepended to the analyze prompt so the VLM sees the static context
+`vision_store` for each call; the resolution is set in the Live tab, the briefing
+on the Settings page at each camera. The briefing is prepended to the analyze prompt so the VLM sees the static context
 ("entrance, door with mailbox") before the variable instruction.
 
 ## Snapshot vs. Analyze vs. Watch

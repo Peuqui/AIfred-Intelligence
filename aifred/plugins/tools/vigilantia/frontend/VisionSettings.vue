@@ -2,7 +2,7 @@
 // Vigilantia's settings: the eye (armed: every camera with its background switch watched, inside its window), the
 // image model (loaded or not; which one is the Vision-LLM of the main settings and how it stays is the core's setting, both shown on the
 // settings page), face and person detection, how long events are kept, the alert rules, and per camera everything that belongs to it: name,
-// background, alerts with their types, quiet hours, active window, event interval, zones, its connection. A change
+// background, alerts with their types, quiet hours, active window, event interval, the briefing for the image analysis, zones, its connection. A change
 // of the background or the window takes effect at once.
 import { Bell, MapIcon, Plug, Power, TriangleAlert } from "lucide-vue-next";
 import { computed, onMounted, ref, watch } from "vue";
@@ -211,6 +211,15 @@ const checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
           <option v-for="choice in settings.event_intervals" :key="choice.id" :value="choice.id">{{ choice.label }}</option>
         </select>
       </div>
+      <label class="briefing">
+        <span class="name">{{ t("vigilantia.vision_settings_briefing_label") }}</span>
+        <textarea
+          :value="camera.prompt_context"
+          :placeholder="t('vigilantia.vision_settings_briefing_placeholder')"
+          rows="3"
+          @change="keep(camera, { prompt_context: value($event) })"
+        ></textarea>
+      </label>
     </article>
     <ZoneEditor v-if="zoning" :camera="zoning" @close="zoning = null" @changed="replaced" />
   </section>
@@ -227,6 +236,8 @@ article { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; b
 select, input { background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 0.85rem; }
 button { padding: 3px 8px; font-size: 0.85rem; }
 input[type="checkbox"] { accent-color: var(--aifred-primary); width: 16px; height: 16px; padding: 0; }
+.briefing { display: flex; flex-direction: column; gap: 4px; }
+.briefing textarea { resize: vertical; background: var(--aifred-input-bg); color: inherit; border: 1px solid var(--aifred-border); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 0.85rem; }
 .camera header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .camera.away { opacity: 0.7; }
 .alias { font-weight: 600; min-width: 200px; }

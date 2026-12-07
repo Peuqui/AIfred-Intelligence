@@ -667,14 +667,6 @@
     "de": "Verkleinern",
     "en": "Shrink"
   },
-  "vision_preview_briefing_label": {
-    "de": "VLM-Briefing",
-    "en": "VLM briefing"
-  },
-  "vision_preview_briefing_placeholder": {
-    "de": "Was die VLM zu dieser Kamera wissen sollte (z.B. 'Eingang, Tür mit Briefkasten links — achte auf Personen').",
-    "en": "What the VLM should know about this camera (e.g. 'Front door, with mailbox on the left — watch for people')."
-  },
   "vision_preview_teleprompter_label": {
     "de": "Live-Analyse",
     "en": "Live analysis"
@@ -1654,5 +1646,13 @@
   "personarium_door_help": {
     "de": "Wenn ein Kanal Besucher an der Tür anspricht, richtet er sich nach dieser Auswahl: Mit Namen begrüßen ist der Standard; nicht ansprechen passt für Bewohner; wie Unbekannte behandeln spricht die Person an wie jemanden, den niemand erkannt hat. Die eigene Begrüßung ersetzt die allgemeine des Kanals für diese Person.",
     "en": "When a channel speaks to visitors at the door it follows this choice: greeting by name is the default; do not address suits residents; treat like strangers speaks to the person like someone nobody recognised. The own greeting replaces the channel's general one for this person."
+  },
+  "vision_settings_briefing_label": {
+    "de": "Briefing für die Bildanalyse",
+    "en": "Briefing for the image analysis"
+  },
+  "vision_settings_briefing_placeholder": {
+    "de": "Was die VLM zu dieser Kamera wissen sollte (z.B. 'Eingang, Tür mit Briefkasten links — achte auf Personen').",
+    "en": "What the VLM should know about this camera (e.g. 'Front door, with mailbox on the left — watch for people')."
   }
 }

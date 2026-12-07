@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The live view: the cameras shown, each with its picture (a stream at the chosen frame rate, or a still image
-// renewed by hand), its resolution and briefing, the head of a camera that can move (held keys, home), photos
+// renewed by hand), its resolution, the head of a camera that can move (held keys, home), photos
 // in full resolution and its live analysis (the image model describing, faces recognised; the plugin's vision_live_analysis.py),
 // which lasts while a page follows it. What is shown and how often is kept by the server (data/vigilantia/preview.json).
 import {
@@ -292,15 +292,6 @@ const similarity = (value: number | null): string => (value === null ? "" : ` ·
             <button @click="forget(camera, face.key)">{{ t("vigilantia.vision_preview_face_discard_button") }}</button>
           </div>
         </section>
-        <label class="briefing">
-          <span>{{ t("vigilantia.vision_preview_briefing_label") }}</span>
-          <textarea
-            :value="camera.prompt_context"
-            :placeholder="t('vigilantia.vision_preview_briefing_placeholder')"
-            rows="2"
-            @blur="($event.target as HTMLTextAreaElement).value !== camera.prompt_context && keep(camera, { prompt_context: ($event.target as HTMLTextAreaElement).value })"
-          ></textarea>
-        </label>
         <div v-if="photos[camera.id]?.length" class="photos">
           <img
             v-for="(url, index) in photos[camera.id]"
@@ -345,8 +336,6 @@ button { padding: 3px 8px; font-size: 0.85rem; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pad { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .pad button { touch-action: none; user-select: none; min-width: 32px; }
-.briefing { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: var(--aifred-text-secondary); }
-.briefing textarea { resize: vertical; color: var(--aifred-text-primary); }
 .photos { display: flex; gap: 6px; flex-wrap: wrap; }
 .photos img { height: 60px; border-radius: 4px; cursor: zoom-in; }
 .notice { margin: 0; color: var(--aifred-accent-amber); --icon-own: currentColor; }

@@ -91,8 +91,8 @@ sieht der Assistent es gar nicht.
   optional.
 
 Auflösung pro Kamera und ein statisches „Briefing" (Prompt-Kontext) werden bei
-jedem Call aus dem `vision_store` gelesen; gesetzt wird das über das
-Live-Preview-Popup in der UI. Das Briefing wird dem Analyze-Prompt vorangestellt,
+jedem Call aus dem `vision_store` gelesen; die Auflösung stellt man im Reiter Live ein,
+das Briefing auf der Seite Einstellungen bei der jeweiligen Kamera. Das Briefing wird dem Analyze-Prompt vorangestellt,
 damit das VLM den statischen Kontext („Eingang, Tür mit Briefkasten") vor der
 variablen Anweisung sieht.
 
