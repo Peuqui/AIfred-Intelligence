@@ -186,6 +186,34 @@ aufbewahren“ endgültig gelöscht — einmal am Tag zur festen Wartungsstunde 
 des Plugins, der auch läuft, wenn der Kanal ausgeschaltet ist. Nichts geht in den Papierkorb; die Sitzungen der
 Türen ohne Besuch (Durchsagen) bleiben.
 
+## AIfred vorschicken
+
+Der Nutzer kann seinen Agenten selbst an die Tür schicken: In seiner Sitzung sagt er z. B. „Frag mal an der Tür, was
+er will“, und der Agent ruft das Werkzeug `portal_ask_at_door` (Werkzeugstufe „Kommunizieren“; der Kanal muss an
+sein). Der Ablauf steht in `visits.ask_at_door`:
+
+- Die **Frage** wird an der Tür **vorgesprochen**, in der Stimme des Agenten, der das Werkzeug ruft — derselbe Weg
+  wie bei einem Besuch (Töne, Stille davor und danach, Halbduplex). An der Tür hört jeder zu: Die Beschreibung des
+  Werkzeugs sagt dem Modell, nichts Persönliches in die Frage zu schreiben; die Regeln des Abschnitts „Sicherheit an
+  der Tür“ gelten für sie wie für alles, was dort gesprochen wird.
+- Die Tür **hört eine Antwort**: Das Mikrofon ist nur für diese Frage offen, innerhalb der „Antwortwartezeit“ des
+  Formulars (einen Pong gibt es nicht). Was erkannt wird, ist das **Ergebnis des Werkzeugs** und kommt so in die
+  Sitzung des Nutzers zurück — der Auftrag bleibt dort, an der Tür wird davon nichts weiter gesagt. Die Antwort ist
+  fremde Eingabe; das sagt auch das Werkzeugergebnis dem Modell.
+- Bleibt es in der Wartezeit **still**, sagt das Ergebnis das ausdrücklich („heard“ falsch, leere Antwort) — kein
+  Fehler.
+- Das Gespräch steht **zusätzlich in einer eigenen Sitzung** („An der Tür gefragt: <Tür>, <Zeit>“, in der Sprache
+  der Ansagen; der Wortlaut der Frage und die Antwort des Besuchers stehen darin). Sie wird wie eine Besuchssitzung
+  nach den Tagen „Besuche aufbewahren“ gelöscht.
+
+**Nur eine Sache je Tür:** Läuft an der Tür gerade ein Besuch (oder eine andere Frage), wird das Werkzeug mit dem
+Fehler abgelehnt, dass dort ein Gespräch läuft; während der Frage gilt die Tür als besetzt — keine Besuchsmeldung
+startet dazwischen. Läuft eine **Kalibrierung**, wird die Frage ebenfalls abgelehnt (das Sprechen würde genau die
+Grafikkarte nehmen, die die Messung hält). Nach der Frage ruht die Tür **nicht** — die Pause gehört zum Besuch. Der
+Schalter „Besucher ansprechen“ gilt hier nicht: Er schaltet nur das selbsttätige Ansprechen; das Werkzeug gibt es,
+solange der Kanal an ist. Wird der Kanal ausgeschaltet, während eine Frage läuft, endet sie (das Mikrofon schließt
+sich) und der Werkzeugaufruf bekommt den Fehler.
+
 ## Sicherheit an der Tür
 
 Die Tür ist der öffentlichste Zugang des Hauses. Für alles, was AIfred dort sagt, gilt: **An der Tür wird nichts
@@ -304,6 +332,9 @@ das Senden ab dem ersten Satz in Echtzeit: Rückkanal öffnet mit dem ersten St�
 nahtlose Umwandlung) und
 `tests/test_portal_visits.py` (das Besuchsgespräch: Auslöser und Ablehnungen, wen die Tür anspricht, Begrüßung, Zuhören und Antworten,
 Pong, Abschied, die Zusammenfassung und ihre Zustellung nach innen, der Agent an der Tür, der tägliche Datenschutz-Lauf) und
+`tests/test_portal_ask.py` (die Frage, die der Nutzer seinem Agenten an die Tür mitgibt: gesprochen und gehört, die eigene
+Besuchssitzung, keine Antwort, Ablehnungen bei Besuch, Kalibrierung und unbekannter Tür, die Tür während und nach der Frage,
+das Werkzeug und das Mikrofon) und
 `tests/test_portal_settings.py` (die Felder des Formulars: Vorgaben, Grenzen, leer = Vorgabe, Ablehnungen), `tests/test_portal_doors.py` (die Tabelle der Türen: Prüfungen, Passwörter, Formular, Testskript), `tests/test_portal_inward.py` (die Tabelle „Nachricht nach innen": Zeilen, Prüfungen, Formular), `tests/test_portal_utterances.py` (die Erkennung
 auf künstlichen Pegelfolgen), `tests/test_portal_listening.py` (Hören mit Stellvertretern für Mikrofon und Spracherkennung, der
 Mikrofon-Prozess mit einem Python-Prozess statt ffmpeg) und der Abschnitt Halbduplex und Mikrofon in `tests/test_portal_channel.py`

@@ -17,6 +17,13 @@ When a visit is over and the visitor said something, its after-work (``summarize
 for the residents: one task turn in the visit's own session, never spoken at the door, then — within the form's
 inward hours — handed to every row of the form's "message inward" table. What is kept is deleted once it is past
 the form's days (``retention.py``, the daily privacy part).
+
+The tool ``portal_ask_at_door`` sends the user's agent to a door on their word (``ask_at_door``): it speaks the
+user's question there in the agent's own voice, hears one answer within the form's answer wait and returns it as
+the tool's result — the caller's turn stays in its own session, the exchange stands in a session of its own
+(titled after the door and the time, kept like a visit's). While the question runs the door counts as occupied
+(an entry in the channel's dict of visits — no visit starts beside it, and the tool is refused while one runs),
+and no pause begins after it: the pause is a visit's.
 """
 
 from __future__ import annotations
@@ -44,6 +51,7 @@ from ....lib.logging_utils import log_exception, log_message
 from ....lib.plugin_base import load_plugin_prompt, plugin_i18n_text, plugin_text
 from ....lib.session_storage import update_session_title
 from ....lib.tts_voices import Sender
+from ....lib.user_error import Conflict
 from . import config, doors, inward, speech
 from .config import PLUGIN_DIR
 
@@ -90,6 +98,18 @@ class VisitResult:
     def said_anything(self) -> bool:
         """Whether the visitor said at least one sentence."""
         return self.sentences > 0
+
+
+@dataclass(frozen=True)
+class AskResult:
+    """What asking at a door ended with: the door, the question as it was spoken, the answer the door heard
+    (empty when nobody answered within the wait), whether there was one, and the session the exchange lives in."""
+
+    door: str
+    question: str
+    answer: str
+    heard: bool
+    session_id: str
 
 
 def joined_names(names: list[str]) -> str:
@@ -261,6 +281,28 @@ async def _deliver_inward(channel: PortalChannel, result: VisitResult, summary: 
             log_message(f"[Portal {result.visit_id}] the summary did not reach {row['channel']}", "warning")
 
 
+async def say_at_the_door(
+    channel: PortalChannel, door: str, visit_id: str, session_id: str, text: str, agent: str, bubble: str | None,
+) -> None:
+    """Say a text of an exchange at the door (a visit's sentence, or the question the tool asked), in the agent's
+    voice; what is spoken is kept on the text's bubble in the exchange's session. The one way of the visits to the
+    speaker: ``channel._say_at_door`` with the speech of the text."""
+    label = f"Portal {door}"
+    outbound = OutboundMessage(
+        channel=channel.name, channel_id=visit_id, recipient="",
+        text=text, parts=[ReplyPart(agent, text, bubble)], metadata={"session_id": session_id},
+    )
+    await channel._say_at_door(door, label, speech.spoken_samples(outbound, label))
+
+
+def _session_title(key: str, door: str) -> str:
+    """A session's title of an exchange at a door, in the portal's language: the text of ``key`` with the door and
+    when the exchange began (the time's format with it — a date a resident reads, not one the code knows)."""
+    when_format = plugin_i18n_text(PLUGIN_DIR, "portal_visit_time_format", config.language())
+    when = datetime.now().strftime(when_format)
+    return plugin_i18n_text(PLUGIN_DIR, key, config.language()).format(door=door, when=when)
+
+
 async def one_piece(samples: list[int]) -> AsyncGenerator[list[int]]:
     """The samples as the one piece of a generator (a tone alone: no speech around it)."""
     yield samples
@@ -295,21 +337,13 @@ class Visit:
         return VisitResult(self.door, self.visit_id, self.session_id, agent, sentences)
 
     def _title(self) -> str:
-        """The session's title: the door and when the visit began, in the portal's language (the time's format with
-        it — a date a resident reads, not one the code knows)."""
-        when_format = plugin_i18n_text(PLUGIN_DIR, "portal_visit_time_format", config.language())
-        when = datetime.now().strftime(when_format)
-        return plugin_i18n_text(PLUGIN_DIR, "portal_visit_title", config.language()).format(door=self.door, when=when)
+        """The session's title: the door and when the visit began, in the portal's language (``_session_title``)."""
+        return _session_title("portal_visit_title", self.door)
 
     async def _say(self, text: str, agent: str, bubble: str | None) -> None:
         """Say a text of the visit at the door, in the agent's voice; what is spoken is kept on the text's bubble in
-        the visit's session."""
-        label = f"Portal {self.door}"
-        outbound = OutboundMessage(
-            channel=self.channel.name, channel_id=self.visit_id, recipient="",
-            text=text, parts=[ReplyPart(agent, text, bubble)], metadata={"session_id": self.session_id},
-        )
-        await self.channel._say_at_door(self.door, label, speech.spoken_samples(outbound, label))
+        the visit's session (``say_at_the_door``, the one way of the visits to the speaker)."""
+        await say_at_the_door(self.channel, self.door, self.visit_id, self.session_id, text, agent, bubble)
 
     async def _listen(self, agent: str, started: float) -> int:
         """The conversation: every sentence of the visitor is answered — the pong first, when the form has one —
@@ -368,3 +402,72 @@ class Visit:
             self.channel.name, self.visit_id, sender.name, text, sender=sender,
         )
         await self._say(text, agent, bubble.timestamp)
+
+
+# ── The question the tool asks at a door ────────────────────────────────────────────────────────────────────────────
+
+
+async def ask_at_door(channel: PortalChannel, door: str, question: str, agent: str) -> AskResult:
+    """The user's agent asks at the door ``door``: the question is spoken there in the agent's voice, the door
+    listens for one answer within the form's answer wait, and the answer is the result — the caller's turn keeps
+    running in its own session, nothing else of it is said at the door. Refused (``Conflict``) while a calibration
+    runs (the speech would take exactly the GPU the measurement holds) or while something else runs at the door (a
+    visit, or another question); an unknown door is the ``Missing`` of ``doors.door``. The ask runs as its own task
+    under the door's entry in ``channel._visits``: no visit starts beside it, and the channel switched off ends it
+    (the microphone closes with its listening). No pause begins after it — the pause is a visit's."""
+    doors.door(door)     # the ask speaks and listens at this door: unknown is ``Missing``, no password ``Invalid``
+    if door in channel._visits:
+        raise Conflict("door_busy", catalog=PLUGIN_DIR, door=door)
+    if calibration_gate.is_calibration_active():
+        raise Conflict("door_calibrating", catalog=PLUGIN_DIR, door=door)
+    channel.channel_log(f"[Portal {door}] the door is asked: {agent} speaks a question")
+    ask_task = asyncio.create_task(_run_ask(channel, door, question, agent), name=f"portal-ask-{door}")
+    channel._visits[door] = ask_task
+    try:
+        return await ask_task
+    except asyncio.CancelledError:
+        if ask_task.cancelled():
+            # The ask was cancelled at the door itself (the channel went off, ``on_switched_off``): this caller is
+            # not the one cancelled — the tool answers that the question broke off.
+            raise Conflict("ask_switched_off", catalog=PLUGIN_DIR, door=door) from None
+        # This ask's caller is gone (the turn was stopped): the question ends at the door too — the microphone
+        # closes with its listening.
+        ask_task.cancel()
+        await asyncio.wait({ask_task})
+        raise
+
+
+async def _run_ask(channel: PortalChannel, door: str, question: str, agent: str) -> AskResult:
+    """The question at the door as its own task: the session of the exchange (``record_autonomous_turn``, titled
+    after the door and the time), the question spoken in the agent's voice, then the door listens for ONE answer
+    within the form's answer wait — it goes into the session as the visitor's entry (``save_inbound_to_session``)
+    and back to the caller as the result. The entry at the door is always removed here, also when the question
+    breaks off; no pause begins."""
+    ask_id = f"{door}{VISIT_ID_SEPARATOR}{secrets.token_hex(6)}"   # the visits' id shape: the retention keeps it with them
+    sender = Sender.of_agent(agent)
+    try:
+        bubble = await asyncio.to_thread(
+            message_processor.record_autonomous_turn,
+            channel.name, ask_id, sender.name, question, sender=sender,
+        )
+        session_id = bubble.session_id
+        await asyncio.to_thread(update_session_title, session_id, _session_title("portal_ask_title", door))
+        await say_at_the_door(channel, door, ask_id, session_id, question, agent, bubble.timestamp)
+        wait_s = config.setting_seconds(config.VISIT_ANSWER_WAIT_S)
+        async with channel.listen(door) as listening:
+            heard = await listening.next_utterance(timeout_s=wait_s)
+        if heard is None:
+            channel.channel_log(f"[Portal {door}] no answer within {wait_s:g} s")
+            return AskResult(door, question, "", False, session_id)
+        visitor = plugin_i18n_text(PLUGIN_DIR, "portal_visit_visitor", config.language())
+        await asyncio.to_thread(
+            message_processor.save_inbound_to_session,
+            session_id,
+            InboundMessage(channel=channel.name, channel_id=ask_id, sender=visitor, text=heard.text, timestamp=datetime.now()),
+            message_processor.message_from_user(channel.name, ask_id, visitor),
+            voice=None,
+        )
+        channel.channel_log(f"[Portal {door}] the question at the door was answered")
+        return AskResult(door, question, heard.text, True, session_id)
+    finally:
+        channel._visits.pop(door, None)

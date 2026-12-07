@@ -15,7 +15,8 @@ is discarded (half duplex, the marker per door is set in ``_say_at_door``).
 A message with people (an alert that says who is there) is never spoken: it starts a visit (``visits.py``) — the door
 greets, listens and answers, one visit at a time per door, its session its own, its summary made after it and handed
 inward, its session deleted once it is past the retention (``retention.py``, a privacy part of its own). A message
-without people stays an announcement.
+without people stays an announcement. The user can send AIfred to a door themselves: the tool ``portal_ask_at_door``
+(``visits.ask_at_door``) speaks their agent's question at the door and returns what the door heard there.
 
 ``scripts/door_audio_test.py`` tests a camera by hand (``play``, ``listen`` and ``hear`` sound at the door or record it:
 only with the owner there).
@@ -28,7 +29,7 @@ import math
 import threading
 import time
 from collections.abc import AsyncGenerator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ....lib import agent_config
 from ....lib.credential_broker import broker
@@ -39,6 +40,8 @@ from ....lib.plugin_base import (
     CredentialField,
     TableColumn,
     TableSetting,
+    load_tool_description,
+    load_tool_parameters,
 )
 from ....lib.security import TIER_COMMUNICATE
 from ....lib.task_utils import cancel_and_wait
@@ -84,6 +87,8 @@ from .visits import VISIT_DOOR_KEY, VISIT_SUMMARY_KEY, VisitResult
 
 if TYPE_CHECKING:
     from ....lib.envelope import InboundMessage, OutboundMessage
+    from ....lib.function_calling import Tool
+    from ....lib.plugin_base import PluginContext
 
 
 class PortalChannel(BaseChannel):
@@ -98,10 +103,11 @@ class PortalChannel(BaseChannel):
         # When each door speaks, the one marker of half duplex: set before the sending, ended when it is over plus the
         # tail of the echo (``_say_at_door``), read by the listening of that door.
         self._speaking: dict[str, Speaking] = {}
-        # The visit at each door as its own task (``visits.start``): the dict is also the check that no second visit
-        # starts at a door one is running at. When each door may take the next visit again — the pause of the form
-        # after a visit — it holds the monotonic time of.
-        self._visits: dict[str, asyncio.Task[VisitResult | None]] = {}
+        # The visit at each door as its own task (``visits.start``), and the question the tool asks there
+        # (``visits.ask_at_door``): the dict is also the check that nothing starts twice at a door, and the list
+        # ``on_switched_off`` cancels. What its tasks return is their callers' business (a visit's result goes to
+        # ``on_visit_ended``, a question's to the tool), not the dict's — hence ``Any``.
+        self._visits: dict[str, asyncio.Task[Any]] = {}
         self._paused_until: dict[str, float] = {}
 
     # ── Identity ──────────────────────────────────────────────
@@ -232,6 +238,34 @@ class PortalChannel(BaseChannel):
         """Nothing to do: the form's values are already in the environment (``plugin_admin.save_form``), where the
         credential broker reads them (``PORTAL_<KEY>``)."""
 
+    # ── Tools ──────────────────────────────────────────────────
+
+    def get_tools(self, ctx: PluginContext) -> list[Tool]:
+        """Provides ``portal_ask_at_door``: at the user's request their agent speaks a question at a door and gets
+        what the door heard there back as the tool's result (``visits.ask_at_door``). The door speaks and listens
+        through the same paths as a visit."""
+        import json
+
+        from ....lib.function_calling import Tool
+
+        async def _execute_ask(door: str, question: str) -> str:
+            result = await visits.ask_at_door(self, door, question, ctx.agent_id)
+            return json.dumps({
+                "door": result.door, "question": result.question, "answer": result.answer,
+                "heard": result.heard, "session_id": result.session_id,
+            })
+
+        return [
+            Tool(
+                name="portal_ask_at_door",
+                tier=TIER_COMMUNICATE,
+                outbound_channel="portal",
+                description=load_tool_description(__file__, "portal_ask_at_door"),
+                parameters=load_tool_parameters(__file__, "portal_ask_at_door"),
+                executor=_execute_ask,
+            ),
+        ]
+
     # ── Listener ──────────────────────────────────────────────
 
     async def listener_loop(self) -> None:
@@ -357,10 +391,11 @@ class PortalChannel(BaseChannel):
     async def on_switched_off(self) -> None:
         """The channel's main switch went off (``plugin_admin.set_channel``): every visit running at a door ends now —
         the visitor is not answered any more, and the microphone of each visit closes with its listening (the ``async
-        with`` ends). The door's pause begins as with any visit's end (``visits._run_visit``); a visit cut off this
-        way reaches no ``on_visit_ended``, so it makes no summary."""
+        with`` ends); the question the tool asked at a door ends the same way, and its tool call gets the refusal that
+        the channel was switched off. The door's pause begins as with any visit's end (``visits._run_visit``); a visit
+        cut off this way reaches no ``on_visit_ended``, so it makes no summary."""
         for door_name, task in list(self._visits.items()):
-            self.channel_log(f"[Portal {door_name}] the visit ends: the channel was switched off")
+            self.channel_log(f"[Portal {door_name}] what runs at the door ends: the channel was switched off")
             await cancel_and_wait(task, f"Portal visit at {door_name}")
 
     # ── Background ────────────────────────────────────────────

@@ -295,6 +295,10 @@
     "de": "Besuch an {door}, {when}",
     "en": "Visit at {door}, {when}"
   },
+  "portal_ask_title": {
+    "de": "An der Tür gefragt: {door}, {when}",
+    "en": "Asked at the door: {door}, {when}"
+  },
   "portal_visit_time_format": {
     "de": "%d.%m.%Y %H:%M",
     "en": "%Y-%m-%d %H:%M"
@@ -418,6 +422,18 @@
   "error_door_needs_password": {
     "de": "Die Tür „{door}“ hat kein gespeichertes Passwort: bitte eines eingeben (nach dem Umbenennen einer Tür ist das nötig).",
     "en": "The door “{door}” has no stored password: please enter one (a renamed door needs it)."
+  },
+  "error_door_busy": {
+    "de": "An der Tür „{door}“ läuft gerade ein Gespräch.",
+    "en": "A conversation is already running at the door “{door}”."
+  },
+  "error_door_calibrating": {
+    "de": "Es läuft gerade eine Kalibrierung — an der Tür wird gerade nichts gesagt.",
+    "en": "A calibration is running — nothing is said at the door right now."
+  },
+  "error_ask_switched_off": {
+    "de": "Die Frage an der Tür „{door}“ brach ab: der Kanal wurde ausgeschaltet.",
+    "en": "The question at the door “{door}” broke off: the channel was switched off."
   },
   "error_no_door": {
     "de": "Eine Tür „{door}“ gibt es nicht.",

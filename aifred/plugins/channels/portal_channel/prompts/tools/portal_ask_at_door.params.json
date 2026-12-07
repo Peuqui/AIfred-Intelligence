@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "properties": {
+    "door": {
+      "type": "string",
+      "description": "The door to ask at: the name of a door of the portal channel (a row of its doors table, the room's name). An unknown door is rejected."
+    },
+    "question": {
+      "type": "string",
+      "description": "The question to speak at the door, short and in one piece. Everyone standing there hears it: nothing personal."
+    }
+  },
+  "required": [
+    "door",
+    "question"
+  ]
+}

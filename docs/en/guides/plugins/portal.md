@@ -183,6 +183,33 @@ keep the others from theirs; outside the hours nothing goes out, the session kee
 "Keep visits" — once a day at the core's fixed maintenance hour, by a privacy part of the plugin that runs while the
 channel is switched off too. Nothing goes to the trash; the doors' sessions without a visit (announcements) stay.
 
+## Sending AIfred to the door
+
+The user can send their agent to the door themselves: in their session they say e.g. "go and ask at the door what
+they want", and the agent calls the tool `portal_ask_at_door` (tool tier "communicate"; the channel must be on). The
+course is in `visits.ask_at_door`:
+
+- The **question** is **spoken at the door**, in the voice of the agent that called the tool — the same way as a
+  visit (tones, silence before and after, half duplex). Everyone at the door is listening: the tool's description
+  tells the model to put nothing personal into the question; the rules of the section "Security at the door" hold
+  for it as for everything spoken there.
+- The door **hears one answer**: the microphone is open only for this question, within the form's "Wait for an
+  answer" (there is no pong). What is recognised is the **tool's result** and comes back into the user's session
+  like that — the job stays there, nothing more of it is said at the door. The answer is a stranger's input; the
+  tool result says so to the model too.
+- If it stays **quiet** within the wait, the result says so plainly ("heard" false, empty answer) — no error.
+- The exchange stands **in a session of its own** ("Asked at the door: <door>, <time>", in the language of the
+  announcements; the wording of the question and the visitor's answer are kept in it). Like a visit's session it is
+  deleted after the days of "Keep visits".
+
+**One thing at a time per door:** while a visit runs at the door (or another question), the tool is refused with the
+error that a conversation is running there; while the question runs the door counts as occupied — no visit alert
+starts beside it. While a **calibration** runs the question is refused too (speaking would take exactly the graphics
+card the measurement holds). After the question the door does **not** rest — the pause belongs to a visit. The
+"Talk to visitors" switch does not apply here: it only switches the door's own addressing; the tool exists as long as
+the channel is on. If the channel is switched off while a question runs, the question ends (the microphone closes)
+and the tool call gets the error.
+
 ## Security at the door
 
 The door is the most public way into the house. For everything AIfred says there: **nothing is given away at the
@@ -301,6 +328,9 @@ end sending from the first sentence on in real time: the backchannel opens with 
 cancellation, seamless conversion) and
 `tests/test_portal_visits.py` (the visitor conversation: trigger and refusals, who the door addresses, greeting, listening and
 answering, the pong, the farewell, the summary and its delivery inward, the agent at the door, the daily privacy run) and
+`tests/test_portal_ask.py` (the question the user sends their agent to the door with: spoken and heard, its own visit
+session, no answer, refusals with a visit, a calibration and an unknown door, the door during and after the question,
+the tool and the microphone) and
 `tests/test_portal_settings.py` (the fields of the form: defaults, bounds, empty = default, refusals), `tests/test_portal_doors.py` (the table of the doors: checks, passwords, form, test script), `tests/test_portal_inward.py` (the table "message inward": rows, checks, form), `tests/test_portal_utterances.py` (the detection
 on artificial level sequences), `tests/test_portal_listening.py` (listening with stand-ins for microphone and speech recognition, the
 microphone process with a Python process instead of ffmpeg) and the half duplex and microphone section of `tests/test_portal_channel.py`

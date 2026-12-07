@@ -214,7 +214,7 @@ def start_and_await(channel: PortalChannel, *people: PersonPresent) -> visits.Vi
     async def scenario() -> visits.VisitResult | None:
         await channel.send_reply(alert(*people), system_turn())
         await asyncio.sleep(0)       # a tick for the visit's task: it runs until its first wait
-        task = channel._visits["Portal"]
+        task: asyncio.Task[visits.VisitResult | None] = channel._visits["Portal"]
         return await task
 
     return run(scenario())
