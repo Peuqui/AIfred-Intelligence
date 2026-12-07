@@ -925,3 +925,26 @@ async def announce_into_rooms(
         else:
             log_message(f"Announcement by {sender.name}: {channel}:{room} not reached — its bubble was not spoken", "warning")
     return reached
+
+
+async def deliver_text(
+    channel: str, target: str, text: str, *,
+    sender: Sender, session_id: str | None = None, bubble: str | None = None,
+    metadata: dict | None = None,
+) -> bool:
+    """SSoT for delivering a finished text to a channel and target (a job's result, a visit's summary):
+    in rooms like an agent's announcement — ``target`` empty, a room, ``@group`` or ``*``,
+    ``resolve_announce_targets`` expands it and ``announce_into_rooms`` records each room's bubble —,
+    to a recipient like an alert (``announce_to_channel``: recipient resolution and allowlist fallback).
+    Returns whether it arrived.
+
+    ``session_id``/``bubble``: the session the text belongs to and its bubble there, for a channel that does not
+    speak in rooms (see ``announce_to_channel``); a room channel's bubbles are made per room in
+    ``announce_into_rooms``. ``metadata``: what the caller adds of its own (its subject, its source); the caller
+    marks its own metadata."""
+    if not announces_in_rooms(channel):
+        return await announce_to_channel(
+            channel, target, text, sender=sender, session_id=session_id, bubble=bubble, metadata=metadata,
+        )
+    rooms = resolve_announce_targets(channel, target)
+    return bool(await announce_into_rooms(channel, rooms, text, sender, metadata or {}))

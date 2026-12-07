@@ -25,6 +25,10 @@ ADDRESS_MODES = (ADDRESS_BY_NAME, ADDRESS_NOT, ADDRESS_AS_STRANGER)
 # dicts of :class:`PersonPresent`, plain data. Absent when the alert says nothing of who is there.
 PEOPLE_METADATA_KEY = "people"
 
+# The key of the alert's source in ``OutboundMessage.metadata`` of an alert: where it happened
+# (``AlertEvent.source_id``, a device, a task id, …), plain data. Absent when the alert names no source.
+SOURCE_METADATA_KEY = "source_id"
+
 
 @dataclass(frozen=True)
 class PersonPresent:

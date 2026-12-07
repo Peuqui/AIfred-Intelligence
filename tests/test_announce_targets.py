@@ -3,14 +3,18 @@
 resolve_announce_targets expands a sink target into concrete recipients: a channel that speaks in rooms names its
 rooms itself (``BaseChannel.announce_rooms``; the FreeEcho.2 plugin: "*" for all connected rooms, "@group" for
 configured rooms); every other channel resolves to a single recipient. Broadcast/group knowledge stays server-side
-so the firmware stays room-only."""
+so the firmware stays room-only. ``deliver_text`` delivers on that routing: a room channel into its rooms, any
+other channel to its recipient."""
 
 from __future__ import annotations
+
+import asyncio
 
 import pytest
 
 import aifred.lib.message_processor as mp
 from aifred.lib import plugin_registry
+from aifred.lib.tts_voices import Sender
 from aifred.plugins.channels.freeecho2_channel import FreeEchoChannel_instance
 from aifred.plugins.channels.freeecho2_channel import _shared as shared
 
@@ -108,6 +112,51 @@ class TestOtherChannelTargets:
     def test_empty_when_unresolvable(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(mp, "_resolve_channel_recipient", lambda ch, r: "")
         assert mp.resolve_announce_targets("telegram", "") == []
+
+
+class TestDeliverText:
+    """``deliver_text``: a finished text goes to the channel and target — a room channel into the rooms its target
+    resolves to (``announce_into_rooms``, each room's bubble), any other channel to its recipient
+    (``announce_to_channel``, with the session and bubble it belongs to)."""
+
+    def test_a_room_channel_goes_to_the_rooms(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        channel = _RoomChannel()
+        monkeypatch.setattr(plugin_registry, "get_channel", lambda name: channel if name == "rooms" else None)
+        into: list[tuple] = []
+
+        async def into_rooms(ch, rooms, text, sender, metadata):
+            into.append((ch, rooms, text, sender, metadata))
+            return list(rooms)
+
+        async def to_channel(*args, **kwargs):
+            raise AssertionError("a room channel is not sent to a recipient")
+
+        monkeypatch.setattr(mp, "announce_into_rooms", into_rooms)
+        monkeypatch.setattr(mp, "announce_to_channel", to_channel)
+        sender = Sender("Codine", None)
+        ok = asyncio.run(mp.deliver_text("rooms", "@unten", "Guten Morgen",
+                                         sender=sender, metadata={"audio_type": "notification"}))
+        assert ok is True
+        assert into == [("rooms", ["halle"], "Guten Morgen", sender, {"audio_type": "notification"})]
+
+    def test_another_channel_goes_to_its_recipient(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(plugin_registry, "get_channel", lambda name: None)
+        sent: list[tuple] = []
+
+        async def into_rooms(*args, **kwargs):
+            raise AssertionError("a channel without rooms is not announced in rooms")
+
+        async def to_channel(channel, recipient, text, *, sender, session_id, bubble, metadata):
+            sent.append((channel, recipient, text, sender, session_id, bubble, metadata))
+            return True
+
+        monkeypatch.setattr(mp, "announce_into_rooms", into_rooms)
+        monkeypatch.setattr(mp, "announce_to_channel", to_channel)
+        sender = Sender("Codine", None)
+        ok = asyncio.run(mp.deliver_text("telegram", "chat-42", "Bericht",
+                                         sender=sender, session_id="sitzung", metadata={"subject": "Bericht"}))
+        assert ok is True
+        assert sent == [("telegram", "chat-42", "Bericht", sender, "sitzung", None, {"subject": "Bericht"})]
 
 
 class TestGroupsLoader:

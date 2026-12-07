@@ -1111,28 +1111,22 @@ def _delivery_channel(job: Job) -> str:
 
 
 async def _send_announcement(job: Job, text: str, session_id: str | None) -> bool:
-    """Send a job's text on its channel, through the paths everything else uses:
-    in rooms like an agent's announcement (all rooms the channel reaches when none is
-    named), to a recipient like an alert (recipient resolution and
-    allowlist fallback live in ``announce_to_channel``). Returns whether it arrived."""
-    from .message_processor import (
-        announce_into_rooms,
-        announce_to_channel,
-        announces_in_rooms,
-        resolve_announce_targets,
-    )
+    """Send a job's text on its channel through the one delivery path everything uses
+    (``message_processor.deliver_text``): in rooms like an agent's announcement (all rooms
+    the channel reaches when none is named), to a recipient like an alert (recipient
+    resolution and allowlist fallback live there). Returns whether it arrived."""
+    from .message_processor import announces_in_rooms, deliver_text
 
     channel = _delivery_channel(job)
     recipient = job.payload.get("recipient", "")
     # The job name is the subject of channels that have one (email). The source
     # opens what a job may link, which a reply to an outside sender may not.
     metadata = {"subject": job.name, **job.payload.get("metadata", {}), "source": "scheduler"}
+    if announces_in_rooms(channel):
+        # A room channel plays its own tone before the text (envelope.AUDIO_TYPES).
+        metadata |= {"audio_type": job.payload.get("audio_type", "notification"), "proactive": True}
     sender = Sender.of_agent(job.agent)   # the job's agent says it, in its voice
-    if not announces_in_rooms(channel):
-        return await announce_to_channel(channel, recipient, text, sender=sender, session_id=session_id, metadata=metadata)
-    metadata |= {"audio_type": job.payload.get("audio_type", "notification"), "proactive": True}
-    rooms = resolve_announce_targets(channel, recipient)
-    return bool(await announce_into_rooms(channel, rooms, text, sender, metadata))
+    return await deliver_text(channel, recipient, text, sender=sender, session_id=session_id, metadata=metadata)
 
 
 async def _deliver_fixed_text(job: Job, text: str, store: JobStore) -> None:

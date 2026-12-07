@@ -363,7 +363,7 @@ def rooms(monkeypatch):
         calls["into_rooms"].append((channel, targets, text, sender, metadata))
         return list(targets)
 
-    async def to_channel(channel, recipient, text, *, sender, session_id, metadata):
+    async def to_channel(channel, recipient, text, *, sender, session_id, metadata, bubble=None):
         calls["to_channel"].append((channel, recipient, text, session_id, metadata, sender))
         return True
 

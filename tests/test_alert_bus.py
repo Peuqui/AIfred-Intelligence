@@ -12,7 +12,9 @@ from typing import Any
 import pytest
 
 from aifred.lib.alert_bus import AlertDispatcher, AlertEvent, AlertRule
-from aifred.lib.envelope import ADDRESS_AS_STRANGER, ADDRESS_BY_NAME, ADDRESS_NOT, Attachment, PersonPresent
+from aifred.lib.envelope import (
+    ADDRESS_AS_STRANGER, ADDRESS_BY_NAME, ADDRESS_NOT, SOURCE_METADATA_KEY, Attachment, PersonPresent,
+)
 from aifred.lib.read_mark import BubbleRef
 from aifred.lib.tts_voices import ANNOUNCE_VOICE
 
@@ -200,9 +202,42 @@ def _served(tmp_path, monkeypatch) -> str:
     return str(tmp_path)
 
 
+def _received_on_standin(monkeypatch, ev: AlertEvent) -> list[Any]:
+    """What a stand-in channel receives from one alert's delivery: the ``OutboundMessage``s
+    ``announce_to_channel`` builds (the channel offers what the core asks of it, nothing more)."""
+    import aifred.lib.message_processor as mp
+    from aifred.lib import plugin_registry
+    from aifred.lib.alert_bus import _default_deliver
+    from aifred.lib.routing_table import routing_table
+
+    received: list[Any] = []
+
+    class _Channel:     # what ``announce_to_channel`` asks of a channel, nothing more
+        speaks_in_rooms = False
+
+        def recipient_from_mapping(self, entry: Any) -> str:
+            return ""
+
+        def fallback_recipient(self) -> str:
+            return "1"
+
+        async def send_reply(self, outbound: Any, inbound: Any) -> None:
+            received.append(outbound)
+
+    channel = _Channel()
+    monkeypatch.setattr(plugin_registry, "get_channel", lambda name: channel)
+    monkeypatch.setattr(plugin_registry, "require_channel_on", lambda name: None)
+    monkeypatch.setattr(mp, "resolve_announce_targets", lambda name, target: ["1"])
+    monkeypatch.setattr(mp, "record_autonomous_turn", lambda *a, **k: BubbleRef("sess", "t1"))
+    monkeypatch.setattr(mp, "session_for_channel", lambda *a, **k: "sess")
+    monkeypatch.setattr(routing_table, "get_route", lambda *a, **k: None)
+    asyncio.run(_default_deliver(ev, AlertRule(producer=ev.producer, sinks=["door:1"], rule_id="r")))
+    return received
+
+
 class TestSinkMedia:
     """What goes to the channels: the producer's attachments as they are, in order and with their labels; the sink
-    metadata carries only the core's own field (``audio_type``), nothing of the producer."""
+    metadata carries only the core's own fields (``audio_type``, the source), nothing of the producer."""
 
     def _deliver_once(self, monkeypatch, ev: AlertEvent, compose: str = "") -> dict[str, Any]:
         import aifred.lib.message_processor as mp
@@ -270,12 +305,13 @@ class TestSinkMedia:
         sent = self._deliver_once(monkeypatch, _ev(producer="doorbell", category="ring", attachments=files))
         assert sent["attachments"] == files
 
-    def test_the_sink_metadata_carries_nothing_of_the_producer(self, monkeypatch, tmp_path):
-        """Before 5c-2c the bus put the camera's views (media_context, media_album), severity and category into it."""
+    def test_the_sink_metadata_carries_only_the_core_s_fields(self, monkeypatch, tmp_path):
+        """Before 5c-2c the bus put the camera's views (media_context, media_album), severity and category into it;
+        the core's own fields are the tone and the alert's source (``AlertEvent.source_id``)."""
         folder = _served(tmp_path, monkeypatch)
         sent = self._deliver_once(monkeypatch, _ev(attachments=[Attachment(f"{folder}/a.jpg", "a"),
                                                                 Attachment(f"{folder}/b.mp4", "b")]))
-        assert sent["metadata"] == {"audio_type": "alarm"}
+        assert sent["metadata"] == {"audio_type": "alarm", "source_id": "cam/office"}
 
     def test_an_alert_is_spoken_in_the_announcement_voice(self, monkeypatch):
         """From camera or system, no agent is the sender: the voice of the row "Ansagen" reads it, named as its bubble."""
@@ -409,40 +445,10 @@ class TestPeoplePresent:
     """Who is there (``AlertEvent.people``) goes to every channel as plain data in the outbound metadata; an alert
     without people leaves the metadata as it was. A stand-in channel receives what ``announce_to_channel`` builds."""
 
-    def _received(self, monkeypatch, ev: AlertEvent) -> list[Any]:
-        import aifred.lib.message_processor as mp
-        from aifred.lib import plugin_registry
-        from aifred.lib.alert_bus import _default_deliver
-        from aifred.lib.routing_table import routing_table
-
-        received: list[Any] = []
-
-        class _Channel:     # what ``announce_to_channel`` asks of a channel, nothing more
-            speaks_in_rooms = False
-
-            def recipient_from_mapping(self, entry: Any) -> str:
-                return ""
-
-            def fallback_recipient(self) -> str:
-                return "1"
-
-            async def send_reply(self, outbound: Any, inbound: Any) -> None:
-                received.append(outbound)
-
-        channel = _Channel()
-        monkeypatch.setattr(plugin_registry, "get_channel", lambda name: channel)
-        monkeypatch.setattr(plugin_registry, "require_channel_on", lambda name: None)
-        monkeypatch.setattr(mp, "resolve_announce_targets", lambda name, target: ["1"])
-        monkeypatch.setattr(mp, "record_autonomous_turn", lambda *a, **k: BubbleRef("sess", "t1"))
-        monkeypatch.setattr(mp, "session_for_channel", lambda *a, **k: "sess")
-        monkeypatch.setattr(routing_table, "get_route", lambda *a, **k: None)
-        asyncio.run(_default_deliver(ev, AlertRule(producer=ev.producer, sinks=["door:1"], rule_id="r")))
-        return received
-
     def test_the_people_reach_the_channel_as_plain_data(self, monkeypatch):
         people = [PersonPresent("Anna", ADDRESS_BY_NAME, "Hallo Anna"), PersonPresent("Bernd", ADDRESS_NOT),
                   PersonPresent(None, ADDRESS_AS_STRANGER)]
-        (outbound,) = self._received(monkeypatch, _ev(people=people))
+        (outbound,) = _received_on_standin(monkeypatch, _ev(people=people))
         assert outbound.metadata["people"] == [
             {"name": "Anna", "address": "by_name", "greeting": "Hallo Anna"},
             {"name": "Bernd", "address": "not", "greeting": ""},
@@ -451,10 +457,25 @@ class TestPeoplePresent:
         json.dumps(outbound.metadata)       # plain data: serialisable
 
     def test_an_alert_without_people_leaves_the_metadata_as_it_was(self, monkeypatch):
-        (outbound,) = self._received(monkeypatch, _ev())
+        (outbound,) = _received_on_standin(monkeypatch, _ev())
         assert "people" not in outbound.metadata
         assert outbound.metadata["audio_type"] == "alarm"
 
     def test_a_person_needs_one_of_the_ways_to_address_them(self):
         with pytest.raises(ValueError, match="address"):
             PersonPresent("Anna", "shout")
+
+
+class TestSourceOfTheAlert:
+    """Where the alert happened (``AlertEvent.source_id``) goes to every channel as plain data in the outbound
+    metadata; an alert without a source leaves no key. A stand-in channel receives what ``announce_to_channel``
+    builds."""
+
+    def test_the_channel_gets_the_source_in_its_metadata(self, monkeypatch):
+        (outbound,) = _received_on_standin(monkeypatch, _ev(source_id="cam/office"))
+        assert outbound.metadata[SOURCE_METADATA_KEY] == "cam/office"
+        json.dumps(outbound.metadata)       # plain data: serialisable
+
+    def test_an_alert_without_a_source_leaves_no_key(self, monkeypatch):
+        (outbound,) = _received_on_standin(monkeypatch, _ev(source_id=""))
+        assert SOURCE_METADATA_KEY not in outbound.metadata

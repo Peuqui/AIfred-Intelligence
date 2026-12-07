@@ -298,7 +298,7 @@ def test_run_now_fixed_text_goes_out_without_a_model(
     async def refuse(msg: Any) -> Any:
         raise AssertionError("A fixed text must not start a model run")
 
-    async def to_channel(channel: str, recipient: str, text: str, *, sender: Any, session_id: Any, metadata: dict) -> bool:
+    async def to_channel(channel: str, recipient: str, text: str, *, sender: Any, session_id: Any, metadata: dict, bubble: Any = None) -> bool:
         sent.append((channel, recipient, text))
         return True
 

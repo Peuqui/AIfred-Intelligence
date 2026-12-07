@@ -23,7 +23,12 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from .atomic_write import write_text_atomic
-from .envelope import PEOPLE_METADATA_KEY, Attachment, PersonPresent
+from .envelope import (
+    PEOPLE_METADATA_KEY,
+    SOURCE_METADATA_KEY,
+    Attachment,
+    PersonPresent,
+)
 from .user_error import Conflict
 
 if TYPE_CHECKING:
@@ -363,6 +368,10 @@ async def _deliver_in_session(ev: AlertEvent, rule: AlertRule) -> bool:
     # den sanften Hinweiston. Andere Sinks ignorieren das Feld.
     audio_type = "alarm" if ev.severity in ("critical", "warning") else "notification"
     sink_metadata: dict[str, Any] = {"audio_type": audio_type}
+    # The alert's source (``AlertEvent.source_id``, envelope.SOURCE_METADATA_KEY): where it happened, plain data —
+    # a channel that shows the source reads it, any other ignores it.
+    if ev.source_id:
+        sink_metadata[SOURCE_METADATA_KEY] = ev.source_id
     if ev.people:
         sink_metadata[PEOPLE_METADATA_KEY] = [asdict(person) for person in ev.people]
 
