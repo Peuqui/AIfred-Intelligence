@@ -575,7 +575,8 @@ def test_an_unknown_playback_mode_is_a_loud_error(world: World, monkeypatch: pyt
 class OtherChannel:
     """Ein Stellvertreter für einen anderen Kanal, der in Räumen spricht und Aufnahmen abspielt (die Türen); der Test
     kennt kein echtes Plugin dieser Art, der Kern auch nicht. ``played``: (Raum, Länge der Aufnahme in s) je Aufruf;
-    ``on``: sein Hauptschalter; ``probed``: die Räume, deren Puck die Durchsage geprobt hat (nie ein Raum dieses Kanals)."""
+    ``replies``: woher die Aufnahme kam (``reply_to`` des Kerns); ``on``: sein Hauptschalter; ``probed``: die Räume,
+    deren Puck die Durchsage geprobt hat (nie ein Raum dieses Kanals)."""
 
     speaks_in_rooms = True
     plays_recordings = True
@@ -584,6 +585,7 @@ class OtherChannel:
         self.rooms = rooms
         self.played: list[tuple[str, float]] = []
         self.labels: list[str] = []
+        self.replies: list[tuple[str, str] | None] = []
         self.error: Exception | None = None
         self.on = True
         self.probed: list[str] = []
@@ -591,11 +593,14 @@ class OtherChannel:
     def announce_rooms(self, target: str) -> list[str]:
         return self.rooms if target in ("", "*") else [room for room in self.rooms if room == target]
 
-    async def play_recording(self, room: str, wav_path: str, label: str) -> None:
+    async def play_recording(
+        self, room: str, wav_path: str, label: str, reply_to: tuple[str, str] | None = None,
+    ) -> None:
         if self.error is not None:
             raise self.error
         self.played.append((room, wav_seconds(Path(wav_path))))    # read now: the file is gone after the round
         self.labels.append(label)
+        self.replies.append(reply_to)
 
 
 @pytest.fixture
@@ -727,3 +732,50 @@ def test_a_door_whose_channel_is_off_is_no_room(world: World, doors: OtherChanne
 def test_the_second_door_is_found_by_its_name(world: World, doors: OtherChannel) -> None:
     speak("Garten, Essen ist fertig")
     assert [room for room, _ in doors.played] == ["Garten"]
+
+
+# ── Hin und her: die Tür hört zu und antwortet in den Raum ───────────
+
+
+def test_a_message_to_a_door_names_the_room_it_came_from(world: World, doors: OtherChannel) -> None:
+    speak("an Portal, ich komme gleich")
+    assert doors.replies == [("freeecho2", CALLER)]           # the door can give its answer back to this room
+
+
+def play_at_a_puck(room: str, wav: Path, label: str, reply_to: tuple[str, str] | None = None) -> None:
+    """Die Aufnahme eines anderen Kanals im Puck-Raum ``room`` abspielen (``FreeEchoChannel.play_recording``)."""
+    asyncio.run(FreeEchoChannel().play_recording(room, str(wav), label, reply_to=reply_to))
+
+
+def test_the_channel_plays_a_foreign_recording_in_a_room_and_remembers_its_origin(
+    world: World, tmp_path: Path,
+) -> None:
+    wav = tmp_path / "answer.wav"
+    write_wav(wav, 1.0)
+    play_at_a_puck(CALLER, wav, "Portal", reply_to=("portal", "Portal"))
+
+    assert [(room, kind, pcm) for room, kind, pcm, _, _ in world.played] == [(CALLER, "notification", CONVERTED)]
+    assert _shared._last_intercom_caller[CALLER][0] == "Portal"    # "Antwort" at the puck goes back to the door
+
+
+def test_a_foreign_recording_without_an_origin_leaves_no_caller(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    wav = tmp_path / "speech.wav"
+    write_wav(wav, 1.0)
+    play_at_a_puck(CALLER, wav, "someone")
+    assert _shared._last_intercom_caller == {}                # nobody to answer to
+
+
+def test_a_room_answers_the_door_that_answered_it(world: World, doors: OtherChannel, tmp_path: Path) -> None:
+    wav = tmp_path / "answer.wav"
+    write_wav(wav, 1.0)
+    play_at_a_puck(CALLER, wav, "Portal", reply_to=("portal", "Portal"))     # the door's answer plays in the room
+    world.played.clear()
+    send_done = speak("Antwort ich komme gleich")             # the room answers the door
+
+    assert world.played == []                                 # nothing in a puck room
+    assert doors.played == [("Portal", pytest.approx(SPEECH[1] - SPEECH[0] + LEAD + TRAIL))]
+    assert doors.replies == [("freeecho2", CALLER)]           # the door listens again for this room
+    assert spoken_feedback(world) == (CALLER, "an Portal gesendet")
+    send_done.assert_awaited_once_with(CALLER, reason="intercom_sent")

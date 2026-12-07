@@ -289,12 +289,22 @@ wird mit dem gehörten Wort gemeldet („Raum Keller nicht gefunden“), gespiel
 
 Räume anderer Kanäle (`intercom.other_rooms`: Raum → Kanal) werden nicht geprobt, die Probe gilt Pucks. Im Modus `recording`
 spielt `intercom.play_in_other_rooms` die zugeschnittene WAV dort über `message_processor.play_recording_in_room` (die
-Aufnahme des Pucks, 16 kHz; der fremde Kanal wandelt sie selbst), im Modus `voice` geht der Text über `announce_to_channel`
+Aufnahme des Pucks, 16 kHz; der fremde Kanal wandelt sie selbst; `reply_to` nennt Kanal und Raum des Absenders, damit ein
+Kanal, der danach zuhört, die Antwort dorthin zurückgeben kann), im Modus `voice` geht der Text über `announce_to_channel`
 an den fremden Kanal, und zwar **nur die Nachricht**, ohne „Durchsage aus <Absenderraum>“: wer draußen steht, soll nicht
 hören, aus welchem Zimmer gesprochen wird. Scheitert die Zustellung dort (Kamera nicht erreichbar, Raum inzwischen
-entfernt, Kanal aus), gilt der Raum als nicht erreicht und steht in der Rückmeldung bei den nicht erreichbaren; ein
-Raum eines anderen Kanals wird nicht für „Antwort“ gemerkt (er kann keine Durchsage schicken). Die Aufnahme als Eintrag im
-Chat „Durchsagen“ entsteht im Modus `recording` nur, wenn sie irgendwo lief.
+entfernt, Kanal aus), gilt der Raum als nicht erreicht und steht in der Rückmeldung bei den nicht erreichbaren; für
+„Antwort“ gemerkt wird ein Raum eines anderen Kanals erst, wenn sein Kanal die Antwort dorthin zurückspielt (siehe
+unten). Die Aufnahme als Eintrag im Chat „Durchsagen“ entsteht im Modus `recording` nur, wenn sie irgendwo lief.
+
+**Hin und her mit einem Kanal, der zuhört** (etwa die Tür des Portals, „Gegensprechen mit dem Puck“ in seiner Doku):
+Kann der fremde Kanal Aufnahmen abspielen (`plays_recordings`), spielt FreeEcho.2 auch seine Aufnahme in einem
+Puck-Raum ab (`FreeEchoChannel.play_recording`, derselbe Weg wie eine Durchsage im Zielraum: ins Puck-PCM gebracht,
+in die Alarm-Queue, mit Beginn- und Ende-Ton laut Plugin-Einstellung). Kam die Aufnahme mit `reply_to`, merkt sich
+der Raum den fremden Raum als letzten Rufer (`intercom.remember_callers`, dasselbe Antwortfenster): „Hallo
+Durchsage, Antwort, …“ am Puck geht danach an ihn — der Kanal wird dabei nie beim Namen genannt, der Raum kommt als
+(Kanal, Raum) mit der Aufnahme. FreeEcho.2 hört nach einer fremden Aufnahme selbst nicht zu; das Zuhören und die
+Antwort sind Sache des fremden Kanals.
 
 Erreichbarkeit: Vor dem Senden probt `_shared.probe_room` jeden Zielraum der Pucks parallel (ein WebSocket-PING, das PONG des Pucks
 löst die Probe auf, höchstens `FREEECHO2_PROBE_TIMEOUT_S`). Gespielt, gemerkt und im Chat dokumentiert wird nur in den

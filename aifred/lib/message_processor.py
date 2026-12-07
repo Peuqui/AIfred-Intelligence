@@ -633,18 +633,21 @@ def recording_rooms_of_other_channels(asking_channel: str) -> list[tuple[str, st
     ]
 
 
-async def play_recording_in_room(channel: str, room: str, wav_path: str, label: str) -> None:
+async def play_recording_in_room(
+    channel: str, room: str, wav_path: str, label: str, reply_to: tuple[str, str] | None = None,
+) -> None:
     """Play a recording (WAV file) in a room of another channel (``BaseChannel.play_recording``). The channel must be on
     and name the room itself (``recording_rooms_of_other_channels``): a room that went away since the caller looked
     (a door removed from the table) is an error, not a silent success. Raises with the reason when the recording cannot
-    be played; the caller counts the room as not reached."""
+    be played; the caller counts the room as not reached. ``reply_to`` is the channel and the room the recording came
+    from; a channel that listens after a recording can give its answer back to that room."""
     from .plugin_registry import get_channel, plugin_label, require_channel_on
 
     require_channel_on(channel)
     plugin = get_channel(channel)
     if plugin is None or not (plugin.speaks_in_rooms and plugin.plays_recordings) or room not in plugin.announce_rooms("*"):
         raise Missing("no_recording_room", channel=channel if plugin is None else plugin_label(plugin), room=room)
-    await plugin.play_recording(room, wav_path, label)
+    await plugin.play_recording(room, wav_path, label, reply_to=reply_to)
 
 
 async def announce_to_channel(

@@ -72,6 +72,30 @@ reason; the intercom then reports the door as not reached. "To all" at the puck 
 name does. In the intercom's "voice" mode the door speaks only the message, without the caller's room (text and paths:
 `docs/en/architecture/message-hub.md`, section Intercom).
 
+## Intercom with the puck
+
+An announcement from inside the house is a request to listen at the door (the microphone is otherwise open only on
+request). The announcement tells the channel which room it came from (`play_recording_in_room` with `reply_to`: the
+sender's channel and room); afterwards the door listens **once** — within the form's "wait for an answer" — and what
+the visitor says goes back as a **recording** (their voice, not the recognised text) to exactly that room:
+`visits.listen_for_reply` writes the utterance as a WAV (16 kHz mono, the microphone's format) to a temporary file and
+plays it there through the core (`play_recording_in_room`, again with `reply_to`: the door's channel and room). The
+file is gone afterwards, also when playing it back fails; an error there is logged with its traceback, and the
+announcement itself still counts as sent. Without an answer the log says so.
+
+**When the door listens:** only while the switch "Listen for an answer after an announcement" is on (default: on),
+no calibration is running (the answer's recognition would take exactly the GPU the measurement holds) and the door is
+free (no visit or question runs at it). Otherwise the door only plays, as without the announcement from inside the
+house, and the reason is in the log. The listening runs as its own task under the door's entry (the door counts as
+occupied, no visit starts beside it), but it never holds up the announcement's caller: `play_recording` is done once
+the recording was at the door. Switching the channel off ends the listening and closes the microphone. There is no
+pause after the listening — the pause belongs to a visit.
+
+**Half duplex, like a walkie-talkie:** while the door speaks (the announcement, then its echo) it is deaf; what the
+visitor says goes back as a recording, and "reply" at the puck goes back to the door (the puck channel's reply
+window, see `docs/en/architecture/message-hub.md`, section Intercom). This makes a back and forth in which only one
+side speaks at a time.
+
 ## Listening
 
 The camera delivers its microphone as the audio track of every RTSP stream (AAC, 16 kHz). `PortalChannel.listen(room)`
@@ -294,6 +318,7 @@ what happens with them is in the visit conversation):
 | Field | Key | Default | Bounds | Meaning |
 |-------|-----|---------|--------|---------|
 | Talk to visitors | `PORTAL_VISIT_ENABLED` | Off | Off, On | Switches the visit conversation at the door on; off, the door stays an announcement. |
+| Listen for an answer after an announcement | `PORTAL_REPLY_LISTEN` | On | Off, On | Opens the door's microphone once for the answer wait after an announcement from inside the house; what the visitor says goes back as a recording to the room the announcement came from (section "Intercom with the puck"). Off: the door only plays and does not listen. |
 | Agent at the door | `PORTAL_VISIT_AGENT` | `tuerdienst` | the switched-on agents without tools | The agent a visitor talks to: it answers without tools (see "Security at the door"). If a chosen agent is granted tools later, the door takes no visit alert any more until another agent is chosen. |
 | Talk to strangers from (hour of day) | `PORTAL_STRANGER_FROM_HOUR` | 7 | 0 to 23, whole number | Strangers (no recognised name) are talked to only within this window; a known name at any time. |
 | Talk to strangers until (hour of day) | `PORTAL_STRANGER_TO_HOUR` | 22 | 0 to 23, whole number | The second hour of the window for strangers. |
@@ -334,7 +359,7 @@ and `prepare` are harmless at any time.
 
 Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP packets, `SampleStream` with gap and stop, sessions, ffmpeg, the
 microphone evaluation; the session without a camera: `tests/fake_portal_session.py`) and
-`tests/test_portal_channel.py` (rooms, `send_reply`, `play_recording`, the lock per door, with the fake TTS service, without a camera; at the
+`tests/test_portal_channel.py` (rooms, `send_reply`, `play_recording` including the intercom with the puck — the answer goes back as a recording, the switch off, the door busy, the calibration, returning before the listening ends, the end when switched off —, the lock per door, with the fake TTS service, without a camera; at the
 end sending from the first sentence on in real time: the backchannel opens with the first piece, a late piece, volume per piece,
 cancellation, seamless conversion) and
 `tests/test_portal_visits.py` (the visitor conversation: trigger and refusals, who the door addresses, greeting, listening and

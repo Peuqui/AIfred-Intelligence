@@ -47,18 +47,23 @@ FIELDS = [
 ]
 
 # Before the numbers the form has the language and the three tones (choices, no numbers); between them stand the visit
-# conversation's switch and agent and its three spoken texts (no numbers either).
+# conversation's switch, the switch for the answer after a recording, the agent and the three spoken texts (no numbers
+# either).
 CHOICES = ["PORTAL_LANGUAGE", "PORTAL_START_TONE", "PORTAL_END_TONE", "PORTAL_HEARD_TONE"]
-CONVERSATION = ["PORTAL_VISIT_ENABLED", "PORTAL_VISIT_AGENT", "PORTAL_GREETING_KNOWN", "PORTAL_GREETING_STRANGER", "PORTAL_FAREWELL"]
+CONVERSATION = [
+    "PORTAL_VISIT_ENABLED", "PORTAL_REPLY_LISTEN", "PORTAL_VISIT_AGENT",
+    "PORTAL_GREETING_KNOWN", "PORTAL_GREETING_STRANGER", "PORTAL_FAREWELL",
+]
 
-# The whole form in its order: the language, the tones, the microphone path's numbers, the switch and the agent of the
-# visit, its numbers, the spoken texts, the days the visits are kept and the hours of the delivery inward.
+# The whole form in its order: the language, the tones, the microphone path's numbers, the visit's switch, the answer's
+# switch, the agent of the visit, its numbers, the spoken texts, the days the visits are kept and the hours of the
+# delivery inward.
 FORM_ORDER = [
     *CHOICES,
     *(key for key, *_ in FIELDS[:15]),
-    *CONVERSATION[:2],
+    *CONVERSATION[:3],
     *(key for key, *_ in FIELDS[15:21]),
-    *CONVERSATION[2:],
+    *CONVERSATION[3:],
     *(key for key, *_ in FIELDS[21:]),
 ]
 

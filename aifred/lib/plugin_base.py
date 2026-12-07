@@ -796,11 +796,16 @@ class BaseChannel(ABC):
         other is never asked."""
         raise NotImplementedError(f"channel {self.name} speaks in rooms but names none")
 
-    async def play_recording(self, room: str, wav_path: str, label: str) -> None:
+    async def play_recording(
+        self, room: str, wav_path: str, label: str, reply_to: tuple[str, str] | None = None,
+    ) -> None:
         """For a channel that ``plays_recordings``: play the WAV file in ``room`` (one of ``announce_rooms("*")``), as
         loud and as long as it is. Returns when it has been sent; raises with the reason when it cannot be played
         (the caller then counts the room as not reached: a recording that does not run must not count as sent).
-        ``label`` is the caller's log prefix. A channel that does not play recordings is never asked."""
+        ``label`` is the caller's log prefix. ``reply_to`` is the channel and the room the recording came from; a
+        channel that listens after a recording can give its answer back to that room (it plays there the same way).
+        ``None`` when the caller does not name where it came from. A channel that does not play recordings is never
+        asked."""
         raise NotImplementedError(f"channel {self.name} plays no recordings")
 
     def speaker_room_for(self, address: str) -> str | None:

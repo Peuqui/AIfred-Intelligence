@@ -16,23 +16,26 @@ from aifred.lib.user_error import Conflict, Missing
 
 
 class DoorChannel:
-    """Ein Kanal, der in Räumen spricht und Aufnahmen abspielt."""
+    """Ein Kanal, der in Räumen spricht und Aufnahmen abspielt. ``played``: (Raum, Datei, Label, woher die Aufnahme
+    kam) je Aufruf."""
 
     speaks_in_rooms = True
     plays_recordings = True
 
     def __init__(self, rooms: list[str]) -> None:
         self.rooms = rooms
-        self.played: list[tuple[str, str, str]] = []
+        self.played: list[tuple[str, str, str, tuple[str, str] | None]] = []
         self.error: Exception | None = None
 
     def announce_rooms(self, target: str) -> list[str]:
         return self.rooms if target in ("", "*") else [r for r in self.rooms if r == target]
 
-    async def play_recording(self, room: str, wav_path: str, label: str) -> None:
+    async def play_recording(
+        self, room: str, wav_path: str, label: str, reply_to: tuple[str, str] | None = None,
+    ) -> None:
         if self.error is not None:
             raise self.error
-        self.played.append((room, wav_path, label))
+        self.played.append((room, wav_path, label, reply_to))
 
 
 class SpeakingOnlyChannel(DoorChannel):
@@ -126,7 +129,12 @@ def test_a_channel_that_only_speaks_or_sends_has_no_recording_rooms(registry: Re
 
 def test_a_recording_is_handed_to_the_channel_that_has_the_room(registry: Registry) -> None:
     run(mp.play_recording_in_room("doors", "Garten", "durchsage.wav", "Label"))
-    assert registry.channels["doors"].played == [("Garten", "durchsage.wav", "Label")]
+    assert registry.channels["doors"].played == [("Garten", "durchsage.wav", "Label", None)]
+
+
+def test_the_core_tells_the_channel_where_a_recording_came_from(registry: Registry) -> None:
+    run(mp.play_recording_in_room("doors", "Garten", "durchsage.wav", "Label", reply_to=("pucks", "Küche")))
+    assert registry.channels["doors"].played == [("Garten", "durchsage.wav", "Label", ("pucks", "Küche"))]
 
 
 def test_a_channel_that_is_off_plays_nothing(registry: Registry) -> None:

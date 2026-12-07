@@ -331,6 +331,7 @@ class AudioPipelineMixin(WsBridgeMixin, TtsReplyMixin):
                     await play_in_rooms(pucks, wav_path, label)
                 outside = await play_in_other_rooms(
                     [candidate for candidate in recipients if candidate in other], other, wav_path, label,
+                    reply_to=(self.name, room),
                 )
                 reached = [candidate for candidate in recipients if candidate in pucks or candidate in outside]
                 if reached:     # a recording that played nowhere is no message (mode voice needs its entry before the sending)

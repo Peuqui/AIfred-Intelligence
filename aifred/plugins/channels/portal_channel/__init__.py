@@ -9,7 +9,9 @@ from the first finished sentence on, while the TTS service makes the rest (``_sa
 The channel can listen at a door: ``listen`` opens the door's microphone (``microphone.py``), finds the utterances in
 it (``utterances.py``) and returns what a visitor says as text (``listening.py``). The microphone is open only on request and
 only inside the ``async with`` of that call (closed at its end, by an error and by a cancellation); the channel never opens it
-by itself. While the door speaks its microphone
+by itself. A recording that came from another channel (an intercom message of the pucks, with its ``reply_to``) is such a
+request: with the form's switch on, the door listens once for an answer after it (``visits.listen_for_reply``) and the answer,
+the visitor's voice, goes back to that room as a recording. While the door speaks its microphone
 is discarded (half duplex, the marker per door is set in ``_say_at_door``).
 
 A message with people (an alert that says who is there) is never spoken: it starts a visit (``visits.py``) — the door
@@ -62,6 +64,7 @@ from .config import (
     INWARD_SETTINGS,
     LEAD_SILENCE_MS,
     MICROPHONE_SETTINGS,
+    REPLY_LISTEN,
     RETENTION_SETTINGS,
     SERVICE,
     START_TONE,
@@ -182,6 +185,10 @@ class PortalChannel(BaseChannel):
             CredentialField(
                 env_key=broker.get_env_key(SERVICE, VISIT_ENABLED), label_key="portal_cred_visit", default=VISIT_OFF,
                 options=[(VISIT_OFF, "portal_visit_off"), (VISIT_ON, "portal_visit_on")],
+            ),
+            CredentialField(
+                env_key=broker.get_env_key(SERVICE, REPLY_LISTEN), label_key="portal_cred_reply_listen", default=VISIT_ON,
+                options=[(VISIT_OFF, "portal_reply_listen_off"), (VISIT_ON, "portal_reply_listen_on")],
             ),
             CredentialField(
                 env_key=broker.get_env_key(SERVICE, VISIT_AGENT), label_key="portal_cred_visit_agent",
@@ -307,11 +314,21 @@ class PortalChannel(BaseChannel):
         label = f"Portal {room}"
         await self._say_at_door(room, label, spoken_samples(outbound, label))
 
-    async def play_recording(self, room: str, wav_path: str, label: str) -> None:
+    async def play_recording(
+        self, room: str, wav_path: str, label: str, reply_to: tuple[str, str] | None = None,
+    ) -> None:
         """Play the WAV file at the door ``room``, in the same way as a spoken text: converted to 8 kHz mono, with silence
         around it, one announcement at a time per door. A recording that cannot be played (unknown door, ffmpeg fails,
-        camera not reachable, no backchannel) raises with its reason."""
+        camera not reachable, no backchannel) raises with its reason.
+
+        ``reply_to`` is the channel and the room the recording came from (an intercom message of the pucks): with the
+        form's switch on (``config.reply_listen_enabled``), no calibration running and the door free, the door listens
+        once for an answer afterwards (``visits.listen_for_reply``, its own task under the door's entry in ``_visits`` —
+        the caller of the announcement is not held up) and the answer, the visitor's voice as a recording, goes back to
+        that room. The door busy or the switch off: only the recording plays, as without ``reply_to``."""
         await self._say_at_door(room, f"{label} → Portal {room}", recorded_samples(wav_path))
+        if reply_to is not None:
+            visits.listen_for_reply(self, room, reply_to)
 
     def speaker_room_for(self, address: str) -> str | None:
         """The door whose camera ``address`` names (its host, compared without a port or a scheme), or None — the
@@ -398,7 +415,8 @@ class PortalChannel(BaseChannel):
         """The channel's main switch went off (``plugin_admin.set_channel``): every visit running at a door ends now —
         the visitor is not answered any more, and the microphone of each visit closes with its listening (the ``async
         with`` ends); the question the tool asked at a door ends the same way, and its tool call gets the refusal that
-        the channel was switched off. The door's pause begins as with any visit's end (``visits._run_visit``); a visit
+        the channel was switched off; so does the listening for the answer after a recording from another channel
+        (``visits.listen_for_reply``). The door's pause begins as with any visit's end (``visits._run_visit``); a visit
         cut off this way reaches no ``on_visit_ended``, so it makes no summary."""
         for door_name, task in list(self._visits.items()):
             self.channel_log(f"[Portal {door_name}] what runs at the door ends: the channel was switched off")

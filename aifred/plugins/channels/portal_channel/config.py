@@ -250,6 +250,10 @@ VISIT_ENABLED = "visit_enabled"
 VISIT_OFF = "off"        # what the form's dropdown sends for switched off (the labels are its i18n: portal_visit_off/on)
 VISIT_ON = "on"
 VISIT_AGENT = "visit_agent"
+# The switch next to the visit's: the door listens once for an answer after a recording that came from another channel
+# (an intercom message of the pucks) and gives the answer back there (``visits.listen_for_reply``). Its dropdown sends
+# the same two values as the visit's (``VISIT_OFF`` / ``VISIT_ON``), but an empty field is ON.
+REPLY_LISTEN = "reply_listen"
 DEFAULT_VISIT_AGENT = "tuerdienst"    # the agent of the door (created with the visitor conversation, no tools)
 GREETING_KNOWN = "greeting_known"     # with ``{name}`` where the visitor's name goes
 GREETING_STRANGER = "greeting_stranger"
@@ -276,6 +280,12 @@ def text_field(key: str) -> CredentialField:
 def visit_enabled() -> bool:
     """Whether the door speaks to a visitor at all (the form's switch); an empty field is off."""
     return (broker.get(SERVICE, VISIT_ENABLED) or VISIT_OFF) == VISIT_ON
+
+
+def reply_listen_enabled() -> bool:
+    """Whether the door listens once for an answer after a recording that came from another channel (the form's
+    switch); an empty field is on."""
+    return (broker.get(SERVICE, REPLY_LISTEN) or VISIT_ON) == VISIT_ON
 
 
 def visit_agent() -> str:

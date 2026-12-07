@@ -207,17 +207,21 @@ async def play_in_rooms(rooms: list[str], wav_path: str, label: str) -> None:
         )
 
 
-async def play_in_other_rooms(rooms: list[str], other: Mapping[str, str], wav_path: str, label: str) -> list[str]:
+async def play_in_other_rooms(
+    rooms: list[str], other: Mapping[str, str], wav_path: str, label: str, reply_to: tuple[str, str],
+) -> list[str]:
     """Die Aufnahme in Räumen anderer Kanäle abspielen (``other``: Raum → Kanal, ``other_rooms``), jeder Raum für
     sich: scheitert einer (Kamera nicht erreichbar, Raum inzwischen weg, Kanal aus), steht der Grund mit Traceback im
-    Log und der Raum fehlt in der Rückgabe; die übrigen laufen weiter. Gibt die Räume zurück, in denen sie lief."""
+    Log und der Raum fehlt in der Rückgabe; die übrigen laufen weiter. ``reply_to`` ist Kanal und Raum des Absenders:
+    Ein Kanal, der nach der Durchsage zuhört (etwa die Tür), gibt seine Antwort dorthin zurück (``play_recording_in_room``).
+    Gibt die Räume zurück, in denen sie lief."""
     from ....lib.logging_utils import log_exception
     from ....lib.message_processor import play_recording_in_room
 
     reached: list[str] = []
     for room in rooms:
         try:
-            await play_recording_in_room(other[room], room, wav_path, label)
+            await play_recording_in_room(other[room], room, wav_path, label, reply_to=reply_to)
         except Exception as error:  # noqa: BLE001 — Grenze je Raum: ein Raum, der nicht spielt, gilt als nicht erreicht
             log_exception(f"[{label}] intercom recording not played in {other[room]} room {room}", error)
         else:

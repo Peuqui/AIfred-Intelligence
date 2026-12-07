@@ -293,12 +293,22 @@ word heard ("Room Keller not found"), and nothing plays.
 
 Rooms of other channels (`intercom.other_rooms`: room → channel) are not probed, the probe is for pucks. In mode
 `recording`, `intercom.play_in_other_rooms` plays the trimmed WAV there through `message_processor.play_recording_in_room`
-(the puck's recording, 16 kHz; the other channel converts it itself); in mode `voice` the text goes through
+(the puck's recording, 16 kHz; the other channel converts it itself; `reply_to` names the sender's channel and room, so a
+channel that listens afterwards can give its answer back there); in mode `voice` the text goes through
 `announce_to_channel` to the other channel, and **only the message**, without "Announcement from <caller's room>": whoever
 stands outside should not hear which room of the house is speaking. When delivery there fails (camera not reachable,
 room removed meanwhile, channel off), the room counts as not reached and the feedback names it with the unreachable ones;
-a room of another channel is not remembered for "reply" (it cannot send an announcement). In mode `recording` the entry in
-the chat "Intercom" is made only if the recording played somewhere.
+a room of another channel is remembered for "reply" only once its channel plays the answer back there (see below). In
+mode `recording` the entry in the chat "Intercom" is made only if the recording played somewhere.
+
+**Back and forth with a channel that listens** (e.g. the Portal's door, "Intercom with the puck" in its docs): when the
+other channel can play recordings (`plays_recordings`), FreeEcho.2 also plays its recording in a puck room
+(`FreeEchoChannel.play_recording`, the same path as an intercom message in a target room: converted to the puck's PCM,
+into the alert queue, with the start and end tone of the plugin setting). When the recording came with `reply_to`, the
+room remembers the other room as its last caller (`intercom.remember_callers`, the same reply window): "Hallo Durchsage,
+Antwort, …" at the puck then goes back to it — the other channel is never named, its room arrives as (channel, room)
+with the recording. FreeEcho.2 itself does not listen after a foreign recording; listening and answering are the other
+channel's business.
 
 Reachability: before sending, `_shared.probe_room` probes every target room of the pucks in parallel (a WebSocket PING; the puck's
 PONG answers the probe, at most `FREEECHO2_PROBE_TIMEOUT_S`). Only the reachable rooms get the message, are remembered

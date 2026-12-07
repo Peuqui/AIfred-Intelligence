@@ -171,6 +171,14 @@
     "de": "Agent an der Tür",
     "en": "Agent at the door"
   },
+  "portal_cred_reply_listen": {
+    "de": "Antwort nach Durchsage hören",
+    "en": "Listen for an answer after an announcement"
+  },
+  "portal_cred_reply_listen_hint": {
+    "de": "Läuft eine Durchsage aus dem Haus an der Tür auf (etwa „Hallo Durchsage, an Portal“ am Puck), öffnet sich das Mikrofon der Tür einmal für die Antwortwartezeit, und was der Besucher sagt, geht als Aufnahme — seine Stimme, nicht der erkannte Text — in den Raum zurück, aus dem die Durchsage kam. Aus: die Tür spielt nur ab und hört nicht. Gilt ab der nächsten Durchsage.",
+    "en": "When an announcement from inside the house plays at the door (e.g. “Hallo Durchsage, an Portal” at a puck), the door's microphone opens once for the answer wait, and what the visitor says goes back as a recording — their voice, not the recognised text — to the room the announcement came from. Off: the door only plays and does not listen. Applies from the next announcement."
+  },
   "portal_cred_visit_agent_hint": {
     "de": "Der Agent, mit dem ein Besucher spricht: Er begrüßt mit seiner Stimme und antwortet ohne Werkzeuge. Die Auswahl zeigt nur eingeschaltete Agenten ohne Werkzeuge — ein Besucher erreicht die Werkzeugstufe des Portals, und selbst die niedrigste Stufe kann z. B. einen Kalender lesen; ein Agent ohne Werkzeuge kann nichts verraten, was er nicht weiß. Bekommt ein gewählter Agent später Werkzeuge, nimmt die Tür keine Besuchsmeldung mehr an, bis ein anderer Agent gewählt ist. Gilt ab dem nächsten Besuch.",
     "en": "The agent a visitor talks to: it greets in its voice and answers without tools. The choices are the switched-on agents without tools — a visitor reaches the portal's tool tier, and even the lowest tier can for instance read a calendar; an agent without tools cannot give away what it does not know. If a chosen agent is granted tools later, the door takes no visit alert any more until another agent is chosen. Applies from the next visit."
@@ -276,6 +284,14 @@
     "en": "Off"
   },
   "portal_visit_on": {
+    "de": "An",
+    "en": "On"
+  },
+  "portal_reply_listen_off": {
+    "de": "Aus",
+    "en": "Off"
+  },
+  "portal_reply_listen_on": {
     "de": "An",
     "en": "On"
   },

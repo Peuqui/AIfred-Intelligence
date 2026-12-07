@@ -31,6 +31,7 @@ Modulaufteilung (Paket-Schnittstelle bleibt dieses ``__init__``):
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING
 
 from ....lib.envelope import AUDIO_TYPES
@@ -68,7 +69,7 @@ from . import audio_channel
 from .announce_api import router as announce_router
 from .connection import ConnectionMixin
 from .config import ANNOUNCE_SERVICE
-from .intercom import INTERCOM_CHANNEL, INTERCOM_EMOJI, INTERCOM_LABEL_KEY
+from .intercom import INTERCOM_CHANNEL, INTERCOM_EMOJI, INTERCOM_LABEL_KEY, play_in_rooms, remember_callers
 from .voice_routes import save_voice_route_rows, voice_route_rows
 
 if TYPE_CHECKING:
@@ -112,6 +113,7 @@ class FreeEchoChannel(ConnectionMixin):
     speaker_is_user = True
     markdown_output = False   # the answer is spoken: no formatting rules in the prompt
     speaks_in_rooms = True    # an announcement is spoken in the rooms of the pucks
+    plays_recordings = True   # so is a recording another channel took (the answer of a door back into a room)
 
     # ── Security ──────────────────────────────────────────────
 
@@ -127,6 +129,20 @@ class FreeEchoChannel(ConnectionMixin):
 
     def announce_rooms(self, target: str) -> list[str]:
         return announce_rooms(target)
+
+    async def play_recording(
+        self, room: str, wav_path: str, label: str, reply_to: tuple[str, str] | None = None,
+    ) -> None:
+        """Spielt die Aufnahme eines anderen Kanals im Raum ``room`` ab — über denselben Weg wie eine Durchsage im
+        Zielraum (``intercom.play_in_rooms``: ins PCM der Pucks gebracht, in die Alarm-Queue des Raums, mit Beginn-
+        und Ende-Ton laut Plugin-Einstellung). Raises, wenn das scheitert: eine Aufnahme, die nicht läuft, gilt als
+        nicht gesendet. ``reply_to`` ist Kanal und Raum, aus dem die Aufnahme kam: Der Raum merkt sich ihn als letzten
+        Rufer, damit „Antwort“ am Puck dorthin zurückgeht — wie nach einer Durchsage zwischen Pucks, mit demselben
+        Antwortfenster (``intercom.remember_callers``)."""
+        await play_in_rooms([room], wav_path, label)
+        if reply_to is not None:
+            remember_callers(reply_to[1], [room], time.monotonic())
+            self.channel_log(f"[{label} → FreeEcho.2 {room}] the room answers to {reply_to[1]}")
 
     @property
     def api(self) -> PluginApi:

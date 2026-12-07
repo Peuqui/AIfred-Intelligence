@@ -63,14 +63,38 @@ so entschieden (05.12.2026). Ein Lock über alle Türen gibt es nicht.
 ## Aufnahmen: Durchsagen von den Pucks
 
 Der Kanal meldet dem Kern, dass er auch **fertige Aufnahmen** an der Tür abspielt (`plays_recordings`, `play_recording`).
-So erreicht eine Durchsage am Puck („Hallo Durchsage, an Portal, ich komme gleich“) die Tür, ohne dass FreeEcho.2 und
+So erreicht eine Durchsage am Puck („Hallo Durchsage, an Portal, ich komme gleich”) die Tür, ohne dass FreeEcho.2 und
 Portal voneinander wissen: der Kern fragt jeden Kanal, der an ist (`message_processor.recording_rooms_of_other_channels`),
 und die Durchsage ruft `play_recording_in_room`. `play_recording` wandelt die WAV mit ffmpeg in 8 kHz mono (ein einziges,
 sofort vollständiges Stück), setzt dieselbe Stille davor und danach und sendet über denselben Weg wie `send_reply`: eine gemeinsame Hilfsmethode (`_say_at_door`) hält
 das **Lock der Tür**, eine Aufnahme und ein gesprochener Text an einer Tür laufen also nacheinander. Fehler (Tür
 unbekannt, ffmpeg, Kamera nicht erreichbar, kein Rückkanal) gehen mit Grund hoch; die Durchsage meldet die Tür dann als
-nicht erreicht. „An alle“ am Puck erreicht die Türen nie, nur ihr Name. Im Modus „Text“ der Durchsage spricht die Tür nur
+nicht erreicht. „An alle” am Puck erreicht die Türen nie, nur ihr Name. Im Modus „Text” der Durchsage spricht die Tür nur
 die Nachricht, ohne den Raum des Absenders (Text und Wege: `docs/de/architecture/message-hub.md`, Abschnitt Durchsagen).
+
+## Gegensprechen mit dem Puck
+
+Eine Durchsage aus dem Haus ist eine Anforderung, an der Tür zuzuhören (das Mikrofon ist sonst nur auf Anforderung
+offen). Die Durchsage nennt dem Kanal, aus welchem Raum sie kam (`play_recording_in_room` mit `reply_to`: Kanal und
+Raum des Absenders); danach hört die Tür **einmal** zu — innerhalb der „Antwortwartezeit” des Formulars — und was der
+Besucher sagt, geht als **Aufnahme** (seine Stimme, nicht der erkannte Text) in genau diesen Raum zurück:
+`visits.listen_for_reply` schreibt die Äußerung als WAV (16 kHz mono, das Format des Mikrofons) in eine temporäre
+Datei und spielt sie dort über den Kern (`play_recording_in_room`, wieder mit `reply_to`: Kanal und Raum der Tür).
+Die Datei ist danach weg, auch wenn das Zurückspielen scheitert; ein Fehler dabei steht mit Traceback im Log, die
+Durchsage selbst gilt als gesendet. Ohne Antwort steht im Log, dass keine kam.
+
+**Wann zugehört wird:** Nur wenn der Schalter „Antwort nach Durchsage hören” an steht (Vorgabe: an), keine
+Kalibrierung läuft (die Spracherkennung der Antwort würde genau die Grafikkarte nehmen, die die Messung hält) und
+die Tür frei ist (dort läuft kein Besuch und keine Frage). Sonst spielt die Tür nur ab, wie ohne die Durchsage aus
+dem Haus, und der Grund steht im Log. Das Zuhören läuft als eigene Aufgabe unter dem Eintrag der Tür (die Tür gilt
+als besetzt, es beginnt daneben kein Besuch), kehrt aber dem Aufrufer der Durchsage nicht in den Weg: `play_recording`
+ist fertig, sobald die Aufnahme an der Tür war. Wird der Kanal ausgeschaltet, endet das Zuhören und das Mikrofon
+schließt sich. Eine Pause nach dem Zuhören gibt es nicht — die Pause gehört zum Besuch.
+
+**Halbduplex wie ein Funkgerät:** Solange die Tür spricht (Durchsage, danach ihr Echo), ist sie taub; was der
+Besucher sagt, geht als Aufnahme zurück, und „Antwort” am Puck geht wieder an die Tür (das Antwortfenster des
+Puck-Kanals, siehe `docs/de/architecture/message-hub.md`, Abschnitt Durchsagen). So entsteht ein Hin und Her, in
+dem immer nur eine Seite spricht.
 
 ## Zuhören
 
@@ -298,6 +322,7 @@ ihnen geschieht, steht beim Besuchsgespräch):
 | Feld | Schlüssel | Vorgabe | Grenzen | Bedeutung |
 |------|-----------|---------|---------|-----------|
 | Besucher ansprechen | `PORTAL_VISIT_ENABLED` | Aus | Aus, An | Schaltet das Besuchsgespräch an der Tür an; aus bleibt die Tür eine Durchsage. |
+| Antwort nach Durchsage hören | `PORTAL_REPLY_LISTEN` | An | Aus, An | Öffnet das Mikrofon der Tür nach einer Durchsage aus dem Haus einmal für die Antwortwartezeit; was der Besucher sagt, geht als Aufnahme in den Raum zurück, aus dem die Durchsage kam (Abschnitt „Gegensprechen mit dem Puck"). Aus: die Tür spielt nur ab und hört nicht. |
 | Agent an der Tür | `PORTAL_VISIT_AGENT` | `tuerdienst` | Auswahl der eingeschalteten Agenten ohne Werkzeuge | Der Agent, mit dem ein Besucher spricht: Er antwortet ohne Werkzeuge (siehe „Sicherheit an der Tür“). Bekommt ein gewählter Agent später Werkzeuge, nimmt die Tür keine Besuchsmeldung mehr an, bis ein anderer Agent gewählt ist. |
 | Fremde ansprechen ab (Uhr) | `PORTAL_STRANGER_FROM_HOUR` | 7 | 0 bis 23, ganze Zahl | Fremde (ohne erkannten Namen) werden nur innerhalb dieses Fensters angesprochen; ein Bekannter jederzeit. |
 | Fremde ansprechen bis (Uhr) | `PORTAL_STRANGER_TO_HOUR` | 22 | 0 bis 23, ganze Zahl | Die zweite Uhrzeit des Fensters für Fremde. |
@@ -338,7 +363,7 @@ hören, `listen` und `hear` zeichnen an der Tür auf. Die Aufnahmen liegen in `.
 
 Tests: `tests/test_portal_backchannel.py` (µ-law, SDP, RTP-Pakete, `SampleStream` mit Lücke und Stopp, Sitzungen, ffmpeg, Auswertung
 des Mikrofons; die Sitzung ohne Kamera: `tests/fake_portal_session.py`) und
-`tests/test_portal_channel.py` (Räume, `send_reply`, `play_recording`, das Lock je Tür, mit dem Fake-TTS-Dienst, ohne Kamera; am Ende
+`tests/test_portal_channel.py` (Räume, `send_reply`, `play_recording` samt Gegensprechen mit dem Puck — die Antwort geht als Aufnahme zurück, das Feld aus, die Tür besetzt, die Kalibrierung, das Zurückkehren vor dem Zuhören, das Ende beim Abschalten —, das Lock je Tür, mit dem Fake-TTS-Dienst, ohne Kamera; am Ende
 das Senden ab dem ersten Satz in Echtzeit: Rückkanal öffnet mit dem ersten Stück, verspätetes Stück, Lautstärke je Stück, Abbruch,
 nahtlose Umwandlung) und
 `tests/test_portal_visits.py` (das Besuchsgespräch: Auslöser und Ablehnungen, wen die Tür anspricht, Begrüßung, Zuhören und Antworten,

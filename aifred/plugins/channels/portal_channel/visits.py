@@ -24,13 +24,21 @@ the tool's result — the caller's turn stays in its own session, the exchange s
 (titled after the door and the time, kept like a visit's). While the question runs the door counts as occupied
 (an entry in the channel's dict of visits — no visit starts beside it, and the tool is refused while one runs),
 and no pause begins after it: the pause is a visit's.
+
+A recording that came from another channel (an intercom message of the pucks, ``PortalChannel.play_recording`` with
+its ``reply_to``) makes the door listen once too (``listen_for_reply``): within the form's answer wait, as its own
+task under the door's entry — and what a visitor says goes back to that channel and room as a recording, their
+voice, not the recognised text. The conditions are the form's switch, no calibration and a free door; no pause
+begins after it.
 """
 
 from __future__ import annotations
 
 import asyncio
 import secrets
+import tempfile
 import time
+import wave
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from datetime import datetime
@@ -471,3 +479,70 @@ async def _run_ask(channel: PortalChannel, door: str, question: str, agent: str)
         return AskResult(door, question, heard.text, True, session_id)
     finally:
         channel._visits.pop(door, None)
+
+
+# ── The answer after a recording from another channel ───────────────────────────────────────────────────────────────
+
+
+def listen_for_reply(channel: PortalChannel, door: str, reply_to: tuple[str, str]) -> None:
+    """The listening for ONE answer after a recording that came from another channel (``PortalChannel.play_recording``
+    played it at the door, ``reply_to`` names the channel and the room it came from) — or the reason it does not
+    start, logged: the form's switch off (an empty field is on), a calibration running (the answer's recognition would
+    take exactly the GPU the measurement holds), or something else running at the door. It runs as its own task under
+    the door's entry in ``channel._visits`` — one at most per door, ended when the channel is switched off
+    (``on_switched_off``); no pause begins after it (the pause is a visit's)."""
+    if not config.reply_listen_enabled():
+        channel.channel_log(f"[Portal {door}] no listening after the recording: the switch for the answer is off")
+        return
+    if calibration_gate.is_calibration_active():
+        channel.channel_log(f"[Portal {door}] no listening after the recording: a calibration is running")
+        return
+    if door in channel._visits:
+        channel.channel_log(f"[Portal {door}] no listening after the recording: something runs at the door")
+        return
+    channel.channel_log(f"[Portal {door}] the door listens once for an answer to the recording")
+    channel._visits[door] = asyncio.create_task(
+        _run_reply_listen(channel, door, reply_to), name=f"portal-reply-{door}",
+    )
+
+
+async def _run_reply_listen(channel: PortalChannel, door: str, reply_to: tuple[str, str]) -> None:
+    """The answer at the door as its own task: the door listens within the form's answer wait; what a visitor says
+    goes back to ``reply_to`` (channel and room) as a recording (``_play_answer``). Nothing is answered at the door
+    and nothing is recognised further: the answer is the visitor's voice. The entry at the door is always removed
+    here, also when the listening breaks off."""
+    reply_channel, reply_room = reply_to
+    wait_s = config.setting_seconds(config.VISIT_ANSWER_WAIT_S)
+    try:
+        async with channel.listen(door) as listening:
+            heard = await listening.next_utterance(timeout_s=wait_s)
+        if heard is None:
+            channel.channel_log(f"[Portal {door}] no answer within {wait_s:g} s")
+            return
+        await _play_answer(channel, door, reply_channel, reply_room, heard.utterance.pcm)
+    except Exception as e:  # noqa: BLE001 — the task is a boundary of its own: nobody awaits it and nothing else may die with it; logged with the traceback
+        log_exception(f"[Portal {door}] listening for the answer broke off", e)
+    finally:
+        channel._visits.pop(door, None)
+
+
+async def _play_answer(channel: PortalChannel, door: str, reply_channel: str, reply_room: str, pcm: bytes) -> None:
+    """The visitor's answer back to the room it came from: the samples as a WAV file (the microphone's format, 16 kHz
+    mono 16 bit), played there by its channel (``play_recording_in_room``; ``reply_to`` names this door, so a channel
+    that remembers its callers knows who answered). The label is the door's name. The file is gone afterwards, also
+    when the playing fails — that is a boundary of its own: the announcement itself succeeded, the failure is logged
+    with the traceback and nothing else dies with it."""
+    label = door
+    with tempfile.NamedTemporaryFile(suffix=".wav") as file:
+        with wave.open(file.name, "wb") as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(config.MIC_RATE)
+            out.writeframes(pcm)
+        try:
+            await message_processor.play_recording_in_room(
+                reply_channel, reply_room, file.name, label, reply_to=(channel.name, door),
+            )
+            channel.channel_log(f"[{label}] the answer was played back to {reply_channel} room {reply_room}")
+        except Exception as e:  # noqa: BLE001 — boundary: the announcement itself succeeded; the answer's way back is its own; logged with the traceback
+            log_exception(f"[{label}] the answer was not played back to {reply_channel} room {reply_room}", e)

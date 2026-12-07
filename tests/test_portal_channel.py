@@ -6,6 +6,7 @@ piece, a cancellation) is the last section, with the real ``send`` on a recordin
 their passwords: ``test_portal_doors.py``."""
 
 import asyncio
+import io
 import math
 import re
 import struct
@@ -18,6 +19,7 @@ from pathlib import Path
 
 import pytest
 from fake_portal_microphone import (
+    FakeMicrophone,
     install_microphone,
     install_recognition,
     install_stand_in_ffmpeg,
@@ -35,7 +37,7 @@ from fake_tts_service import (
     summary_frame,
 )
 
-from aifred.lib import message_processor, plugin_registry, speech_synthesis
+from aifred.lib import calibration_gate, message_processor, plugin_registry, speech_synthesis
 from aifred.lib.credential_broker import broker
 from aifred.lib.envelope import InboundMessage, OutboundMessage, ReplyPart
 from aifred.lib.pcm_buffer import TTSBuffer
@@ -133,6 +135,28 @@ def reply(text: str = "Hallo an der Tür.", agent: str = "aifred", room: str = "
 
 def system_turn() -> InboundMessage:
     return InboundMessage(channel="portal", channel_id="Portal", sender="system", text="", timestamp=datetime.now())
+
+
+@pytest.fixture
+def logged(monkeypatch) -> list[str]:
+    """The channel's log lines, as the test reads them (why the door does not listen after a recording)."""
+    lines: list[str] = []
+
+    def channel_log(self: PortalChannel, message: str, level: str = "info") -> None:
+        lines.append(message)
+
+    monkeypatch.setattr(PortalChannel, "channel_log", channel_log)
+    return lines
+
+
+def play_back_into(back: list[tuple]):
+    """The way back of the door's answer as a stand-in for ``play_recording_in_room``: it records per call the channel
+    and room it went to, the file's bytes and path (read at once: the file is gone afterwards), the label and where
+    the answer says it came from."""
+    async def play_back(channel_name, room, wav_path, label, reply_to=None):
+        back.append((channel_name, room, Path(wav_path).read_bytes(), label, reply_to, wav_path))
+
+    return play_back
 
 
 # ---- the rooms --------------------------------------------------------------------------------------------------
@@ -575,6 +599,173 @@ def test_the_core_offers_the_doors_as_rooms_for_recordings_and_plays_there(door,
     assert message_processor.recording_rooms_of_other_channels("freeecho2") == [("portal", "Portal"), ("portal", "Garten")]
     run(message_processor.play_recording_in_room("portal", "Garten", recording(tmp_path / "a.wav"), "test"))
     assert [camera.host for camera, _ in door.said] == ["garden.test"]
+
+
+def test_a_recording_from_a_room_is_answered_back_into_that_room(door, monkeypatch, tmp_path, logged):
+    """The door listens once within the answer wait; what the visitor says goes back to the room the recording came
+    from, as a recording of their voice — and the temporary file is gone afterwards."""
+    short_end_silence(monkeypatch)
+    use_setting(monkeypatch, config.VISIT_ANSWER_WAIT_S, 5)
+    install_microphone(monkeypatch, stream([(-50.0, 1.5), (-30.0, 1.0), (-50.0, 2.0)], time.monotonic() - 10.0))
+    recognition = install_recognition(monkeypatch, "Ich suche Herrn Peuqui.")
+    back: list[tuple] = []
+    monkeypatch.setattr(message_processor, "play_recording_in_room", play_back_into(back))
+    channel = PortalChannel()
+
+    async def scenario() -> None:
+        await channel.play_recording(
+            "Portal", recording(tmp_path / "durchsage.wav"), "FreeEcho.2 Büro", reply_to=("freeecho2", "Büro"),
+        )
+        await channel._visits["Portal"]       # the listening runs to its end inside the loop
+
+    run(scenario())
+
+    assert len(door.said) == 1                                # the recording played at the door
+    (channel_name, room, wav_bytes, label, reply_to, wav_path), = back
+    assert (channel_name, room, label, reply_to) == ("freeecho2", "Büro", "Portal", ("portal", "Portal"))
+    with wave.open(io.BytesIO(wav_bytes), "rb") as answer:
+        assert (answer.getnchannels(), answer.getsampwidth(), answer.getframerate()) == (1, 2, 16000)
+        assert answer.readframes(answer.getnframes()) == recognition.asked[0]["frames"]   # the visitor's voice
+    assert not Path(wav_path).exists()                        # the temporary file is gone
+    assert "Portal" not in channel._visits                    # the door is free again
+    assert "listens once for an answer" in logged[-2] and "was played back" in logged[-1]
+
+
+def test_without_an_answer_nothing_goes_back(door, monkeypatch, tmp_path, logged):
+    use_setting(monkeypatch, config.VISIT_ANSWER_WAIT_S, 2)
+    install_microphone(monkeypatch, stream([(-50.0, 30.0)], time.monotonic() - 10.0))   # background only
+    install_recognition(monkeypatch)
+
+    async def scenario() -> None:
+        back: list[tuple] = []
+        monkeypatch.setattr(message_processor, "play_recording_in_room", play_back_into(back))
+        channel = PortalChannel()
+        await channel.play_recording("Portal", recording(tmp_path / "a.wav"), "test", reply_to=("freeecho2", "Büro"))
+        await channel._visits["Portal"]       # the wait runs out inside the loop
+        assert back == [] and len(door.said) == 1
+        assert "no answer within" in logged[-1] and "Portal" not in channel._visits
+
+    run(scenario())
+
+
+def test_the_switch_off_the_door_plays_but_does_not_listen(door, monkeypatch, tmp_path, logged):
+    monkeypatch.setenv(broker.get_env_key(config.SERVICE, config.REPLY_LISTEN), config.VISIT_OFF)
+    install_microphone(monkeypatch, stream([(-50.0, 1.5), (-30.0, 1.0), (-50.0, 2.0)], time.monotonic() - 10.0))
+    install_recognition(monkeypatch, "Ich suche Herrn Peuqui.")
+
+    async def scenario() -> None:
+        back: list[tuple] = []
+        monkeypatch.setattr(message_processor, "play_recording_in_room", play_back_into(back))
+        await PortalChannel().play_recording("Portal", recording(tmp_path / "a.wav"), "test", reply_to=("freeecho2", "Büro"))
+        assert FakeMicrophone.opened == [] and back == []       # not listened, nothing went back
+        assert len(door.said) == 1                              # the recording played as without reply_to
+        assert "the switch for the answer is off" in logged[-1]
+
+    run(scenario())
+
+
+def test_an_empty_switch_field_listens(door, monkeypatch, tmp_path, logged):
+    """An empty field is ON (the field's default), unlike the visit's switch."""
+    monkeypatch.delenv(broker.get_env_key(config.SERVICE, config.REPLY_LISTEN), raising=False)
+    install_microphone(monkeypatch, stream([(-50.0, 1.5), (-30.0, 1.0), (-50.0, 2.0)], time.monotonic() - 10.0))
+    install_recognition(monkeypatch, "Ich suche Herrn Peuqui.")
+
+    async def scenario() -> None:
+        monkeypatch.setattr(message_processor, "play_recording_in_room", play_back_into([]))
+        channel = PortalChannel()
+        await channel.play_recording("Portal", recording(tmp_path / "a.wav"), "test", reply_to=("freeecho2", "Büro"))
+        await channel._visits["Portal"]       # the listening and the way back run inside the loop
+        assert len(FakeMicrophone.opened) == 1                  # the door listened
+
+    run(scenario())
+
+
+def test_a_busy_door_plays_but_does_not_listen(door, monkeypatch, tmp_path, logged):
+    install_microphone(monkeypatch, stream([(-50.0, 1.5), (-30.0, 1.0), (-50.0, 2.0)], time.monotonic() - 10.0))
+    install_recognition(monkeypatch, "Ich suche Herrn Peuqui.")
+
+    async def scenario() -> None:
+        channel = PortalChannel()
+        hold = asyncio.Event()
+        task: asyncio.Task = asyncio.create_task(hold.wait())
+        channel._visits["Portal"] = task                        # something runs at the door
+        back: list[tuple] = []
+        monkeypatch.setattr(message_processor, "play_recording_in_room", play_back_into(back))
+        try:
+            await channel.play_recording("Portal", recording(tmp_path / "a.wav"), "test", reply_to=("freeecho2", "Büro"))
+        finally:
+            task.cancel()
+            await asyncio.wait({task})
+        assert FakeMicrophone.opened == [] and back == []
+        assert len(door.said) == 1
+        assert "something runs at the door" in logged[-1]
+        assert channel._visits["Portal"] is task                # the visit holds the door, not the listening
+
+    run(scenario())
+
+
+def test_a_calibration_keeps_the_door_from_listening(door, monkeypatch, tmp_path, logged):
+    """The answer's recognition would take exactly the GPU the measurement holds."""
+    monkeypatch.setattr(calibration_gate, "is_calibration_active", lambda: True)
+    install_microphone(monkeypatch, stream([(-50.0, 1.5), (-30.0, 1.0), (-50.0, 2.0)], time.monotonic() - 10.0))
+    install_recognition(monkeypatch, "Ich suche Herrn Peuqui.")
+
+    async def scenario() -> None:
+        back: list[tuple] = []
+        monkeypatch.setattr(message_processor, "play_recording_in_room", play_back_into(back))
+        await PortalChannel().play_recording("Portal", recording(tmp_path / "a.wav"), "test", reply_to=("freeecho2", "Büro"))
+        assert FakeMicrophone.opened == [] and back == []
+        assert len(door.said) == 1                              # the recording played during the calibration
+        assert "a calibration is running" in logged[-1]
+
+    run(scenario())
+
+
+def test_the_playing_returns_before_the_listening_ends(door, monkeypatch, tmp_path):
+    """The caller of the announcement is not held up: play_recording is over while the door still listens."""
+    install_microphone(monkeypatch, stream([(-50.0, 30.0)], time.monotonic() - 10.0))   # background only: nobody answers
+    install_recognition(monkeypatch)
+
+    async def scenario() -> None:
+        monkeypatch.setattr(message_processor, "play_recording_in_room", play_back_into([]))
+        channel = PortalChannel()
+        playing = asyncio.create_task(
+            channel.play_recording("Portal", recording(tmp_path / "a.wav"), "test", reply_to=("freeecho2", "Büro")),
+        )
+        await until(lambda: FakeMicrophone.opened)
+        assert playing.done()                                  # the announcement's caller went on
+        listening = channel._visits["Portal"]
+        assert not listening.done()                            # the door is still listening
+        listening.cancel()
+        await asyncio.wait({listening})
+
+    run(asyncio.wait_for(scenario(), 20))
+
+
+def test_switching_the_channel_off_ends_the_listening(door, monkeypatch, tmp_path):
+    install_microphone(monkeypatch, stream([(-50.0, 30.0)], time.monotonic() - 10.0))
+    install_recognition(monkeypatch)
+
+    async def scenario() -> None:
+        channel = PortalChannel()
+        playing = asyncio.create_task(
+            channel.play_recording("Portal", recording(tmp_path / "a.wav"), "test", reply_to=("freeecho2", "Büro")),
+        )
+        await until(lambda: FakeMicrophone.opened)
+        await playing
+        await channel.on_switched_off()
+        assert "Portal" not in channel._visits
+
+    run(asyncio.wait_for(scenario(), 20))
+    assert all(microphone.closed for microphone in FakeMicrophone.opened)   # the microphone closed with the listening
+
+
+def test_without_an_origin_the_door_plays_as_today(door, monkeypatch, tmp_path):
+    install_microphone(monkeypatch, stream([(-50.0, 1.5), (-30.0, 1.0), (-50.0, 2.0)], time.monotonic() - 10.0))
+    install_recognition(monkeypatch, "Ich suche Herrn Peuqui.")
+    channel = PortalChannel()
+    run(channel.play_recording("Portal", recording(tmp_path / "a.wav"), "test"))
+    assert FakeMicrophone.opened == [] and len(door.said) == 1 and "Portal" not in channel._visits
 
 
 def test_the_portal_reads_no_intent_from_the_words_at_the_door():
