@@ -182,6 +182,7 @@ Der Kanal lässt sich einschalten, sobald mindestens eine Tür vollständig ist 
 | Strom des Lautsprechers | Strom, dessen DESCRIBE den Rückkanal anbietet; leer = `h264Preview_01_main`. |
 | Strom des Mikrofons | Strom, dessen Audiospur das Mikrofon ist; leer = `h264Preview_01_sub` (das Hören und das Testskript lesen es). |
 | Lautstärke (%) | Macht den Ton an dieser Tür leiser, 1 bis 100 (Amplitude); leer = 100, so laut wie die Kamera eingestellt ist. 60 % klingt nur etwas leiser, deutlich leiser wird es ab etwa 30 bis 40 %. Gilt für gesprochenen Text und Aufnahmen vom Puck gleich (`backchannel.scaled`, an der einen Stelle `_say_at_door`). |
+| Quelle der Meldungen | Die Quelle eines Alarm-Ereignisses, so wie Vigilantia sie nennt (z. B. `cam/rtsp_reolink`): Nur eine Meldung dieser Quelle startet an dieser Tür einen Besuch; leer heißt, die Tür nimmt keine Meldung als Besuch — sie wird nur angesagt. |
 | Benutzer | Benutzer der Kamera. Pflicht. |
 | Passwort | Passwort der Kamera (Passwortfeld). Wird nie angezeigt: ein leeres Feld behält das gespeicherte, eine Eingabe ersetzt es. |
 
@@ -193,10 +194,42 @@ umbenennt, muss das Passwort neu eingeben (die Oberfläche lehnt es sonst mit de
 oder umbenannte Tür nimmt ihr altes Passwort aus der `.env` mit. Gespeichert wird alles oder nichts: eine falsche Zeile
 (Name oder Adresse oder Benutzer fehlt, Name doppelt, Port außerhalb, kein Passwort) lehnt die ganze Tabelle ab.
 
+**Tabelle „Nachricht nach innen”**, eine Zeile je Zustellung:
+
+| Spalte | Beschreibung |
+|--------|--------------|
+| Kanal | Der Kanal, an den die Zusammenfassung eines Besuchs geht (Auswahl: jeder Kanal außer dem Portal selbst). Pflicht. |
+| Ziel | Das Ziel im Kanal, frei: leer nimmt die Vorgabe des Kanals, `*` meint bei einem Raumkanal alle Räume. |
+
+Die Zeilen stehen in `aifred/plugins/channels/portal_channel/inward.json` (maschinenlokal, von Git ausgenommen).
+Gespeichert wird alles oder nichts: eine falsche Zeile (kein Kanal, das Portal selbst, ein Kanal, den es nicht gibt)
+lehnt die ganze Tabelle ab. Ob und wann die Zusammenfassung eines Besuchs zugestellt wird, gehört zum Besuchsgespräch.
+
 Die weiteren Felder sind `PORTAL_LANGUAGE` (die Sprache der Ansagen für den TTS-Dienst, `de` oder `en`), `PORTAL_START_TONE` und
-`PORTAL_END_TONE` (die Töne vor und nach jeder Ansage, siehe „Wie gesprochen wird“) und die Zahlen der Ansage, des
-Zuhörens und der Zeitgrenzen: Namen, Vorgaben, Grenzen und Herkunft stehen in der Tabelle im Abschnitt „Zuhören“; sie sind Felder
+`PORTAL_END_TONE` (die Töne vor und nach jeder Ansage, siehe „Wie gesprochen wird”) und die Zahlen der Ansage, des
+Zuhörens und der Zeitgrenzen: Namen, Vorgaben, Grenzen und Herkunft stehen in der Tabelle im Abschnitt „Zuhören”; sie sind Felder
 des Formulars, nicht mehr Konstanten im Code. Ein Wert außerhalb seiner Grenzen wird beim Speichern abgelehnt.
+
+**Die Felder des Gesprächs an der Tür** (alle mit Hinweistext im Formular, ein leeres Feld gilt als Vorgabe; was mit
+ihnen geschieht, steht beim Besuchsgespräch):
+
+| Feld | Schlüssel | Vorgabe | Grenzen | Bedeutung |
+|------|-----------|---------|---------|-----------|
+| Besucher ansprechen | `PORTAL_VISIT_ENABLED` | Aus | Aus, An | Schaltet das Besuchsgespräch an der Tür an; aus bleibt die Tür eine Durchsage. |
+| Agent an der Tür | `PORTAL_VISIT_AGENT` | `tuerdienst` | Auswahl der eingeschalteten Agenten | Der Agent, mit dem ein Besucher spricht. |
+| Fremde ansprechen ab (Uhr) | `PORTAL_STRANGER_FROM_HOUR` | 7 | 0 bis 23, ganze Zahl | Fremde (ohne erkannten Namen) werden nur innerhalb dieses Fensters angesprochen; ein Bekannter jederzeit. |
+| Fremde ansprechen bis (Uhr) | `PORTAL_STRANGER_TO_HOUR` | 22 | 0 bis 23, ganze Zahl | Die zweite Uhrzeit des Fensters für Fremde. |
+| Pause nach einem Besuch (s) | `PORTAL_VISIT_PAUSE_S` | 180 | 0 bis 3600 | So lange nimmt die Tür keine neue Meldung als Besuch an; 0 schaltet die Pause aus. |
+| Höchstens Sätze des Besuchers | `PORTAL_VISIT_MAX_SENTENCES` | 5 | 1 bis 20, ganze Zahl | Danach endet der Besuch und AIfred verabschiedet sich. |
+| Höchstens Dauer eines Besuchs (s) | `PORTAL_VISIT_MAX_DURATION_S` | 180 | 10 bis 1800 | Spätestens nach so vielen Sekunden endet der Besuch. |
+| Antwortwartezeit (s) | `PORTAL_VISIT_ANSWER_WAIT_S` | 10 | 2 bis 60 | So lange wartet AIfred auf den nächsten Satz des Besuchers; Schweigen beendet den Besuch ohne Abschied. |
+| Begrüßung Bekannte | `PORTAL_GREETING_KNOWN` | „Guten Tag, {name}! Hier ist Butler AIfred. …” | Text | `{name}` ist der Name des Bekannten; leer = Vorgabe in der Sprache der Ansagen (der Platzhalter zeigt sie). |
+| Begrüßung Fremde | `PORTAL_GREETING_STRANGER` | „Guten Tag, hier ist Butler AIfred. …” | Text | Was die Tür zu einem Fremden sagt. |
+| Abschied | `PORTAL_FAREWELL` | „Vielen Dank, ich richte es aus. Auf Wiedersehen!” | Text | Was die Tür sagt, wenn der Besuch endet. |
+| Ton nach erkanntem Satz | `PORTAL_HEARD_TONE` | `pong.wav` | Aus oder eine Datei aus `sounds/` | Klingt, sobald ein Satz des Besuchers erkannt ist, bevor AIfred antwortet. |
+| Besuche aufbewahren (Tage) | `PORTAL_VISIT_RETENTION_DAYS` | wie `SESSION_TRASH_RETENTION_DAYS` (7) | 1 bis 3650, ganze Zahl | So lange bleibt die Sitzung eines Besuchs stehen; danach löscht der Datenschutz-Anteil des Plugins sie endgültig. |
+| Nachricht nach innen ab (Uhr) | `PORTAL_INWARD_FROM_HOUR` | 7 | 0 bis 23, ganze Zahl | Innerhalb dieses Fensters wird die Zusammenfassung eines Besuchs an die Zeilen der Tabelle „Nachricht nach innen” zugestellt. |
+| Nachricht nach innen bis (Uhr) | `PORTAL_INWARD_TO_HOUR` | 22 | 0 bis 23, ganze Zahl | Die zweite Uhrzeit des Fensters für die Zustellung nach innen. |
 
 ## Testskript
 
@@ -226,7 +259,7 @@ des Mikrofons; die Sitzung ohne Kamera: `tests/fake_portal_session.py`) und
 `tests/test_portal_channel.py` (Räume, `send_reply`, `play_recording`, das Lock je Tür, mit dem Fake-TTS-Dienst, ohne Kamera; am Ende
 das Senden ab dem ersten Satz in Echtzeit: Rückkanal öffnet mit dem ersten Stück, verspätetes Stück, Lautstärke je Stück, Abbruch,
 nahtlose Umwandlung) und
-`tests/test_portal_settings.py` (die Felder des Formulars: Vorgaben, Grenzen, leer = Vorgabe, Ablehnungen), `tests/test_portal_doors.py` (die Tabelle der Türen: Prüfungen, Passwörter, Formular, Testskript), `tests/test_portal_utterances.py` (die Erkennung
+`tests/test_portal_settings.py` (die Felder des Formulars: Vorgaben, Grenzen, leer = Vorgabe, Ablehnungen), `tests/test_portal_doors.py` (die Tabelle der Türen: Prüfungen, Passwörter, Formular, Testskript), `tests/test_portal_inward.py` (die Tabelle „Nachricht nach innen": Zeilen, Prüfungen, Formular), `tests/test_portal_utterances.py` (die Erkennung
 auf künstlichen Pegelfolgen), `tests/test_portal_listening.py` (Hören mit Stellvertretern für Mikrofon und Spracherkennung, der
 Mikrofon-Prozess mit einem Python-Prozess statt ffmpeg) und der Abschnitt Halbduplex und Mikrofon in `tests/test_portal_channel.py`
 (Markierung je Tür, kein Mikrofon-Prozess ohne Anforderung, keiner nach dem Schließen, auch nach Fehler und Abbruch).

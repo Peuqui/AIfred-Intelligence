@@ -12,7 +12,7 @@ import pytest
 
 from aifred.lib import plugin_admin
 from aifred.lib.credential_broker import broker
-from aifred.lib.plugin_base import TableRow
+from aifred.lib.plugin_base import TableSetting, TableRow
 from aifred.lib.user_error import Invalid, Missing
 from aifred.plugins.channels.portal_channel import PortalChannel_instance, backchannel, doors
 
@@ -20,11 +20,11 @@ FRONT_PASSWORD = "pw-front-d41c"
 BACK_PASSWORD = "pw-back-77ab"
 FRONT: TableRow = {
     "name": "Haustür", "host": "192.168.0.251", "port": "", "speaker_stream": "", "mic_stream": "", "volume": "",
-    "user": "admin", "password": FRONT_PASSWORD,
+    "source": "", "user": "admin", "password": FRONT_PASSWORD,
 }
 BACK: TableRow = {
     "name": "Garten", "host": "garden.test", "port": 8554, "speaker_stream": "speaker", "mic_stream": "mic", "volume": 60,
-    "user": "gardener", "password": BACK_PASSWORD,
+    "source": "", "user": "gardener", "password": BACK_PASSWORD,
 }
 
 
@@ -32,9 +32,13 @@ def row(**changes: Any) -> TableRow:
     return {**FRONT, **changes}
 
 
+def doors_table() -> TableSetting:
+    """The table of the doors (the plugin keeps the messages inward in a table of its own)."""
+    return next(table for table in PortalChannel_instance.table_settings if table.key == "doors")
+
+
 def save(*rows: TableRow) -> None:
-    (table,) = PortalChannel_instance.table_settings
-    table.save(list(rows))
+    doors_table().save(list(rows))
 
 
 def stored_password(name: str) -> str:
@@ -56,8 +60,7 @@ def test_the_doors_are_saved_without_their_password_and_read_back_with_it(portal
          "user": "gardener"},
     ]
     assert FRONT_PASSWORD not in portal_doors.read_text(encoding="utf-8") and BACK_PASSWORD not in portal_doors.read_text(encoding="utf-8")
-    (table,) = PortalChannel_instance.table_settings
-    assert table.load() == [
+    assert doors_table().load() == [
         {**FRONT, "port": "", "volume": ""}, {**BACK, "port": 8554, "volume": 60},
     ]
     assert doors.door_names() == ["Haustür", "Garten"]
@@ -211,14 +214,34 @@ def test_a_volume_outside_1_to_100_is_refused_naming_the_door(portal_doors: Path
     assert not portal_doors.exists()
 
 
+# ---- the source of the alerts a door takes as a visit ------------------------------------------------------------
+
+
+def test_a_door_takes_the_alerts_of_the_source_its_row_names_and_none_otherwise(portal_doors: Path) -> None:
+    save(FRONT, row(name="Garten", host="garden.test", user="gardener", password="pw-garden", source=" cam/rtsp_reolink "))
+    assert doors.door_source("Garten") == "cam/rtsp_reolink"
+    assert doors.door_source("Haustür") == ""              # an empty cell: this door takes no alert as a visit
+    with pytest.raises(Missing):
+        doors.door_source("Keller")
+
+
+def test_a_source_is_read_back_with_the_row_and_survives_a_save_without_it(portal_doors: Path) -> None:
+    save(FRONT)
+    assert doors_table().load()[0]["source"] == ""
+    save(row(source="cam/rtsp_reolink", password=""))
+    assert doors_table().load()[0]["source"] == "cam/rtsp_reolink"
+    save(row(source="", password=""))                      # cleared: the door takes no alerts as visits again
+    assert doors_table().load()[0]["source"] == "" and doors.door_source("Haustür") == ""
+
+
 # ---- the form ---------------------------------------------------------------------------------------------------
 
 
 def test_the_form_has_the_doors_as_a_table_and_the_language_and_the_settings_as_its_fields(portal_doors: Path) -> None:
-    (table,) = PortalChannel_instance.table_settings
-    assert [(column.key, column.is_number, column.is_password) for column in table.columns] == [
+    assert [(column.key, column.is_number, column.is_password) for column in doors_table().columns] == [
         ("name", False, False), ("host", False, False), ("port", True, False), ("speaker_stream", False, False),
-        ("mic_stream", False, False), ("volume", True, False), ("user", False, False), ("password", False, True),
+        ("mic_stream", False, False), ("volume", True, False), ("source", False, False), ("user", False, False),
+        ("password", False, True),
     ]
     assert [field.env_key for field in PortalChannel_instance.credential_fields][:3] == ["PORTAL_LANGUAGE", "PORTAL_START_TONE", "PORTAL_END_TONE"]
 
@@ -226,7 +249,7 @@ def test_the_form_has_the_doors_as_a_table_and_the_language_and_the_settings_as_
 def test_the_form_never_shows_a_password_and_says_which_doors_hold_one(portal_doors: Path) -> None:
     save(FRONT, BACK)
     portal = plugin_admin.form("portal", "de")
-    (table,) = portal.tables
+    (table,) = [table for table in portal.tables if table.key == "doors"]
     assert table.rows[0]["password"] == "" and table.rows[1]["password"] == ""
     assert table.stored == [["password"], ["password"]]
     assert [row_["name"] for row_ in table.rows] == ["Haustür", "Garten"]
@@ -236,10 +259,12 @@ def test_the_form_never_shows_a_password_and_says_which_doors_hold_one(portal_do
 
 def test_the_table_explains_itself_in_both_languages(portal_doors: Path) -> None:
     for lang, heading, name_column, parts in (
-        ("de", "Türen", "Name (= Raum)", ("Name ist der Raum", "leeres Feld behält", "umbenennt", "neu eingeben")),
-        ("en", "Doors", "Name (= room)", ("name is the room", "empty field keeps", "Renaming", "entered again")),
+        ("de", "Türen", "Name (= Raum)", ("Name ist der Raum", "leeres Feld behält", "umbenennt", "neu eingeben",
+                                        "Quelle", "Vigilantia")),
+        ("en", "Doors", "Name (= room)", ("name is the room", "empty field keeps", "Renaming", "entered again",
+                                          "source", "Vigilantia")),
     ):
-        (table,) = plugin_admin.form("portal", lang).tables
+        (table,) = [table for table in plugin_admin.form("portal", lang).tables if table.key == "doors"]
         assert table.label == heading and table.columns[0].label == name_column
         assert all(part in table.hint for part in parts), (lang, table.hint)
         assert all(column.label != column.key for column in table.columns)

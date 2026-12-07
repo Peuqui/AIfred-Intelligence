@@ -119,8 +119,8 @@ def recording(path: Path, seconds: float = 1.0, rate: int = 16000) -> str:
 
 
 def save_doors(*rows: dict) -> None:
-    (table,) = PortalChannel().table_settings
-    table.save(list(rows))
+    doors_table = next(table for table in PortalChannel().table_settings if table.key == "doors")
+    doors_table.save(list(rows))
 
 
 def reply(text: str = "Hallo an der Tür.", agent: str = "aifred", room: str = "Portal", **metadata) -> OutboundMessage:

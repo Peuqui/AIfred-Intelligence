@@ -185,8 +185,11 @@ async function disconnect(): Promise<void> {
         <div v-for="(row, index) in tableRows[table.key]" :key="index" class="grid card" :style="{ '--columns': table.columns.length }">
           <label v-for="column in table.columns" :key="column.key" class="cell">
             <span class="label cell-label">{{ column.label }}</span>
+            <select v-if="column.options?.length" v-model="row.cells[column.key]" :aria-label="column.label">
+              <option v-for="option in column.options" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
             <input
-              v-if="column.is_number"
+              v-else-if="column.is_number"
               v-model.number="row.cells[column.key]"
               :aria-label="column.label"
               type="number"

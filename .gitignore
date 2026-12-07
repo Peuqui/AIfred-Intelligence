@@ -136,6 +136,8 @@ aifred/plugins/tools/mcp_client/servers.json
 aifred/plugins/channels/freeecho2_channel/voice_routes.json
 # Portal: maschinenlokale Liste der Türen (die Passwörter stehen in der .env)
 aifred/plugins/channels/portal_channel/doors.json
+# Portal: maschinenlokale Zeilen der Nachricht nach innen
+aifred/plugins/channels/portal_channel/inward.json
 # Local Aragon configuration and state of the push script
 aifred/plugins/tools/epim/aragon/push-epim-to-mini.json
 aifred/plugins/tools/epim/aragon/push-epim-to-mini.state.json

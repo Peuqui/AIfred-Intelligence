@@ -26,6 +26,8 @@ import time
 from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING
 
+from ....lib import agent_config
+from ....lib.credential_broker import broker
 from ....lib.plugin_base import (
     BaseChannel,
     CredentialField,
@@ -40,20 +42,34 @@ from .config import (
     DEFAULT_MIC_STREAM,
     DEFAULT_PORT,
     DEFAULT_SPEAKER_STREAM,
+    DEFAULT_VISIT_AGENT,
     ECHO_TAIL_MS,
     END_TONE,
-    language,
+    FAREWELL,
+    GREETING_KNOWN,
+    GREETING_STRANGER,
+    INWARD_SETTINGS,
     LEAD_SILENCE_MS,
+    MICROPHONE_SETTINGS,
+    RETENTION_SETTINGS,
     SERVICE,
-    SETTINGS,
     START_TONE,
     TAIL_SILENCE_MS,
     TONE_OFF,
     TONES,
+    VISIT_AGENT,
+    VISIT_ENABLED,
+    VISIT_OFF,
+    VISIT_ON,
+    VISIT_SETTINGS,
+    field_of,
+    language,
     setting_seconds,
     sound_names,
+    text_field,
 )
 from .doors import door, door_names, door_rows, door_volume, has_complete_door, save_door_rows
+from .inward import channel_options, inward_rows, save_rows as save_inward_rows
 from .listening import Listening, Speaking
 from .speech import recorded_samples, spoken_samples, tone_samples, with_tones
 
@@ -124,8 +140,10 @@ class PortalChannel(BaseChannel):
 
     @property
     def credential_fields(self) -> list[CredentialField]:
-        # The doors are the table below; the form has the language of the speech and the numbers of ``SETTINGS`` (an empty
-        # one is its default).
+        # The doors are the table below; the form has the language of the speech, the tones, the numbers of the
+        # microphone path, then the visit conversation: its switch and agent, its limits (an empty field is its
+        # default), its spoken texts (an empty field is the default of the portal's language) and the hours of the
+        # delivery inward.
         return [
             CredentialField(
                 env_key="PORTAL_LANGUAGE",
@@ -140,18 +158,26 @@ class PortalChannel(BaseChannel):
                 )
                 for tone in TONES
             ),
-            *(
-                CredentialField(
-                    env_key=definition.env_key, label_key=definition.label_key, default=definition.default_text,
-                    number=definition.number, group=definition.group,
-                )
-                for definition in SETTINGS
+            *(field_of(definition) for definition in MICROPHONE_SETTINGS),
+            CredentialField(
+                env_key=broker.get_env_key(SERVICE, VISIT_ENABLED), label_key="portal_cred_visit", default=VISIT_OFF,
+                options=[(VISIT_OFF, "portal_visit_off"), (VISIT_ON, "portal_visit_on")],
             ),
+            CredentialField(
+                env_key=broker.get_env_key(SERVICE, VISIT_AGENT), label_key="portal_cred_visit_agent",
+                default=DEFAULT_VISIT_AGENT,
+                options=[(agent_id, agent.display_name) for agent_id, agent in agent_config.selectable_agents().items()],
+            ),
+            *(field_of(definition) for definition in VISIT_SETTINGS),
+            *(text_field(key) for key in (GREETING_KNOWN, GREETING_STRANGER, FAREWELL)),
+            *(field_of(definition) for definition in RETENTION_SETTINGS),
+            *(field_of(definition) for definition in INWARD_SETTINGS),
         ]
 
     @property
     def table_settings(self) -> list[TableSetting]:
-        # The doors live in a file of their own (machine-local), their passwords in the credential broker.
+        # The doors live in a file of their own (machine-local), their passwords in the credential broker; the messages
+        # a visit hands inward live in a file of their own too.
         return [
             TableSetting(
                 key="doors",
@@ -163,11 +189,22 @@ class PortalChannel(BaseChannel):
                     TableColumn("speaker_stream", "portal_door_speaker_stream", placeholder=DEFAULT_SPEAKER_STREAM),
                     TableColumn("mic_stream", "portal_door_mic_stream", placeholder=DEFAULT_MIC_STREAM),
                     TableColumn("volume", "portal_door_volume", is_number=True, placeholder="100"),
+                    TableColumn("source", "portal_door_source", placeholder="cam/rtsp_reolink"),
                     TableColumn("user", "portal_door_user"),
                     TableColumn("password", "portal_door_password", is_password=True),
                 ],
                 load=door_rows,
                 save=save_door_rows,
+            ),
+            TableSetting(
+                key="inward",
+                label_key="portal_inward",
+                columns=[
+                    TableColumn("channel", "portal_inward_channel", options=channel_options()),
+                    TableColumn("target", "portal_inward_target", placeholder="portal_inward_target_placeholder"),
+                ],
+                load=inward_rows,
+                save=save_inward_rows,
             ),
         ]
 

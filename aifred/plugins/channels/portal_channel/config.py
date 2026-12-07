@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from ....lib.config import SESSION_TRASH_RETENTION_DAYS
 from ....lib.credential_broker import broker
-from ....lib.plugin_base import NumberRange
+from ....lib.plugin_base import CredentialField, NumberRange, plugin_i18n_text
 
 PLUGIN_DIR = Path(__file__).parent   # the folder of the plugin's own i18n.json (the catalog of its refusals)
 
@@ -41,11 +42,13 @@ class Tone:
         return broker.get_env_key(SERVICE, self.key)
 
 
-# Before the door speaks, its attention tone, and after it, the tone that says it is over: the defaults are the puck's
-# (``notification_wav`` and ``notification_end_wav`` of FreeEchoDot2, Peuqui 06.12.2026: "genauso wie bei FreeEcho").
+# Before the door speaks, its attention tone, and after it, the tone that says it is over, and when a visitor's
+# sentence has been heard, the tone before AIfred's answer: the defaults are the puck's (``notification_wav``,
+# ``notification_end_wav`` and ``pong.wav`` of FreeEchoDot2, Peuqui 06.12.2026: "genauso wie bei FreeEcho").
 START_TONE = Tone("start_tone", "portal_cred_start_tone", "Dong-Ding.wav")
 END_TONE = Tone("end_tone", "portal_cred_end_tone", "Ding-Dong.wav")
-TONES = (START_TONE, END_TONE)
+HEARD_TONE = Tone("heard_tone", "portal_cred_heard_tone", "pong.wav")
+TONES = (START_TONE, END_TONE, HEARD_TONE)
 
 
 def sound_names() -> list[str]:
@@ -72,7 +75,7 @@ def tone_file(tone: Tone) -> Path | None:
 # camera, and recognised well); a tone from the camera's own speaker came back into its microphone at -5.8 dBFS against
 # -73 dBFS background, 0.43 to 0.47 s after sending.
 
-Unit = Literal["ms", "s", "dB", "%"]
+Unit = Literal["ms", "s", "dB", "%", "hour", "day", "count"]
 
 
 @dataclass(frozen=True)
@@ -91,6 +94,14 @@ class Setting:
     @property
     def default_text(self) -> str:
         return format(self.default, "g")
+
+
+def field_of(definition: Setting) -> CredentialField:
+    """The form field of a setting: its key, text, default, bounds and group (an empty field is the default)."""
+    return CredentialField(
+        env_key=definition.env_key, label_key=definition.label_key, default=definition.default_text,
+        number=definition.number, group=definition.group,
+    )
 
 
 # What a piece of the microphone lasts (``MIC_CHUNK_S``), in ms: the detection counts in whole pieces, so a duration it
@@ -113,7 +124,19 @@ SMOOTHING_MS = "smoothing_ms"
 MIC_TIMEOUT_S = "mic_timeout_s"
 CONNECT_TIMEOUT_S = "connect_timeout_s"
 
-SETTINGS: tuple[Setting, ...] = (
+# The conversation at the door: the switch and the agent (read with ``visit_enabled`` / ``visit_agent``), when a
+# stranger is spoken to, what one visit costs and how long its session is kept, and when its summary is handed inward.
+STRANGER_FROM_HOUR = "stranger_from_hour"
+STRANGER_TO_HOUR = "stranger_to_hour"
+VISIT_PAUSE_S = "visit_pause_s"
+VISIT_MAX_SENTENCES = "visit_max_sentences"
+VISIT_MAX_DURATION_S = "visit_max_duration_s"
+VISIT_ANSWER_WAIT_S = "visit_answer_wait_s"
+VISIT_RETENTION_DAYS = "visit_retention_days"
+INWARD_FROM_HOUR = "inward_from_hour"
+INWARD_TO_HOUR = "inward_to_hour"
+
+MICROPHONE_SETTINGS: tuple[Setting, ...] = (
     # Silence before and after what is said: the same programme of the audio test of 05.12.2026, whose speech was heard
     # loud and clear (the speaker's amplifier is not cut into the first syllable, the end is not cut off at the TEARDOWN).
     Setting(LEAD_SILENCE_MS, "portal_cred_lead_silence", 500, "ms", NumberRange(0, 5000, integer=True), "announcement"),
@@ -151,6 +174,35 @@ SETTINGS: tuple[Setting, ...] = (
     Setting(MIC_TIMEOUT_S, "portal_cred_mic_timeout", 10, "s", NumberRange(1, 120), "timeouts"),
     Setting(CONNECT_TIMEOUT_S, "portal_cred_connect_timeout", 10, "s", NumberRange(1, 120), "timeouts"),
 )
+
+VISIT_SETTINGS: tuple[Setting, ...] = (
+    # A stranger (no name, or one the door may not greet by name) is spoken to only within these hours of the day; a
+    # known name is greeted at any time.
+    Setting(STRANGER_FROM_HOUR, "portal_cred_stranger_from", 7, "hour", NumberRange(0, 23, integer=True), "strangers"),
+    Setting(STRANGER_TO_HOUR, "portal_cred_stranger_to", 22, "hour", NumberRange(0, 23, integer=True), "strangers"),
+    # What one visit costs: the pause of the door after it ends, and its limits — at most so many sentences of the
+    # visitor, at most so long altogether, and when the visitor stays quiet this long, the visit ends.
+    Setting(VISIT_PAUSE_S, "portal_cred_visit_pause", 180, "s", NumberRange(0, 3600), "visit"),
+    Setting(VISIT_MAX_SENTENCES, "portal_cred_visit_sentences", 5, "count", NumberRange(1, 20, integer=True), "visit"),
+    Setting(VISIT_MAX_DURATION_S, "portal_cred_visit_duration", 180, "s", NumberRange(10, 1800), "visit"),
+    Setting(VISIT_ANSWER_WAIT_S, "portal_cred_visit_wait", 10, "s", NumberRange(2, 60), "visit"),
+)
+
+RETENTION_SETTINGS: tuple[Setting, ...] = (
+    # How long a visit's session is kept before the privacy part of the plugin deletes it for good. The default is how
+    # long the core keeps a deleted session in its trash.
+    Setting(VISIT_RETENTION_DAYS, "portal_cred_visit_retention", SESSION_TRASH_RETENTION_DAYS, "day", NumberRange(1, 3650, integer=True)),
+)
+
+INWARD_SETTINGS: tuple[Setting, ...] = (
+    # Within these hours of the day the summary of a visit is handed inward (the table "message inward"); outside them
+    # the session keeps it and nothing goes out.
+    Setting(INWARD_FROM_HOUR, "portal_cred_inward_from", 7, "hour", NumberRange(0, 23, integer=True), "inward"),
+    Setting(INWARD_TO_HOUR, "portal_cred_inward_to", 22, "hour", NumberRange(0, 23, integer=True), "inward"),
+)
+
+# Every number the form offers and the readers take, in the order of the form's number fields.
+SETTINGS: tuple[Setting, ...] = (*MICROPHONE_SETTINGS, *VISIT_SETTINGS, *RETENTION_SETTINGS, *INWARD_SETTINGS)
 _BY_KEY = {definition.key: definition for definition in SETTINGS}
 
 
@@ -179,3 +231,57 @@ SILENCE_DBFS = -100.0            # the level of a piece that is digital silence 
 def language() -> str:
     """The language the speech is synthesised in (sensitive engines need it)."""
     return broker.get(SERVICE, "language") or DEFAULT_LANGUAGE
+
+
+# ── The visit conversation: the switch, the agent, the spoken texts ────────────────────────────────────────────────
+
+VISIT_ENABLED = "visit_enabled"
+VISIT_OFF = "off"        # what the form's dropdown sends for switched off (the labels are its i18n: portal_visit_off/on)
+VISIT_ON = "on"
+VISIT_AGENT = "visit_agent"
+DEFAULT_VISIT_AGENT = "tuerdienst"    # the agent of the door (created with the visitor conversation, no tools)
+GREETING_KNOWN = "greeting_known"     # with ``{name}`` where the visitor's name goes
+GREETING_STRANGER = "greeting_stranger"
+FAREWELL = "farewell"
+
+_DEFAULT_TEXT_KEYS = {
+    GREETING_KNOWN: "portal_visit_greeting_known",
+    GREETING_STRANGER: "portal_visit_greeting_stranger",
+    FAREWELL: "portal_visit_farewell",
+}
+
+
+def _default_text(key: str) -> str:
+    """The default of a spoken text, in the language the portal speaks (the plugin's i18n.json holds it)."""
+    return plugin_i18n_text(PLUGIN_DIR, _DEFAULT_TEXT_KEYS[key], language())
+
+
+def text_field(key: str) -> CredentialField:
+    """The form field of a spoken text (``portal_cred_<key>`` is its text): its placeholder shows the default, an empty
+    field is the default that the reader of the key returns."""
+    return CredentialField(env_key=broker.get_env_key(SERVICE, key), label_key=f"portal_cred_{key}", placeholder=_default_text(key))
+
+
+def visit_enabled() -> bool:
+    """Whether the door speaks to a visitor at all (the form's switch); an empty field is off."""
+    return (broker.get(SERVICE, VISIT_ENABLED) or VISIT_OFF) == VISIT_ON
+
+
+def visit_agent() -> str:
+    """The id of the agent a visit speaks with; an empty field is the default."""
+    return broker.get(SERVICE, VISIT_AGENT) or DEFAULT_VISIT_AGENT
+
+
+def greeting_known() -> str:
+    """The greeting of a visitor the door knows by name, ``{name}`` where their name goes; an empty field is the default."""
+    return broker.get(SERVICE, GREETING_KNOWN) or _default_text(GREETING_KNOWN)
+
+
+def greeting_stranger() -> str:
+    """The greeting of a stranger; an empty field is the default."""
+    return broker.get(SERVICE, GREETING_STRANGER) or _default_text(GREETING_STRANGER)
+
+
+def farewell() -> str:
+    """What the door says when a visit ends after its sentences or its time; an empty field is the default."""
+    return broker.get(SERVICE, FAREWELL) or _default_text(FAREWELL)

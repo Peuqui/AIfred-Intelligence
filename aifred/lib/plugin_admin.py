@@ -43,11 +43,9 @@ def translated_key(key: str, plugin: object, lang: str) -> str | None:
     return text or None
 
 
-def translated_options(field: CredentialField, plugin: object, lang: str) -> list[tuple[str, str]]:
-    """A dropdown field's (value, label) pairs, the labels translated (plain-text labels stay as written)."""
-    if not field.options:
-        return []
-    return [(value, translated_key(label, plugin, lang) or label) for value, label in field.options]
+def translated_options(options: list[tuple[str, str]], plugin: object, lang: str) -> list[tuple[str, str]]:
+    """A dropdown's (value, label) pairs, the labels translated (plain-text labels stay as written)."""
+    return [(value, translated_key(label, plugin, lang) or label) for value, label in options]
 
 
 # ── The list ─────────────────────────────────────────────────────────────
@@ -254,6 +252,7 @@ class TableColumnView:
     is_number: bool
     placeholder: str
     is_password: bool
+    options: list[tuple[str, str]]   # (value, label) of a dropdown cell, labels translated; empty: a text cell
 
 
 @dataclass(frozen=True)
@@ -337,7 +336,9 @@ def _table_view(plugin: Any, table: TableSetting, lang: str) -> TableView:
         key=table.key, label=translated_key(table.label_key, plugin, lang) or table.label_key,
         hint=translated_key(f"{table.label_key}_hint", plugin, lang) or "",
         columns=[TableColumnView(column.key, translated_key(column.label_key, plugin, lang) or column.label_key,
-                                 column.is_number, column.placeholder, column.is_password) for column in table.columns],
+                                 column.is_number, translated_key(column.placeholder, plugin, lang) or column.placeholder,
+                                 column.is_password, translated_options(column.options or [], plugin, lang))
+                 for column in table.columns],
         rows=rows, stored=stored,
     )
 
@@ -376,7 +377,7 @@ def form(name: str, lang: str) -> Form:
             key=field.env_key, label=translated_key(field.label_key, plugin, lang) or field.label_key,
             hint=translated_key(f"{field.label_key}_hint", plugin, lang) or "", placeholder=field.placeholder,
             password=field.is_password, group=field.group, width=field.width_ratio,
-            options=translated_options(field, plugin, lang), value="" if field.is_password else value,
+            options=translated_options(field.options or [], plugin, lang), value="" if field.is_password else value,
             is_set=bool(os.environ.get(field.env_key)), number=field.number,
         ))
     provider = _oauth_provider(plugin)

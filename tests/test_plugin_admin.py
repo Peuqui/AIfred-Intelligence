@@ -78,6 +78,10 @@ class _Mail:
         ), TableSetting(
             key="keys", label_key="Schlüssel", columns=[TableColumn("name", "Name"), TableColumn("secret", "Geheimnis", is_password=True, placeholder="Neu")],
             load=lambda: [dict(row) for row in self.keys], save=self._save_keys,
+        ), TableSetting(
+            key="routes", label_key="Weichen",
+            columns=[TableColumn("target", "Ziel", options=[("imap", "IMAP"), ("pop", "POP")]), TableColumn("note", "Notiz")],
+            load=list, save=lambda rows: None,
         )]
 
     def _save_keys(self, rows: list[dict[str, str | int | float]]) -> None:
@@ -272,6 +276,17 @@ def test_the_form_shows_a_plugin_table_with_its_rows(world: dict[str, Any]) -> N
     table = plugin_admin.form("mail", "de").tables[0]
     assert (table.key, table.label, [(c.key, c.label, c.is_number) for c in table.columns], table.rows) == (
         "things", "Dinge", [("name", "Name", False), ("limit", "Grenze", True)], [{"name": "a", "limit": 1}])
+
+
+def test_a_table_column_with_options_goes_to_the_form_with_translated_labels(world: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """A dropdown cell like a dropdown field: the (value, label) pairs go over the API, the labels translated from the
+    plugin's i18n.json (a plain-text label stays as written); a column without options is a text cell."""
+    monkeypatch.setattr(plugin_admin, "load_plugin_i18n", lambda folder: {"IMAP": {"de": "Postfach abrufen", "en": "Fetch the mailbox"}})
+    for lang, second in (("de", "Postfach abrufen"), ("en", "Fetch the mailbox")):
+        (routes,) = [table for table in plugin_admin.form("mail", lang).tables if table.key == "routes"]
+        assert [(column.key, column.options) for column in routes.columns] == [
+            ("target", [("imap", second), ("pop", "POP")]), ("note", []),
+        ]
 
 
 def test_the_tables_are_saved_with_the_form_and_a_refused_row_stops_everything(world: dict[str, Any]) -> None:

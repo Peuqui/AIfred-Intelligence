@@ -142,3 +142,41 @@ test("Save sends the column keys only: an empty password cell stays empty (keep 
   await flushPromises();
   expect(sentTables()).toEqual([{ name: "orc", secret: "" }, { name: "hermes", secret: "neu-hermes" }]);
 });
+
+// A column with options: the cell is a dropdown like a single field with options, named for screen readers like every input.
+const choiceForm = (rows: Record<string, string>[]) => ({
+  plugin: "intercom", title: "Sprechanlage", fields: [], status: [], oauth_provider: "", connected: false, rights_missing: false,
+  tables: [{
+    key: "voice_routes", label: "Sprach-Weichen", hint: "", rows, stored: rows.map(() => []),
+    columns: [
+      { key: "name", label: "Name", is_number: false, is_password: false, placeholder: "orc" },
+      { key: "channel", label: "Kanal", is_number: false, is_password: false, placeholder: "",
+        options: [{ value: "mail", label: "Post" }, { value: "chat", label: "Chat" }] },
+    ],
+  }],
+});
+async function openedWithChoices(rows: Record<string, string>[]) {
+  api.mockResolvedValueOnce(choiceForm(rows));
+  const wrapper = mount(PluginForm, { props: { plugin: "intercom" } });
+  await flushPromises();
+  return wrapper;
+}
+const choiceSelect = (wrapper: Awaited<ReturnType<typeof opened>>, row: number) => rowsOf(wrapper)[row]!.find("select")!;
+
+test("a column with options is a select: the labels are shown, the value of the row preselects", async () => {
+  const wrapper = await openedWithChoices([{ name: "orc", channel: "chat" }]);
+  const select = choiceSelect(wrapper, 0);
+  expect(select.findAll("option").map((option) => option.text())).toEqual(["Post", "Chat"]);
+  expect((select.element as HTMLSelectElement).value).toBe("chat");
+  expect(select.attributes("aria-label")).toBe("Kanal");
+});
+
+test("the select's choice is what Save sends, a new row sends its empty cell", async () => {
+  const wrapper = await openedWithChoices([{ name: "orc", channel: "mail" }]);
+  await choiceSelect(wrapper, 0).setValue("chat");
+  await button(wrapper, "plugin_table_add").trigger("click");
+  api.mockResolvedValueOnce(choiceForm([]));
+  await button(wrapper, "cred_save").trigger("click");
+  await flushPromises();
+  expect(sentTables()).toEqual([{ name: "orc", channel: "chat" }, { name: "", channel: "" }]);
+});

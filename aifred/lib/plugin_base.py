@@ -500,8 +500,11 @@ class TableColumn:
     key: str
     label_key: str
     is_number: bool = False     # shown and sent as a number, not as text
-    placeholder: str = ""
+    placeholder: str = ""       # shown in an empty cell; a key of the plugin's i18n.json is shown translated (like a label), anything else as written
     is_password: bool = False   # a masked input; its value never reaches the browser (see above)
+    # If set, the cell is a dropdown: [(value, label), ...] like a ``CredentialField``'s options, the labels translated
+    # the same way (a key of the plugin's i18n.json or plain text).
+    options: list[tuple[str, str]] | None = None
 
 
 @dataclass(frozen=True)

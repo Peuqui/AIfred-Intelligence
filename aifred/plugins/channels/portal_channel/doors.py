@@ -1,6 +1,7 @@
-"""The doors of the Portal channel: a list, one camera each. The rows (name, address, port, streams, user) live in
-``doors.json`` beside this module (machine-local, not in settings.json), edited as a table in the plugin's form; the
-password of a door lives in the credential broker (AIfred's .env), never in the file.
+"""The doors of the Portal channel: a list, one camera each. The rows (name, address, port, streams, the source of
+the alerts the door takes as a visit, user) live in ``doors.json`` beside this module (machine-local, not in
+settings.json), edited as a table in the plugin's form; the password of a door lives in the credential broker
+(AIfred's .env), never in the file.
 
 The name of a door is the room an announcement names, and the key of its password: ``PORTAL_DOOR_<hash of the name>_PASSWORD``.
 A hash, not the name itself: a name may hold spaces, umlauts and anything else a form takes, an environment variable may
@@ -86,7 +87,7 @@ def _checked_entry(row: Mapping[str, object]) -> dict[str, str | int]:
         raise Invalid("door_volume_range", catalog=PLUGIN_DIR, door=name, low=VOLUME_RANGE[0], high=VOLUME_RANGE[1]) from None
     if volume is not None:
         entry["volume"] = volume
-    for key in ("speaker_stream", "mic_stream"):
+    for key in ("speaker_stream", "mic_stream", "source"):
         if value := _text(row, key):
             entry[key] = value
     return entry
@@ -126,22 +127,30 @@ def _camera(entry: Mapping[str, str | int]) -> Camera:
     )
 
 
-def door(name: str) -> Camera:
-    """The camera of the door ``name``. ``Missing`` (a ``KeyError``) for a name that is no door, ``Invalid`` for a
-    door without a stored password."""
+def _find(name: str) -> dict[str, str | int]:
+    """The entry of the door ``name``. ``Missing`` (a ``KeyError``) for a name that is no door."""
     entry = next((entry for entry in _read_entries() if entry["name"] == name), None)
     if entry is None:
         raise Missing("no_door", catalog=PLUGIN_DIR, door=name)
-    return _camera(entry)
+    return entry
+
+
+def door(name: str) -> Camera:
+    """The camera of the door ``name``. ``Missing`` for a name that is no door, ``Invalid`` for a door without a
+    stored password."""
+    return _camera(_find(name))
 
 
 def door_volume(name: str) -> float:
     """The factor the samples of the door ``name`` are scaled with (1.0 for an empty cell). ``Missing`` for a name
     that is no door."""
-    entry = next((entry for entry in _read_entries() if entry["name"] == name), None)
-    if entry is None:
-        raise Missing("no_door", catalog=PLUGIN_DIR, door=name)
-    return int(entry.get("volume", VOLUME_RANGE[1])) / 100
+    return int(_find(name).get("volume", VOLUME_RANGE[1])) / 100
+
+
+def door_source(name: str) -> str:
+    """The source of the alerts the door ``name`` takes as a visit, as the alert bus names it (``""``: none — the door
+    is announced to, but no message starts a visit). ``Missing`` for a name that is no door."""
+    return str(_find(name).get("source", ""))
 
 
 def has_complete_door() -> bool:
@@ -159,7 +168,8 @@ def door_rows() -> list[TableRow]:
         {
             "name": entry["name"], "host": entry["host"], "port": entry.get("port", ""),
             "speaker_stream": entry.get("speaker_stream", ""), "mic_stream": entry.get("mic_stream", ""),
-            "volume": entry.get("volume", ""), "user": entry["user"], "password": broker.get(password_service(str(entry["name"])), PASSWORD_KEY),
+            "volume": entry.get("volume", ""), "source": entry.get("source", ""),
+            "user": entry["user"], "password": broker.get(password_service(str(entry["name"])), PASSWORD_KEY),
         }
         for entry in _read_entries()
     ]

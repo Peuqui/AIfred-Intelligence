@@ -180,6 +180,7 @@ channel can be switched on as soon as at least one door is complete (name, addre
 | Speaker stream | Stream whose DESCRIBE offers the backchannel; empty = `h264Preview_01_main`. |
 | Microphone stream | Stream whose audio track is the microphone; empty = `h264Preview_01_sub` (listening and the test script read it). |
 | Volume (%) | Makes the sound at this door quieter, 1 to 100 (amplitude); empty = 100, as loud as the camera is set. 60 % sounds only a little quieter, it gets clearly quieter from about 30 to 40 %. Applies to spoken text and puck recordings alike (`backchannel.scaled`, in the one place `_say_at_door`). |
+| Source of the alerts | The source of an alert event, as Vigilantia names it (e.g. `cam/rtsp_reolink`): only an alert of this source starts a visit at this door; empty means the door takes no alert as a visit — it is only announced to. |
 | User | The camera's user. Required. |
 | Password | The camera's password (password field). Never shown: an empty field keeps the stored one, typing replaces it. |
 
@@ -191,10 +192,42 @@ password again (the form refuses it otherwise, naming the door), and a deleted o
 out of the `.env`. Saving is all or nothing: one wrong row (name, address or user missing, name twice, port out of
 range, no password) refuses the whole table.
 
+**Table "Message inward"**, one row per delivery:
+
+| Column | Description |
+|--------|-------------|
+| Channel | The channel the summary of a visit goes to (a choice: every channel but the portal itself). Required. |
+| Target | The target in the channel, free: empty takes the channel's default, `*` means every room of a channel that speaks in rooms. |
+
+The rows are stored in `aifred/plugins/channels/portal_channel/inward.json` (machine-local, kept out of Git).
+Saving is all or nothing: one wrong row (no channel, the portal itself, a channel that does not exist) refuses the
+whole table. Whether and when the summary of a visit is delivered belongs to the visit conversation.
+
 The other fields are `PORTAL_LANGUAGE` (the language of the announcements for the TTS service, `de` or `en`), `PORTAL_START_TONE` and
 `PORTAL_END_TONE` (the tones before and after every announcement, see "How it speaks") and the numbers of the
 announcement, the listening and the time limits: names, defaults, bounds and origin are in the table in the section "Listening";
 they are fields of the form, no longer constants in the code. A value outside its bounds is refused when saving.
+
+**The fields of the conversation at the door** (each with its explanation in the form, an empty field is the default;
+what happens with them is in the visit conversation):
+
+| Field | Key | Default | Bounds | Meaning |
+|-------|-----|---------|--------|---------|
+| Talk to visitors | `PORTAL_VISIT_ENABLED` | Off | Off, On | Switches the visit conversation at the door on; off, the door stays an announcement. |
+| Agent at the door | `PORTAL_VISIT_AGENT` | `tuerdienst` | the agents switched on | The agent a visitor talks to. |
+| Talk to strangers from (hour of day) | `PORTAL_STRANGER_FROM_HOUR` | 7 | 0 to 23, whole number | Strangers (no recognised name) are talked to only within this window; a known name at any time. |
+| Talk to strangers until (hour of day) | `PORTAL_STRANGER_TO_HOUR` | 22 | 0 to 23, whole number | The second hour of the window for strangers. |
+| Pause after a visit (s) | `PORTAL_VISIT_PAUSE_S` | 180 | 0 to 3600 | For this long the door takes no new alert as a visit; 0 switches the pause off. |
+| Most sentences of the visitor | `PORTAL_VISIT_MAX_SENTENCES` | 5 | 1 to 20, whole number | After this many sentences the visit ends and AIfred says goodbye. |
+| Most a visit lasts (s) | `PORTAL_VISIT_MAX_DURATION_S` | 180 | 10 to 1800 | After at most this many seconds the visit ends. |
+| Wait for an answer (s) | `PORTAL_VISIT_ANSWER_WAIT_S` | 10 | 2 to 60 | This long AIfred waits for the visitor's next sentence; silence ends the visit without a farewell. |
+| Greeting for known visitors | `PORTAL_GREETING_KNOWN` | "Good day, {name}! This is AIfred, the butler. …" | Text | `{name}` is the known visitor's name; empty = the default in the language of the announcements (the placeholder shows it). |
+| Greeting for strangers | `PORTAL_GREETING_STRANGER` | "Good day, this is AIfred, the butler. …" | Text | What the door says to a stranger. |
+| Farewell | `PORTAL_FAREWELL` | "Thank you, I will see to it. Goodbye!" | Text | What the door says when the visit ends. |
+| Tone after a recognised sentence | `PORTAL_HEARD_TONE` | `pong.wav` | Off or a file of `sounds/` | Sounds as soon as a sentence of the visitor has been recognised, before AIfred answers. |
+| Keep visits (days) | `PORTAL_VISIT_RETENTION_DAYS` | as `SESSION_TRASH_RETENTION_DAYS` (7) | 1 to 3650, whole number | This long a visit's session stays; after that the plugin's privacy part deletes it for good. |
+| Message inward from (hour of day) | `PORTAL_INWARD_FROM_HOUR` | 7 | 0 to 23, whole number | Within this window the summary of a visit is delivered to the rows of the "message inward" table. |
+| Message inward until (hour of day) | `PORTAL_INWARD_TO_HOUR` | 22 | 0 to 23, whole number | The second hour of the window for the delivery inward. |
 
 ## Test script
 
@@ -224,7 +257,7 @@ microphone evaluation; the session without a camera: `tests/fake_portal_session.
 `tests/test_portal_channel.py` (rooms, `send_reply`, `play_recording`, the lock per door, with the fake TTS service, without a camera; at the
 end sending from the first sentence on in real time: the backchannel opens with the first piece, a late piece, volume per piece,
 cancellation, seamless conversion) and
-`tests/test_portal_settings.py` (the fields of the form: defaults, bounds, empty = default, refusals), `tests/test_portal_doors.py` (the table of the doors: checks, passwords, form, test script), `tests/test_portal_utterances.py` (the detection
+`tests/test_portal_settings.py` (the fields of the form: defaults, bounds, empty = default, refusals), `tests/test_portal_doors.py` (the table of the doors: checks, passwords, form, test script), `tests/test_portal_inward.py` (the table "message inward": rows, checks, form), `tests/test_portal_utterances.py` (the detection
 on artificial level sequences), `tests/test_portal_listening.py` (listening with stand-ins for microphone and speech recognition, the
 microphone process with a Python process instead of ffmpeg) and the half duplex and microphone section of `tests/test_portal_channel.py`
 (marker per door, no microphone process without a request, none after the close, also after an error and a cancellation).

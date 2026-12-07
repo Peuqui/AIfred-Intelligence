@@ -27,6 +27,14 @@
     "de": "Der Ton, wenn die Tür fertig gesprochen hat, wie am Puck. Nach einer abgebrochenen oder gescheiterten Ansage kommt er nicht.",
     "en": "The tone when the door has finished speaking, as on the puck. It does not come after an announcement that was stopped or failed."
   },
+  "portal_cred_heard_tone": {
+    "de": "Ton nach erkanntem Satz",
+    "en": "Tone after a recognised sentence"
+  },
+  "portal_cred_heard_tone_hint": {
+    "de": "Der Ton, sobald ein Satz des Besuchers erkannt ist, bevor AIfred antwortet — so weiß der Besucher, dass er gehört wurde. Er wird wie eine Ansage gesendet, die Tür ist solange taub (halbduplex). Gilt ab dem nächsten Satz.",
+    "en": "The tone as soon as a sentence of the visitor has been recognised, before AIfred answers — so the visitor knows they were heard. It is sent like an announcement, the door is deaf while it plays (half duplex). Applies from the next sentence."
+  },
   "portal_tone_off": {
     "de": "Aus",
     "en": "Off"
@@ -151,13 +159,145 @@
     "de": "So lange warten der Verbindungsaufbau zur Kamera und jede ihrer Antworten bei einer Ansage; danach ist die Kamera nicht erreichbar. Gilt ab der nächsten Ansage.",
     "en": "How long the connection to the camera and each of its answers wait during an announcement; after that the camera is not reachable. Applies from the next announcement."
   },
+  "portal_cred_visit": {
+    "de": "Besucher ansprechen",
+    "en": "Talk to visitors"
+  },
+  "portal_cred_visit_hint": {
+    "de": "Schaltet das Besuchsgespräch an der Tür an: Eine Meldung mit Personen an der Tür beginnt dann einen Besuch — AIfred grüßt, hört zu und antwortet. Aus bleibt die Tür eine Durchsage: Meldungen werden wie bisher vorgelesen, niemand wird angesprochen. Gilt ab der nächsten Meldung.",
+    "en": "Switches the visit conversation at the door on: an alert with people at the door then starts a visit — AIfred greets, listens and answers. Off, the door stays an announcement: alerts are read out as before, nobody is addressed. Applies from the next alert."
+  },
+  "portal_cred_visit_agent": {
+    "de": "Agent an der Tür",
+    "en": "Agent at the door"
+  },
+  "portal_cred_visit_agent_hint": {
+    "de": "Der Agent, mit dem ein Besucher spricht: Er begrüßt mit seiner Stimme und antwortet mit seinen Werkzeugen. Die Auswahl zeigt die eingeschalteten Agenten. Gilt ab dem nächsten Besuch.",
+    "en": "The agent a visitor talks to: it greets in its voice and answers with its tools. The choices are the agents switched on. Applies from the next visit."
+  },
+  "portal_cred_stranger_from": {
+    "de": "Fremde ansprechen ab (Uhr)",
+    "en": "Talk to strangers from (hour of day)"
+  },
+  "portal_cred_stranger_from_hint": {
+    "de": "Fremde (kein erkannter Name) werden nur innerhalb dieser Uhrzeiten angesprochen; ein Bekannter wird jederzeit begrüßt. Volle Stunde von 0 bis 23. Gilt ab dem nächsten Besuch.",
+    "en": "Strangers (no recognised name) are talked to only within these hours of the day; a known name is greeted at any time. Whole hour from 0 to 23. Applies from the next visit."
+  },
+  "portal_cred_stranger_to": {
+    "de": "Fremde ansprechen bis (Uhr)",
+    "en": "Talk to strangers until (hour of day)"
+  },
+  "portal_cred_stranger_to_hint": {
+    "de": "Die zweite Uhrzeit des Fensters für Fremde (siehe „ab“). Gilt ab dem nächsten Besuch.",
+    "en": "The second hour of the window for strangers (see “from”). Applies from the next visit."
+  },
+  "portal_cred_visit_pause": {
+    "de": "Pause nach einem Besuch (s)",
+    "en": "Pause after a visit (s)"
+  },
+  "portal_cred_visit_pause_hint": {
+    "de": "So lange nimmt die Tür nach dem Ende eines Besuchs keine neue Meldung als Besuch an — sie spricht nicht zweimal hintereinander. 0 schaltet die Pause aus. Gilt ab dem nächsten Besuch.",
+    "en": "For this long after a visit has ended the door takes no new alert as a visit — it does not speak twice in a row. 0 switches the pause off. Applies from the next visit."
+  },
+  "portal_cred_visit_sentences": {
+    "de": "Höchstens Sätze des Besuchers",
+    "en": "Most sentences of the visitor"
+  },
+  "portal_cred_visit_sentences_hint": {
+    "de": "Nach so vielen Sätzen des Besuchers endet der Besuch und AIfred verabschiedet sich. Gilt ab dem nächsten Besuch.",
+    "en": "After this many sentences of the visitor the visit ends and AIfred says goodbye. Applies from the next visit."
+  },
+  "portal_cred_visit_duration": {
+    "de": "Höchstens Dauer eines Besuchs (s)",
+    "en": "Most a visit lasts (s)"
+  },
+  "portal_cred_visit_duration_hint": {
+    "de": "Spätestens nach so vielen Sekunden endet der Besuch, egal wie viel der Besucher noch sagt, und AIfred verabschiedet sich. Gilt ab dem nächsten Besuch.",
+    "en": "After at most this many seconds the visit ends, whatever the visitor still says, and AIfred says goodbye. Applies from the next visit."
+  },
+  "portal_cred_visit_wait": {
+    "de": "Antwortwartezeit (s)",
+    "en": "Wait for an answer (s)"
+  },
+  "portal_cred_visit_wait_hint": {
+    "de": "So lange wartet AIfred nach seinem Satz auf den nächsten des Besuchers; bleibt es still, endet der Besuch ohne Abschied. Gilt ab dem nächsten Besuch.",
+    "en": "This long AIfred waits for the visitor's next sentence after its own; if it stays quiet, the visit ends without a farewell. Applies from the next visit."
+  },
+  "portal_cred_greeting_known": {
+    "de": "Begrüßung Bekannte",
+    "en": "Greeting for known visitors"
+  },
+  "portal_cred_greeting_known_hint": {
+    "de": "Was die Tür sagt, wenn sie einen Bekannten am Namen erkennt; „{name}“ ist der Name (mehrere Bekannte werden zusammen begrüßt). Leer lassen: die Vorgabe (der Platzhalter zeigt sie, in der Sprache der Ansagen). Gilt ab dem nächsten Besuch.",
+    "en": "What the door says when it recognises a known visitor by name; “{name}” is the name (several are greeted together). Leave empty: the default (the placeholder shows it, in the language of the announcements). Applies from the next visit."
+  },
+  "portal_cred_greeting_stranger": {
+    "de": "Begrüßung Fremde",
+    "en": "Greeting for strangers"
+  },
+  "portal_cred_greeting_stranger_hint": {
+    "de": "Was die Tür zu einem Fremden sagt — nur innerhalb der Uhrzeiten für Fremde. Leer lassen: die Vorgabe. Gilt ab dem nächsten Besuch.",
+    "en": "What the door says to a stranger — only within the hours for strangers. Leave empty: the default. Applies from the next visit."
+  },
+  "portal_cred_farewell": {
+    "de": "Abschied",
+    "en": "Farewell"
+  },
+  "portal_cred_farewell_hint": {
+    "de": "Was die Tür sagt, wenn der Besuch nach seinen Sätzen oder seiner Zeit endet. Leer lassen: die Vorgabe. Gilt ab dem nächsten Besuch.",
+    "en": "What the door says when the visit ends after the visitor's sentences or its time. Leave empty: the default. Applies from the next visit."
+  },
+  "portal_cred_visit_retention": {
+    "de": "Besuche aufbewahren (Tage)",
+    "en": "Keep visits (days)"
+  },
+  "portal_cred_visit_retention_hint": {
+    "de": "So lange bleibt die Sitzung eines Besuchs (Gespräch und Zusammenfassung) stehen; danach löscht der Datenschutz-Anteil des Plugins sie endgültig, einmal am Tag zu fester Uhrzeit. Die Vorgabe ist, wie lange der Kern eine gelöschte Sitzung im Papierkorb hält. Gilt ab dem nächsten Löschen.",
+    "en": "This long a visit's session (conversation and summary) stays; after that the plugin's privacy part deletes it for good, once a day at a fixed hour. The default is how long the core keeps a deleted session in its trash. Applies from the next deletion."
+  },
+  "portal_cred_inward_from": {
+    "de": "Nachricht nach innen ab (Uhr)",
+    "en": "Message inward from (hour of day)"
+  },
+  "portal_cred_inward_from_hint": {
+    "de": "Innerhalb dieser Uhrzeiten wird die Zusammenfassung eines Besuchs an die Zeilen der Tabelle „Nachricht nach innen“ zugestellt; außerhalb bleibt sie in der Sitzung des Besuchs. Volle Stunde von 0 bis 23. Gilt ab der nächsten Zustellung.",
+    "en": "Within these hours of the day the summary of a visit is delivered to the rows of the “message inward” table; outside them the visit's session keeps it. Whole hour from 0 to 23. Applies from the next delivery."
+  },
+  "portal_cred_inward_to": {
+    "de": "Nachricht nach innen bis (Uhr)",
+    "en": "Message inward until (hour of day)"
+  },
+  "portal_cred_inward_to_hint": {
+    "de": "Die zweite Uhrzeit des Fensters für die Zustellung nach innen (siehe „ab“). Gilt ab der nächsten Zustellung.",
+    "en": "The second hour of the window for the delivery inward (see “from”). Applies from the next delivery."
+  },
+  "portal_visit_off": {
+    "de": "Aus",
+    "en": "Off"
+  },
+  "portal_visit_on": {
+    "de": "An",
+    "en": "On"
+  },
+  "portal_visit_greeting_known": {
+    "de": "Guten Tag, {name}! Hier ist Butler AIfred. Was kann ich für Sie tun?",
+    "en": "Good day, {name}! This is AIfred, the butler. How may I help you?"
+  },
+  "portal_visit_greeting_stranger": {
+    "de": "Guten Tag, hier ist Butler AIfred. Was kann ich für Sie tun?",
+    "en": "Good day, this is AIfred, the butler. How may I help you?"
+  },
+  "portal_visit_farewell": {
+    "de": "Vielen Dank, ich richte es aus. Auf Wiedersehen!",
+    "en": "Thank you, I will see to it. Goodbye!"
+  },
   "portal_doors": {
     "de": "Türen",
     "en": "Doors"
   },
   "portal_doors_hint": {
-    "de": "Eine Zeile je Tür (Kamera). Der Name ist der Raum: Ansagen, Aufträge und Alarm-Regeln nennen die Tür mit diesem Namen, ein leeres Ziel oder * meint alle Türen. Adresse ist der Rechner der Kamera im Netz; Port, Strom des Lautsprechers (bietet den Rückkanal an) und Strom des Mikrofons (Audiospur des Stroms) dürfen leer bleiben, dann gelten 554, h264Preview_01_main und h264Preview_01_sub. Die Lautstärke in Prozent macht den Ton an dieser Tür leiser (leer = 100, so laut wie die Kamera eingestellt ist; 60 % klingt nur etwas leiser, deutlich leiser wird es ab etwa 30 bis 40 %). Das Passwort wird nie angezeigt: Ein leeres Feld behält das gespeicherte, eine Eingabe ersetzt es. Wer eine Tür umbenennt, muss das Passwort neu eingeben (es hängt am Namen); eine gelöschte Tür nimmt ihr Passwort mit. Die Zeilen stehen in der Datei doors.json dieses Rechners, die Passwörter in der .env; die Änderung gilt ab der nächsten Ansage.",
-    "en": "One row per door (camera). The name is the room: announcements, jobs and alert rules name the door by it, an empty target or * means all doors. Address is the camera's host on the network; port, speaker stream (offers the backchannel) and microphone stream (the stream's audio track) may stay empty, then 554, h264Preview_01_main and h264Preview_01_sub apply. The volume in percent makes the sound at this door quieter (empty = 100, as loud as the camera is set; 60 % sounds only a little quieter, it gets clearly quieter from about 30 to 40 %). The password is never shown: an empty field keeps the stored one, typing replaces it. Renaming a door needs the password entered again (it hangs on the name); a deleted door takes its password with it. The rows are stored in this machine's doors.json file, the passwords in the .env; a change applies from the next announcement."
+    "de": "Eine Zeile je Tür (Kamera). Der Name ist der Raum: Ansagen, Aufträge und Alarm-Regeln nennen die Tür mit diesem Namen, ein leeres Ziel oder * meint alle Türen. Adresse ist der Rechner der Kamera im Netz; Port, Strom des Lautsprechers (bietet den Rückkanal an) und Strom des Mikrofons (Audiospur des Stroms) dürfen leer bleiben, dann gelten 554, h264Preview_01_main und h264Preview_01_sub. Die Lautstärke in Prozent macht den Ton an dieser Tür leiser (leer = 100, so laut wie die Kamera eingestellt ist; 60 % klingt nur etwas leiser, deutlich leiser wird es ab etwa 30 bis 40 %). Die Quelle der Meldungen ist die Quelle eines Alarm-Ereignisses, so wie Vigilantia sie nennt (z. B. cam/rtsp_reolink): Nur eine Meldung dieser Quelle startet an dieser Tür einen Besuch; leer heißt, die Tür nimmt keine Meldung als Besuch — sie wird nur angesagt. Das Passwort wird nie angezeigt: Ein leeres Feld behält das gespeicherte, eine Eingabe ersetzt es. Wer eine Tür umbenennt, muss das Passwort neu eingeben (es hängt am Namen); eine gelöschte Tür nimmt ihr Passwort mit. Die Zeilen stehen in der Datei doors.json dieses Rechners, die Passwörter in der .env; die Änderung gilt ab der nächsten Ansage.",
+    "en": "One row per door (camera). The name is the room: announcements, jobs and alert rules name the door by it, an empty target or * means all doors. Address is the camera's host on the network; port, speaker stream (offers the backchannel) and microphone stream (the stream's audio track) may stay empty, then 554, h264Preview_01_main and h264Preview_01_sub apply. The volume in percent makes the sound at this door quieter (empty = 100, as loud as the camera is set; 60 % sounds only a little quieter, it gets clearly quieter from about 30 to 40 %). The source of the alerts is the source of an alert event, as Vigilantia names it (e.g. cam/rtsp_reolink): only an alert of this source starts a visit at this door; empty means the door takes no alert as a visit — it is only announced to. The password is never shown: an empty field keeps the stored one, typing replaces it. Renaming a door needs the password entered again (it hangs on the name); a deleted door takes its password with it. The rows are stored in this machine's doors.json file, the passwords in the .env; a change applies from the next announcement."
   },
   "portal_door_name": {
     "de": "Name (= Raum)",
@@ -183,6 +323,10 @@
     "de": "Lautstärke (%)",
     "en": "Volume (%)"
   },
+  "portal_door_source": {
+    "de": "Quelle der Meldungen",
+    "en": "Source of the alerts"
+  },
   "portal_door_user": {
     "de": "Benutzer",
     "en": "User"
@@ -190,6 +334,38 @@
   "portal_door_password": {
     "de": "Passwort",
     "en": "Password"
+  },
+  "portal_inward": {
+    "de": "Nachricht nach innen",
+    "en": "Message inward"
+  },
+  "portal_inward_hint": {
+    "de": "Eine Zeile je Zustellung: Die Zusammenfassung eines Besuchs geht an den Kanal der Zeile, außerhalb der Uhrzeiten oben geschieht nichts. Das Ziel ist frei: leer nimmt die Vorgabe des Kanals, * meint bei einem Raumkanal alle Räume. Die Zeilen stehen in der Datei inward.json dieses Rechners; die Änderung gilt ab dem nächsten Besuch.",
+    "en": "One row per delivery: the summary of a visit goes to the row's channel, outside the hours above nothing happens. The target is free: empty takes the channel's default, * means every room of a channel that speaks in rooms. The rows are stored in this machine's inward.json file; a change applies from the next visit."
+  },
+  "portal_inward_channel": {
+    "de": "Kanal",
+    "en": "Channel"
+  },
+  "portal_inward_target": {
+    "de": "Ziel",
+    "en": "Target"
+  },
+  "portal_inward_target_placeholder": {
+    "de": "leer = Vorgabe des Kanals, * = alle Räume",
+    "en": "empty = the channel's default, * = every room"
+  },
+  "error_inward_needs_channel": {
+    "de": "Eine Zeile der Nachricht nach innen braucht einen Kanal.",
+    "en": "A row of the message inward needs a channel."
+  },
+  "error_inward_is_portal": {
+    "de": "Das Portal selbst nimmt keine Nachricht nach innen.",
+    "en": "The portal itself takes no message inward."
+  },
+  "error_inward_unknown_channel": {
+    "de": "Einen Kanal „{channel}“ gibt es nicht.",
+    "en": "There is no channel “{channel}”."
   },
   "error_door_needs_name": {
     "de": "Eine Tür braucht einen Namen.",

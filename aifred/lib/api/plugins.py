@@ -14,7 +14,7 @@ from .app import api_app
 from .schemas import ChoiceOption
 
 if TYPE_CHECKING:
-    from ..plugin_admin import StatusView
+    from ..plugin_admin import StatusView, TableView
 
 
 class ToolPluginRow(BaseModel):
@@ -90,6 +90,7 @@ class FormTableColumn(BaseModel):
     is_number: bool = Field(description="Shown and sent as a number")
     placeholder: str
     is_password: bool = Field(description="A masked input: its cells are always empty here; an empty cell sent back keeps the stored password")
+    options: list[FormOption] = Field(default_factory=list, description="(value, label) of a dropdown cell; empty: a text cell")
 
 
 class FormTable(BaseModel):
@@ -162,6 +163,13 @@ def _status_models(described: "list[StatusView]") -> list[FormStatus]:
     return [FormStatus(**asdict(table)) for table in described]
 
 
+def _table_model(table: "TableView") -> FormTable:
+    """The form's table, a column's options as (value, label) objects (the described view holds plain pairs)."""
+    columns = [FormTableColumn(**{**asdict(column), "options": [FormOption(value=value, label=label) for value, label in column.options]})
+               for column in table.columns]
+    return FormTable(**{**asdict(table), "columns": columns})
+
+
 def _form(name: str) -> PluginForm:
     from ..plugin_admin import form
     from ..prompt_loader import get_language
@@ -169,7 +177,7 @@ def _form(name: str) -> PluginForm:
     described = form(name, get_language())
     fields = [FormField(**{**asdict(field), "options": [FormOption(value=value, label=label) for value, label in field.options]})
               for field in described.fields]
-    tables = [FormTable(**asdict(table)) for table in described.tables]
+    tables = [_table_model(table) for table in described.tables]
     return PluginForm(plugin=described.plugin, title=described.title, fields=fields, tables=tables, status=_status_models(described.status),
                       oauth_provider=described.oauth_provider,
                       connected=described.connected, rights_missing=described.rights_missing)
