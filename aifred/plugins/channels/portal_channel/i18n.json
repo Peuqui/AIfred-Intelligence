@@ -444,8 +444,8 @@
     "en": "A conversation is already running at the door “{door}”."
   },
   "error_door_calibrating": {
-    "de": "Es läuft gerade eine Kalibrierung — an der Tür wird gerade nichts gesagt.",
-    "en": "A calibration is running — nothing is said at the door right now."
+    "de": "Es läuft gerade eine Kalibrierung — an der Tür „{door}“ wird gerade nichts gesagt.",
+    "en": "A calibration is running — nothing is said at the door “{door}” right now."
   },
   "error_ask_switched_off": {
     "de": "Die Frage an der Tür „{door}“ brach ab: der Kanal wurde ausgeschaltet.",
