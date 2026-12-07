@@ -6,7 +6,8 @@
 
 Channel plugin for the surveillance cameras at the house doors (tested with a Reolink TrackMix). The doors are a
 **list**: each door is a camera and a room (the door's name), and AIfred speaks through its speaker. The channel
-can listen on request (section "Listening"), but has no input yet (no conversation, no trigger) and no allowlist.
+can listen on request (section "Listening"); on its own it only reacts to an alert that says who is at the door —
+the visitor conversation (section "Visitor conversation"). It has no allowlist.
 
 ## How it speaks
 
@@ -76,8 +77,8 @@ name does. In the intercom's "voice" mode the door speaks only the message, with
 The camera delivers its microphone as the audio track of every RTSP stream (AAC, 16 kHz). `PortalChannel.listen(room)`
 returns a `Listening` (`listening.py`) that is used as `async with`; `next_utterance(timeout_s)` returns what a visitor says
 as text (`Heard`: the text, the utterance, how long the recognition took and the time the text was there; `None` when the
-time runs out first). There is no conversation, no agent and no trigger yet: whoever uses the text is the caller (package
-2b).
+time runs out first). The channel holds a conversation only as a visit (section "Visitor conversation"); whoever calls
+`listen` otherwise is the caller (the test script's `hear`).
 
 **The microphone never runs permanently.** It opens only on request (a conversation, later after AIfred's greeting; an
 explicit request to listen, that is the test mode `hear` or later a user who listens in) and only inside the `async with`.
@@ -143,10 +144,51 @@ actual stop (no more "deaf until the planned end"). Listening reads it for each 
 arrival time) is discarded, and an utterance in progress is forgotten (`UtteranceDetector.reset()`). Speech and recordings
 from the puck (`play_recording`) both go through `_say_at_door` and so mark alike.
 
-## Security at the door (the brief for the visitor conversation)
+## Visitor conversation
+
+An alert of the alert bus that says who is at the door (people in its metadata) is **never** read out at the door:
+"a face was recognised: Peter" would tell everyone standing there. It starts a visit, or it is dropped, loudly in
+the log with its reason: the switch "Talk to visitors" is off (off by default), the alert's source is not the one
+the door takes in its "Source of the alerts" column, a visit already runs at the door, the door rests in the pause
+after its last visit, the agent set for the door does not exist, is switched off or has tools, or nobody may be
+addressed. A message without people stays an announcement as before.
+
+**Who the door addresses:** a known visitor (recognised and set to "At the door") is greeted by name at any time —
+with their own greeting from Vigilantia's persons when they are the only one and have one, else with the greeting
+for known visitors and the names together ("Anna and Ben"). A stranger is talked to only within the hours for
+strangers, with the greeting for strangers; beside known visitors strangers count no extra. When nobody is
+addressed, there is no visit.
+
+**The course:** the visit runs as a task of its own, at most one per door; afterwards the door rests for its "Pause
+after a visit". The greeting goes out at once, without a model, spoken in the agent's voice at the door, and is kept
+in a session of the visit's own ("Visit at <door>, <date time>", in the language of the announcements; a visit's
+title belongs to the door, the session is only its own). Then the door listens — the microphone is open only while
+the visit runs — and answers: as soon as a sentence of the visitor is recognised, the "Tone after a recognised
+sentence" (the pong) sounds, then the form's agent gets the sentence as a turn of its own (no intent detection, in
+the language of the announcements) and its answer is spoken at the door. The visit ends when the visitor has said
+its sentences or its time is up — the door then says the "Farewell" — or, when the visitor stays quiet, without one.
+After that the microphone is closed.
+
+**The summary:** when the visitor said at least one sentence, the visit's agent afterwards writes a summary for the
+residents — a task turn in the visit's session: who was there (as they named themselves or as they were greeted),
+what they wanted, what message they left, and a call-back number, if one was given. It is **not** spoken at the
+door; it stands in the visit's session.
+
+**Inward:** within the hours of "Message inward" the summary goes to every row of the "message inward" table
+(channel and target; the target as always: empty the channel's default, `*` every room of a channel that speaks in
+rooms), as a message of the visit's agent with the subject "Visit at <door>". A row that cannot be reached does not
+keep the others from theirs; outside the hours nothing goes out, the session keeps the summary all the same.
+
+**Deleting:** the session of a visit (conversation and summary) is deleted for good after the days of the field
+"Keep visits" — once a day at the core's fixed maintenance hour, by a privacy part of the plugin that runs while the
+channel is switched off too. Nothing goes to the trash; the doors' sessions without a visit (announcements) stay.
+
+## Security at the door
 
 The door is the most public way into the house. For everything AIfred says there: **nothing is given away at the
-door** (Peuqui, 06.12.2026). The conversation with visitors is not built yet; these rules are its brief.
+door** (Peuqui, 06.12.2026). The conversation with visitors is built (section "Visitor conversation"); these rules
+hold for everything spoken there — and the agent at the door answers without tools, because a visitor could
+otherwise read a calendar through even the lowest tool tier.
 
 - **A recognised face is a convenience, not an identity card.** A photo on a phone or poor light fool the recognition.
   What AIfred says only because of a face must be harmless even when a stranger stands there.
@@ -214,7 +256,7 @@ what happens with them is in the visit conversation):
 | Field | Key | Default | Bounds | Meaning |
 |-------|-----|---------|--------|---------|
 | Talk to visitors | `PORTAL_VISIT_ENABLED` | Off | Off, On | Switches the visit conversation at the door on; off, the door stays an announcement. |
-| Agent at the door | `PORTAL_VISIT_AGENT` | `tuerdienst` | the agents switched on | The agent a visitor talks to. |
+| Agent at the door | `PORTAL_VISIT_AGENT` | `tuerdienst` | the switched-on agents without tools | The agent a visitor talks to: it answers without tools (see "Security at the door"). If a chosen agent is granted tools later, the door takes no visit alert any more until another agent is chosen. |
 | Talk to strangers from (hour of day) | `PORTAL_STRANGER_FROM_HOUR` | 7 | 0 to 23, whole number | Strangers (no recognised name) are talked to only within this window; a known name at any time. |
 | Talk to strangers until (hour of day) | `PORTAL_STRANGER_TO_HOUR` | 22 | 0 to 23, whole number | The second hour of the window for strangers. |
 | Pause after a visit (s) | `PORTAL_VISIT_PAUSE_S` | 180 | 0 to 3600 | For this long the door takes no new alert as a visit; 0 switches the pause off. |
@@ -257,6 +299,8 @@ microphone evaluation; the session without a camera: `tests/fake_portal_session.
 `tests/test_portal_channel.py` (rooms, `send_reply`, `play_recording`, the lock per door, with the fake TTS service, without a camera; at the
 end sending from the first sentence on in real time: the backchannel opens with the first piece, a late piece, volume per piece,
 cancellation, seamless conversion) and
+`tests/test_portal_visits.py` (the visitor conversation: trigger and refusals, who the door addresses, greeting, listening and
+answering, the pong, the farewell, the summary and its delivery inward, the agent at the door, the daily privacy run) and
 `tests/test_portal_settings.py` (the fields of the form: defaults, bounds, empty = default, refusals), `tests/test_portal_doors.py` (the table of the doors: checks, passwords, form, test script), `tests/test_portal_inward.py` (the table "message inward": rows, checks, form), `tests/test_portal_utterances.py` (the detection
 on artificial level sequences), `tests/test_portal_listening.py` (listening with stand-ins for microphone and speech recognition, the
 microphone process with a Python process instead of ffmpeg) and the half duplex and microphone section of `tests/test_portal_channel.py`

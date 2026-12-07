@@ -6,8 +6,8 @@
 
 Channel-Plugin für die Überwachungskameras an den Haustüren (getestet mit einer Reolink TrackMix). Die Türen sind eine
 **Liste**: jede Tür ist eine Kamera und ein Raum (der Name der Tür), AIfred spricht über ihren Lautsprecher. Zuhören
-kann der Kanal auf Anforderung (Abschnitt „Zuhören“); er hat aber noch keinen Eingang (kein Gespräch, kein Auslöser) und
-keine Allowlist.
+kann der Kanal auf Anforderung (Abschnitt „Zuhören“); von selbst reagiert er nur auf eine Meldung, die sagt, wer an
+der Tür ist — das Besuchergespräch (Abschnitt „Besuchergespräch“). Eine Allowlist hat er nicht.
 
 ## Wie gesprochen wird
 
@@ -77,8 +77,8 @@ die Nachricht, ohne den Raum des Absenders (Text und Wege: `docs/de/architecture
 Die Kamera liefert ihr Mikrofon als Audiospur jedes RTSP-Stroms (AAC, 16 kHz). `PortalChannel.listen(room)` gibt ein
 `Listening` zurück (`listening.py`), das man als `async with` benutzt; `next_utterance(timeout_s)` liefert, was ein Besucher
 sagt, als Text (`Heard`: Text, die Äußerung, Dauer der Erkennung und die Zeit, zu der der Text da war; `None`, wenn die
-Zeit vorher abläuft). Es gibt noch kein Gespräch, keinen Agenten und keinen Auslöser: wer den Text weiterverwendet, ist
-der Aufrufer (Paket 2b).
+Zeit vorher abläuft). Ein eigenes Gespräch führt der Kanal nur als Besuch (Abschnitt „Besuchergespräch“); wer `listen`
+sonst aufruft, ist der Aufrufer (das Testskript `hear`).
 
 **Das Mikrofon läuft nie dauerhaft.** Es öffnet sich nur auf Anforderung (ein Gespräch, später nach AIfreds Begrüßung;
 ein ausdrücklicher Hörauftrag, also der Testmodus `hear` oder später ein Nutzer, der mithört) und nur innerhalb des
@@ -145,10 +145,53 @@ echten Stopp (kein „taub bis zum geplanten Ende“ mehr). Das Hören liest sie
 (Ankunftszeit des Stücks), wird verworfen, und eine angefangene Äußerung wird vergessen (`UtteranceDetector.reset()`).
 Sprache und Aufnahmen vom Puck (`play_recording`) laufen beide durch `_say_at_door` und markieren also gleich.
 
-## Sicherheit an der Tür (Vorgabe für das Besuchergespräch)
+## Besuchergespräch
+
+Eine Meldung des Alarmbusses, die sagt, wer an der Tür ist (Personen in ihren Metadaten), wird **nie** an der Tür
+vorgelesen: „Gesicht erkannt: Peter“ würde jedem verraten, der dort steht. Sie beginnt einen Besuch, oder sie wird
+verworfen, laut im Log mit ihrem Grund: der Schalter „Besucher ansprechen“ ist aus (ab Werk aus), die Quelle der
+Meldung ist nicht die, die die Tür in ihrer Spalte „Quelle der Meldungen“ nimmt, an der Tür läuft schon ein Besuch,
+die Tür ruht in der Pause nach dem letzten Besuch, der eingestellte Agent existiert nicht, ist abgeschaltet oder hat
+Werkzeuge, oder niemand darf angesprochen werden. Eine Meldung ohne Personen bleibt eine Durchsage wie vorher.
+
+**Wen die Tür anspricht:** Ein Bekannter (erkannt und auf „An der Tür“ gestellt) wird mit Namen begrüßt, jederzeit —
+mit seiner eigenen Begrüßung aus Vigilantias Personen, wenn er der einzige ist und eine hat, sonst mit der
+„Begrüßung Bekannte“ und den Namen zusammen („Anna und Ben“). Ein Fremder wird nur innerhalb der Uhrzeiten „Fremde
+ansprechen“ mit der „Begrüßung Fremde“ angeredet; neben Bekannten zählen Fremde nicht extra. Wird niemand
+angesprochen, gibt es keinen Besuch.
+
+**Der Ablauf:** Der Besuch läuft als eigener Auftrag, höchstens einer je Tür; danach ruht die Tür für die „Pause
+nach einem Besuch“. Die Begrüßung geht ohne Modell sofort heraus, gesprochen in der Stimme des Agenten an der Tür,
+und wird in einer Sitzung des Besuchs aufgezeichnet („Besuch an <Tür>, <Datum Uhrzeit>“, in der Sprache der Ansagen;
+der Titel eines Besuchs gehört der Tür, die Sitzung ist nur seine). Dann hört die Tür zu — das Mikrofon ist nur
+während des Besuchs offen — und antwortet: Sobald ein Satz des Besuchers erkannt ist, klingt der „Ton nach erkanntem
+Satz“ (Pong), dann bekommt der Agent des Formulars den Satz als eigenen Zug (ohne Absichtserkennung, in der Sprache
+der Ansagen) und seine Antwort wird an der Tür gesprochen. Der Besuch endet, wenn der Besucher seine Sätze gesagt
+hat oder seine Zeit um ist — dann spricht die Tür den „Abschied“ — oder, wenn der Besucher schweigt, ohne einen.
+Danach ist das Mikrofon zu.
+
+**Die Zusammenfassung:** Hat der Besucher mindestens einen Satz gesagt, schreibt der Agent des Besuchs danach eine
+Zusammenfassung für die Bewohner — ein Auftrag-Zug in der Sitzung des Besuchs: wer da war (so wie er sich nannte
+oder wie er begrüßt wurde), was er wollte, welche Nachricht er hinterließ, eine Rückrufnummer, falls genannt. Sie
+wird **nicht** an der Tür gesprochen; sie steht in der Sitzung des Besuchs.
+
+**Nach innen:** Innerhalb der Uhrzeiten „Nachricht nach innen“ geht die Zusammenfassung an jede Zeile der Tabelle
+„Nachricht nach innen“ (Kanal und Ziel; das Ziel wie immer: leer die Vorgabe des Kanals, `*` alle Räume eines
+Raumkanals), als Nachricht des Agenten des Besuchs mit dem Betreff „Besuch an <Tür>“. Eine Zeile, die nicht
+zustellbar ist, hält die anderen nicht auf; außerhalb der Uhrzeiten geht nichts hinaus, die Sitzung behält die
+Zusammenfassung trotzdem.
+
+**Löschen:** Die Sitzung eines Besuchs (Gespräch und Zusammenfassung) wird nach den Tagen des Feldes „Besuche
+aufbewahren“ endgültig gelöscht — einmal am Tag zur festen Wartungsstunde des Kerns, durch einen Datenschutz-Anteil
+des Plugins, der auch läuft, wenn der Kanal ausgeschaltet ist. Nichts geht in den Papierkorb; die Sitzungen der
+Türen ohne Besuch (Durchsagen) bleiben.
+
+## Sicherheit an der Tür
 
 Die Tür ist der öffentlichste Zugang des Hauses. Für alles, was AIfred dort sagt, gilt: **An der Tür wird nichts
-preisgegeben** (Peuqui, 06.12.2026). Das Gespräch mit Besuchern ist noch nicht gebaut; diese Regeln sind seine Vorgabe.
+preisgegeben** (Peuqui, 06.12.2026). Das Gespräch mit Besuchern ist gebaut (Abschnitt „Besuchergespräch“); diese
+Regeln gelten für alles, was dort gesprochen wird — und der Agent an der Tür antwortet ohne Werkzeuge, weil ein
+Besucher sonst schon über die niedrigste Werkzeugstufe z. B. einen Kalender lesen könnte.
 
 - **Ein erkanntes Gesicht ist Bequemlichkeit, kein Ausweis.** Ein Foto auf dem Handy oder schlechtes Licht täuschen die
   Erkennung. Was AIfred nur wegen eines Gesichts sagt, muss auch dann harmlos sein, wenn ein Fremder davorsteht.
@@ -216,7 +259,7 @@ ihnen geschieht, steht beim Besuchsgespräch):
 | Feld | Schlüssel | Vorgabe | Grenzen | Bedeutung |
 |------|-----------|---------|---------|-----------|
 | Besucher ansprechen | `PORTAL_VISIT_ENABLED` | Aus | Aus, An | Schaltet das Besuchsgespräch an der Tür an; aus bleibt die Tür eine Durchsage. |
-| Agent an der Tür | `PORTAL_VISIT_AGENT` | `tuerdienst` | Auswahl der eingeschalteten Agenten | Der Agent, mit dem ein Besucher spricht. |
+| Agent an der Tür | `PORTAL_VISIT_AGENT` | `tuerdienst` | Auswahl der eingeschalteten Agenten ohne Werkzeuge | Der Agent, mit dem ein Besucher spricht: Er antwortet ohne Werkzeuge (siehe „Sicherheit an der Tür“). Bekommt ein gewählter Agent später Werkzeuge, nimmt die Tür keine Besuchsmeldung mehr an, bis ein anderer Agent gewählt ist. |
 | Fremde ansprechen ab (Uhr) | `PORTAL_STRANGER_FROM_HOUR` | 7 | 0 bis 23, ganze Zahl | Fremde (ohne erkannten Namen) werden nur innerhalb dieses Fensters angesprochen; ein Bekannter jederzeit. |
 | Fremde ansprechen bis (Uhr) | `PORTAL_STRANGER_TO_HOUR` | 22 | 0 bis 23, ganze Zahl | Die zweite Uhrzeit des Fensters für Fremde. |
 | Pause nach einem Besuch (s) | `PORTAL_VISIT_PAUSE_S` | 180 | 0 bis 3600 | So lange nimmt die Tür keine neue Meldung als Besuch an; 0 schaltet die Pause aus. |
@@ -259,6 +302,8 @@ des Mikrofons; die Sitzung ohne Kamera: `tests/fake_portal_session.py`) und
 `tests/test_portal_channel.py` (Räume, `send_reply`, `play_recording`, das Lock je Tür, mit dem Fake-TTS-Dienst, ohne Kamera; am Ende
 das Senden ab dem ersten Satz in Echtzeit: Rückkanal öffnet mit dem ersten Stück, verspätetes Stück, Lautstärke je Stück, Abbruch,
 nahtlose Umwandlung) und
+`tests/test_portal_visits.py` (das Besuchsgespräch: Auslöser und Ablehnungen, wen die Tür anspricht, Begrüßung, Zuhören und Antworten,
+Pong, Abschied, die Zusammenfassung und ihre Zustellung nach innen, der Agent an der Tür, der tägliche Datenschutz-Lauf) und
 `tests/test_portal_settings.py` (die Felder des Formulars: Vorgaben, Grenzen, leer = Vorgabe, Ablehnungen), `tests/test_portal_doors.py` (die Tabelle der Türen: Prüfungen, Passwörter, Formular, Testskript), `tests/test_portal_inward.py` (die Tabelle „Nachricht nach innen": Zeilen, Prüfungen, Formular), `tests/test_portal_utterances.py` (die Erkennung
 auf künstlichen Pegelfolgen), `tests/test_portal_listening.py` (Hören mit Stellvertretern für Mikrofon und Spracherkennung, der
 Mikrofon-Prozess mit einem Python-Prozess statt ffmpeg) und der Abschnitt Halbduplex und Mikrofon in `tests/test_portal_channel.py`

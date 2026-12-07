@@ -172,8 +172,8 @@
     "en": "Agent at the door"
   },
   "portal_cred_visit_agent_hint": {
-    "de": "Der Agent, mit dem ein Besucher spricht: Er begrüßt mit seiner Stimme und antwortet mit seinen Werkzeugen. Die Auswahl zeigt die eingeschalteten Agenten. Gilt ab dem nächsten Besuch.",
-    "en": "The agent a visitor talks to: it greets in its voice and answers with its tools. The choices are the agents switched on. Applies from the next visit."
+    "de": "Der Agent, mit dem ein Besucher spricht: Er begrüßt mit seiner Stimme und antwortet ohne Werkzeuge. Die Auswahl zeigt nur eingeschaltete Agenten ohne Werkzeuge — ein Besucher erreicht die Werkzeugstufe des Portals, und selbst die niedrigste Stufe kann z. B. einen Kalender lesen; ein Agent ohne Werkzeuge kann nichts verraten, was er nicht weiß. Bekommt ein gewählter Agent später Werkzeuge, nimmt die Tür keine Besuchsmeldung mehr an, bis ein anderer Agent gewählt ist. Gilt ab dem nächsten Besuch.",
+    "en": "The agent a visitor talks to: it greets in its voice and answers without tools. The choices are the switched-on agents without tools — a visitor reaches the portal's tool tier, and even the lowest tier can for instance read a calendar; an agent without tools cannot give away what it does not know. If a chosen agent is granted tools later, the door takes no visit alert any more until another agent is chosen. Applies from the next visit."
   },
   "portal_cred_stranger_from": {
     "de": "Fremde ansprechen ab (Uhr)",
@@ -294,6 +294,18 @@
   "portal_visit_title": {
     "de": "Besuch an {door}, {when}",
     "en": "Visit at {door}, {when}"
+  },
+  "portal_visit_time_format": {
+    "de": "%d.%m.%Y %H:%M",
+    "en": "%Y-%m-%d %H:%M"
+  },
+  "portal_visit_summary_sender": {
+    "de": "AIfred",
+    "en": "AIfred"
+  },
+  "portal_visit_subject": {
+    "de": "Besuch an {door}",
+    "en": "Visit at {door}"
   },
   "portal_visit_and": {
     "de": "und",

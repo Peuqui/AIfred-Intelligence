@@ -136,6 +136,17 @@ class RoutingTable:
                 (channel, channel_id),
             )
 
+    def routes_of_channel(self, channel: str) -> list[Route]:
+        """Every route of one channel, in no order. A channel that wants to go over its conversations (a cleanup
+        over the sessions of its own) asks this instead of reading the database itself."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT channel, channel_id, session_id, created_at, updated_at "
+                "FROM routes WHERE channel = ?",
+                (channel,),
+            ).fetchall()
+        return [Route(*row) for row in rows]
+
     def delete_routes_for_session(self, session_id: str) -> int:
         """Remove all routes pointing to a session. Returns count deleted."""
         with self._connect() as conn:

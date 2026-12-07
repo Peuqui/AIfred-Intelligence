@@ -89,7 +89,16 @@ UNIT_TEXT = {
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
-def test_every_field_has_its_text_with_the_unit_and_an_explanation_in_both_languages(lang: str) -> None:
+def test_every_field_has_its_text_with_the_unit_and_an_explanation_in_both_languages(
+    lang: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _Agent:
+        def __init__(self, display_name: str, tools: list[str]) -> None:
+            self.display_name = display_name
+            self.tools = tools           # the field offers the agents without tools, whatever agents.json holds
+
+    monkeypatch.setattr(agent_config, "selectable_agents",
+                        lambda: {"aifred": _Agent("AIfred", []), "hausbote": _Agent("Hausbote", [])})
     shown = plugin_admin.form("portal", lang).fields
     by_key = {field.key: field for field in shown}
     assert len(shown) == len(FIELDS) + len(CHOICES) + len(CONVERSATION)
@@ -149,12 +158,15 @@ def test_the_visit_switch_is_off_by_default_and_the_form_offers_off_and_on(monke
     assert config.visit_enabled() is False
 
 
-def test_the_agent_field_offers_the_switched_on_agents_and_defaults_to_the_door_agent(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_agent_field_offers_only_the_agents_without_tools_and_defaults_to_the_door_agent(monkeypatch: pytest.MonkeyPatch) -> None:
     class _Agent:
-        def __init__(self, display_name: str) -> None:
+        def __init__(self, display_name: str, tools: list[str]) -> None:
             self.display_name = display_name
+            self.tools = tools
 
-    monkeypatch.setattr(agent_config, "selectable_agents", lambda: {"aifred": _Agent("AIfred"), "hausbote": _Agent("Hausbote")})
+    monkeypatch.setattr(agent_config, "selectable_agents", lambda: {
+        "aifred": _Agent("AIfred", []), "hausbote": _Agent("Hausbote", []), "codine": _Agent("Codine", ["write_file"]),
+    })
     field = next(field for field in PortalChannel().credential_fields if field.env_key == "PORTAL_VISIT_AGENT")
     assert field.options == [("aifred", "AIfred"), ("hausbote", "Hausbote")] and field.default == "tuerdienst"
     monkeypatch.delenv(field.env_key, raising=False)

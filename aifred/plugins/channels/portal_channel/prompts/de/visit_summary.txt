@@ -1,0 +1,1 @@
+Fasse den Besuch an der Tür {door} für die Bewohner zusammen: wer da war (so wie er sich nannte oder wie er begrüßt wurde), was er wollte, welche Nachricht er hinterließ, eine Rückrufnummer, falls genannt. Kurz, sachlich, ohne Vermutungen. Dieser Text wird nicht an der Tür gesprochen.

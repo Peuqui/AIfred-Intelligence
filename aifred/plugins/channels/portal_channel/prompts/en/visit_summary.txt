@@ -1,0 +1,1 @@
+Summarise the visit at the door {door} for the residents: who was there (as they named themselves or as they were greeted), what they wanted, what message they left, and a call-back number, if one was given. Short, factual, without speculation. This text is not spoken at the door.

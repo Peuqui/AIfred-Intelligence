@@ -13,8 +13,9 @@ by itself. While the door speaks its microphone
 is discarded (half duplex, the marker per door is set in ``_say_at_door``).
 
 A message with people (an alert that says who is there) is never spoken: it starts a visit (``visits.py``) — the door
-greets, listens and answers, one visit at a time per door, its session its own. A message without people stays an
-announcement.
+greets, listens and answers, one visit at a time per door, its session its own, its summary made after it and handed
+inward, its session deleted once it is past the retention (``retention.py``, a privacy part of its own). A message
+without people stays an announcement.
 
 ``scripts/door_audio_test.py`` tests a camera by hand (``play``, ``listen`` and ``hear`` sound at the door or record it:
 only with the owner there).
@@ -33,13 +34,14 @@ from ....lib import agent_config
 from ....lib.credential_broker import broker
 from ....lib.envelope import PEOPLE_METADATA_KEY
 from ....lib.plugin_base import (
+    BackgroundPart,
     BaseChannel,
     CredentialField,
     TableColumn,
     TableSetting,
 )
 from ....lib.security import TIER_COMMUNICATE
-from . import visits
+from . import retention, visits
 from .backchannel import SampleStream, Spoken, speak
 from .config import (
     CONNECT_TIMEOUT_S,
@@ -77,7 +79,7 @@ from .doors import door, door_names, door_rows, door_volume, has_complete_door, 
 from .inward import channel_options, inward_rows, save_rows as save_inward_rows
 from .listening import Listening, Speaking
 from .speech import recorded_samples, spoken_samples, tone_samples, with_tones
-from .visits import VISIT_DOOR_KEY, VisitResult
+from .visits import VISIT_DOOR_KEY, VISIT_SUMMARY_KEY, VisitResult
 
 if TYPE_CHECKING:
     from ....lib.envelope import InboundMessage, OutboundMessage
@@ -177,7 +179,10 @@ class PortalChannel(BaseChannel):
             CredentialField(
                 env_key=broker.get_env_key(SERVICE, VISIT_AGENT), label_key="portal_cred_visit_agent",
                 default=DEFAULT_VISIT_AGENT,
-                options=[(agent_id, agent.display_name) for agent_id, agent in agent_config.selectable_agents().items()],
+                # Only agents without tools may stand at the door: a visitor could make even the lowest tool tier
+                # read a calendar (the field's hint says why; ``visits._fit_agent`` catches a later grant).
+                options=[(agent_id, agent.display_name)
+                         for agent_id, agent in agent_config.selectable_agents().items() if not agent.tools],
             ),
             *(field_of(definition) for definition in VISIT_SETTINGS),
             *(text_field(key) for key in (GREETING_KNOWN, GREETING_STRANGER, FAREWELL)),
@@ -249,9 +254,13 @@ class PortalChannel(BaseChannel):
         A message with people (an alert that says who is there) is never spoken — who the door greets is not for
         everyone standing there to hear. It starts a visit (``visits.start``), or it is dropped there with its
         reason. The reply of a visit is spoken at the door the visit's messages name (``VISIT_DOOR_KEY``), not at
-        their ``channel_id`` (the visit, not a room)."""
+        their ``channel_id`` (the visit, not a room) — but the visit's summary is not: it is written for the
+        residents, its turn carries ``VISIT_SUMMARY_KEY``, and nothing of it is said at the door."""
         if PEOPLE_METADATA_KEY in outbound.metadata:
             visits.start(self, outbound)
+            return
+        if original.metadata.get(VISIT_SUMMARY_KEY):
+            self.channel_log(f"[Portal {outbound.channel_id}] the visit's summary is not spoken at the door")
             return
         room = str(original.metadata.get(VISIT_DOOR_KEY) or outbound.channel_id)
         label = f"Portal {room}"
@@ -330,10 +339,21 @@ class PortalChannel(BaseChannel):
 
     # ── Visits ────────────────────────────────────────────────
 
-    def on_visit_ended(self, result: VisitResult) -> None:
-        """A visit is over; the result says whether the visitor said anything and where the visit's session is.
-        P3: summary — the summary of the visit is made in its session and handed inward here."""
+    async def on_visit_ended(self, result: VisitResult) -> None:
+        """A visit is over; the result says whether the visitor said anything and where the visit's session is. A
+        visitor who said something gets the summary of the visit made in its session and handed inward
+        (``visits.summarize_and_deliver``, its own boundary) — a quiet visitor gets neither."""
         self.channel_log(f"[Portal {result.visit_id}] visit ended: {result.sentences} sentence(s) from the visitor")
+        if result.said_anything:
+            await visits.summarize_and_deliver(self, result)
+
+    # ── Background ────────────────────────────────────────────
+
+    def background_parts(self) -> dict[str, BackgroundPart]:
+        """The daily deletion of the visit sessions past their retention (data protection, ``retention.py``): it
+        runs while the channel is off too (``privacy``). The key is not the channel's own name — that one is the
+        listener's."""
+        return {"portal_visit_retention": BackgroundPart(retention.visit_retention_task, privacy=True)}
 
     # ── Context ───────────────────────────────────────────────
 

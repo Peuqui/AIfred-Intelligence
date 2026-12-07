@@ -12,7 +12,7 @@ import re
 import time
 from collections.abc import Coroutine
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -20,7 +20,8 @@ from fake_portal_microphone import install_microphone, install_recognition, shor
 from fake_tts_service import FakeTTSService, audio_frame, catalog_row, install_fake_service, summary_frame
 
 from aifred.lib import message_processor as mp
-from aifred.lib import speech_synthesis
+from aifred.lib import session_storage, speech_synthesis
+from aifred.lib.agent_config import AgentConfig
 from aifred.lib.credential_broker import broker
 from aifred.lib.envelope import (
     ADDRESS_AS_STRANGER,
@@ -33,11 +34,13 @@ from aifred.lib.envelope import (
     PersonPresent,
     ReplyPart,
 )
+from aifred.lib.plugin_base import load_plugin_prompt
 from aifred.lib.routing_table import routing_table
 from aifred.lib.session_storage import get_session_title, load_session
+from aifred.lib.tts_voices import Sender
 from aifred.plugins.channels import portal_channel
-from aifred.plugins.channels.portal_channel import PortalChannel, backchannel, config, speech, visits
-from aifred.plugins.channels.portal_channel.visits import VISIT_DOOR_KEY
+from aifred.plugins.channels.portal_channel import PortalChannel, backchannel, config, inward, retention, speech, visits
+from aifred.plugins.channels.portal_channel.visits import VISIT_DOOR_KEY, VISIT_SUMMARY_KEY
 from test_portal_channel import FRONT_DOOR, ONE_SECOND_OF_SPEECH, Door, fake_convert, save_doors
 
 DOOR_SOURCE = "cam/rtsp_reolink"
@@ -130,9 +133,10 @@ class Answering:
 
 
 @pytest.fixture
-def door(monkeypatch, tmp_path, portal_doors):
+def door(monkeypatch, tmp_path, portal_doors, agents):
     """The door named Portal set up with its source of alerts, the fake TTS service behind the channel, the camera's
-    speaker as ``Door``, every tone off, and the visit on with the agent AIfred (the voice the fake service has)."""
+    speaker as ``Door``, every tone off, and the visit on with the agent AIfred (the voice the fake service has, an
+    agent without tools — the door speaks with one)."""
     save_doors_with_source(DOOR_SOURCE)
     monkeypatch.delenv("PORTAL_LANGUAGE", raising=False)
     use_setting(monkeypatch, config.LEAD_SILENCE_MS, 500)
@@ -173,10 +177,28 @@ def held_visits(monkeypatch) -> list[asyncio.Event]:
         event = asyncio.Event()
         held.append(event)
         await event.wait()
-        return visits.VisitResult(f"{self.door}#stub", "stub-session", 0)
+        return visits.VisitResult(self.door, f"{self.door}#stub", "stub-session", config.visit_agent(), 0)
 
     monkeypatch.setattr(visits.Visit, "run", hold)
     return held
+
+
+@pytest.fixture
+def agents(monkeypatch) -> None:
+    """The agents as the tests need them: ``aifred`` without tools (the door's agent), ``sokrates`` with tools,
+    ``hal`` switched off — the checked-in agents.json gives tools to everyone, and the tests must not depend on
+    what Peuqui configured there."""
+    def test_agents() -> dict[str, AgentConfig]:
+        return {
+            "aifred": AgentConfig(display_name="AIfred", emoji="\N{TOP HAT}", description="", role="agent",
+                                  color="#e67700", tools=[]),
+            "sokrates": AgentConfig(display_name="Sokrates", emoji="\N{CLASSICAL BUILDING}", description="",
+                                    role="agent", color="#cd7f32", tools=["web_search"]),
+            "hal": AgentConfig(display_name="HAL 9000", emoji="\N{LARGE RED CIRCLE}", description="",
+                               role="agent", color="#ef1c3f", tools=[], enabled=False),
+        }
+
+    monkeypatch.setattr(portal_channel.agent_config, "load_agents", test_agents)
 
 
 def start_and_await(channel: PortalChannel, *people: PersonPresent) -> visits.VisitResult | None:
@@ -397,7 +419,7 @@ def test_the_answer_is_a_turn_of_the_agent_at_the_door(door, monkeypatch):
     monkeypatch.setattr(mp, "process_inbound", answering)
     result = start_and_await(channel, known("Anna"))
     assert result is not None
-    (message,) = answering.asked
+    (message,) = answering.asked[:1]        # the visit's own turn; the summary's comes after it
     assert message.channel == "portal" and message.channel_id == result.visit_id
     assert message.channel_id.startswith("Portal#")
     assert message.sender == "Anna" and message.text == "Ich suche Herrn Peuqui."
@@ -499,3 +521,278 @@ def test_a_message_without_people_is_spoken_as_before(door):
     outbound, original = announcement()
     run(PortalChannel().send_reply(outbound, original))
     assert door.tts.speaks[0]["text"] == "Es hat geklingelt." and len(door.said) == 1
+
+
+# ---- the agent at the door: one without tools, or no visit ----------------------------------------------------------
+
+
+@pytest.fixture
+def stubbed_run(monkeypatch) -> None:
+    """``Visit.run`` as a stub that ends at once: a dropped visit must never reach the microphone, also not while
+    the check of the agent is missing (the old code would start the task)."""
+    async def quick(self: visits.Visit) -> visits.VisitResult:
+        return visits.VisitResult(self.door, f"{self.door}#stub", "stub-session", config.visit_agent(), 0)
+
+    monkeypatch.setattr(visits.Visit, "run", quick)
+
+
+def test_the_agent_field_offers_only_agents_without_tools(agents):
+    field = next(field for field in PortalChannel().credential_fields if field.env_key == portal_env(config.VISIT_AGENT))
+    assert [value for value, _label in field.options or []] == ["aifred"]
+
+
+@pytest.mark.parametrize("agent, reason", [
+    ("sokrates", "has tools"),          # the form never offers one, but a grant after the save is caught here
+    ("niemand", "does not exist"),
+    ("hal", "is switched off"),
+])
+def test_a_visit_whose_agent_may_not_speak_at_the_door_is_dropped(
+    door, monkeypatch, logged, held_visits, agent, reason,
+):
+    monkeypatch.setenv(portal_env(config.VISIT_AGENT), agent)
+    channel = PortalChannel()
+    run(channel.send_reply(alert(known("Anna")), system_turn()))
+    assert door.said == [] and door.tts.speaks == [] and "Portal" not in channel._visits
+    assert reason in logged[0]
+
+
+# ---- the summary of a visit: one turn in its session, then inward ---------------------------------------------------
+
+
+class Deliveries:
+    """``message_processor.deliver_text`` as a stand-in: it records every call and answers with ``answer``."""
+
+    def __init__(self, answer: bool = True) -> None:
+        self.answer = answer
+        self.calls: list[dict[str, Any]] = []
+
+    async def __call__(self, channel: str, target: str, text: str, *, sender: Sender,
+                       session_id: str | None = None, bubble: str | None = None,
+                       metadata: dict | None = None) -> bool:
+        self.calls.append({"channel": channel, "target": target, "text": text, "sender": sender,
+                           "session_id": session_id, "metadata": metadata})
+        return self.answer
+
+
+def save_two_inward_rows(monkeypatch, tmp_path) -> None:
+    """The table "message inward" with two rows in a file of the test's own."""
+    monkeypatch.setattr(inward, "INWARD_FILE", tmp_path / "inward.json")
+    inward.save_rows([{"channel": "email", "target": "peuqui"}, {"channel": "telegram", "target": ""}])
+
+
+def test_a_visit_that_heard_the_visitor_makes_a_summary_turn_that_is_not_spoken(
+    door, monkeypatch, logged, tmp_path,
+):
+    use_setting(monkeypatch, config.VISIT_MAX_SENTENCES, 1)
+    use_setting(monkeypatch, config.INWARD_FROM_HOUR, 7)
+    use_setting(monkeypatch, config.INWARD_TO_HOUR, 22)
+    monkeypatch.setattr(visits, "now_hour", lambda: 12)
+    mic_with_one_sentence(monkeypatch)
+    save_two_inward_rows(monkeypatch, tmp_path)
+    channel = PortalChannel()
+    answering = Answering(channel)
+    monkeypatch.setattr(mp, "process_inbound", answering)
+    deliveries = Deliveries()
+    monkeypatch.setattr(mp, "deliver_text", deliveries)
+    result = start_and_await(channel, known("Anna"))
+    assert result is not None and result.said_anything
+    (turn,) = answering.asked[1:]           # the visitor's answer came first, the summary turn last
+    assert turn.task is True
+    assert turn.channel_id == result.visit_id
+    assert turn.metadata["wake_agent"] == "aifred"
+    assert turn.metadata[VISIT_DOOR_KEY] == "Portal"
+    assert turn.metadata[VISIT_SUMMARY_KEY] is True
+    assert turn.text == load_plugin_prompt(visits.__file__, "visit_summary", door="Portal")
+    # Nothing of the summary is spoken at the door: the door said the greeting, the answer, the farewell.
+    assert [speak["text"] for speak in door.tts.speaks] == [
+        config.greeting_known().replace("{name}", "Anna"), "Ich richte es aus.", config.farewell(),
+    ]
+    assert len(door.said) == 3
+    assert any("not spoken at the door" in line for line in logged)
+
+
+def test_the_summary_of_a_visit_that_heard_the_visitor_is_delivered_to_every_row(
+    door, monkeypatch, tmp_path,
+):
+    use_setting(monkeypatch, config.VISIT_MAX_SENTENCES, 1)
+    use_setting(monkeypatch, config.INWARD_FROM_HOUR, 7)
+    use_setting(monkeypatch, config.INWARD_TO_HOUR, 22)
+    monkeypatch.setattr(visits, "now_hour", lambda: 12)
+    mic_with_one_sentence(monkeypatch)
+    save_two_inward_rows(monkeypatch, tmp_path)
+    channel = PortalChannel()
+    answering = Answering(channel, text="Die Zusammenfassung des Besuchs.")
+    monkeypatch.setattr(mp, "process_inbound", answering)
+    deliveries = Deliveries()
+    monkeypatch.setattr(mp, "deliver_text", deliveries)
+    result = start_and_await(channel, known("Anna"))
+    assert result is not None
+    assert [delivery["channel"] for delivery in deliveries.calls] == ["email", "telegram"]
+    for delivery in deliveries.calls:
+        assert delivery["text"] == "Die Zusammenfassung des Besuchs."
+        assert delivery["sender"].agent == "aifred"
+        assert delivery["session_id"] == result.session_id
+        assert delivery["metadata"]["subject"] == "Besuch an Portal"
+        assert delivery["metadata"]["source"] == "portal"
+    assert deliveries.calls[0]["target"] == "peuqui" and deliveries.calls[1]["target"] == ""
+
+
+def test_a_silent_visit_makes_no_summary_and_no_delivery(door, monkeypatch):
+    short_end_silence(monkeypatch)
+    use_setting(monkeypatch, config.VISIT_ANSWER_WAIT_S, 2)
+    install_microphone(monkeypatch, stream([(-50.0, 3.0)], time.monotonic() - 10.0))
+    install_recognition(monkeypatch)
+    channel = PortalChannel()
+    answering = Answering(channel)
+    monkeypatch.setattr(mp, "process_inbound", answering)
+    deliveries = Deliveries()
+    monkeypatch.setattr(mp, "deliver_text", deliveries)
+    result = start_and_await(channel, known("Anna"))
+    assert result is not None and not result.said_anything
+    assert answering.asked == [] and deliveries.calls == []
+
+
+def test_the_summary_stays_in_the_visit_session_outside_the_inward_hours(
+    door, monkeypatch, logged, tmp_path,
+):
+    use_setting(monkeypatch, config.VISIT_MAX_SENTENCES, 1)
+    use_setting(monkeypatch, config.INWARD_FROM_HOUR, 7)
+    use_setting(monkeypatch, config.INWARD_TO_HOUR, 22)
+    monkeypatch.setattr(visits, "now_hour", lambda: 23)
+    mic_with_one_sentence(monkeypatch)
+    save_two_inward_rows(monkeypatch, tmp_path)
+    channel = PortalChannel()
+    monkeypatch.setattr(mp, "process_inbound", Answering(channel))
+    deliveries = Deliveries()
+    monkeypatch.setattr(mp, "deliver_text", deliveries)
+    start_and_await(channel, known("Anna"))
+    assert deliveries.calls == []
+    assert "outside the inward hours" in logged[-1]
+
+
+def test_one_inward_row_failing_does_not_keep_the_other_rows(
+    door, monkeypatch, tmp_path,
+):
+    use_setting(monkeypatch, config.VISIT_MAX_SENTENCES, 1)
+    use_setting(monkeypatch, config.INWARD_FROM_HOUR, 7)
+    use_setting(monkeypatch, config.INWARD_TO_HOUR, 22)
+    monkeypatch.setattr(visits, "now_hour", lambda: 12)
+    mic_with_one_sentence(monkeypatch)
+    save_two_inward_rows(monkeypatch, tmp_path)
+    errors: list[tuple[str, Exception]] = []
+    monkeypatch.setattr(visits, "log_exception", lambda message, error: errors.append((message, error)))
+    channel = PortalChannel()
+    monkeypatch.setattr(mp, "process_inbound", Answering(channel))
+    deliveries = Deliveries()
+
+    async def failing_first(channel: str, target: str, text: str, **options: Any) -> bool:
+        if channel == "email":
+            raise RuntimeError("the mail went nowhere")
+        return await deliveries(channel, target, text, **options)
+
+    monkeypatch.setattr(mp, "deliver_text", failing_first)
+    start_and_await(channel, known("Anna"))
+    assert [delivery["channel"] for delivery in deliveries.calls] == ["telegram"]
+    (message, error) = errors[0]
+    assert "email" in message and isinstance(error, RuntimeError)
+
+
+def test_an_inward_row_the_channel_does_not_reach_is_logged(door, monkeypatch, tmp_path):
+    use_setting(monkeypatch, config.VISIT_MAX_SENTENCES, 1)
+    use_setting(monkeypatch, config.INWARD_FROM_HOUR, 7)
+    use_setting(monkeypatch, config.INWARD_TO_HOUR, 22)
+    monkeypatch.setattr(visits, "now_hour", lambda: 12)
+    mic_with_one_sentence(monkeypatch)
+    save_two_inward_rows(monkeypatch, tmp_path)
+    warnings: list[tuple[str, str]] = []
+    monkeypatch.setattr(visits, "log_message", lambda message, level="info": warnings.append((level, message)))
+    channel = PortalChannel()
+    monkeypatch.setattr(mp, "process_inbound", Answering(channel))
+    monkeypatch.setattr(mp, "deliver_text", Deliveries(answer=False))
+    start_and_await(channel, known("Anna"))
+    assert [level for level, _message in warnings] == ["warning", "warning"]
+    assert all("did not reach" in message for _level, message in warnings)
+
+
+def test_the_summary_turns_reply_is_never_spoken_at_the_door(door, logged):
+    outbound = OutboundMessage(
+        channel="portal", channel_id="Portal#abc123", recipient="AIfred",
+        text="Die Zusammenfassung des Besuchs.", parts=[ReplyPart("aifred", "Die Zusammenfassung des Besuchs.")],
+    )
+    original = InboundMessage(
+        channel="portal", channel_id="Portal#abc123", sender="AIfred", text="Fasse den Besuch zusammen.",
+        timestamp=datetime.now(), metadata={VISIT_SUMMARY_KEY: True, VISIT_DOOR_KEY: "Portal"},
+    )
+    run(PortalChannel().send_reply(outbound, original))
+    assert door.said == [] and door.tts.speaks == []
+    assert "not spoken at the door" in logged[0]
+
+
+def test_the_summary_prompt_exists_in_both_languages():
+    for lang in ("de", "en"):
+        text = load_plugin_prompt(visits.__file__, "visit_summary", lang=lang, door="Portal")
+        assert "Portal" in text and "{door}" not in text
+
+
+def test_the_visit_title_uses_the_time_format_of_the_portal_language(door, monkeypatch):
+    monkeypatch.setenv("PORTAL_LANGUAGE", "en")
+    use_setting(monkeypatch, config.VISIT_MAX_SENTENCES, 1)
+    mic_with_one_sentence(monkeypatch)
+    channel = PortalChannel()
+    monkeypatch.setattr(mp, "process_inbound", Answering(channel))
+    result = start_and_await(channel, known("Anna"))
+    assert result is not None
+    title = get_session_title(result.session_id)
+    assert title is not None and re.fullmatch(r"Visit at Portal, \d{4}-\d{2}-\d{2} \d{2}:\d{2}", title)
+
+
+# ---- the visits' retention: the daily privacy part ------------------------------------------------------------------
+
+
+def backdate(session_id: str, days: int) -> None:
+    """Make the session's last message ``days`` old (the field the chat picker and the trash order by)."""
+    session = session_storage.load_session(session_id)
+    assert session is not None
+    session["last_message_at"] = (datetime.now() - timedelta(days=days)).isoformat(timespec="seconds")
+    assert session_storage.save_session(session_id, session)
+
+
+def test_the_retention_deletes_old_visit_sessions_only():
+    old, young, at_the_door, another_channel = ("a" * 32, "b" * 32, "c" * 32, "d" * 32)
+    routing_table.set_route("portal", "Portal#old1", old)
+    routing_table.set_route("portal", "Portal#young2", young)
+    routing_table.set_route("portal", "Portal", at_the_door)
+    routing_table.set_route("email", "a@b.c", another_channel)
+    for session_id in (old, young, at_the_door, another_channel):
+        session_storage.create_empty_session(session_id, owner="tester")
+    backdate(old, days=8)
+    removed = retention.purge_expired_visits()
+    assert removed == 1
+    assert session_storage.load_session(old) is None
+    assert session_storage.load_session(young) is not None            # a young visit stays
+    assert session_storage.load_session(at_the_door) is not None      # a door's announcement session is no visit's
+    assert session_storage.load_session(another_channel) is not None  # another channel's sessions are not the portal's
+
+
+def test_the_retention_leaves_a_visit_whose_session_is_gone():
+    routing_table.set_route("portal", "Portal#gone", "e" * 32)
+    assert retention.purge_expired_visits() == 0
+
+
+def test_the_retention_is_a_privacy_part_of_its_own_name():
+    parts = PortalChannel().background_parts()
+    assert set(parts) == {"portal_visit_retention"}
+    (part,) = parts.values()
+    assert part.privacy is True
+
+
+def test_the_retention_runs_while_the_portal_is_off(monkeypatch):
+    from aifred.lib import plugin_background, plugin_registry, settings
+
+    settings.update_settings({plugin_registry.CHANNEL_TOGGLES: {"portal": {"monitor": False}}})
+    monkeypatch.setattr(plugin_background, "discover_tools", list)     # every tool plugin off
+    monkeypatch.setattr(plugin_background, "tool_plugins_on_or_off", list)
+    monkeypatch.setattr(plugin_background, "all_channels", lambda: {"portal": PortalChannel()})
+    parts = plugin_background.wanted_parts()
+    assert "portal" not in parts                                       # no listener while the channel is off
+    assert parts["portal_visit_retention"].privacy is True
