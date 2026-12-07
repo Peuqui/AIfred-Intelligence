@@ -624,6 +624,13 @@ class BaseChannel(ABC):
         take the channel's own name: that key is its listener's."""
         return {}
 
+    async def on_switched_off(self) -> None:
+        """What must end when the channel's main switch (``monitor``) goes off, run by ``plugin_admin.set_channel``
+        while the channel is still loaded, after the switches are saved and before its background parts are synced.
+        What the channel only keeps while it is on needs nothing here: the listener ends with the sync, and a
+        ``privacy`` part runs while the channel is off."""
+        return
+
     # ── Security (security.py asks; the channel alone knows its senders) ────
 
     # The highest tool tier a message on this channel may reach unless the user sets one in the Plugin Manager

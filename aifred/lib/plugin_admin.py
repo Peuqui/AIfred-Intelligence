@@ -193,10 +193,11 @@ async def set_channel(
 ) -> None:
     """Change a channel's switches or tier and start or stop its listener as they say. ``Missing`` for no such
     channel, ``Conflict`` for switching on a channel that is not configured (its form first), ``Invalid`` for a
-    tier that does not exist or a channel without tiers."""
+    tier that does not exist or a channel without tiers. Off means off at once: with the main switch going off, the
+    channel's own ``on_switched_off`` runs after the switches are saved and before the listener stops."""
     from .browser_push import notify_changed
     from .plugin_background import sync_background_parts
-    from .plugin_registry import get_channel
+    from .plugin_registry import channel_switch, get_channel
     from .security import TIER_I18N_KEYS
     from .settings import edit_settings
 
@@ -207,6 +208,7 @@ async def set_channel(
         raise Conflict("channel_not_configured", plugin=plugin_display_name(plugin, _lang()))
     if tier is not None and (name in NO_TIER_CHANNELS or tier not in {level for level, _, _ in TIER_I18N_KEYS}):
         raise Invalid("unknown_tier", value=tier)
+    was_on = channel_switch(name, "monitor")     # read before the save: the hook runs only for a channel that was on
 
     def apply(saved: dict[str, Any]) -> None:
         toggles, tiers = _channel_settings(saved)
@@ -222,6 +224,10 @@ async def set_channel(
         from .user_error import NotDone
 
         raise NotDone("settings_not_saved")
+    if monitor is False and was_on:
+        # Off means off at once: what the channel itself keeps running while it is on (a conversation at a door) ends
+        # here, while it is still loaded; its listener stops with the sync below.
+        await plugin.on_switched_off()
     # Its listener runs as the switches say (plugin_background): the main switch off stops it, whatever else is set.
     await sync_background_parts()
     notify_changed("plugins")

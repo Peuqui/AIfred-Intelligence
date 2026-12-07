@@ -41,6 +41,7 @@ from ....lib.plugin_base import (
     TableSetting,
 )
 from ....lib.security import TIER_COMMUNICATE
+from ....lib.task_utils import cancel_and_wait
 from . import retention, visits
 from .backchannel import SampleStream, Spoken, speak
 from .config import (
@@ -255,7 +256,13 @@ class PortalChannel(BaseChannel):
         everyone standing there to hear. It starts a visit (``visits.start``), or it is dropped there with its
         reason. The reply of a visit is spoken at the door the visit's messages name (``VISIT_DOOR_KEY``), not at
         their ``channel_id`` (the visit, not a room) — but the visit's summary is not: it is written for the
-        residents, its turn carries ``VISIT_SUMMARY_KEY``, and nothing of it is said at the door."""
+        residents, its turn carries ``VISIT_SUMMARY_KEY``, and nothing of it is said at the door. The calibration
+        gate's refusal (``message_processor.process_inbound``'s marker) is not said either: the speech would take
+        exactly the GPU the calibration holds."""
+        # The gate's refusal first: during a calibration nothing is said at the door, not even after the checks below.
+        if outbound.metadata.get("calibration_gate"):
+            self.channel_log(f"[Portal {outbound.channel_id}] calibration in progress — nothing is said at the door")
+            return
         if PEOPLE_METADATA_KEY in outbound.metadata:
             visits.start(self, outbound)
             return
@@ -346,6 +353,15 @@ class PortalChannel(BaseChannel):
         self.channel_log(f"[Portal {result.visit_id}] visit ended: {result.sentences} sentence(s) from the visitor")
         if result.said_anything:
             await visits.summarize_and_deliver(self, result)
+
+    async def on_switched_off(self) -> None:
+        """The channel's main switch went off (``plugin_admin.set_channel``): every visit running at a door ends now —
+        the visitor is not answered any more, and the microphone of each visit closes with its listening (the ``async
+        with`` ends). The door's pause begins as with any visit's end (``visits._run_visit``); a visit cut off this
+        way reaches no ``on_visit_ended``, so it makes no summary."""
+        for door_name, task in list(self._visits.items()):
+            self.channel_log(f"[Portal {door_name}] the visit ends: the channel was switched off")
+            await cancel_and_wait(task, f"Portal visit at {door_name}")
 
     # ── Background ────────────────────────────────────────────
 

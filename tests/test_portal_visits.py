@@ -16,10 +16,17 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
-from fake_portal_microphone import install_microphone, install_recognition, short_end_silence, stream, use_setting
+from fake_portal_microphone import (
+    FakeMicrophone,
+    install_microphone,
+    install_recognition,
+    short_end_silence,
+    stream,
+    use_setting,
+)
 from fake_tts_service import FakeTTSService, audio_frame, catalog_row, install_fake_service, summary_frame
 
-from aifred.lib import message_processor as mp
+from aifred.lib import calibration_gate, message_processor as mp
 from aifred.lib import session_storage, speech_synthesis
 from aifred.lib.agent_config import AgentConfig
 from aifred.lib.credential_broker import broker
@@ -296,6 +303,16 @@ def test_a_door_in_its_pause_takes_no_visit_and_takes_one_again_after_it(door, m
     run(scenario())
 
 
+def test_a_visit_is_dropped_while_a_calibration_is_running(door, monkeypatch, logged, held_visits):
+    """The GPUs belong to the calibration: a visit would greet at the door, and the greeting is speech — it would
+    take exactly the card the measurement holds. The message with people is dropped there, never spoken."""
+    monkeypatch.setattr(calibration_gate, "is_calibration_active", lambda: True)
+    channel = PortalChannel()
+    run(channel.send_reply(alert(known("Anna")), system_turn()))
+    assert "Portal" not in channel._visits and door.said == [] and door.tts.speaks == []
+    assert "calibration" in logged[0]
+
+
 # ---- who the door addresses ----------------------------------------------------------------------------------------
 
 
@@ -501,6 +518,47 @@ def test_an_error_in_the_visit_is_logged_and_the_pause_starts_anyway(door, monke
     assert "Portal" not in channel._visits and "rests after its last visit" in logged[-1]
 
 
+def test_switching_the_channel_off_ends_a_running_visit(door, monkeypatch, logged):
+    """Off means off: ``on_switched_off`` ends the visit running at a door — the microphone closes with the
+    listening (the ``async with``), nothing more is said at the door, ``on_visit_ended`` does not run (no summary),
+    and the door rests as after any visit. The cut-off is an info line, not an error."""
+    use_setting(monkeypatch, config.VISIT_ANSWER_WAIT_S, 60)     # the visit waits for the visitor: still running
+    install_microphone(monkeypatch, stream([(-50.0, 30.0)], time.monotonic() - 10.0))
+    install_recognition(monkeypatch)
+    channel = PortalChannel()
+    monkeypatch.setattr(mp, "process_inbound", Answering(channel))
+    ended: list[visits.VisitResult] = []
+
+    async def record_ended(self: PortalChannel, result: visits.VisitResult) -> None:
+        ended.append(result)
+
+    monkeypatch.setattr(PortalChannel, "on_visit_ended", record_ended)
+    errors: list[tuple[str, Exception]] = []
+    monkeypatch.setattr(visits, "log_exception", lambda message, error: errors.append((message, error)))
+
+    async def scenario() -> list[FakeMicrophone]:
+        await channel.send_reply(alert(known("Anna")), system_turn())
+        for _ in range(500):                     # until the visit's microphone is open (its greeting is done)
+            if FakeMicrophone.opened:
+                break
+            await asyncio.sleep(0.01)
+        assert FakeMicrophone.opened
+        task = channel._visits["Portal"]
+        await channel.on_switched_off()
+        assert task.done() and task.cancelled()
+        return list(FakeMicrophone.opened)
+
+    microphones = run(scenario())
+    assert "Portal" not in channel._visits
+    assert time.monotonic() < channel._paused_until["Portal"]            # the pause of the form began
+    assert all(microphone.closed for microphone in microphones)          # the listening closed the microphone
+    assert [speak["text"] for speak in door.tts.speaks] == [config.greeting_known().replace("{name}", "Anna")]
+    assert len(door.said) == 1                                           # the greeting, and nothing after it
+    assert ended == []                                                   # no on_visit_ended: no summary
+    assert errors == []                                                  # a cut-off visit is no error
+    assert any("switched off" in line for line in logged)
+
+
 # ---- the reply of a visit, and the messages without people ----------------------------------------------------------
 
 
@@ -521,6 +579,16 @@ def test_a_message_without_people_is_spoken_as_before(door):
     outbound, original = announcement()
     run(PortalChannel().send_reply(outbound, original))
     assert door.tts.speaks[0]["text"] == "Es hat geklingelt." and len(door.said) == 1
+
+
+def test_the_calibration_refusal_is_not_spoken_at_the_door(door, logged):
+    """The gate's refusal (``process_inbound``'s marker) is not said at the door: the speech would take exactly the
+    GPU the calibration holds. Nothing is heard, the refusal stays a log line."""
+    outbound, original = announcement("AIfred kalibriert gerade")
+    outbound.metadata["calibration_gate"] = True
+    run(PortalChannel().send_reply(outbound, original))
+    assert door.said == [] and door.tts.speaks == []
+    assert "calibration" in logged[0]
 
 
 # ---- the agent at the door: one without tools, or no visit ----------------------------------------------------------
@@ -732,6 +800,35 @@ def test_the_summary_prompt_exists_in_both_languages():
     for lang in ("de", "en"):
         text = load_plugin_prompt(visits.__file__, "visit_summary", lang=lang, door="Portal")
         assert "Portal" in text and "{door}" not in text
+
+
+def test_a_calibration_refusal_is_no_summary_and_is_not_delivered(door, monkeypatch, logged, tmp_path):
+    """A calibration that starts while the visit runs makes its summary turn end in the gate's refusal; that refusal
+    is not the summary of the visit: nothing is handed inward, and the reason is logged."""
+    use_setting(monkeypatch, config.VISIT_MAX_SENTENCES, 1)
+    mic_with_one_sentence(monkeypatch)
+    save_two_inward_rows(monkeypatch, tmp_path)
+    channel = PortalChannel()
+    answering = Answering(channel)
+
+    async def summary_refused(message: InboundMessage) -> OutboundMessage | None:
+        if message.metadata.get(VISIT_SUMMARY_KEY):      # the gate's answer to the summary turn
+            return OutboundMessage(
+                channel=message.channel, channel_id=message.channel_id, recipient=message.sender,
+                text="AIfred kalibriert gerade", metadata={"calibration_gate": True, "session_id": None},
+                parts=[ReplyPart("aifred", "AIfred kalibriert gerade")],
+            )
+        return await answering(message)
+
+    monkeypatch.setattr(mp, "process_inbound", summary_refused)
+    deliveries = Deliveries()
+    monkeypatch.setattr(mp, "deliver_text", deliveries)
+    notes: list[tuple[str, str]] = []                    # the after-work logs over visits.log_message, not the door's
+    monkeypatch.setattr(visits, "log_message", lambda message, level="info": notes.append((level, message)))
+    result = start_and_await(channel, known("Anna"))
+    assert result is not None and result.said_anything
+    assert deliveries.calls == []                        # the refusal is no summary: nothing delivered
+    assert any("calibration" in message for _level, message in notes)
 
 
 def test_the_visit_title_uses_the_time_format_of_the_portal_language(door, monkeypatch):

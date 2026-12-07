@@ -2,9 +2,9 @@
 
 A message with people (``PEOPLE_METADATA_KEY``) is never spoken at the door — "a face was recognised: Peter" would
 give a name away to whoever stands there. It starts a visit instead (``start``), or it is dropped there with its
-reason: the conversation off, the message's source not the door's, one already running at the door, the door in its
-pause after the last visit, the door's agent not fit for the door, or nobody addressed. A message without people
-stays an announcement.
+reason: a calibration is running (the greeting would need the speech output), the conversation off, the message's
+source not the door's, one already running at the door, the door in its pause after the last visit, the door's agent
+not fit for the door, or nobody addressed. A message without people stays an announcement.
 
 The visit (``Visit.run``) greets the people it may address (``who_to_greet``) without a model, records the greeting
 in a session of its own (``<door>#<token>``, titled after the door and the time), then listens and answers: every
@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from ....lib import agent_config, message_processor
+from ....lib import agent_config, calibration_gate, message_processor
 from ....lib.envelope import (
     ADDRESS_BY_NAME,
     ADDRESS_NOT,
@@ -145,6 +145,11 @@ def start(channel: PortalChannel, outbound: OutboundMessage) -> None:
     tasks is that check), and after one the door rests for the pause of the form."""
     door = outbound.channel_id
     people = [PersonPresent(**person) for person in outbound.metadata[PEOPLE_METADATA_KEY]]
+    # The GPUs belong to the calibration (calibration_gate): the greeting is speech and would take exactly the card
+    # the measurement holds, so no visit starts while it runs.
+    if calibration_gate.is_calibration_active():
+        channel.channel_log(f"[Portal {door}] visit dropped: a calibration is running, the greeting would need the speech output")
+        return
     if not config.visit_enabled():
         channel.channel_log(f"[Portal {door}] visit dropped: the conversation is switched off")
         return
@@ -216,6 +221,11 @@ async def _summarize(channel: PortalChannel, result: VisitResult) -> str | None:
         sender=plugin_text(PLUGIN_DIR, "portal_visit_summary_sender"), text=prompt, timestamp=datetime.now(),
         metadata={"wake_agent": result.agent, VISIT_DOOR_KEY: result.door, VISIT_SUMMARY_KEY: True}, task=True,
     ))
+    if outbound is not None and outbound.metadata.get("calibration_gate"):
+        # A calibration that started while the visit ran: the turn's answer is the gate's refusal, no summary of the
+        # visit — nothing of it is handed inward.
+        log_message(f"[Portal {result.visit_id}] the visit's summary is not made: a calibration is running", "info")
+        return None
     if outbound is None or not outbound.text.strip():
         log_message(f"[Portal {result.visit_id}] the visit's summary has no answer from {result.agent}", "warning")
         return None

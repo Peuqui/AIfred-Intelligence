@@ -65,6 +65,9 @@ class _Channel:
     def background_parts(self) -> dict[str, BackgroundPart]:
         return {}                                   # nothing besides the listener (BaseChannel's default)
 
+    async def on_switched_off(self) -> None:
+        return None                                 # the hook of the main switch (BaseChannel's default)
+
     async def listener_loop(self) -> None:
         await _forever()
 

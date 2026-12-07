@@ -58,6 +58,7 @@ class _Mail:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.applied: dict[str, str] = {}
+        self.switched_off = 0                # how often the channel's own off hook ran (the switch test reads it)
         self.rows: list[dict[str, str | int | float]] = [{"name": "a", "limit": 1}]
         self.keys: list[dict[str, str | int | float]] = [{"name": "orc", "secret": "geheim-orc"}, {"name": "hermes", "secret": ""}]
         self.connections: list[dict[str, str | bool]] = [{"host": "10.0.0.5", "since": "2026-11-30T20:15:00+01:00", "busy": False}]
@@ -109,6 +110,10 @@ class _Mail:
 
     def apply_credentials(self, values: dict[str, str]) -> None:
         self.applied = dict(values)
+
+    async def on_switched_off(self) -> None:
+        """What the channel itself stops when its main switch goes off; the test counts the runs."""
+        self.switched_off += 1
 
     async def listener_loop(self) -> None:
         return None
@@ -223,6 +228,24 @@ def test_a_channel_listens_by_its_own_switch_or_with_its_main_switch(world: dict
     assert (rows["mail"].monitor, rows["mail"].listener, rows["mail"].auto_reply, rows["mail"].tier) == (True, True, True, 2)
     with pytest.raises(Invalid):
         asyncio.run(plugin_admin.set_channel("mail", tier=9))
+
+
+def test_switching_a_channel_off_runs_its_own_hook(world: dict[str, Any]) -> None:
+    """Off means off at once: the channel's own ``on_switched_off`` runs when its main switch goes off — only then,
+    not for another switch and not when it was already off (it has nothing left to stop)."""
+    os.environ["MAIL_PASSWORD"] = "geheim"
+    mail, chat = world["channels"]["mail"], world["channels"]["chat"]
+    asyncio.run(plugin_admin.set_channel("mail", monitor=False))       # was off already: nothing to stop
+    assert mail.switched_off == 0
+    asyncio.run(plugin_admin.set_channel("mail", monitor=True))
+    assert mail.switched_off == 0
+    asyncio.run(plugin_admin.set_channel("mail", listener=True))       # another switch: not the main one
+    assert mail.switched_off == 0
+    asyncio.run(plugin_admin.set_channel("mail", monitor=False))
+    assert mail.switched_off == 1
+    asyncio.run(plugin_admin.set_channel("chat", monitor=True, listener=True))
+    asyncio.run(plugin_admin.set_channel("chat", monitor=False))
+    assert chat.switched_off == 1
 
 
 def test_the_form_never_sends_a_password_and_an_empty_one_keeps_it(world: dict[str, Any]) -> None:
