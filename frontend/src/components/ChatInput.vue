@@ -162,15 +162,22 @@ onBeforeUnmount(() => window.removeEventListener("keydown", discardOnEscape));
         <!-- While a dictation is transcribed: the spinner at the microphone's lower right. -->
         <span v-if="transcribing" class="dictation-spinner" role="status" :aria-label="t('dictation_running')" />
       </span>
-      <textarea
-        ref="field"
-        v-model="text"
-        :style="{ minHeight: fieldSize }"
-        rows="1"
-        :placeholder="t('text_input_placeholder')"
-        @keydown="onKey"
-        @paste="attach($event.clipboardData?.files)"
-      />
+      <div class="field-box">
+        <textarea
+          ref="field"
+          v-model="text"
+          :style="{ minHeight: fieldSize }"
+          rows="1"
+          :placeholder="t('text_input_placeholder')"
+          @keydown="onKey"
+          @paste="attach($event.clipboardData?.files)"
+        />
+        <!-- Only while there is text: empties the field with one tap. The mousedown stays off the button, so the focus
+             (and on a touch screen the keyboard) stays where it was. -->
+        <button v-if="text !== ''" class="clear-field" :title="t('clear_field')" :aria-label="t('clear_field')" @mousedown.prevent @click="text = ''">
+          <X :size="20" />
+        </button>
+      </div>
       <button v-if="running || speaking" class="line-button stop" :title="t('stop_turn')" :aria-label="t('stop_turn')" @click="emit('stop')">
         <Square :size="18" />
       </button>
@@ -199,6 +206,23 @@ onBeforeUnmount(() => window.removeEventListener("keydown", discardOnEscape));
   zoom: calc(var(--chat-zoom) / var(--ui-zoom));
   --vw: calc(1vw / var(--chat-zoom)); --vh: calc(1vh / var(--chat-zoom)); --dvh: calc(1dvh / var(--chat-zoom));
 }
+.field-box { position: relative; flex: 1; min-width: 0; display: flex; }
+.clear-field {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--line-size);
+  height: var(--line-size);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--aifred-text-muted);
+  cursor: pointer;
+}
+.clear-field:hover { color: var(--aifred-text-primary); }
 textarea {
   flex: 1;
   min-width: 0;
@@ -208,7 +232,7 @@ textarea {
   max-height: calc(40 * var(--vh));
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--field-pad);
+  padding: var(--field-pad) var(--line-size) var(--field-pad) var(--field-pad); /* room for the clear button */
   font: inherit;
   line-height: var(--field-line);
   background: var(--aifred-input-bg);

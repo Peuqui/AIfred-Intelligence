@@ -148,6 +148,7 @@
   "enter_sends": "Enter sendet",
   "enter_sends_hint": "Shift+Enter = Zeilenumbruch",
   "crop_tooltip": "Zuschneiden",
+  "clear_field": "Feld leeren",
   "text_input_placeholder": "Schreibe hier deine Frage...",
   "tts_heading": "Sprachausgabe (TTS):",
   "tts_autoplay_label": "Auto-Play:",

@@ -148,6 +148,7 @@
   "enter_sends": "Enter sends",
   "enter_sends_hint": "Shift+Enter = newline",
   "crop_tooltip": "Crop",
+  "clear_field": "Clear field",
   "text_input_placeholder": "Write your question here...",
   "tts_heading": "Text-to-Speech (TTS):",
   "tts_autoplay_label": "Auto-Play:",
