@@ -74,11 +74,10 @@ history (A/B logs of October and November 2026).
 | GLM-5.3-Flash over five cards with the tensor-core flag: prefill and time to first token at long prompts | about 7 % (e.g. 8,687 tokens 4.2 → 3.9 s) | lower |
 | GLM-5.3-Flash with the same flag: decode | unchanged | – |
 
-The decode rows owe most to speculative decoding (the MTP head of the Qwen model, the DFlash2 draft model for GLM, DSpark
-for DeepSeek) and to kernel work over weeks: 24 tok/s for GLM is the state without a draft model, and an early DFlash2
-build of the 27B ran at 21 tok/s before its fixes. The Qwen3.8-27B long-context rows are the result of the kernel and
-configuration work of the August campaign (stack of that time), the tensor-core row that of one flag. None is the matrix
-product alone, and the measurement method changed between some of the dates.
+Each single step (a kernel, a flag, a setting) brought roughly two to seven percent; the overall gain is the sum of many
+such steps, not of one, and not of the Triton build alone. On some models a draft head was added on top (MTP, DSpark,
+DFlash2: speculative decoding), which speeds up decode considerably: 24 tok/s for GLM is the state without a draft model.
+All values are rough.
 
 ## In the AIfred installer
 
