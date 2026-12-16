@@ -16,6 +16,15 @@ or Turing cards (SM75, compute capability 7.5, e.g. Quadro RTX 8000) the author 
 - Tag: `verified-2026-12-16-prod-v18-triton-release` — the state that runs in the author's own setup (DeepSeek-V4,
   GLM-5.3, Qwen3.8-27B-FP8, Qwen4-35B on its two Quadro RTX 8000 and three Tesla V100). Use the tag, not the branch.
 
+## Installation script
+
+The fork carries a script that rebuilds this state on another machine (venv, PyTorch, the fork, the Triton build below,
+the Turing flash attention, a self-test): [`scripts/install_sm70_sm75.sh`](https://github.com/Peuqui/1Cat-vLLM/blob/verified-2026-12-16-prod-v18-triton-release/scripts/install_sm70_sm75.sh), explained
+step by step, with the model start commands and the prerequisites (CUDA 12.8 toolkit, Python 3.12, about 30 GB free), in
+[`docs/install-sm70-sm75.md`](https://github.com/Peuqui/1Cat-vLLM/blob/verified-2026-12-16-prod-v18-triton-release/docs/install-sm70-sm75.md). The Quick start in that document clones the tag above.
+Tested by the author: a complete run in an empty directory, ending with the self-test and a clean `pip check`. Not tested:
+booting a model from such a fresh installation. The Triton section below is the manual route for an existing venv.
+
 ## Triton with the tensor-core path
 
 According to its release text, stock Triton 3.6.0 lowers `tl.dot` to FMA instructions on every NVIDIA GPU before sm_80.

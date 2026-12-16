@@ -18,6 +18,16 @@ Triton-Bau.
   (DeepSeek-V4, GLM-5.3, Qwen3.8-27B-FP8, Qwen4-35B auf seinen zwei Quadro RTX 8000 und drei Tesla V100). Den Tag benutzen,
   nicht den Branch.
 
+## Installationsskript
+
+Der Fork bringt ein Skript mit, das diesen Stand auf einem anderen Rechner nachbaut (venv, PyTorch, der Fork, der
+Triton-Bau unten, die Turing-Flash-Attention, ein Selbsttest): [`scripts/install_sm70_sm75.sh`](https://github.com/Peuqui/1Cat-vLLM/blob/verified-2026-12-16-prod-v18-triton-release/scripts/install_sm70_sm75.sh),
+Schritt für Schritt erklärt, mit den Startbefehlen der Modelle und den Voraussetzungen (CUDA-12.8-Toolkit, Python 3.12,
+rund 30 GB frei), in [`docs/install-sm70-sm75.md`](https://github.com/Peuqui/1Cat-vLLM/blob/verified-2026-12-16-prod-v18-triton-release/docs/install-sm70-sm75.md). Der Quick Start dort klont den
+Tag von oben. Vom Autor getestet: ein vollständiger Lauf in einem leeren Verzeichnis, am Ende der Selbsttest und ein
+sauberes `pip check`. Nicht getestet: ein Modell aus einer solchen frischen Installation zu booten. Der Abschnitt zu
+Triton unten ist der Weg von Hand für ein vorhandenes venv.
+
 ## Triton mit Tensorkern-Pfad
 
 Nach seinem Release-Text übersetzt Standard-Triton 3.6.0 `tl.dot` auf jeder NVIDIA-GPU vor sm_80 in FMA-Befehle.
