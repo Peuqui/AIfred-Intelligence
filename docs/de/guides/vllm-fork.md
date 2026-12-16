@@ -57,39 +57,23 @@ fp16-GEMM 4096 × 4096 × 4096, derselbe Triton-Matmul-Kernel unter Standard-Tri
 
 Weitere Formen, die cuBLAS-Referenz und die Modellmessungen stehen im [Release-Text](https://github.com/Peuqui/triton/releases/tag/v3.6.0-sm7x.2adbae8bc2).
 
-### Modellebene: GLM-5.3-Flash mit dem Tensorkern-Weg (2026-11-06)
+## Was man erwarten kann
 
-Eine Messung „Standard-Triton → dieser Bau“ an einem ganzen Modell gibt es nicht: Mit Standard-Triton laufen die
-Tensorkern-Wege des Forks gar nicht. Der eine saubere Vergleich auf Modellebene betrifft einen einzelnen Teil und einen
-älteren Stand des Forks als den Tag oben: GLM-5.3-Flash (NVFP4, DFlash2), Pipeline über fünf Karten (drei Tesla V100,
-zwei Quadro RTX 8000), A/B/A/B mit je zwei Läufen, der erste Lauf zählt nicht. A = Produktionsstand ohne
-Tensorkern-Weg, B = derselbe Stand mit `kernel_config` `triton_sm7x_tensor_cores=true` auf dem Triton-Bau. Gezeigt wird
-die Wirkung nur eines Teils: Die mHC-Schicht des GLM läuft auf Tensorkernen.
+Grobe Orientierung vom Rechner des Autors (zwei Quadro RTX 8000, drei Tesla V100), kein Versprechen: Die Zahlen
+schwanken von Lauf zu Lauf und hängen vom Modell, von der Konfiguration und von den Flags ab (zum Beispiel
+`kernel_config` `triton_sm7x_tensor_cores`). Woher sie kommen: der Release-Text, die Kampagne vom August 2026 in der
+[vLLM-Autokalibrierung](../benchmarks/vllm-autocalibration.md) und das A/B-Log des Autors vom 2026-11-06.
 
-| Messung | A (Lauf 1 / 2) | B (Lauf 1 / 2) | Änderung |
-|---------|---------------:|---------------:|---------:|
-| Prefill, 8.687 Token (s, weniger ist besser) | 4,18 / 4,21 | 3,87 / 3,85 | −7,8 % |
-| Zeit bis zum ersten Token, 169.693 Token (s, weniger ist besser) | 77,5 / 77,6 | 72,4 / 72,3 | −6,8 % |
-| Zeit bis zum ersten Token, 283.230 Token (s) | 131,2 / 131,3 | 122,9 / 122,3 | −6,6 % |
-| Zeit bis zum ersten Token, 516.196 Token (s) | 244,7 / 244,8 | 228,7 (zweiter Lauf durch einen Plattenfehler gestört, ausgelassen) | −6,5 % |
+| Was | Grober Effekt | Besser ist |
+|-----|---------------|------------|
+| fp16-Matrixprodukt in Triton (der Matmul-Kernel allein), V100 und RTX 8000 | etwa 10× (8,6 → 82,5 und 7,5 → 80,7 TFLOPS) | mehr |
+| Qwen3.8-27B, langer Kontext (31k): Decode | etwa 2×, ~16 → 36,9 tok/s | mehr |
+| Qwen3.8-27B, langer Kontext (31k): Prefill und Zeit bis zum ersten Token | etwa 4× (194 → 864 tok/s; ~160 → ~36 s) | mehr / weniger |
+| GLM-5.3-Flash über fünf Karten mit dem Tensorkern-Flag: Prefill und Zeit bis zum ersten Token bei langen Prompts | etwa 7 % (z. B. 8.687 Token 4,2 → 3,9 s) | weniger |
+| GLM-5.3-Flash mit demselben Flag: Decode | unverändert | – |
 
-Die Decode-Geschwindigkeit ist gleich, und die acht Qualitätsfragen bestehen beide. Quelle: das A/B-Log des Autors von diesem Tag.
-
-## Was es auf dem Rechner des Autors gebracht hat
-
-Der Rechner: zwei Quadro RTX 8000 (Turing) und drei Tesla V100 (Volta), keine neue Hardware. Die Kampagne vom August 2026
-— Kernel- und Konfigurationsarbeit am damaligen Stack, 1Cat-vLLM 1.3.0 mit v100-skinny-Kerneln — ist samt Methode in der
-[vLLM-Autokalibrierung](../benchmarks/vllm-autocalibration.md) dokumentiert. Qwen3.8-27B, Gitter TP2×PP2, 262k Kontext,
-gemessen von AIfreds eigener Autokalibrierung (Stand 2026-08-30):
-
-| Messpunkt | Vor der Kampagne (Triton-Ära) | Danach |
-|-----------|------------------------------:|-------:|
-| Lang-Decode bei 31k Kontext (tok/s, mehr ist besser) | ~16 | 36,9 |
-| Lang-Prefill (tok/s, mehr ist besser) | 194 | 864 |
-| Zeit bis zum ersten Token bei 31k (s, weniger ist besser) | ~160 | ~36 |
-
-Das liegt vor dem Triton-Bau oben und vor dem Tag; es ist, was die Kernel- und Konfigurationsarbeit gebracht hat, nicht
-allein die Wirkung des Triton-Baus.
+Die Zeile zum Qwen3.8-27B ist das Ergebnis der Kernel- und Konfigurationsarbeit der August-Kampagne (Stack von damals),
+die GLM-Zeile das eines Flags; keine davon ist das Matrixprodukt allein.
 
 ## Im AIfred-Installer
 
