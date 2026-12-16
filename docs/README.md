@@ -13,6 +13,7 @@ one, update the other.
 |---|---|---|
 | Deployment | [EN](en/guides/deployment.md) · [DE](de/guides/deployment.md) | Fresh install, services, `.env`, Polkit, reverse proxy, calibration, TTS hosts (other machines with TTS containers), vision + Vigilantia setup |
 | llama.cpp + llama-swap | [EN](en/guides/llamacpp-setup.md) · [DE](de/guides/llamacpp-setup.md) | 3-tier architecture, autoscan, GPU management |
+| vLLM fork for Volta/Turing | [EN](en/guides/vllm-fork.md) · [DE](de/guides/vllm-fork.md) | Fork tag, Triton build with tensor-core `tl.dot`, checksum, measurements |
 | Configuration & operation | [EN](en/guides/configuration.md) · [DE](de/guides/configuration.md) | Backends, settings, speech output (TTS escalation list), reasoning, history compression, ChromaDB, `.env` keys and plugin settings, performance, multi-user |
 | REST API | [EN](en/guides/rest-api.md) · [DE](de/guides/rest-api.md) | Browser remote control, endpoints, auth, spoken announcements, examples |
 | Document tools | [EN](en/guides/document-tools.md) · [DE](de/guides/document-tools.md) | The core's tools of the documents folder (read, write, search, index; formerly the plugin Scriptorium) |

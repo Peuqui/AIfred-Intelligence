@@ -202,7 +202,7 @@ Details: [Security Architecture](docs/en/architecture/security.md).
 
 ## 🚀 Quick Start
 
-**Requirements:** Linux with systemd, Python 3.10+ (3.12+ for the TTS-Suite and GPU-Orc), Docker, an NVIDIA GPU (CUDA) with enough VRAM for the models you want plus the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) (GPU containers for speech recognition and TTS; without a GPU the STT-Suite runs on the CPU and the TTS-Suite offers its cloud engines and the browser voice), and one LLM backend — llama.cpp via llama-swap (recommended, [setup](docs/en/guides/llamacpp-setup.md)) or Ollama (easiest start: the installer offers the small starter model `qwen3.5:4b` for chat, tools and images; for speed switch later to llama.cpp or vLLM, which are considerably faster than Ollama).
+**Requirements:** Linux with systemd, Python 3.10+ (3.12+ for the TTS-Suite and GPU-Orc), Docker, an NVIDIA GPU (CUDA) with enough VRAM for the models you want plus the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) (GPU containers for speech recognition and TTS; without a GPU the STT-Suite runs on the CPU and the TTS-Suite offers its cloud engines and the browser voice), and one LLM backend — llama.cpp via llama-swap (recommended, [setup](docs/en/guides/llamacpp-setup.md)) or Ollama (easiest start: the installer offers the small starter model `qwen3.5:4b` for chat, tools and images; for speed switch later to llama.cpp or vLLM, which are considerably faster than Ollama; on Volta and Turing cards there is a [vLLM fork with a matching Triton build](docs/en/guides/vllm-fork.md)).
 
 ```bash
 git clone https://github.com/Peuqui/AIfred-Intelligence.git
@@ -233,7 +233,7 @@ Full index: [docs/README.md](docs/README.md)
 
 | Topic | Documents |
 |---|---|
-| Setup | [Deployment](docs/en/guides/deployment.md) · [llama.cpp + llama-swap](docs/en/guides/llamacpp-setup.md) · [Configuration](docs/en/guides/configuration.md) · [Telegram](docs/en/guides/telegram-setup.md) · [Discord](docs/en/guides/discord-setup.md) |
+| Setup | [Deployment](docs/en/guides/deployment.md) · [llama.cpp + llama-swap](docs/en/guides/llamacpp-setup.md) · [vLLM fork for Volta/Turing](docs/en/guides/vllm-fork.md) · [Configuration](docs/en/guides/configuration.md) · [Telegram](docs/en/guides/telegram-setup.md) · [Discord](docs/en/guides/discord-setup.md) |
 | Using & extending | [Plugins](docs/en/guides/plugins-overview.md) · [Printer](docs/en/guides/plugins/printer.md) · [Google Suite](docs/en/guides/plugins/google-suite.md) · [Plugin Development](docs/en/guides/plugin-development.md) · [REST API](docs/en/guides/rest-api.md) |
 | Architecture | [Multi-Agent](docs/en/architecture/multi-agent.md) · [Research Pipeline](docs/en/architecture/research-pipeline.md) · [LLM Call](docs/en/architecture/llm-call.md) · [Message Hub](docs/en/architecture/message-hub.md) · [Security](docs/en/architecture/security.md) · [Scheduler](docs/en/architecture/scheduler.md) · [Spoken Output / TTS-Suite](docs/en/architecture/tts-suite.md) · [Codebase](docs/en/architecture/codebase.md) |
 | Calibration | [Strategy](docs/de/architecture/calibration-strategy.md) (German) · [vLLM](docs/en/architecture/calibration-vllm.md) |
@@ -250,7 +250,7 @@ AIfred is developed with these open-source tools, which also work on their own:
 - **[Agent-Orc](https://github.com/Peuqui/Agent-Orc)** — starts, watches and stops coding agents (Claude Code, …) in `tmux` sessions, from the phone or the desktop
 - **[AI-Connect](https://github.com/Peuqui/AI-Connect)** — lets AI coding agents message each other across machines
 - **[sandbox-install](https://github.com/Peuqui/sandbox-install)** — plays a project's installation through in a fresh container, the way a stranger would
-- **[1Cat-vLLM](https://github.com/Peuqui/1Cat-vLLM)** — my fork of vLLM for older NVIDIA cards (Volta, Turing), the basis of AIfred's fast local inference
+- **[1Cat-vLLM](https://github.com/Peuqui/1Cat-vLLM)** — my fork of vLLM for older NVIDIA cards (Volta, Turing), the basis of AIfred's fast local inference ([guide](docs/en/guides/vllm-fork.md))
 
 ---
 

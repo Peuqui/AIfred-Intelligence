@@ -1502,6 +1502,12 @@ echo "       the starter model is offered during the install; bigger ones: https
 echo "       (pick the model per agent in the UI, then: ollama pull <model>)"
 echo "   • llama.cpp via llama-swap (best performance, see docs/en/guides/llamacpp-setup.md)"
 echo "   • Cloud backends: enter API keys in .env (DASHSCOPE/DEEPSEEK/ANTHROPIC/MOONSHOT)"
+# Volta (compute capability 7.0) and Turing (7.5): the vLLM fork and the Triton build for them.
+OLDER_NVIDIA_CARDS=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | awk '$1 == "7.0" || $1 == "7.5" {n++} END {print n + 0}')
+if [ "${OLDER_NVIDIA_CARDS:-0}" -gt 0 ]; then
+    echo "   • vLLM on your Volta/Turing cards ($OLDER_NVIDIA_CARDS found): the fork and a Triton build for them,"
+    echo "       see docs/en/guides/vllm-fork.md"
+fi
 echo ""
 echo "4. Speech services (they run on their own and have their own pages):"
 echo "   • Spoken output — TTS-Suite: http://127.0.0.1:5090/ui/"
