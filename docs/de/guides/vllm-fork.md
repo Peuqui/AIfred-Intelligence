@@ -62,18 +62,25 @@ Weitere Formen, die cuBLAS-Referenz und die Modellmessungen stehen im [Release-T
 Grobe Orientierung vom Rechner des Autors (zwei Quadro RTX 8000, drei Tesla V100), kein Versprechen: Die Zahlen
 schwanken von Lauf zu Lauf und hängen vom Modell, von der Konfiguration und von den Flags ab (zum Beispiel
 `kernel_config` `triton_sm7x_tensor_cores`). Woher sie kommen: der Release-Text, die Kampagne vom August 2026 in der
-[vLLM-Autokalibrierung](../benchmarks/vllm-autocalibration.md) und das A/B-Log des Autors vom 2026-11-06.
+[vLLM-Autokalibrierung](../benchmarks/vllm-autocalibration.md) und die Leistungshistorie des Autors (A/B-Logs von Oktober und November 2026).
 
 | Was | Grober Effekt | Besser ist |
 |-----|---------------|------------|
 | fp16-Matrixprodukt in Triton (der Matmul-Kernel allein), V100 und RTX 8000 | etwa 10× (8,6 → 82,5 und 7,5 → 80,7 TFLOPS) | mehr |
 | Qwen3.8-27B, langer Kontext (31k): Decode | etwa 2×, ~16 → 36,9 tok/s | mehr |
 | Qwen3.8-27B, langer Kontext (31k): Prefill und Zeit bis zum ersten Token | etwa 4× (194 → 864 tok/s; ~160 → ~36 s) | mehr / weniger |
+| Qwen3.8-27B NVFP4 auf zwei RTX 8000, kurzer Decode: ohne → mit dem MTP-Kopf (08.09.2026), später ~78 tok/s (04.11.2026) | etwa 1,7×, ~43 → ~74 tok/s | mehr |
+| DeepSeek-V4-Flash über fünf Karten, kurzer Decode, 04.09. → 04.11.2026 | etwa 2×, ~28 → ~56 tok/s (~65 bis 25.11.2026) | mehr |
+| GLM-5.3-Flash über fünf Karten, Decode: kurzer Text / Rechenaufgabe (GSM8K-30), 25.10. → 25.11.2026 | etwa 2×, ~24 → ~51 tok/s / ~23 → ~70 tok/s | mehr |
 | GLM-5.3-Flash über fünf Karten mit dem Tensorkern-Flag: Prefill und Zeit bis zum ersten Token bei langen Prompts | etwa 7 % (z. B. 8.687 Token 4,2 → 3,9 s) | weniger |
 | GLM-5.3-Flash mit demselben Flag: Decode | unverändert | – |
 
-Die Zeile zum Qwen3.8-27B ist das Ergebnis der Kernel- und Konfigurationsarbeit der August-Kampagne (Stack von damals),
-die GLM-Zeile das eines Flags; keine davon ist das Matrixprodukt allein.
+Die Decode-Zeilen verdanken das meiste dem spekulativen Dekodieren (der MTP-Kopf des Qwen-Modells, das DFlash2-
+Entwurfsmodell bei GLM, DSpark bei DeepSeek) und Kernelarbeit über Wochen: 24 tok/s bei GLM ist der Stand ohne
+Entwurfsmodell, und ein früher DFlash2-Stand des 27B lief vor seinen Fixes mit 21 tok/s. Die Langkontext-Zeilen zum
+Qwen3.8-27B sind das Ergebnis der Kernel- und Konfigurationsarbeit der August-Kampagne (Stack von damals), die
+Tensorkern-Zeile das eines Flags. Keine davon ist das Matrixprodukt allein, und die Messart wechselt zwischen einigen
+der Daten.
 
 ## Im AIfred-Installer
 

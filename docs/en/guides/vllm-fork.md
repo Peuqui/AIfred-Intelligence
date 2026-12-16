@@ -60,19 +60,25 @@ More shapes, the cuBLAS reference and the model measurements are in the [release
 Rough orientation from the author's machine (two Quadro RTX 8000, three Tesla V100), not a promise: the numbers swing from
 run to run and depend on the model, the configuration and the flags (for example `kernel_config`
 `triton_sm7x_tensor_cores`). Where each comes from: the release text, the
-[vLLM Auto-Calibration](../benchmarks/vllm-autocalibration.md) campaign of August 2026 and the author's A/B log of
-2026-11-06.
+[vLLM Auto-Calibration](../benchmarks/vllm-autocalibration.md) campaign of August 2026 and the author's performance
+history (A/B logs of October and November 2026).
 
 | What | Rough effect | Better is |
 |------|-------------|-----------|
 | fp16 matrix product in Triton (the matmul kernel alone), V100 and RTX 8000 | about 10× (8.6 → 82.5 and 7.5 → 80.7 TFLOPS) | higher |
 | Qwen3.8-27B, long context (31k): decode | about 2×, ~16 → 36.9 tok/s | higher |
 | Qwen3.8-27B, long context (31k): prefill and time to first token | about 4× (194 → 864 tok/s; ~160 → ~36 s) | higher / lower |
+| Qwen3.8-27B NVFP4 on two RTX 8000, short decode: without → with the MTP head (2026-09-08), later ~78 tok/s (2026-11-04) | about 1.7×, ~43 → ~74 tok/s | higher |
+| DeepSeek-V4-Flash over five cards, short decode, 2026-09-04 → 2026-11-04 | about 2×, ~28 → ~56 tok/s (~65 by 2026-11-25) | higher |
+| GLM-5.3-Flash over five cards, decode: short text / maths task (GSM8K-30), 2026-10-25 → 2026-11-25 | about 2×, ~24 → ~51 tok/s / ~23 → ~70 tok/s | higher |
 | GLM-5.3-Flash over five cards with the tensor-core flag: prefill and time to first token at long prompts | about 7 % (e.g. 8,687 tokens 4.2 → 3.9 s) | lower |
 | GLM-5.3-Flash with the same flag: decode | unchanged | – |
 
-The Qwen3.8-27B row is the result of the kernel and configuration work of the August campaign (stack of that time), the
-GLM row that of one flag; neither is the matrix product alone.
+The decode rows owe most to speculative decoding (the MTP head of the Qwen model, the DFlash2 draft model for GLM, DSpark
+for DeepSeek) and to kernel work over weeks: 24 tok/s for GLM is the state without a draft model, and an early DFlash2
+build of the 27B ran at 21 tok/s before its fixes. The Qwen3.8-27B long-context rows are the result of the kernel and
+configuration work of the August campaign (stack of that time), the tensor-core row that of one flag. None is the matrix
+product alone, and the measurement method changed between some of the dates.
 
 ## In the AIfred installer
 
