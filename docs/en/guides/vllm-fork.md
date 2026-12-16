@@ -55,6 +55,24 @@ fp16 GEMM 4096 × 4096 × 4096, the same Triton matmul kernel under stock Triton
 
 More shapes, the cuBLAS reference and the model measurements are in the [release text](https://github.com/Peuqui/triton/releases/tag/v3.6.0-sm7x.2adbae8bc2).
 
+### Model level: GLM-5.3-Flash with the tensor-core route (2026-11-06)
+
+There is no measurement of "stock Triton → this build" on a whole model: with stock Triton the fork's tensor-core
+routes do not run at all. The one clean model-level comparison is of a single part, on an older state of the fork than
+the tag above: GLM-5.3-Flash (NVFP4, DFlash2), pipeline over five cards (three Tesla V100, two Quadro RTX 8000), A/B/A/B
+with two runs per arm, the first run not counted. A = production state without the tensor-core path, B = the same state
+with `kernel_config` `triton_sm7x_tensor_cores=true` on the Triton build. It shows the effect of one part only: GLM's
+mHC layer runs on tensor cores.
+
+| Measurement | A (runs 1 / 2) | B (runs 1 / 2) | Change |
+|-------------|---------------:|---------------:|-------:|
+| Prefill, 8,687 tokens (s, lower is better) | 4.18 / 4.21 | 3.87 / 3.85 | −7.8 % |
+| Time to first token, 169,693 tokens (s, lower is better) | 77.5 / 77.6 | 72.4 / 72.3 | −6.8 % |
+| Time to first token, 283,230 tokens (s) | 131.2 / 131.3 | 122.9 / 122.3 | −6.6 % |
+| Time to first token, 516,196 tokens (s) | 244.7 / 244.8 | 228.7 (second run disturbed by a disk fault, left out) | −6.5 % |
+
+Decode speed is the same, and the eight quality questions pass with both. Source: the author's A/B log of that day.
+
 ## What it brought on the author's machine
 
 The machine: two Quadro RTX 8000 (Turing) and three Tesla V100 (Volta), no new hardware. The campaign of August 2026 —
