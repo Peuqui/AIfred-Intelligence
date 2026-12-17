@@ -18,6 +18,7 @@ class About(BaseModel):
     author_notice: str = Field(description="The 'Required Notice:' line of LICENSE (names the author)")
     license_name: str = Field(description="First heading of LICENSE")
     license_url: str = Field(description="The licence's URL, from LICENSE")
+    version: str = Field(description="The release number, from the VERSION file")
     version_commit: str | None = Field(description="Short hash of the commit the server started on; null without git")
     version_date: datetime | None = Field(description="Commit date; null without git")
     repo_url: str
@@ -52,6 +53,7 @@ async def about() -> About:
         author_notice=_match(_NOTICE, text),
         license_name=_match(_TITLE, text),
         license_url=_match(_URL, text),
+        version=config.APP_VERSION,
         version_commit=_VERSION[0] if _VERSION else None,
         version_date=_VERSION[1] if _VERSION else None,
         repo_url=config.REPO_URL,

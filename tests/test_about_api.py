@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -44,6 +45,16 @@ def test_about_reads_notice_and_licence_from_the_license_file(client: TestClient
 def test_about_names_the_running_commit(client: TestClient) -> None:
     body = client.get("/about").json()
     assert body["version_commit"] and body["version_date"]
+
+
+def test_about_names_the_release_from_the_version_file(client: TestClient) -> None:
+    assert client.get("/about").json()["version"] == config.APP_VERSION
+
+
+def test_the_version_file_holds_one_release_number() -> None:
+    text = (config.PROJECT_ROOT / "VERSION").read_text(encoding="utf-8")
+    assert re.fullmatch(r"\d+\.\d+\.\d+\n", text)
+    assert config.APP_VERSION == text.strip()
 
 
 def test_about_needs_the_login(client: TestClient) -> None:

@@ -24,6 +24,9 @@ async def start_process_tasks() -> None:
     """The once-per-process start (moved unchanged from the Reflex on_load)."""
     initialize_debug_log(force_reset=False)
 
+    from .config import APP_VERSION
+    log_message(f"🚀 AIfred Intelligence {APP_VERSION}")
+
     import platform
     kernel = platform.release()
     is_wsl = "microsoft" in kernel.lower()

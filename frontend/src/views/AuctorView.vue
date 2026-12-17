@@ -25,9 +25,11 @@ onMounted(async () => {
       <a :href="about.license_url" target="_blank" rel="noopener">{{ about.license_name }} <ExternalLink :size="12" /></a>
     </p>
     <p class="hint">{{ t("auctor_commercial") }}</p>
-    <p v-if="about.version_commit">
-      {{ t("auctor_version") }}: <span class="mono">{{ about.version_commit }}</span>
-      ({{ new Date(about.version_date ?? "").toLocaleString() }})
+    <p>
+      {{ t("auctor_version") }}: <span class="mono">{{ about.version }}</span>
+      <template v-if="about.version_commit">
+        (<span class="mono">{{ about.version_commit }}</span>, {{ new Date(about.version_date ?? "").toLocaleString() }})
+      </template>
     </p>
     <p>
       <a :href="about.repo_url" target="_blank" rel="noopener">{{ t("auctor_repo") }} <ExternalLink :size="12" /></a>

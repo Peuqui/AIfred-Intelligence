@@ -24,6 +24,9 @@ PROJECT_ROOT = Path(__file__).parent.parent.parent.absolute()  # Go up to repo r
 # The Auctor page (api/about.py): the licence text it quotes from, and the public repository it links to.
 LICENSE_FILE = PROJECT_ROOT / "LICENSE"
 REPO_URL = "https://github.com/Peuqui/AIfred-Intelligence"
+# The one source of the release number (a file with nothing but the number); the Auctor page, /about and the start line
+# of the log read it from here.
+APP_VERSION = (PROJECT_ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
 # Centralized data directory (all persistent user data)
 # Structure:
