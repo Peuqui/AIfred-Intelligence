@@ -167,7 +167,11 @@ html, body { -webkit-tap-highlight-color: transparent; }
 /* A hundredth of the screen with the zoom of the part taken out: inside a zoomed element vw/vh grow with it (a dialog of
    88vw became wider than the screen). Every size in screen units uses these; a part with a zoom of its own (the chat's
    history, its field) sets them anew. */
-:root { --vw: calc(1vw / var(--ui-zoom)); --vh: calc(1vh / var(--ui-zoom)); --dvh: calc(1dvh / var(--ui-zoom)); }
+/* The dynamic viewport unit came with Chrome 108; an older tablet (Android 6, Chrome 106) drops every size that names it,
+   and the dragged heights did nothing there. It gets vh, the same thing in the installed app (no address bar). */
+:root { --unit-dvh: 1vh; }
+@supports (height: 1dvh) { :root { --unit-dvh: 1dvh; } }
+:root { --vw: calc(1vw / var(--ui-zoom)); --vh: calc(1vh / var(--ui-zoom)); --dvh: calc(var(--unit-dvh) / var(--ui-zoom)); }
 /* The width of the big file dialogs (the viewer, the file requester): as wide as the page. Their height is the
    dialog's (ModalDialog: up to the screen less a margin). */
 :root { --file-dialog-width: min(var(--page-max-width), calc(100 * var(--vw) - 74px)); }
@@ -252,7 +256,7 @@ h1, h2, h3, input, textarea, select { color: var(--aifred-text-primary); }
 .page-title { margin: 0 0 8px; font-size: 1.15rem; }
 /* A page that lays its content out in the rest of the window (the documents: list and preview scroll inside) needs the shell
    exactly as high as the window; the other pages grow with their content. */
-.app:has(> .documents) { height: 100dvh; min-height: 0; }
+.app:has(> .documents) { height: calc(100 * var(--unit-dvh)); min-height: 0; }
 @media (max-width: 760px) {
   .app { padding: 0 8px; }
   .top { padding: 8px 10px; gap: 8px; }

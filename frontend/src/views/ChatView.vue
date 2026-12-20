@@ -444,7 +444,7 @@ h2 { margin: 0; font-size: 1.1rem; }
 .zoom:disabled { opacity: 0.5; cursor: default; }
 /* The box keeps 70 % of the screen whatever the sizes; only its content takes the chat's size. Unzoomed: its screen
    units are the plain ones. */
-.messages-box { position: relative; display: flex; gap: var(--jog-gap); --jog-gap: 6px; --vw: 1vw; --vh: 1vh; --dvh: 1dvh; }
+.messages-box { position: relative; display: flex; gap: var(--jog-gap); --jog-gap: 6px; --vw: 1vw; --vh: 1vh; --dvh: var(--unit-dvh); }
 .messages { flex: 1; min-width: 0; }
 /* Over the lower edge of the box (the middle of the box, not of the jog beside it), above the sticking question (z-index 3); a control, in the interface's size. */
 .new-below { position: absolute; left: calc((100% - var(--jog-width) - var(--jog-gap)) / 2); bottom: 12px; transform: translateX(-50%); z-index: 4; box-shadow: 0 2px 8px var(--aifred-page-bg); zoom: var(--ui-zoom); }
@@ -471,7 +471,7 @@ h2 { margin: 0; font-size: 1.1rem; }
 .bubbles {
   --bubble-gap: 10px;
   color: var(--aifred-text-primary); display: flex; flex-direction: column; gap: var(--bubble-gap); zoom: var(--chat-zoom);
-  --vw: calc(1vw / var(--chat-zoom)); --vh: calc(1vh / var(--chat-zoom)); --dvh: calc(1dvh / var(--chat-zoom));
+  --vw: calc(1vw / var(--chat-zoom)); --vh: calc(1vh / var(--chat-zoom)); --dvh: calc(var(--unit-dvh) / var(--chat-zoom));
 }
 .turn { display: flex; flex-direction: column; gap: var(--bubble-gap); }
 /* Above the collapsibles' headers, which stick too (formatting.py writes them with z-index 2 into the answer). */

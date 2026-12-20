@@ -204,7 +204,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", discardOnEscape));
   gap: 6px;
   /* The chat's size, as the history's, inside the controls' size of the component (ChatView): taken out again. */
   zoom: calc(var(--chat-zoom) / var(--ui-zoom));
-  --vw: calc(1vw / var(--chat-zoom)); --vh: calc(1vh / var(--chat-zoom)); --dvh: calc(1dvh / var(--chat-zoom));
+  --vw: calc(1vw / var(--chat-zoom)); --vh: calc(1vh / var(--chat-zoom)); --dvh: calc(var(--unit-dvh) / var(--chat-zoom));
 }
 .field-box { position: relative; flex: 1; min-width: 0; display: flex; }
 .clear-field {
