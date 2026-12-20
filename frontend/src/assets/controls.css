@@ -22,8 +22,8 @@
 :where(button.primary, button.on, .button.on) { color: var(--aifred-radix-orange-text); background: var(--aifred-button-primary-bg); }
 :where(button.danger) { color: var(--aifred-radix-red-text); background: var(--aifred-button-danger-bg); }
 :where(button.primary, button.on, .button.on, button.danger) { --icon-own: currentColor; }
-:where(button.primary, button.on):hover:not(:disabled) { background: color-mix(in srgb, var(--aifred-primary) 24%, transparent); }
-:where(button.danger):hover:not(:disabled) { background: color-mix(in srgb, var(--aifred-danger) 22%, transparent); }
+:where(button.primary, button.on):hover:not(:disabled) { background: var(--aifred-primary-tint-strong); }
+:where(button.danger):hover:not(:disabled) { background: var(--aifred-danger-tint); }
 
 /* The chat's memory switch (components/MemorySwitchIcon.vue), in the chat and in its help alike (Peuqui 14.11.2026):
    memory on is the switch that is on, orange with a rim; incognito stays plain, the hat in yellow. */

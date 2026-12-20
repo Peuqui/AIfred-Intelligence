@@ -221,6 +221,8 @@ summary::before { display: none; }
 /* This machine's hold: one box over the whole width (sign, name, state, then the detail and the buttons beneath). */
 /* subgrid: the same columns as the list, so the state stands where the other lines have their value */
 .local-hold { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; gap: 4px 10px; }
+/* Without subgrid (before Chrome 117) the box gets the list's columns for itself, so its own lines stand in order. */
+@supports not (grid-template-columns: subgrid) { .local-hold { grid-template-columns: auto auto minmax(0, 1fr) auto auto; } }
 .local-hold > .value { grid-column: 3 / -1; }
 .local-hold > .detail, .local-hold > .buttons { grid-column: 3 / -1; margin-top: 0; }
 /* The card's frame lies behind the line instead of padding it: padding would widen the shared columns and shift

@@ -90,6 +90,39 @@ COLORS = {
 }
 
 
+def _mix(name: str, percent: int, other: str | None = None) -> str:
+    """``percent`` of the colour ``name``, the rest ``other`` or see-through: CSS's ``color-mix(in srgb, …)``,
+    worked out here because browsers before Chrome 111 drop it (the Android 6 tablet)."""
+    def channels(key: str) -> tuple[int, int, int]:
+        value = COLORS[key].lstrip("#")
+        return int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16)
+
+    if other is None:
+        red, green, blue = channels(name)
+        return f"rgba({red}, {green}, {blue}, {percent / 100:g})"
+    mixed = (round(a * percent / 100 + b * (100 - percent) / 100) for a, b in zip(channels(name), channels(other)))
+    return "#" + "".join(f"{channel:02x}" for channel in mixed)
+
+
+# The tints of the colours above (see _mix).
+COLORS.update({
+    "primary_tint": _mix("primary", 18),            # a switch that is on
+    "primary_tint_strong": _mix("primary", 24),     # … under the mouse
+    "primary_tint_border": _mix("primary", 55),
+    "primary_glow": _mix("primary_hover", 70),      # the divider's glow
+    "success_glow": _mix("accent_success", 70),     # … of the "read up to here" line
+    "danger_tint": _mix("danger", 22),
+    "danger_tint_strong": _mix("danger", 38),
+    "warning_tint": _mix("accent_warning", 22),
+    "warning_tint_strong": _mix("accent_warning", 38),
+    "warning_notice_bg": _mix("accent_warning", 22, "page_bg"),
+    "amber_tint_border": _mix("accent_amber", 45),
+    "yellow_tint": _mix("radix_yellow_text", 25),
+    "shadow": _mix("media_bg", 50),
+    "wave_middle": _mix("accent_amber", 50, "primary_active"),
+})
+
+
 def css_variables() -> str:
     """``:root``-Block mit einer Variable je COLORS-Eintrag (``--aifred-text-primary``, …).
 

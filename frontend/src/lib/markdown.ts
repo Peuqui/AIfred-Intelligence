@@ -41,8 +41,13 @@ const FILM_IN_TEXT = /\/_upload\/[^\s)"'<>]+\.mp4/g;   // the candidates in a te
 // The film's path on this server, resolved like every link ("../" and "%2e%2e" lead nowhere else), when it lies in a
 // film folder; otherwise null. A link no URL can be made of (markdown-it lets "http://[::1" through) is no film either.
 function filmPath(address: string): string | null {
-  if (!URL.canParse(address, window.location.origin)) return null;
-  const url = new URL(address, window.location.origin);
+  let url: URL;
+  try {
+    url = new URL(address, window.location.origin);   // not URL.canParse: Chrome 120, the Android 6 tablet has 106
+  } catch (error) {
+    if (error instanceof TypeError) return null;
+    throw error;
+  }
   const inFolder = filmFolders.value.some((folder) => url.pathname.startsWith(`${folder}/`));
   return url.origin === window.location.origin && inFolder && url.pathname.endsWith(".mp4") ? url.pathname : null;
 }

@@ -47,7 +47,7 @@ onMounted(() => {
   /* The send button's colours (the Reflex page's action buttons): the colour itself for text and rim, a light tint of
      it on the page's background below (opaque, so the chat under the bar does not show through the letters). */
   color: var(--aifred-accent-warning); border-bottom: 1px solid var(--aifred-accent-warning);
-  background: color-mix(in srgb, var(--aifred-accent-warning) 22%, var(--aifred-page-bg));
+  background: var(--aifred-warning-notice-bg);
 }
 .loading { cursor: pointer; }
 </style>

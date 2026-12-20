@@ -20,5 +20,5 @@ import { t } from "../i18n";
   display: flex; align-items: center;
 }
 /* A little thicker than the page's divider (1.5px): close to the bubbles it looked thin (Peuqui 28.11.2026). */
-.line { flex: 1; margin: 0; height: 2.5px; --divider-color: var(--aifred-accent-success); --divider-glow: var(--aifred-accent-success); }
+.line { flex: 1; margin: 0; height: 2.5px; --divider-color: var(--aifred-accent-success); --divider-glow: var(--aifred-success-glow); }
 </style>

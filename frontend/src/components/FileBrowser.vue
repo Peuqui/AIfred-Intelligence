@@ -14,6 +14,7 @@ import {
 import "vuefinder/dist/style.css";
 import finderDe from "vuefinder/dist/locales/de.js";
 import finderEn from "vuefinder/dist/locales/en.js";
+import "../lib/abortSignalAny";
 import { ApiError, api, apiUrl } from "../api/client";
 import { CLICK_SETTLE_MS, type Press, plainClick } from "../lib/plainClick";
 import { startWithDetails } from "../lib/finderView";
@@ -250,7 +251,7 @@ html .vuefinder__themer[data-theme="midnight"] {
 /* Folders outlined in the yellow of files and documents, as AIfred's own icons, lightly filled; menus with AIfred's rim instead of a blue glow. */
 html .vuefinder__themer[data-theme="midnight"] .vuefinder__item-icon__folder,
 html .vuefinder__themer[data-theme="midnight"] .vuefinder__item-icon__folder--open {
-  fill: color-mix(in srgb, var(--aifred-radix-yellow-text) 25%, transparent); stroke: var(--aifred-radix-yellow-text);
+  fill: var(--aifred-yellow-tint); stroke: var(--aifred-radix-yellow-text);
 }
 /* Long names break in the list instead of being cut at one line (Peuqui 25.11.2026): the rows are taller (config
    listItemHeight, below) and show two lines; only what is longer still ends in an ellipsis. */

@@ -189,18 +189,18 @@ input, select, textarea { font: inherit; }
 svg.lucide { vertical-align: -0.15em; flex: none; }
 /* A switch as a pill, as on the Reflex page: grey when off, a muted orange when on (tools of an agent, agents of the chat). */
 .pill { border-radius: 999px; padding: 2px 10px; font-size: var(--text-small); color: var(--aifred-text-muted); background: var(--aifred-input-bg); border: 1px solid var(--aifred-border); cursor: pointer; }
-.pill.on { color: var(--aifred-primary); background: color-mix(in srgb, var(--aifred-primary) 18%, transparent); border-color: var(--aifred-primary); }
+.pill.on { color: var(--aifred-primary); background: var(--aifred-primary-tint); border-color: var(--aifred-primary); }
 .pill:disabled { cursor: default; }
 /* Agent-Orc's divider of the agents' cards: an orange line that fades out to both sides, with a glow (below the head,
    above the debug console). Its colour is a variable: the chat's "read up to here" line is the same line in green
    (ReadMark.vue). */
 .divider {
   --divider-color: var(--aifred-primary);
-  --divider-glow: var(--aifred-primary-hover);
+  --divider-glow: var(--aifred-primary-glow);
   height: 1.5px;
   margin: 10px 0;
   background: linear-gradient(90deg, transparent, var(--divider-color) 50%, transparent);
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--divider-glow) 70%, transparent));
+  filter: drop-shadow(0 0 4px var(--divider-glow));
 }
 /* The interface's size on the parts it is for, as in Agent-Orc: never on the page as a whole. Zoomed with the body, the
    chat's scrolling box was zoomed too, and its placements (from rectangles on screen into its own scroll position) were
@@ -236,7 +236,7 @@ h1, h2, h3, input, textarea, select { color: var(--aifred-text-primary); }
 .brand small { color: var(--aifred-text-secondary); font-style: italic; font-size: 0.75rem; display: flex; flex-direction: column; }
 
 .back { color: var(--aifred-text-secondary); text-decoration: none; white-space: nowrap; margin-right: 10px; }
-.account { display: inline-flex; align-items: center; gap: 6px; margin-left: 18px; padding: 2px 4px 2px 10px; border: 1px solid color-mix(in srgb, var(--aifred-accent-amber) 45%, transparent); border-radius: 8px; }
+.account { display: inline-flex; align-items: center; gap: 6px; margin-left: 18px; padding: 2px 4px 2px 10px; border: 1px solid var(--aifred-amber-tint-border); border-radius: 8px; }
 .user { color: var(--aifred-text-secondary); white-space: nowrap; }
 .burger { background: none; border: none; color: var(--aifred-primary); cursor: pointer; font-size: 1.3rem; padding: 0 4px; --icon-own: currentColor; }
 .backdrop { position: fixed; inset: 0; z-index: 40; }

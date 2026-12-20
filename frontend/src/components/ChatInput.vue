@@ -283,7 +283,7 @@ figure button { cursor: pointer; font: inherit; border: none; }
 .mic-box {
   --badge-face: var(--aifred-page-bg);
   --badge-wave-start: var(--aifred-accent-amber);
-  --badge-wave-middle: color-mix(in srgb, var(--aifred-accent-amber) 50%, var(--aifred-primary-active));
+  --badge-wave-middle: var(--aifred-wave-middle);
   --badge-wave-end: var(--aifred-primary-active);
   --badge-arc-near: var(--aifred-text-primary);
   --badge-arc-far: var(--aifred-text-muted);
@@ -301,13 +301,13 @@ figure button { cursor: pointer; font: inherit; border: none; }
 /* Send and stop: an icon in its colour, framed (the look of the Reflex page's action buttons). */
 .line-button {
   display: inline-flex; align-items: center; justify-content: center; border-radius: 6px;
-  border: 1px solid var(--line-color); color: var(--line-color); background: color-mix(in srgb, var(--line-color) 22%, transparent);
+  border: 1px solid var(--line-color); color: var(--line-color); background: var(--line-tint);
 }
-.line-button:hover:not(:disabled) { background: color-mix(in srgb, var(--line-color) 38%, transparent); }
+.line-button:hover:not(:disabled) { background: var(--line-tint-strong); }
 .line-button:disabled { opacity: 0.45; cursor: default; }
 /* Send as on the Reflex page (its send button, on the phone too): gold on dark brown, amber under the mouse. */
-.send { --line-color: var(--aifred-accent-warning); --icon-own: currentColor; background: var(--aifred-warning-bg-mid); }
+.send { --line-color: var(--aifred-accent-warning); --line-tint: var(--aifred-warning-tint); --line-tint-strong: var(--aifred-warning-tint-strong); --icon-own: currentColor; background: var(--aifred-warning-bg-mid); }
 .send:hover:not(:disabled) { background: var(--aifred-warning-bg-hover); color: var(--aifred-accent-amber); }
 .send:active:not(:disabled) { background: var(--aifred-warning-bg); color: var(--aifred-primary-hover); transform: scale(0.98); }
-.stop { --line-color: var(--aifred-danger); --icon-own: currentColor; }
+.stop { --line-color: var(--aifred-danger); --line-tint: var(--aifred-danger-tint); --line-tint-strong: var(--aifred-danger-tint-strong); --icon-own: currentColor; }
 </style>
