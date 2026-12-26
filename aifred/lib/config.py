@@ -447,10 +447,19 @@ TURN_TOKEN_EVENT_INTERVAL_S = 0.05
 # A streamed request to the OpenAI-compatible backends that fails before its first piece reached
 # the caller is sent again after STREAM_RETRY_DELAY_S, within STREAM_RETRY_WINDOW_S from the first
 # try — but only for errors a new try can get past (connection, timeout, server 5xx; see
-# worth_retrying in backends/base.py, the rule of every backend). The window must be at least the client timeout of the
-# backends (900 s), or a first timeout leaves no room for a second try.
+# worth_retrying in backends/base.py, the rule of every backend). A stalled server (below) is not asked again.
 STREAM_RETRY_WINDOW_S = 900.0
 STREAM_RETRY_DELAY_S = 5.0
+
+# A model request ends with an error once nothing has happened for this long: no piece of the answer and, where the
+# server can be asked (vLLM's /metrics), no work of the server either. A request that waits in vLLM's queue behind
+# others, or whose long prompt is being read, waits as long as the server works.
+LOCAL_MODEL_SILENCE_TIMEOUT_S = 900.0
+CLOUD_MODEL_SILENCE_TIMEOUT_S = 300.0
+# How often a request that waits for its next piece looks at the server's work.
+SERVER_ACTIVITY_POLL_S = 5.0
+# Loading a model through llama-swap (hundreds of GB over a slow link) may take this long.
+LOCAL_MODEL_LOAD_TIMEOUT_S = 900.0
 
 # Maximum tokens for the session title generation call. Hoch genug, damit auch
 # Thinking-Modelle (z.B. Step-3.5-Flash) genug Budget haben um nach langem

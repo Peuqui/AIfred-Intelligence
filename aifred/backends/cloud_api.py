@@ -11,7 +11,7 @@ from typing import Any
 
 import openai
 
-from ..lib.config import CLOUD_API_PROVIDERS
+from ..lib.config import CLOUD_API_PROVIDERS, CLOUD_MODEL_SILENCE_TIMEOUT_S
 from .base import (
     BackendConnectionError,
     BackendError,
@@ -34,7 +34,7 @@ class CloudAPIBackend(OpenAICompatibleBackend):
     """
 
     BACKEND_NAME = "Cloud API"
-    DEFAULT_TIMEOUT = 300.0
+    SILENCE_TIMEOUT_S = CLOUD_MODEL_SILENCE_TIMEOUT_S
     RUNS_ON_CARDS = False
 
     def __init__(self, base_url: str, api_key: str, provider: str = "qwen"):

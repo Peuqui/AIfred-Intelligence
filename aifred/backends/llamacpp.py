@@ -59,12 +59,6 @@ class LlamaCppBackend(OpenAICompatibleBackend):
     # rendert es via Chat-Template (verifiziert 2026-08-15 per
     # /apply-template gegen Qwen3.8: <think>…</think> im Assistant-Block).
     SEND_TURN_REASONING = True
-    # 900s (15 min): genuegt fuer (a) llama-swap startup + Modell-Load bei
-    # grossen Modellen, (b) Multi-Tool-Round-Loops mit Thinking-Models (z.B.
-    # URL-Ranking ueber viele Suchergebnisse), (c) Long-Context-Inference auf
-    # 100k+ Token Prompts. Frueher 300s — fiel beim URL-Ranking um die 27
-    # Quellen reproduzierbar in den Timeout.
-    DEFAULT_TIMEOUT = 900.0
 
     def __init__(self, base_url: str = "http://localhost:8080/v1", api_key: str = "dummy"):
         super().__init__(base_url=base_url, api_key=api_key)

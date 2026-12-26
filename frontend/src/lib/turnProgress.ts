@@ -40,6 +40,7 @@ const PHASES: Record<string, { icon: string; text: (phase: TurnPhase) => string 
   images: { icon: "📷", text: () => t("describing_images") },
   compress: { icon: "🗜️", text: () => t("compressing_context") },
   model_wait: { icon: "⏳", text: () => t("waiting_for_model") },
+  model_queue: { icon: "⏳", text: () => t("waiting_in_model_queue") },
   gpu_hold: { icon: "⏸️", text: (phase) => holdText(holdDetail(phase)) },
   scraping: { icon: "🔍", text: () => t("web_scraping") },
 };

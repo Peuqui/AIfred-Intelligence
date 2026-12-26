@@ -38,6 +38,7 @@
   "web_scraping": "Web Scraping",
   "compressing_context": "Compressing Context ...",
   "waiting_for_model": "Waiting for another model to finish ...",
+  "waiting_in_model_queue": "The model is still working on other requests, the answer follows ...",
   "waiting_for_gpu_hold_active": "Waiting for the cards of {machine}: held by {owner} ({reason}), since {time}",
   "waiting_for_gpu_hold_granted": "Waiting for the cards of {machine}: granted to {owner} ({reason}), waiting for running work to end",
   "waiting_for_gpu_hold_only_local": "only on {machine} itself",

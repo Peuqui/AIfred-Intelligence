@@ -125,7 +125,7 @@ def test_swallowed_tool_call_is_reported(monkeypatch) -> None:
     tool_calls, no call, no text. The loop must say so before it forces the
     final round without tools."""
     backend = _offline_vllm(monkeypatch)
-    monkeypatch.setattr(backend, "_read_counters", lambda: None)
+    monkeypatch.setattr(backend, "_read_counters", lambda model: None)
     rounds = [
         [_chunk({"content": ""}), _chunk({}, finish_reason="tool_calls")],
         [_chunk({"content": "Ohne Werkzeug."}), _chunk({}, finish_reason="stop")],
@@ -158,7 +158,7 @@ def _tool_round_turn(monkeypatch, counter_states: list, toolkit: ToolKit | None 
     (port, (prefill_tok, prefill_s, requests, gen_tok, decode_s))."""
     backend = _offline_vllm(monkeypatch)
     readings = iter(counter_states)
-    monkeypatch.setattr(backend, "_read_counters", lambda: next(readings))
+    monkeypatch.setattr(backend, "_read_counters", lambda model: next(readings))
     call = {"index": 0, "id": "c1", "type": "function",
             "function": {"name": "search_bible", "arguments": '{"query": "Psalm 91"}'}}
     rounds = [
@@ -231,7 +231,7 @@ def test_thinking_of_every_round_is_summed(monkeypatch) -> None:
     """The model thinks before the tool call and again before the answer;
     both blocks count, not only the first."""
     backend = _offline_vllm(monkeypatch)
-    monkeypatch.setattr(backend, "_read_counters", lambda: None)
+    monkeypatch.setattr(backend, "_read_counters", lambda model: None)
     call = {"index": 0, "id": "c1", "type": "function",
             "function": {"name": "search_bible", "arguments": '{"query": "Psalm 91"}'}}
 
@@ -295,7 +295,7 @@ def _turn_with_failures(monkeypatch, failures: list[Exception]) -> tuple[list[di
     from aifred.backends import base
 
     backend = _offline_vllm(monkeypatch)
-    monkeypatch.setattr(backend, "_read_counters", lambda: None)
+    monkeypatch.setattr(backend, "_read_counters", lambda model: None)
     sent: list[int] = []
     waits: list[float] = []
     logged: list[str] = []
@@ -350,7 +350,7 @@ def test_no_retry_once_output_went_out(monkeypatch) -> None:
     from aifred.backends.base import BackendError
 
     backend = _offline_vllm(monkeypatch)
-    monkeypatch.setattr(backend, "_read_counters", lambda: None)
+    monkeypatch.setattr(backend, "_read_counters", lambda model: None)
     sent: list[int] = []
 
     async def broken_after_first_piece():

@@ -8,6 +8,7 @@ OpenAICompatibleBackend (inkl. chat_template_kwargs mit enable_thinking
 und reasoning_effort).
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -19,6 +20,7 @@ from ..lib.perf_metrics import InferenceWork
 from .base import (
     LLMOptions,
     OpenAICompatibleBackend,
+    ServerActivity,
 )
 
 logger = logging.getLogger(__name__)
@@ -39,17 +41,11 @@ class vLLMBackend(OpenAICompatibleBackend):
     # the server's prefix cache hits as before, and the messages are what the model really reads (04.12.2026: the
     # 1Cat server restored the reasoning itself, our estimate missed ~47 % of the loop's context).
     SEND_TURN_REASONING = True
-    # 900 s wie llama.cpp: Der erste Request stößt bei llama-swap den
-    # Ladevorgang an und muss ihn überleben. Mit 300 s gab der Client beim
-    # Flash-Next (127 GB, 6,5 min Ladezeit) auf, bevor das Modell fertig war
-    # — es bediente dann NIE eine Anfrage, weshalb llama-swap seine
-    # TTL-Uhr nie zurücksetzte und direkt nach dem Laden wieder entlud
-    # (2026-08-30). Große Modelle über langsame Anbindung brauchen länger.
-    DEFAULT_TIMEOUT = 900.0
 
     def __init__(self, base_url: str = "http://localhost:11435/v1", api_key: str = "dummy"):
         super().__init__(base_url=base_url, api_key=api_key)
-        self._metrics_port: int | None = None
+        self._metrics_port: tuple[str, int] | None = None   # (Modell, Port)
+        self._request_model = ""   # das Modell der laufenden Anfrage
         # (Port, Zählerstand) direkt vor der laufenden Serveranfrage; das
         # Delta bis nach ihrem Ende ist genau diese eine Anfrage.
         self._request_baseline: tuple[int, _Counters] | None = None
@@ -62,14 +58,15 @@ class vLLMBackend(OpenAICompatibleBackend):
         """Load the model through llama-swap (freeing its cards first)."""
         return await self._load_model(model)
 
-    def _upstream_port(self) -> int | None:
-        """Port des laufenden vLLM-Servers, laut llama-swap.
+    def _upstream_port(self, model: str) -> int | None:
+        """Port des vLLM-Servers von ``model``, laut llama-swap.
 
         llama-swap reicht ``/metrics`` nicht durch (nur ``/v1/*``), nennt den
         Port aber in der Kommandozeile unter ``/running`` — das ist die SSOT.
+        Neben dem Hauptmodell laufen dort auch Embedding- und Bildserver.
         """
-        if self._metrics_port:
-            return self._metrics_port
+        if self._metrics_port and self._metrics_port[0] == model:
+            return self._metrics_port[1]
         root = self._llamaswap_root()
         try:
             with urllib.request.urlopen(f"{root}/running", timeout=3) as r:
@@ -78,24 +75,15 @@ class vLLMBackend(OpenAICompatibleBackend):
             return None
         for eintrag in laufend:
             treffer = re.search(r"--port\s+(\d+)", str(eintrag.get("cmd", "")))
-            if treffer:
-                self._metrics_port = int(treffer.group(1))
-                return self._metrics_port
+            if treffer and eintrag.get("model") == model:
+                port = int(treffer.group(1))
+                self._metrics_port = (model, port)
+                return port
         return None
 
-    def _read_counters(self) -> tuple[int, _Counters] | None:
-        """(Port, Zählerstand) des laufenden vLLM-Servers; None = nicht lesbar.
-
-        Vier kumulative Größen, alle aus einem einzigen Abruf:
-
-        * ``request_prefill_time_seconds``  — reine PREFILL-Phase, ohne
-          Warteschlange und ohne den ersten Decode-Schritt
-        * ``request_prefill_kv_computed_tokens`` — neu berechnete KV-Token,
-          Cache-Treffer bereits abgezogen
-        * ``request_decode_time_seconds``   — reine Generierungszeit
-        * ``generation_tokens_total``       — erzeugte Token
-        """
-        port = self._upstream_port()
+    def _read_metrics(self, model: str) -> tuple[int, dict[str, float]] | None:
+        """(Port, Wert je Metrik) des vLLM-Servers von ``model``; None = nicht lesbar."""
+        port = self._upstream_port(model)
         if not port:
             return None
         try:
@@ -109,29 +97,64 @@ class vLLMBackend(OpenAICompatibleBackend):
 
         werte: dict[str, float] = {}
         for zeile in text.splitlines():
-            treffer = re.match(
-                r"(vllm:(?:request_(?:prefill|decode)_time_seconds"
-                r"|request_prefill_kv_computed_tokens|generation_tokens)"
-                r"_(?:sum|count|total))(?:\{[^}]*\})? ([0-9.e+-]+)$",
-                zeile.strip(),
-            )
+            treffer = re.match(r"(vllm:\w+)(?:\{[^}]*\})? ([0-9.e+-]+)$", zeile.strip())
             if treffer:
                 name = treffer.group(1)
                 werte[name] = werte.get(name, 0.0) + float(treffer.group(2))
+        return port, werte
+
+    def _read_counters(self, model: str) -> tuple[int, _Counters] | None:
+        """(Port, Zählerstand) des vLLM-Servers von ``model``; None = nicht lesbar.
+
+        Fünf kumulative Größen, alle aus einem einzigen Abruf und alle erst
+        beim Ende einer Anfrage gezählt (``generation_tokens_total`` zählte
+        auch die Token fremder, noch laufender Anfragen mit):
+
+        * ``request_prefill_time_seconds``  — reine PREFILL-Phase, ohne
+          Warteschlange und ohne den ersten Decode-Schritt; ihr ``_count``
+          ist die Zahl der Anfragen
+        * ``request_prefill_kv_computed_tokens`` — neu berechnete KV-Token,
+          Cache-Treffer bereits abgezogen
+        * ``request_decode_time_seconds``   — reine Generierungszeit
+        * ``request_generation_tokens``     — erzeugte Token
+        """
+        gelesen = self._read_metrics(model)
+        if gelesen is None:
+            return None
+        port, werte = gelesen
         try:
             return port, (
                 werte["vllm:request_prefill_kv_computed_tokens_sum"],
                 werte["vllm:request_prefill_time_seconds_sum"],
                 werte["vllm:request_prefill_time_seconds_count"],
-                werte["vllm:generation_tokens_total"],
+                werte["vllm:request_generation_tokens_sum"],
                 werte["vllm:request_decode_time_seconds_sum"],
             )
         except KeyError:
             return None  # ältere vLLM-Version ohne diese Histogramme
 
-    def _before_stream_request(self) -> None:
+    async def _server_activity(self, model: str) -> ServerActivity | None:
+        """Every step of the engine moves one of these: a generated token, or the KV cache filling up while a
+        prompt is read; a request that starts or ends moves the numbers of requests."""
+        read = await asyncio.to_thread(self._read_metrics, model)
+        if read is None:
+            return None
+        waiting = read[1].get("vllm:num_requests_waiting", 0.0)
+        return ServerActivity(
+            counters=(
+                waiting,
+                *(read[1].get(name, 0.0) for name in (
+                    "vllm:num_requests_running", "vllm:generation_tokens_total", "vllm:prompt_tokens_total",
+                    "vllm:kv_cache_usage_perc",
+                )),
+            ),
+            requests_waiting=waiting > 0,
+        )
+
+    def _before_stream_request(self, model: str) -> None:
         """Zählerstand direkt vor der Anfrage merken — auch vor jeder Tool-Runde."""
-        self._request_baseline = self._read_counters()
+        self._request_model = model
+        self._request_baseline = self._read_counters(model)
 
     def _request_work(
         self,
@@ -157,7 +180,7 @@ class vLLMBackend(OpenAICompatibleBackend):
         where vLLM itself measured 500 and 33.
         """
         before, self._request_baseline = self._request_baseline, None
-        now = self._read_counters()
+        now = self._read_counters(self._request_model)
         if before is not None and now is not None and before[0] == now[0]:
             d_pf_tok, d_pf_s, d_requests, d_gen_tok, d_dec_s = (
                 n - b for n, b in zip(now[1], before[1])

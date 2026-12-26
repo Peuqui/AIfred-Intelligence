@@ -94,6 +94,7 @@ def report_phase(
 ) -> None:
     """Tell the pages of the current session what the turn is doing: ``intent`` (the Automatik call),
     ``images`` (their description), ``compress`` (the history), ``model_wait`` (another turn's models run),
+    ``model_queue`` (requests stand in the model server's queue),
     ``gpu_hold`` (somebody holds the cards, GPU-Orc /hold), ``scraping`` (``current`` of ``total``
     pages read, ``failed`` unreachable). ``detail``: what the page shows besides the name (``gpu_hold``: who holds
     which machine's cards, see ``gpu_hold._hold_detail``). An empty phase ends it; the caller ends what it began. The

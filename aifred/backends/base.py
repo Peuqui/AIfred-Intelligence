@@ -6,12 +6,19 @@ Supports: Ollama, vLLM, llama.cpp, OpenAI, etc.
 
 import asyncio
 import re
+import time
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, Protocol
-from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar
+from collections.abc import AsyncIterator, Awaitable
 from dataclasses import dataclass
 
-from aifred.lib.config import DEFAULT_OLLAMA_URL, STREAM_RETRY_DELAY_S
+from aifred.lib.config import (
+    DEFAULT_OLLAMA_URL,
+    LOCAL_MODEL_LOAD_TIMEOUT_S,
+    LOCAL_MODEL_SILENCE_TIMEOUT_S,
+    SERVER_ACTIVITY_POLL_S,
+    STREAM_RETRY_DELAY_S,
+)
 from aifred.lib.perf_metrics import InferenceWork
 
 from .round_pieces import RoundEnd, RoundPiece, TextDelta, ThinkingDelta, ToolCall, ToolCallStarted
@@ -19,6 +26,8 @@ from .round_pieces import RoundEnd, RoundPiece, TextDelta, ThinkingDelta, ToolCa
 if TYPE_CHECKING:
     from aifred.lib.context_manager import LoopCompression
     from aifred.lib.function_calling import ToolKit
+
+T = TypeVar("T")
 
 # llama-swap's answer when the upstream process died before serving.
 UPSTREAM_EXIT_MARKER = "upstream command exited prematurely"
@@ -405,6 +414,14 @@ class BackendModelStartError(BackendError):
     """
 
 
+@dataclass(frozen=True)
+class ServerActivity:
+    """One look at a model server: it works when two looks differ."""
+
+    counters: tuple[float, ...]
+    requests_waiting: bool   # requests stand in its queue
+
+
 class OpenAICompatibleBackend(LLMBackend):
     """Shared implementation for OpenAI SDK-compatible backends (vLLM, CloudAPI, llamacpp).
 
@@ -416,10 +433,8 @@ class OpenAICompatibleBackend(LLMBackend):
     """
 
     BACKEND_NAME: str = "OpenAI-Compatible"
-    # 300s deckt einen Cold-Modell-Load auf langsamer SSD/USB 3 ab
-    # (235B ~165s reines Read + Pre-Init); zu knappe Timeouts brechen
-    # den ersten Request nach Modell-Eviction unnötig ab.
-    DEFAULT_TIMEOUT: float = 300.0
+    # How long nothing may happen before a request counts as stalled (_unless_stalled).
+    SILENCE_TIMEOUT_S: float = LOCAL_MODEL_SILENCE_TIMEOUT_S
     # Name des Felds, in dem der Server den Denkteil GETRENNT vom Antworttext
     # liefert: llama.cpp (``--reasoning-format``) nennt es
     # ``reasoning_content``, vLLM (``--reasoning-parser``) ``reasoning``.
@@ -434,15 +449,18 @@ class OpenAICompatibleBackend(LLMBackend):
 
     def __init__(self, base_url: str, api_key: str = "dummy"):
         super().__init__(base_url=base_url, api_key=api_key)
-        from openai import AsyncOpenAI
+        from openai import AsyncOpenAI, Timeout
         self.client = AsyncOpenAI(
             base_url=base_url,
             api_key=api_key,
-            timeout=self.DEFAULT_TIMEOUT,
+            timeout=self.SILENCE_TIMEOUT_S,
             # No silent retries: an error must arrive visibly. On 2026-12-04 the SDK default (2 retries)
             # sent a 900 s summary request twice from the start (45 min for nothing).
             max_retries=0,
         )
+        # Completions: no read timeout in the HTTP client, it would drop a request that waits in the server's
+        # queue. _unless_stalled watches them instead.
+        self._completion_timeout = Timeout(self.SILENCE_TIMEOUT_S, read=None)
 
     # === Common implementations (override in subclasses only if needed) ===
 
@@ -521,12 +539,50 @@ class OpenAICompatibleBackend(LLMBackend):
             return f"<think>{reasoning}</think>\n\n{content}"
         return content
 
-    def _before_stream_request(self) -> None:
+    def _before_stream_request(self, model: str) -> None:
         """Hook right before each streamed server request, tool rounds included.
 
         vLLM reads its own counters here; ``_request_work`` reads them again
         right after the request, so the delta is exactly that one request.
         """
+
+    async def _server_activity(self, model: str) -> ServerActivity | None:
+        """What the server of ``model`` is doing; None: it cannot be asked, only its answer shows that it works."""
+        return None
+
+    async def _unless_stalled(self, step: Awaitable[T], model: str, *, before_answer: bool) -> T:
+        """Wait for ``step`` (the response, or its next piece) as long as the server works; TimeoutError once
+        nothing has happened for SILENCE_TIMEOUT_S. While requests stand in the server's queue and this one has no
+        answer yet (``before_answer``), the pages show it (phase ``model_queue``)."""
+        from ..lib.debug_bus import report_phase
+        from ..lib.formatting import format_duration_s
+
+        task = asyncio.ensure_future(step)
+        last_sign = time.monotonic()
+        last_seen: ServerActivity | None = None
+        shows_queue = False
+        try:
+            while not (await asyncio.wait({task}, timeout=SERVER_ACTIVITY_POLL_S))[0]:
+                seen = await self._server_activity(model)
+                if seen is not None and seen != last_seen:
+                    last_seen, last_sign = seen, time.monotonic()
+                elif time.monotonic() - last_sign >= self.SILENCE_TIMEOUT_S:
+                    raise TimeoutError(
+                        f"no answer and no sign of work for {format_duration_s(self.SILENCE_TIMEOUT_S, 0)}"
+                    )
+                queued = before_answer and seen is not None and seen.requests_waiting
+                if queued and not shows_queue:
+                    report_phase("model_queue")
+                elif shows_queue and not queued:
+                    report_phase("")
+                shows_queue = queued
+            return task.result()
+        finally:
+            if shows_queue:
+                report_phase("")
+            if not task.done():
+                task.cancel()
+                await asyncio.wait({task})
 
     # The upstream log stream sends its history first and then stays open;
     # this bounds how long we collect it.
@@ -571,7 +627,7 @@ class OpenAICompatibleBackend(LLMBackend):
         log_message(f"🔄 Loading '{model}' via llama-swap")
         timer = Timer()
         try:
-            async with httpx.AsyncClient(timeout=self.DEFAULT_TIMEOUT) as client:
+            async with httpx.AsyncClient(timeout=LOCAL_MODEL_LOAD_TIMEOUT_S) as client:
                 resp = await client.get(f"{root}/upstream/{model}/health")
         except httpx.HTTPError as e:
             raise await self._backend_error(e, model)
@@ -751,7 +807,9 @@ class OpenAICompatibleBackend(LLMBackend):
         try:
             from ..lib.timer import Timer
             timer = Timer()
-            response = await self.client.chat.completions.create(**kwargs)
+            response = await self._unless_stalled(
+                self.client.chat.completions.create(**kwargs, timeout=self._completion_timeout), model, before_answer=True,
+            )
             inference_time = timer.elapsed()
 
             choice = response.choices[0]
@@ -821,9 +879,11 @@ class OpenAICompatibleBackend(LLMBackend):
         kwargs = self._chat_stream_kwargs(model, messages, options, tools)
         # Every round, not only the first: a hold set during the turn stops round 2..n and the retry as well.
         await self._wait_while_held(model)
-        self._before_stream_request()
+        self._before_stream_request(model)
         timer = Timer()
-        stream = await self.client.chat.completions.create(**kwargs)
+        stream = await self._unless_stalled(
+            self.client.chat.completions.create(**kwargs, timeout=self._completion_timeout), model, before_answer=True,
+        )
         counters: dict[str, Any] = {
             "prompt_tokens": 0,
             "total_tokens": 0,
@@ -832,7 +892,7 @@ class OpenAICompatibleBackend(LLMBackend):
         }
         tool_calls: list[dict[str, Any]] = []
         first_piece_s: float | None = None
-        async for piece in self._pieces(stream, counters, tool_calls):
+        async for piece in self._pieces(self._watched(stream, model), counters, tool_calls):
             if first_piece_s is None:
                 first_piece_s = timer.elapsed()
             yield piece
@@ -847,6 +907,15 @@ class OpenAICompatibleBackend(LLMBackend):
             completion_tokens=counters["total_tokens"],
             work=work,
         )
+
+    async def _watched(self, stream: Any, model: str) -> AsyncIterator[Any]:
+        """The chunks of a completion stream, each awaited under _unless_stalled."""
+        chunks = aiter(stream)
+        end = object()
+        before_answer = True
+        while (chunk := await self._unless_stalled(anext(chunks, end), model, before_answer=before_answer)) is not end:
+            before_answer = False
+            yield chunk
 
     async def _pieces(
         self,
