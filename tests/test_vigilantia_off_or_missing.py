@@ -7,17 +7,12 @@ once per process and the test process has loaded the plugin already."""
 
 from __future__ import annotations
 
-import json
-import os
 import shutil
-import subprocess
-import sys
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-REPO = Path(__file__).resolve().parent.parent
+from code_tree import copy_code_tree, run_in_code_tree
 
 # Runs in the layout: prints what it saw as one JSON line.
 CHECK = r"""
@@ -69,36 +64,14 @@ print(json.dumps(seen))
 """
 
 
-def _layout(tmp_path: Path) -> Path:
-    """The code tree in tmp (aifred/ copied, the rest the core reads beside it linked); its own data folder."""
-    root = tmp_path / "tree"
-    shutil.copytree(REPO / "aifred", root / "aifred", ignore=shutil.ignore_patterns("__pycache__", ".disabled"))
-    for name in ("prompts", "assets", "frontend"):
-        (root / name).symlink_to(REPO / name)
-    data = tmp_path / "data"
-    data.mkdir()
-    for tracked in ("agents.json", "user_mapping.json.example"):
-        shutil.copy2(REPO / "data" / tracked, data / tracked)
-    return root
-
-
-def _run(root: Path, data: Path) -> dict[str, Any]:
-    env = {**os.environ, "AIFRED_DATA_DIR": str(data), "AIFRED_CLI_MODE": "1", "PYTHONPATH": str(root)}
-    done = subprocess.run([sys.executable, "-c", CHECK, str(root)], capture_output=True, text=True, env=env,
-                          cwd=root, timeout=240, check=False)
-    assert done.returncode == 0, done.stderr[-4000:]
-    seen: dict[str, Any] = json.loads(done.stdout.strip().splitlines()[-1])
-    return seen
-
-
 @pytest.fixture
 def plugin_folder(tmp_path: Path) -> Path:
-    return _layout(tmp_path) / "aifred" / "plugins" / "tools" / "vigilantia"
+    return copy_code_tree(tmp_path) / "vigilantia"
 
 
 def test_with_vigilantia_off_the_core_starts_describes_and_deletes(plugin_folder: Path, tmp_path: Path) -> None:
     (plugin_folder / ".disabled").touch()
-    seen = _run(tmp_path / "tree", tmp_path / "data")
+    seen = run_in_code_tree(tmp_path, CHECK)
     assert "vigilantia" in seen["plugins"] and seen["on"] is False                       # loaded for its reports, off
     assert "vigilantia_gc" in seen["parts"] and "vigilantia_supervisor" not in seen["parts"]  # the privacy part only
     assert (seen["health"], seen["stored"], seen["delete"], seen["live"]) == (200, 200, 200, 409)
@@ -107,7 +80,7 @@ def test_with_vigilantia_off_the_core_starts_describes_and_deletes(plugin_folder
 
 def test_without_vigilantia_the_core_starts_and_describes(plugin_folder: Path, tmp_path: Path) -> None:
     shutil.rmtree(plugin_folder)
-    seen = _run(tmp_path / "tree", tmp_path / "data")
+    seen = run_in_code_tree(tmp_path, CHECK)
     assert "vigilantia" not in seen["plugins"]
     assert not any(part.startswith("vigilantia") for part in seen["parts"])
     assert (seen["health"], seen["stored"], seen["delete"], seen["live"]) == (200, 404, 404, 404)

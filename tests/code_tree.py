@@ -21,7 +21,7 @@ def copy_code_tree(tmp_path: Path) -> Path:
     folder (``aifred/plugins/tools``)."""
     root = tmp_path / "tree"
     shutil.copytree(REPO / "aifred", root / "aifred", ignore=shutil.ignore_patterns("__pycache__", ".disabled"))
-    for name in ("prompts", "assets", "frontend"):
+    for name in ("prompts", "assets", "frontend", "VERSION"):
         (root / name).symlink_to(REPO / name)
     data = tmp_path / "data"
     data.mkdir()
